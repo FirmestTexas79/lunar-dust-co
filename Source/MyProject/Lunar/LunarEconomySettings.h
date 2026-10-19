@@ -1,0 +1,29 @@
+// Lunar Dust Co. - balance table, editable in Project Settings and stored as text in Config/DefaultGame.ini.
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Engine/DeveloperSettings.h"
+#include "Lunar/LunarTypes.h"
+#include "LunarEconomySettings.generated.h"
+
+UCLASS(Config = Game, DefaultConfig, meta = (DisplayName = "Lunar Dust Co"))
+class MYPROJECT_API ULunarEconomySettings : public UDeveloperSettings
+{
+	GENERATED_BODY()
+
+public:
+	ULunarEconomySettings();
+
+	virtual FName GetCategoryName() const override { return TEXT("Game"); }
+
+	/** Credits per second while vacuuming, before any upgrade. */
+	UPROPERTY(Config, EditAnywhere, Category = "Economy")
+	double BaseManualPower = 1.0;
+
+	/** Dust capacity (credits/s) of the starting area. Unlocked ADustZone actors add their own. */
+	UPROPERTY(Config, EditAnywhere, Category = "Economy")
+	double StartCapacity = 20.0;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Economy")
+	TArray<FLunarUpgradeDef> Upgrades;
+};

@@ -1,4 +1,4 @@
-// Copyright Epic Games, Inc. All Rights Reserved.
+﻿// Copyright Epic Games, Inc. All Rights Reserved.
 
 using UnrealBuildTool;
 
@@ -18,19 +18,14 @@ public class MyProject : ModuleRules
 			"StateTreeModule",
 			"GameplayStateTreeModule",
 			"UMG",
-			"Slate"
+			"Slate",
+			"DeveloperSettings"
 		});
 
 		PrivateDependencyModuleNames.AddRange(new string[] { });
 
 		PublicIncludePaths.AddRange(new string[] {
 			"MyProject",
-			"MyProject/Variant_Horror",
-			"MyProject/Variant_Horror/UI",
-			"MyProject/Variant_Shooter",
-			"MyProject/Variant_Shooter/AI",
-			"MyProject/Variant_Shooter/UI",
-			"MyProject/Variant_Shooter/Weapons"
 		});
 
 		// Uncomment if you are using Slate UI
@@ -42,3 +37,4 @@ public class MyProject : ModuleRules
 		// To include OnlineSubsystemSteam, add it to the plugins section in your uproject file with the Enabled attribute set to true
 	}
 }
+
