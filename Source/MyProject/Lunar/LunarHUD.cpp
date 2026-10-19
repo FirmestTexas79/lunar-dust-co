@@ -77,7 +77,8 @@ void ALunarHUD::DrawHUD()
 
 	if (!Eco->IsShopOpen())
 	{
-		Text(TEXT("LMB vacuum  |  F sell at depot  |  E unlock zone  |  1-6 buy  |  Tab shop"), 32, 684, Light, 0.65f);
+		if (Eco->IsVacuuming() && !Eco->HasVacuumTarget()) { Text(TEXT("No dust nearby - walk to a dusty zone"), 52, 160, Orange, 0.6f); }
+	Text(TEXT("LMB vacuum  |  F sell at depot  |  E unlock zone  |  1-6 buy  |  Tab shop"), 32, 684, Light, 0.65f);
 		return;
 	}
 

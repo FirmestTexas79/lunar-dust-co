@@ -63,6 +63,15 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 	APlayerController* PC = Cast<APlayerController>(GetController());
 	if (ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>(); Eco && PC)
 	{
+		// Manual vacuuming needs real dust: the nearest unlocked zone with dust within reach (2D).
+		ADustZone* Nearest = nullptr;
+		float BestD = 230.f;
+		for (ADustZone* Z : TActorRange<ADustZone>(GetWorld()))
+		{
+			const float D = FVector::Dist2D(Z->GetActorLocation(), GetActorLocation());
+			if (Z->bUnlocked && Z->Dust > 0.0 && D < BestD) { BestD = D; Nearest = Z; }
+		}
+		Eco->SetVacuumZone(Nearest);
 		Eco->SetVacuuming(!Eco->IsShopOpen() && PC->IsInputKeyDown(EKeys::LeftMouseButton));
 		if (PC->WasInputKeyJustPressed(EKeys::Tab))
 		{

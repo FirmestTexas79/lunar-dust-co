@@ -17,6 +17,11 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Lunar")
 	void SetVacuuming(bool bInVacuuming) { bVacuuming = bInVacuuming; }
 
+	/** The zone the player stands in (set by the character each frame); manual vacuuming only works with one. */
+	void SetVacuumZone(class ADustZone* Zone) { VacuumZone = Zone; }
+	bool IsVacuuming() const { return bVacuuming; }
+	bool HasVacuumTarget() const;
+
 	/** Shop panel state (UI only; lives here so the HUD and the character share it). */
 	void SetShopOpen(bool bOpen) { bShopOpen = bOpen; }
 	bool IsShopOpen() const { return bShopOpen; }
@@ -80,6 +85,7 @@ private:
 	bool bShopOpen = false;
 	TMap<FName, int32> Levels;
 	TArray<TWeakObjectPtr<class ADustZone>> Zones;
+	TWeakObjectPtr<class ADustZone> VacuumZone;
 	TArray<TWeakObjectPtr<class AAutomationUnit>> Units;
 
 	/** One visible drone per owned level of any AutoIncome upgrade (max 12, ponytail: purely cosmetic). */

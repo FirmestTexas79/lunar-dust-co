@@ -13,7 +13,7 @@
 void ULunarEconomySubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
 	Super::Initialize(Collection);
-	ZoneCapacity = GetDefault<ULunarEconomySettings>()->StartCapacity;
+	ZoneCapacity = 0.0; // base supply only via console; the start area is a real ADustZone
 }
 
 void ULunarEconomySubsystem::OnWorldBeginPlay(UWorld& InWorld)
@@ -37,6 +37,7 @@ void ULunarEconomySubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	// ponytail: hardcoded draft zones (name, offset, capacity, cost); move to settings when balancing starts
 	struct FDraft { const TCHAR* Name; FVector Offset; double Capacity; double Cost; };
 	const FDraft Drafts[] = {
+		{ TEXT("Start"), FVector(300, -350, 0), GetDefault<ULunarEconomySettings>()->StartCapacity, 0.0 },
 		{ TEXT("Sector A"), FVector(700, 0, 0), 40.0, 100.0 },
 		{ TEXT("Sector B"), FVector(0, 900, 0), 150.0, 1000.0 },
 		{ TEXT("Sector C"), FVector(-900, -400, 0), 600.0, 10000.0 },
@@ -48,6 +49,7 @@ void ULunarEconomySubsystem::OnWorldBeginPlay(UWorld& InWorld)
 			Z->ZoneName = D.Name;
 			Z->Capacity = D.Capacity;
 			Z->UnlockCost = D.Cost;
+			if (D.Cost <= 0.0) { Z->TryUnlock(); } // free start area
 		}
 	}
 }
@@ -91,7 +93,7 @@ void ULunarEconomySubsystem::GetGross(double& Manual, double& Auto) const
 		case ELunarUpgradeEffect::Capacity: break; // handled by GetInventoryCapacity
 		}
 	}
-	Manual = (bVacuuming && Inventory < GetInventoryCapacity()) ? Manual * Mult : 0.0;
+	Manual = (bVacuuming && HasVacuumTarget() && Inventory < GetInventoryCapacity()) ? Manual * Mult : 0.0;
 	Auto *= Mult;
 }
 
@@ -100,6 +102,11 @@ double ULunarEconomySubsystem::GetIncomePerSecond() const
 	double Manual = 0.0, Auto = 0.0;
 	GetGross(Manual, Auto);
 	return LunarEconomy::CapIncome(Manual + Auto, GetZoneCapacity());
+}
+
+bool ULunarEconomySubsystem::HasVacuumTarget() const
+{
+	return VacuumZone.IsValid() && VacuumZone->Dust > 0.0;
 }
 
 double ULunarEconomySubsystem::GetInventoryCapacity() const
@@ -179,25 +186,25 @@ void ULunarEconomySubsystem::Tick(float DeltaTime)
 	const double Gross = Manual + Auto;
 	const double Scale = Gross > 0.0 ? GetIncomePerSecond() / Gross : 0.0; // zone cap shrinks both parts alike
 	const double InvGain = FMath::Clamp(Manual * Scale * DeltaTime, 0.0, GetInventoryCapacity() - Inventory);
+	const double AutoGain = Auto * Scale * DeltaTime;
 	Inventory += InvGain;
-	Credits += Auto * Scale * DeltaTime; // drones deliver on their own, no selling needed
-	const double Income = DeltaTime > 0.f ? (InvGain + Auto * Scale * DeltaTime) / DeltaTime : 0.0; // dust actually taken
+	Credits += AutoGain; // drones deliver on their own, no selling needed
 
-	// Income beyond the base supply is taken from the zones' dust, split by capacity.
+	// Manual dust comes from the zone the player stands in; drones take theirs from every zone that still has
+	// dust, split by capacity. Zones settle back afterwards.
 	double ActiveCap = 0.0;
 	for (const TWeakObjectPtr<ADustZone>& Z : Zones)
 	{
 		if (Z.IsValid() && Z->Dust > 0.0) { ActiveCap += Z->Capacity; }
 	}
-	const double FromZones = FMath::Max(0.0, Income - ZoneCapacity) * DeltaTime;
 	for (const TWeakObjectPtr<ADustZone>& Z : Zones)
 	{
 		if (!Z.IsValid()) { continue; }
-		const double Share = (Z->Dust > 0.0 && ActiveCap > 0.0) ? FromZones * Z->Capacity / ActiveCap : 0.0;
-		Z->Dust = LunarEconomy::StepDust(Z->Dust, Z->MaxDust(), Z->Capacity, Z->SettleFraction, Share, DeltaTime);
+		double Taken = (Z == VacuumZone) ? InvGain : 0.0;
+		if (Z->Dust > 0.0 && ActiveCap > 0.0) { Taken += AutoGain * Z->Capacity / ActiveCap; }
+		Z->Dust = LunarEconomy::StepDust(Z->Dust, Z->MaxDust(), Z->Capacity, Z->SettleFraction, Taken, DeltaTime);
 	}
 }
-
 // Console: lunar.vacuum 1|0, lunar.buy <id>, lunar.add <credits>, lunar.zone <capacity>
 static ULunarEconomySubsystem* Eco(UWorld* W) { return W ? W->GetSubsystem<ULunarEconomySubsystem>() : nullptr; }
 
