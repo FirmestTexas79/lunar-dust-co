@@ -1,48 +1,126 @@
 #include "Lunar/LunarHUD.h"
 #include "Lunar/LunarEconomySubsystem.h"
 #include "Lunar/LunarEconomySettings.h"
+#include "Lunar/DustZone.h"
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
-#include "Lunar/DustZone.h"
 #include "EngineUtils.h"
+#include "GameFramework/PlayerController.h"
 
+// Layout is authored for a 1280x720 canvas (see the shop UI design) and scaled by canvas height.
+// ponytail: hand-drawn HUD with mouse hit-testing in DrawHUD; move to UMG when the UI needs art or animation.
 void ALunarHUD::DrawHUD()
 {
 	Super::DrawHUD();
-	const ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>();
-	if (!Eco || !GEngine)
+	ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>();
+	APlayerController* PC = GetOwningPlayerController();
+	if (!Eco || !PC || !GEngine || !Canvas)
 	{
 		return;
 	}
 
-	float Y = 20.f;
-	auto Line = [&](const FString& Text, const FLinearColor& Color, float Scale)
+	const float S = Canvas->SizeY / 720.f;
+	UFont* Font = GEngine->GetLargeFont();
+	const FLinearColor Panel(0.11f, 0.11f, 0.13f), Row(0.15f, 0.15f, 0.18f), Light(0.91f, 0.91f, 0.93f),
+		Dim(0.66f, 0.66f, 0.70f), Orange(0.95f, 0.55f, 0.11f), Blue(0.23f, 0.56f, 0.86f), Green(0.49f, 0.86f, 0.62f),
+		Dark(0.08f, 0.08f, 0.10f), Border(0.29f, 0.29f, 0.33f);
+
+	auto Rect = [&](const FLinearColor& C, float X, float Y, float W, float H) { DrawRect(C, X * S, Y * S, W * S, H * S); };
+	auto Text = [&](const FString& T, float X, float Y, const FLinearColor& C, float Scale) { DrawText(T, C, X * S, Y * S, Font, Scale * S); };
+
+	float MX = 0.f, MY = 0.f;
+	PC->GetMousePosition(MX, MY);
+	const bool bClick = Eco->IsShopOpen() && PC->WasInputKeyJustPressed(EKeys::LeftMouseButton);
+	auto Button = [&](float X, float Y, float W, float H, const FString& Label, bool bOn, const FLinearColor& Fill) -> bool
 	{
-		DrawText(Text, Color, 20.f, Y, GEngine->GetLargeFont(), Scale);
-		Y += 28.f * Scale;
+		if (bOn) { Rect(Fill, X, Y, W, H); }
+		else
+		{
+			Rect(Border, X, Y, W, 2); Rect(Border, X, Y + H - 2, W, 2); Rect(Border, X, Y, 2, H); Rect(Border, X + W - 2, Y, 2, H);
+		}
+		float TW = 0.f, TH = 0.f;
+		GetTextSize(Label, TW, TH, Font, 0.7f * S);
+		DrawText(Label, bOn ? Dark : Dim, X * S + (W * S - TW) * 0.5f, Y * S + (H * S - TH) * 0.5f, Font, 0.7f * S);
+		return bOn && bClick && MX >= X * S && MX <= (X + W) * S && MY >= Y * S && MY <= (Y + H) * S;
 	};
 
-	Line(FString::Printf(TEXT("Credits: %.0f"), Eco->GetCredits()), FLinearColor::White, 1.5f);
-	Line(FString::Printf(TEXT("Income: %.2f / s"), Eco->GetIncomePerSecond()), FLinearColor::Yellow, 1.f);
-	Line(FString::Printf(TEXT("Dust supply cap: %.0f / s"), Eco->GetZoneCapacity()), FLinearColor::Gray, 0.8f);
-	Y += 10.f;
+	// Credits and income (always visible)
+	Rect(Panel, 32, 32, 260, 112);
+	Rect(Orange, 32, 32, 6, 112);
+	Text(TEXT("CREDITS"), 52, 42, Dim, 0.6f);
+	Text(FString::Printf(TEXT("%.0f"), Eco->GetCredits()), 52, 62, Light, 1.6f);
+	Text(FString::Printf(TEXT("+%.2f / s"), Eco->GetIncomePerSecond()), 52, 112, FLinearColor(0.95f, 0.72f, 0.29f), 0.7f);
+	Text(FString::Printf(TEXT("cap %.0f / s"), Eco->GetZoneCapacity()), 160, 112, Dim, 0.7f);
 
-	int32 Key = 1;
-	for (const FLunarUpgradeDef& U : GetDefault<ULunarEconomySettings>()->Upgrades)
-	{
-		const double Cost = Eco->GetNextCost(U.Id);
-		const bool bAfford = Eco->GetCredits() >= Cost;
-		Line(FString::Printf(TEXT("[%d] %s  lvl %d  -  %.0f"), Key++, *U.DisplayName, Eco->GetLevel(U.Id), Cost),
-			bAfford ? FLinearColor::Green : FLinearColor::Gray, 0.8f);
-	}
+	// Zone labels in the world
 	for (ADustZone* Z : TActorRange<ADustZone>(GetWorld()))
 	{
-		const FVector2D S = [&]{ FVector P = Project(Z->GetActorLocation() + FVector(0, 0, 120)); return FVector2D(P.X, P.Y); }();
-		if (Project(Z->GetActorLocation()).Z <= 0.f) { continue; } // behind the camera
+		const FVector P = Project(Z->GetActorLocation() + FVector(0, 0, 120));
+		if (P.Z <= 0.f) { continue; }
 		const FString Label = Z->bUnlocked ? FString::Printf(TEXT("%s - dust %.0f%%"), *Z->ZoneName, 100.0 * Z->Dust / Z->MaxDust())
-			: FString::Printf(TEXT("%s - [E] unlock %.0f (+%.0f/s)"), *Z->ZoneName, Z->UnlockCost, Z->Capacity);
-		DrawText(Label, Z->bUnlocked ? FLinearColor::Green : FLinearColor::Yellow, S.X, S.Y, GEngine->GetLargeFont(), 0.7f);
+			: FString::Printf(TEXT("%s - unlock %.0f"), *Z->ZoneName, Z->UnlockCost);
+		DrawText(Label, Z->bUnlocked ? Green : FLinearColor::Yellow, P.X, P.Y, Font, 0.7f * S);
 	}
-	Line(TEXT("Hold LMB to vacuum"), FLinearColor::Gray, 0.7f);
+
+	if (!Eco->IsShopOpen())
+	{
+		Text(TEXT("LMB vacuum  |  E unlock zone  |  1-5 buy  |  Tab shop"), 32, 684, Light, 0.65f);
+		return;
+	}
+
+	// Shop panel
+	const float PX = 1280.f - 32.f - 408.f;
+	Rect(Panel, PX, 32, 408, 656);
+	Text(TEXT("SHOP"), PX + 24, 44, Light, 1.0f);
+	Text(TEXT("Tab: close"), PX + 300, 52, Dim, 0.6f);
+
+	const TArray<FLunarUpgradeDef>& Ups = GetDefault<ULunarEconomySettings>()->Upgrades;
+	for (int32 i = 0; i < Ups.Num(); ++i)
+	{
+		const FLunarUpgradeDef& U = Ups[i];
+		const float Y = 102.f + i * 62.f;
+		const double Cost = Eco->GetNextCost(U.Id);
+		const bool bAfford = Eco->GetCredits() >= Cost;
+		Rect(Row, PX + 24, Y, 360, 56);
+		Rect(Border, PX + 34, Y + 15, 26, 26);
+		Text(FString::FromInt(i + 1), PX + 42, Y + 18, Light, 0.65f);
+		Text(FString::Printf(TEXT("%s  lvl %d"), *U.DisplayName, Eco->GetLevel(U.Id)), PX + 72, Y + 8, bAfford ? Light : Dim, 0.7f);
+		FString Effect;
+		switch (U.Effect)
+		{
+		case ELunarUpgradeEffect::ManualPower: Effect = FString::Printf(TEXT("+%.1f credits/s while vacuuming"), U.EffectPerLevel); break;
+		case ELunarUpgradeEffect::AutoIncome: Effect = FString::Printf(TEXT("+%.1f credits/s automatic"), U.EffectPerLevel); break;
+		case ELunarUpgradeEffect::Multiplier: Effect = FString::Printf(TEXT("+%.0f%% to all income"), U.EffectPerLevel * 100.0); break;
+		}
+		Text(Effect, PX + 72, Y + 30, Dim, 0.55f);
+		if (Button(PX + 292, Y + 6, 84, 44, FString::Printf(TEXT("%.0f"), Cost), bAfford, Orange))
+		{
+			Eco->BuyUpgrade(U.Id);
+		}
+	}
+
+	Text(TEXT("ZONES"), PX + 24, 432, Dim, 0.6f);
+	float ZY = 454.f;
+	for (ADustZone* Z : TActorRange<ADustZone>(GetWorld()))
+	{
+		Rect(Row, PX + 24, ZY, 360, 54);
+		Text(Z->ZoneName, PX + 36, ZY + 6, Light, 0.7f);
+		if (Z->bUnlocked)
+		{
+			const float Fill = Z->MaxDust() > 0.0 ? FMath::Clamp(Z->Dust / Z->MaxDust(), 0.0, 1.0) : 0.f;
+			Text(FString::Printf(TEXT("unlocked - dust %.0f%%"), Fill * 100.f), PX + 36, ZY + 28, Green, 0.55f);
+			Rect(Border, PX + 230, ZY + 22, 140, 8);
+			Rect(FLinearColor(0.79f, 0.72f, 0.61f), PX + 230, ZY + 22, 140 * Fill, 8);
+		}
+		else
+		{
+			Text(FString::Printf(TEXT("+%.0f credits/s capacity"), Z->Capacity), PX + 36, ZY + 28, Dim, 0.55f);
+			if (Button(PX + 262, ZY + 5, 112, 44, FString::Printf(TEXT("Unlock %.0f"), Z->UnlockCost), Eco->GetCredits() >= Z->UnlockCost, Blue))
+			{
+				Z->TryUnlock();
+			}
+		}
+		ZY += 60.f;
+	}
 }

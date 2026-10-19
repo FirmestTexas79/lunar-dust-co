@@ -17,6 +17,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Lunar")
 	void SetVacuuming(bool bInVacuuming) { bVacuuming = bInVacuuming; }
 
+	/** Shop panel state (UI only; lives here so the HUD and the character share it). */
+	void SetShopOpen(bool bOpen) { bShopOpen = bOpen; }
+	bool IsShopOpen() const { return bShopOpen; }
+
 	/** Called by an unlocked ADustZone: raises how many credits/s the dust supply can support. */
 	/** Called by ADustZone::TryUnlock. */
 	void RegisterZone(class ADustZone* Zone) { Zones.Add(Zone); }
@@ -58,6 +62,7 @@ private:
 	double Credits = 0.0;
 	double ZoneCapacity = 0.0;
 	bool bVacuuming = false;
+	bool bShopOpen = false;
 	TMap<FName, int32> Levels;
 	TArray<TWeakObjectPtr<class ADustZone>> Zones;
 	TArray<TWeakObjectPtr<class AAutomationUnit>> Units;

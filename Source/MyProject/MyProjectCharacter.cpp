@@ -59,10 +59,18 @@ AMyProjectCharacter::AMyProjectCharacter()
 void AMyProjectCharacter::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
-	const APlayerController* PC = Cast<APlayerController>(GetController());
+	APlayerController* PC = Cast<APlayerController>(GetController());
 	if (ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>(); Eco && PC)
 	{
-		Eco->SetVacuuming(PC->IsInputKeyDown(EKeys::LeftMouseButton));
+		Eco->SetVacuuming(!Eco->IsShopOpen() && PC->IsInputKeyDown(EKeys::LeftMouseButton));
+		if (PC->WasInputKeyJustPressed(EKeys::Tab))
+		{
+			const bool bOpen = !Eco->IsShopOpen();
+			Eco->SetShopOpen(bOpen);
+			PC->bShowMouseCursor = bOpen;
+			PC->SetIgnoreLookInput(bOpen);
+			if (bOpen) { PC->SetInputMode(FInputModeGameAndUI()); } else { PC->SetInputMode(FInputModeGameOnly()); }
+		}
 		if (PC->WasInputKeyJustPressed(EKeys::E))
 		{
 			ADustZone* Best = nullptr;
