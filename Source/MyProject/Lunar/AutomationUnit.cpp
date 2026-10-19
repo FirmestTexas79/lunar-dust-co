@@ -1,5 +1,6 @@
 #include "Lunar/AutomationUnit.h"
 #include "Lunar/DustZone.h"
+#include "Lunar/DustDepot.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
@@ -9,38 +10,77 @@
 AAutomationUnit::AAutomationUnit()
 {
 	PrimaryActorTick.bCanEverTick = true;
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> Sphere(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+
 	UStaticMeshComponent* Body = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Body"));
 	RootComponent = Body;
 	// Placeholder visual: engine sphere until the Blender drone exists.
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> Sphere(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
 	if (Sphere.Succeeded()) { Body->SetStaticMesh(Sphere.Object); }
 	Body->SetRelativeScale3D(FVector(0.4));
 	Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+
+	Cargo = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Cargo"));
+	Cargo->SetupAttachment(RootComponent);
+	if (Sphere.Succeeded()) { Cargo->SetStaticMesh(Sphere.Object); }
+	Cargo->SetRelativeLocation(FVector(0, 0, -70));
+	Cargo->SetRelativeScale3D(FVector(0.45)); // relative to the body, so ~18 cm
+	Cargo->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Cargo->SetVisibility(false);
 }
 
 void AAutomationUnit::PickTarget()
 {
-	TArray<FVector> Spots;
-	for (ADustZone* Z : TActorRange<ADustZone>(GetWorld()))
-	{
-		if (Z->bUnlocked) { Spots.Add(Z->GetActorLocation()); }
-	}
-	const FVector Center = Spots.Num() ? Spots[FMath::RandRange(0, Spots.Num() - 1)] : GetActorLocation();
-	Target = Center + FVector(FMath::FRandRange(-120.f, 120.f), FMath::FRandRange(-120.f, 120.f), FMath::FRandRange(120.f, 220.f));
 	bHasTarget = true;
+	if (State == EState::ToZone)
+	{
+		TArray<ADustZone*> Choices;
+		for (ADustZone* Z : TActorRange<ADustZone>(GetWorld()))
+		{
+			if (Z->bUnlocked && Z->GetVisiblePiles() > 0) { Choices.Add(Z); }
+		}
+		if (Choices.Num() == 0) { Target = GetActorLocation(); Zone.Reset(); return; } // nothing to carry: hover
+		Zone = Choices[FMath::RandRange(0, Choices.Num() - 1)];
+		Target = Zone->GetActorLocation() + FVector(FMath::FRandRange(-120.f, 120.f), FMath::FRandRange(-120.f, 120.f), 140.f);
+	}
+	else // ToDepot
+	{
+		const ADustDepot* Depot = TActorIterator<ADustDepot>(GetWorld()) ? *TActorIterator<ADustDepot>(GetWorld()) : nullptr;
+		Target = (Depot ? Depot->GetActorLocation() : GetActorLocation()) + FVector(0, 0, 180.f);
+	}
 }
 
 void AAutomationUnit::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	if (WaitLeft > 0.f) { WaitLeft -= DeltaSeconds; return; }
-	if (!bHasTarget) { PickTarget(); }
 
+	if (State == EState::Loading)
+	{
+		if (Zone.IsValid() && Zone->GetVisiblePiles() > 0) { Zone->NotePickup(); Cargo->SetVisibility(true); State = EState::ToDepot; }
+		else { State = EState::ToZone; } // someone else took the last pile
+		bHasTarget = false;
+		return;
+	}
+	if (State == EState::Unloading)
+	{
+		Cargo->SetVisibility(false);
+		if (const ADustDepot* Depot = TActorIterator<ADustDepot>(GetWorld()) ? *TActorIterator<ADustDepot>(GetWorld()) : nullptr)
+		{
+			const_cast<ADustDepot*>(Depot)->Delivered++;
+		}
+		State = EState::ToZone;
+		bHasTarget = false;
+		return;
+	}
+
+	if (!bHasTarget) { PickTarget(); }
 	const FVector Pos = FMath::VInterpConstantTo(GetActorLocation(), Target, DeltaSeconds, Speed);
 	SetActorLocation(Pos);
 	if (FVector::DistSquared(Pos, Target) < 25.f)
 	{
 		bHasTarget = false;
-		WaitLeft = FMath::FRandRange(0.5f, 1.5f); // hover briefly = "cleaning"
+		if (State == EState::ToZone && Zone.IsValid()) { State = EState::Loading; WaitLeft = 0.8f; }
+		else if (State == EState::ToDepot) { State = EState::Unloading; WaitLeft = 0.5f; }
+		else { WaitLeft = 1.0f; } // nothing to do yet: retry later
 	}
 }

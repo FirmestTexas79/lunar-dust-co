@@ -7,6 +7,7 @@
 #include "EngineUtils.h"
 #include "GameFramework/PlayerStart.h"
 #include "Lunar/AutomationUnit.h"
+#include "Lunar/DustDepot.h"
 #include "Kismet/GameplayStatics.h"
 
 void ULunarEconomySubsystem::Initialize(FSubsystemCollectionBase& Collection)
@@ -18,12 +19,20 @@ void ULunarEconomySubsystem::Initialize(FSubsystemCollectionBase& Collection)
 void ULunarEconomySubsystem::OnWorldBeginPlay(UWorld& InWorld)
 {
 	Super::OnWorldBeginPlay(InWorld);
-	if (!InWorld.IsGameWorld() || TActorIterator<ADustZone>(&InWorld))
+	if (!InWorld.IsGameWorld())
 	{
-		return; // not a game world, or zones were placed by hand
+		return;
 	}
 	const APlayerStart* Start = TActorIterator<APlayerStart>(&InWorld) ? *TActorIterator<APlayerStart>(&InWorld) : nullptr;
 	const FVector Floor = (Start ? Start->GetActorLocation() : FVector::ZeroVector) - FVector(0, 0, 90);
+	if (!TActorIterator<ADustDepot>(&InWorld))
+	{
+		InWorld.SpawnActor<ADustDepot>(Floor + FVector(0, -800, 50), FRotator::ZeroRotator); // ponytail: fixed spot, place by hand when the level is designed
+	}
+	if (TActorIterator<ADustZone>(&InWorld))
+	{
+		return; // zones were placed by hand
+	}
 
 	// ponytail: hardcoded draft zones (name, offset, capacity, cost); move to settings when balancing starts
 	struct FDraft { const TCHAR* Name; FVector Offset; double Capacity; double Cost; };

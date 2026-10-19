@@ -5,6 +5,8 @@
 #include "GameFramework/Actor.h"
 #include "DustZone.generated.h"
 
+class UInstancedStaticMeshComponent;
+
 UCLASS()
 class MYPROJECT_API ADustZone : public AActor
 {
@@ -12,6 +14,8 @@ class MYPROJECT_API ADustZone : public AActor
 
 public:
 	ADustZone();
+	virtual void BeginPlay() override;
+	virtual void Tick(float DeltaSeconds) override;
 
 	/** Credits/s of dust supply this zone adds when unlocked. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Lunar")
@@ -40,4 +44,21 @@ public:
 	/** Pays UnlockCost and adds Capacity to the economy. Returns false if locked out by price. */
 	UFUNCTION(BlueprintCallable, Category = "Lunar")
 	bool TryUnlock();
+
+	/** A drone picked up a pile: hides one visible pile until it re-settles (cosmetic, economy is separate). */
+	void NotePickup() { Taken += 1.f; }
+
+	/** Piles on the pad that can be taken right now (visible ones). */
+	int32 GetVisiblePiles() const { return Shown; }
+
+private:
+	static constexpr int32 PileCount = 40;
+	static constexpr float RespawnPerSecond = 0.5f; // one hidden pile re-settles every 2 s
+
+	UPROPERTY()
+	UInstancedStaticMeshComponent* Piles;
+
+	TArray<FVector> PilePos;
+	float Taken = 0.f;
+	int32 Shown = -1;
 };

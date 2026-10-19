@@ -2,6 +2,7 @@
 #include "Lunar/LunarEconomySubsystem.h"
 #include "Lunar/LunarEconomySettings.h"
 #include "Lunar/DustZone.h"
+#include "Lunar/DustDepot.h"
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
@@ -61,6 +62,12 @@ void ALunarHUD::DrawHUD()
 		const FString Label = Z->bUnlocked ? FString::Printf(TEXT("%s - dust %.0f%%"), *Z->ZoneName, 100.0 * Z->Dust / Z->MaxDust())
 			: FString::Printf(TEXT("%s - unlock %.0f"), *Z->ZoneName, Z->UnlockCost);
 		DrawText(Label, Z->bUnlocked ? Green : FLinearColor::Yellow, P.X, P.Y, Font, 0.7f * S);
+	}
+
+	for (ADustDepot* D : TActorRange<ADustDepot>(GetWorld()))
+	{
+		const FVector P = Project(D->GetActorLocation() + FVector(0, 0, 160));
+		if (P.Z > 0.f) { DrawText(FString::Printf(TEXT("Depot - %d delivered"), D->Delivered), Light, P.X, P.Y, Font, 0.7f * S); }
 	}
 
 	if (!Eco->IsShopOpen())

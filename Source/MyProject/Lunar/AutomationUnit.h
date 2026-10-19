@@ -1,10 +1,12 @@
-// Lunar Dust Co. - a drone/robot that visibly cleans unlocked zones. Income itself is computed by
-// ULunarEconomySubsystem (AutoIncome upgrades); this actor is the visible side of it.
+// Lunar Dust Co. - a drone/robot that visibly carries dust from unlocked zones to the depot. Income itself is
+// computed by ULunarEconomySubsystem (AutoIncome upgrades); this actor is the visible side of it.
 #pragma once
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 #include "AutomationUnit.generated.h"
+
+class UStaticMeshComponent;
 
 UCLASS()
 class MYPROJECT_API AAutomationUnit : public AActor
@@ -19,10 +21,17 @@ public:
 	float Speed = 350.f;
 
 private:
+	enum class EState : uint8 { ToZone, Loading, ToDepot, Unloading };
+
+	UPROPERTY()
+	UStaticMeshComponent* Cargo;
+
+	EState State = EState::ToZone;
+	TWeakObjectPtr<class ADustZone> Zone;
 	FVector Target = FVector::ZeroVector;
 	bool bHasTarget = false;
 	float WaitLeft = 0.f;
 
-	/** Picks a random point above a random unlocked zone, or hovers near the unit if none is unlocked. */
+	/** Picks the next leg for the current state. Falls back to hovering in place if there is no zone/depot yet. */
 	void PickTarget();
 };
