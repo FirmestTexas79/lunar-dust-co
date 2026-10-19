@@ -9,6 +9,9 @@
 #include "Lunar/AutomationUnit.h"
 #include "Lunar/DustDepot.h"
 #include "Kismet/GameplayStatics.h"
+#include "Engine/StaticMeshActor.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
 
 void ULunarEconomySubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
@@ -24,7 +27,23 @@ void ULunarEconomySubsystem::OnWorldBeginPlay(UWorld& InWorld)
 		return;
 	}
 	const APlayerStart* Start = TActorIterator<APlayerStart>(&InWorld) ? *TActorIterator<APlayerStart>(&InWorld) : nullptr;
-	const FVector Floor = (Start ? Start->GetActorLocation() : FVector::ZeroVector) - FVector(0, 0, 90);
+	FVector Floor = (Start ? Start->GetActorLocation() : FVector::ZeroVector) - FVector(0, 0, 90);
+	{
+		// find the real floor under the start so nothing floats, then lay a flat lunar surface over the level
+		FHitResult Hit;
+		const FVector From = Floor + FVector(0, 0, 300);
+		if (InWorld.LineTraceSingleByChannel(Hit, From, From - FVector(0, 0, 3000), ECC_WorldStatic)) { Floor.Z = Hit.ImpactPoint.Z; }
+		Floor.Z += 2.0;
+		if (UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")))
+		{
+			if (AStaticMeshActor* Ground = InWorld.SpawnActor<AStaticMeshActor>(FVector(Floor.X, Floor.Y, Floor.Z - 50.0), FRotator::ZeroRotator))
+			{
+				Ground->GetStaticMeshComponent()->SetMobility(EComponentMobility::Movable);
+				Ground->GetStaticMeshComponent()->SetStaticMesh(Cube);
+				Ground->SetActorScale3D(FVector(200, 200, 1)); // ponytail: flat placeholder surface, replace with the Blender base
+			}
+		}
+	}
 	if (!TActorIterator<ADustDepot>(&InWorld))
 	{
 		InWorld.SpawnActor<ADustDepot>(Floor + FVector(-450, 0, 50), FRotator::ZeroRotator); // ponytail: fixed spot, place by hand when the level is designed
@@ -44,7 +63,7 @@ void ULunarEconomySubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	};
 	for (const FDraft& D : Drafts)
 	{
-		if (ADustZone* Z = InWorld.SpawnActor<ADustZone>(Floor + D.Offset, FRotator::ZeroRotator))
+		if (ADustZone* Z = InWorld.SpawnActor<ADustZone>(Floor + D.Offset + FVector(0, 0, 5), FRotator::ZeroRotator))
 		{
 			Z->ZoneName = D.Name;
 			Z->Capacity = D.Capacity;
@@ -202,6 +221,7 @@ void ULunarEconomySubsystem::Tick(float DeltaTime)
 		if (!Z.IsValid()) { continue; }
 		double Taken = (Z == VacuumZone) ? InvGain : 0.0;
 		if (Z->Dust > 0.0 && ActiveCap > 0.0) { Taken += AutoGain * Z->Capacity / ActiveCap; }
+		if (Z == VacuumZone && InvGain > 0.0) { Z->NotePickup(static_cast<float>(InvGain)); } // 1 pile per dust unit hand-vacuumed
 		Z->Dust = LunarEconomy::StepDust(Z->Dust, Z->MaxDust(), Z->Capacity, Z->SettleFraction, Taken, DeltaTime);
 	}
 }

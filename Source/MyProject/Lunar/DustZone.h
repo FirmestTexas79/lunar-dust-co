@@ -46,14 +46,14 @@ public:
 	bool TryUnlock();
 
 	/** A drone picked up a pile: hides one visible pile until it re-settles (cosmetic, economy is separate). */
-	void NotePickup() { Taken += 1.f; }
+	void NotePickup(float Amount = 1.f) { Taken += Amount; }
 
 	/** Piles on the pad that can be taken right now (visible ones). */
 	int32 GetVisiblePiles() const { return Shown; }
 
 private:
 	static constexpr int32 PileCount = 40;
-	static constexpr float RespawnPerSecond = 0.5f; // one hidden pile re-settles every 2 s
+	static constexpr float RespawnPerSecond = 0.2f; // piles re-settle slowly so vacuuming is visible
 
 	UPROPERTY()
 	UInstancedStaticMeshComponent* Piles;
