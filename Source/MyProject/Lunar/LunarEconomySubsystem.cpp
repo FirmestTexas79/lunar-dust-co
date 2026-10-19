@@ -26,17 +26,10 @@ void ULunarEconomySubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	{
 		return;
 	}
-	const APlayerStart* Start = TActorIterator<APlayerStart>(&InWorld) ? *TActorIterator<APlayerStart>(&InWorld) : nullptr;
-	FVector Floor = (Start ? Start->GetActorLocation() : FVector::ZeroVector) - FVector(0, 0, 90);
-	{
-		// find the real floor under the start so nothing floats, then lay a flat lunar surface over the level
-		FHitResult Hit;
-		const FVector From = Floor + FVector(0, 0, 300);
-		if (InWorld.LineTraceSingleByChannel(Hit, From, From - FVector(0, 0, 3000), ECC_WorldStatic)) { Floor.Z = Hit.ImpactPoint.Z; }
-		Floor.Z += 2.0;
-		// remove the template room, then build an open lunar plain with wall lines the player has to pass through
-		for (TActorIterator<AStaticMeshActor> It(&InWorld); It; ++It) { It->Destroy(); }
-		if (UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")))
+	// The template level streams in (World Partition) and its floor is dished, so build our own arena far above it and
+	// move the player there (Tick). ponytail: fixed arena origin, replace with the real Blender base level.
+	const FVector Floor(0.0, 0.0, 50000.0);
+	{		if (UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")))
 		{
 			auto Box = [&](FVector Center, FVector Scale)
 			{
@@ -211,6 +204,10 @@ void ULunarEconomySubsystem::SyncUnits()
 void ULunarEconomySubsystem::Tick(float DeltaTime)
 {
 	SyncUnits();
+	if (!bTeleported)
+	{
+		if (APawn* P = UGameplayStatics::GetPlayerPawn(GetWorld(), 0)) { P->SetActorLocation(FVector(0.0, 0.0, 50120.0)); bTeleported = true; }
+	}
 	double Manual = 0.0, Auto = 0.0;
 	GetGross(Manual, Auto);
 	const double Gross = Manual + Auto;

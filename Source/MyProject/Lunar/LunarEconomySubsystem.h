@@ -86,6 +86,7 @@ private:
 	TMap<FName, int32> Levels;
 	TArray<TWeakObjectPtr<class ADustZone>> Zones;
 	TWeakObjectPtr<class ADustZone> VacuumZone;
+	bool bTeleported = false;
 	TArray<TWeakObjectPtr<class AAutomationUnit>> Units;
 
 	/** One visible drone per owned level of any AutoIncome upgrade (max 12, ponytail: purely cosmetic). */
