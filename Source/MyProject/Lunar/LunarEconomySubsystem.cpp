@@ -75,11 +75,6 @@ FString ULunarEconomySubsystem::GetStatusText() const
 void ULunarEconomySubsystem::Tick(float DeltaTime)
 {
 	Credits += GetIncomePerSecond() * DeltaTime;
-	if (GEngine)
-	{
-		// Temporary debug HUD, replaced by the UMG widget in the HUD issue.
-		GEngine->AddOnScreenDebugMessage(1001, 0.f, FColor::Yellow, GetStatusText());
-	}
 }
 
 // Console: lunar.vacuum 1|0, lunar.buy <id>, lunar.add <credits>, lunar.zone <capacity>

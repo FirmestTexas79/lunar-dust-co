@@ -10,6 +10,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "MyProject.h"
 #include "Lunar/LunarEconomySubsystem.h"
+#include "Lunar/LunarEconomySettings.h"
 #include "GameFramework/PlayerController.h"
 #include "Engine/World.h"
 
@@ -60,6 +61,13 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 	if (ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>(); Eco && PC)
 	{
 		Eco->SetVacuuming(PC->IsInputKeyDown(EKeys::LeftMouseButton));
+		// Keys 1..5 buy the matching upgrade from the settings table.
+		const FKey Keys[] = { EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five };
+		const TArray<FLunarUpgradeDef>& Ups = GetDefault<ULunarEconomySettings>()->Upgrades;
+		for (int32 i = 0; i < UE_ARRAY_COUNT(Keys) && i < Ups.Num(); ++i)
+		{
+			if (PC->WasInputKeyJustPressed(Keys[i])) { Eco->BuyUpgrade(Ups[i].Id); }
+		}
 	}
 }
 
