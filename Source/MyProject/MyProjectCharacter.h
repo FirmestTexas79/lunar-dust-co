@@ -52,6 +52,9 @@ protected:
 public:
 	AMyProjectCharacter();
 
+	/** Left mouse button = vacuum (feeds ULunarEconomySubsystem). */
+	virtual void Tick(float DeltaSeconds) override;
+
 protected:
 
 	/** Called from Input Actions for movement input */

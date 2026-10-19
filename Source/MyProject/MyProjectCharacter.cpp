@@ -9,6 +9,9 @@
 #include "InputActionValue.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "MyProject.h"
+#include "Lunar/LunarEconomySubsystem.h"
+#include "GameFramework/PlayerController.h"
+#include "Engine/World.h"
 
 AMyProjectCharacter::AMyProjectCharacter()
 {
@@ -42,6 +45,22 @@ AMyProjectCharacter::AMyProjectCharacter()
 	// Configure character movement
 	GetCharacterMovement()->BrakingDecelerationFalling = 1500.0f;
 	GetCharacterMovement()->AirControl = 0.5f;
+
+	// Moon: 1.62 / 9.81 of Earth gravity; jump tuned so a jump is ~2.8 m (ponytail: tune in BP if it feels off)
+	GetCharacterMovement()->GravityScale = 0.165f;
+	GetCharacterMovement()->JumpZVelocity = 300.f;
+
+	PrimaryActorTick.bCanEverTick = true;
+}
+
+void AMyProjectCharacter::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	const APlayerController* PC = Cast<APlayerController>(GetController());
+	if (ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>(); Eco && PC)
+	{
+		Eco->SetVacuuming(PC->IsInputKeyDown(EKeys::LeftMouseButton));
+	}
 }
 
 void AMyProjectCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
