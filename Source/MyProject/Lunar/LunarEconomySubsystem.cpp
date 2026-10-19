@@ -27,7 +27,7 @@ void ULunarEconomySubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	const FVector Floor = (Start ? Start->GetActorLocation() : FVector::ZeroVector) - FVector(0, 0, 90);
 	if (!TActorIterator<ADustDepot>(&InWorld))
 	{
-		InWorld.SpawnActor<ADustDepot>(Floor + FVector(0, -800, 50), FRotator::ZeroRotator); // ponytail: fixed spot, place by hand when the level is designed
+		InWorld.SpawnActor<ADustDepot>(Floor + FVector(-450, 0, 50), FRotator::ZeroRotator); // ponytail: fixed spot, place by hand when the level is designed
 	}
 	if (TActorIterator<ADustZone>(&InWorld))
 	{
@@ -37,10 +37,10 @@ void ULunarEconomySubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	// ponytail: hardcoded draft zones (name, offset, capacity, cost); move to settings when balancing starts
 	struct FDraft { const TCHAR* Name; FVector Offset; double Capacity; double Cost; };
 	const FDraft Drafts[] = {
-		{ TEXT("Start"), FVector(300, -350, 0), GetDefault<ULunarEconomySettings>()->StartCapacity, 0.0 },
-		{ TEXT("Sector A"), FVector(700, 0, 0), 40.0, 100.0 },
-		{ TEXT("Sector B"), FVector(0, 900, 0), 150.0, 1000.0 },
-		{ TEXT("Sector C"), FVector(-900, -400, 0), 600.0, 10000.0 },
+		{ TEXT("Start"), FVector(350, 0, 0), GetDefault<ULunarEconomySettings>()->StartCapacity, 0.0 },
+		{ TEXT("Sektor A"), FVector(900, -500, 0), 40.0, 100.0 },
+		{ TEXT("Sektor B"), FVector(900, 550, 0), 150.0, 1000.0 },
+		{ TEXT("Sektor C"), FVector(1700, 0, 0), 600.0, 10000.0 },
 	};
 	for (const FDraft& D : Drafts)
 	{

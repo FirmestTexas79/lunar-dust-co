@@ -49,13 +49,13 @@ void ALunarHUD::DrawHUD()
 	// Credits and income (always visible)
 	Rect(Panel, 32, 32, 260, 150);
 	Rect(Orange, 32, 32, 6, 150);
-	Text(TEXT("CREDITS"), 52, 42, Dim, 0.6f);
+	Text(TEXT("KREDITY"), 52, 42, Dim, 0.6f);
 	Text(FString::Printf(TEXT("%.0f"), Eco->GetCredits()), 52, 62, Light, 1.6f);
 	Text(FString::Printf(TEXT("+%.2f / s"), Eco->GetIncomePerSecond()), 52, 112, FLinearColor(0.95f, 0.72f, 0.29f), 0.7f);
-	Text(FString::Printf(TEXT("cap %.0f / s"), Eco->GetZoneCapacity()), 160, 112, Dim, 0.7f);
+	Text(FString::Printf(TEXT("limit %.0f / s"), Eco->GetZoneCapacity()), 160, 112, Dim, 0.7f);
 	const double InvCap = Eco->GetInventoryCapacity();
 	const float InvFill = InvCap > 0.0 ? FMath::Clamp(Eco->GetInventory() / InvCap, 0.0, 1.0) : 0.f;
-	Text(FString::Printf(TEXT("DUST %.0f / %.0f%s"), Eco->GetInventory(), InvCap, InvFill >= 1.f ? TEXT("  FULL - sell [F]") : TEXT("")), 52, 136, InvFill >= 1.f ? Orange : Dim, 0.6f);
+	Text(FString::Printf(TEXT("PRACH %.0f / %.0f%s"), Eco->GetInventory(), InvCap, InvFill >= 1.f ? TEXT("  PL\u00c9 - prodej [F]") : TEXT("")), 52, 136, InvFill >= 1.f ? Orange : Dim, 0.6f);
 	Rect(Border, 52, 158, 220, 8);
 	Rect(FLinearColor(0.79f, 0.72f, 0.61f), 52, 158, 220 * InvFill, 8);
 
@@ -64,29 +64,29 @@ void ALunarHUD::DrawHUD()
 	{
 		const FVector P = Project(Z->GetActorLocation() + FVector(0, 0, 120));
 		if (P.Z <= 0.f) { continue; }
-		const FString Label = Z->bUnlocked ? FString::Printf(TEXT("%s - dust %.0f%%"), *Z->ZoneName, 100.0 * Z->Dust / Z->MaxDust())
-			: FString::Printf(TEXT("%s - unlock %.0f"), *Z->ZoneName, Z->UnlockCost);
+		const FString Label = Z->bUnlocked ? FString::Printf(TEXT("%s - prach %.0f%%"), *Z->ZoneName, 100.0 * Z->Dust / Z->MaxDust())
+			: FString::Printf(TEXT("%s - odemknout %.0f"), *Z->ZoneName, Z->UnlockCost);
 		DrawText(Label, Z->bUnlocked ? Green : FLinearColor::Yellow, P.X, P.Y, Font, 0.7f * S);
 	}
 
 	for (ADustDepot* D : TActorRange<ADustDepot>(GetWorld()))
 	{
 		const FVector P = Project(D->GetActorLocation() + FVector(0, 0, 160));
-		if (P.Z > 0.f) { DrawText(FString::Printf(TEXT("Depot [F] sell dust - %d delivered"), D->Delivered), Light, P.X, P.Y, Font, 0.7f * S); }
+		if (P.Z > 0.f) { DrawText(FString::Printf(TEXT("Dep\u00f3 [F] prodat prach - dod\u00e1no %d"), D->Delivered), Light, P.X, P.Y, Font, 0.7f * S); }
 	}
 
 	if (!Eco->IsShopOpen())
 	{
-		if (Eco->IsVacuuming() && !Eco->HasVacuumTarget()) { Text(TEXT("No dust nearby - walk to a dusty zone"), 52, 160, Orange, 0.6f); }
-	Text(TEXT("LMB vacuum  |  F sell at depot  |  E unlock zone  |  1-6 buy  |  Tab shop"), 32, 684, Light, 0.65f);
+		if (Eco->IsVacuuming() && !Eco->HasVacuumTarget()) { Text(TEXT("\u017d\u00e1dn\u00fd prach v dosahu - dojdi do zapra\u0161en\u00e9 z\u00f3ny"), 52, 160, Orange, 0.6f); }
+	Text(TEXT("LMB vys\u00e1v\u00e1n\u00ed  |  F prodej v depu  |  E odemknout z\u00f3nu  |  1-6 n\u00e1kup  |  Tab obchod"), 32, 684, Light, 0.65f);
 		return;
 	}
 
 	// Shop panel
 	const float PX = 1280.f - 32.f - 408.f;
 	Rect(Panel, PX, 32, 408, 656);
-	Text(TEXT("SHOP"), PX + 24, 44, Light, 1.0f);
-	Text(TEXT("Tab: close"), PX + 300, 52, Dim, 0.6f);
+	Text(TEXT("OBCHOD"), PX + 24, 44, Light, 1.0f);
+	Text(TEXT("Tab: zav\u0159\u00edt"), PX + 300, 52, Dim, 0.6f);
 
 	const TArray<FLunarUpgradeDef>& Ups = GetDefault<ULunarEconomySettings>()->Upgrades;
 	for (int32 i = 0; i < Ups.Num(); ++i)
@@ -98,14 +98,14 @@ void ALunarHUD::DrawHUD()
 		Rect(Row, PX + 24, Y, 360, 52);
 		Rect(Border, PX + 34, Y + 13, 26, 26);
 		Text(FString::FromInt(i + 1), PX + 42, Y + 16, Light, 0.65f);
-		Text(FString::Printf(TEXT("%s  lvl %d"), *U.DisplayName, Eco->GetLevel(U.Id)), PX + 72, Y + 6, bAfford ? Light : Dim, 0.7f);
+		Text(FString::Printf(TEXT("%s  \u00far. %d"), *U.DisplayName, Eco->GetLevel(U.Id)), PX + 72, Y + 6, bAfford ? Light : Dim, 0.7f);
 		FString Effect;
 		switch (U.Effect)
 		{
-		case ELunarUpgradeEffect::ManualPower: Effect = FString::Printf(TEXT("+%.1f dust/s while vacuuming"), U.EffectPerLevel); break;
-		case ELunarUpgradeEffect::AutoIncome: Effect = FString::Printf(TEXT("+%.1f credits/s automatic"), U.EffectPerLevel); break;
-		case ELunarUpgradeEffect::Multiplier: Effect = FString::Printf(TEXT("+%.0f%% to all income"), U.EffectPerLevel * 100.0); break;
-		case ELunarUpgradeEffect::Capacity: Effect = FString::Printf(TEXT("+%.0f dust backpack size"), U.EffectPerLevel); break;
+		case ELunarUpgradeEffect::ManualPower: Effect = FString::Printf(TEXT("+%.1f prachu/s p\u0159i vys\u00e1v\u00e1n\u00ed"), U.EffectPerLevel); break;
+		case ELunarUpgradeEffect::AutoIncome: Effect = FString::Printf(TEXT("+%.1f kredit\u016f/s automaticky"), U.EffectPerLevel); break;
+		case ELunarUpgradeEffect::Multiplier: Effect = FString::Printf(TEXT("+%.0f%% ke ve\u0161ker\u00e9mu p\u0159\u00edjmu"), U.EffectPerLevel * 100.0); break;
+		case ELunarUpgradeEffect::Capacity: Effect = FString::Printf(TEXT("+%.0f kapacita batohu"), U.EffectPerLevel); break;
 		}
 		Text(Effect, PX + 72, Y + 28, Dim, 0.55f);
 		if (Button(PX + 292, Y + 4, 84, 44, FString::Printf(TEXT("%.0f"), Cost), bAfford, Orange))
@@ -114,7 +114,7 @@ void ALunarHUD::DrawHUD()
 		}
 	}
 
-	Text(TEXT("ZONES"), PX + 24, 458, Dim, 0.6f);
+	Text(TEXT("Z\u00d3NY"), PX + 24, 458, Dim, 0.6f);
 	float ZY = 478.f;
 	for (ADustZone* Z : TActorRange<ADustZone>(GetWorld()))
 	{
@@ -123,14 +123,14 @@ void ALunarHUD::DrawHUD()
 		if (Z->bUnlocked)
 		{
 			const float Fill = Z->MaxDust() > 0.0 ? FMath::Clamp(Z->Dust / Z->MaxDust(), 0.0, 1.0) : 0.f;
-			Text(FString::Printf(TEXT("unlocked - dust %.0f%%"), Fill * 100.f), PX + 36, ZY + 28, Green, 0.55f);
+			Text(FString::Printf(TEXT("odem\u010deno - prach %.0f%%"), Fill * 100.f), PX + 36, ZY + 28, Green, 0.55f);
 			Rect(Border, PX + 230, ZY + 22, 140, 8);
 			Rect(FLinearColor(0.79f, 0.72f, 0.61f), PX + 230, ZY + 22, 140 * Fill, 8);
 		}
 		else
 		{
-			Text(FString::Printf(TEXT("+%.0f credits/s capacity"), Z->Capacity), PX + 36, ZY + 28, Dim, 0.55f);
-			if (Button(PX + 262, ZY + 5, 112, 44, FString::Printf(TEXT("Unlock %.0f"), Z->UnlockCost), Eco->GetCredits() >= Z->UnlockCost, Blue))
+			Text(FString::Printf(TEXT("+%.0f kredit\u016f/s kapacita"), Z->Capacity), PX + 36, ZY + 28, Dim, 0.55f);
+			if (Button(PX + 262, ZY + 5, 112, 44, FString::Printf(TEXT("Odemknout %.0f"), Z->UnlockCost), Eco->GetCredits() >= Z->UnlockCost, Blue))
 			{
 				Z->TryUnlock();
 			}
