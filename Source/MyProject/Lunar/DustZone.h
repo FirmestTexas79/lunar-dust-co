@@ -20,6 +20,9 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Lunar")
 	double UnlockCost = 100.0;
 
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Lunar")
+	FString ZoneName = TEXT("Sector");
+
 	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Lunar")
 	bool bUnlocked = false;
 

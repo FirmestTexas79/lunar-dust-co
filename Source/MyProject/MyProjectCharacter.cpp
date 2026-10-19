@@ -11,6 +11,8 @@
 #include "MyProject.h"
 #include "Lunar/LunarEconomySubsystem.h"
 #include "Lunar/LunarEconomySettings.h"
+#include "Lunar/DustZone.h"
+#include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
 #include "Engine/World.h"
 
@@ -61,6 +63,15 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 	if (ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>(); Eco && PC)
 	{
 		Eco->SetVacuuming(PC->IsInputKeyDown(EKeys::LeftMouseButton));
+		if (PC->WasInputKeyJustPressed(EKeys::E))
+		{
+			ADustZone* Best = nullptr;
+			for (ADustZone* Z : TActorRange<ADustZone>(GetWorld()))
+			{
+				if (!Z->bUnlocked && FVector::Dist(Z->GetActorLocation(), GetActorLocation()) < 500.f && (!Best || FVector::Dist(Z->GetActorLocation(), GetActorLocation()) < FVector::Dist(Best->GetActorLocation(), GetActorLocation()))) { Best = Z; }
+			}
+			if (Best) { Best->TryUnlock(); }
+		}
 		// Keys 1..5 buy the matching upgrade from the settings table.
 		const FKey Keys[] = { EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five };
 		const TArray<FLunarUpgradeDef>& Ups = GetDefault<ULunarEconomySettings>()->Upgrades;

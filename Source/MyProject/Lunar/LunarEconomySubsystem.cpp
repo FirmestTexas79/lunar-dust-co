@@ -3,11 +3,42 @@
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "HAL/IConsoleManager.h"
+#include "Lunar/DustZone.h"
+#include "EngineUtils.h"
+#include "GameFramework/PlayerStart.h"
 
 void ULunarEconomySubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
 	Super::Initialize(Collection);
 	ZoneCapacity = GetDefault<ULunarEconomySettings>()->StartCapacity;
+}
+
+void ULunarEconomySubsystem::OnWorldBeginPlay(UWorld& InWorld)
+{
+	Super::OnWorldBeginPlay(InWorld);
+	if (!InWorld.IsGameWorld() || TActorIterator<ADustZone>(&InWorld))
+	{
+		return; // not a game world, or zones were placed by hand
+	}
+	const APlayerStart* Start = TActorIterator<APlayerStart>(&InWorld) ? *TActorIterator<APlayerStart>(&InWorld) : nullptr;
+	const FVector Floor = (Start ? Start->GetActorLocation() : FVector::ZeroVector) - FVector(0, 0, 90);
+
+	// ponytail: hardcoded draft zones (name, offset, capacity, cost); move to settings when balancing starts
+	struct FDraft { const TCHAR* Name; FVector Offset; double Capacity; double Cost; };
+	const FDraft Drafts[] = {
+		{ TEXT("Sector A"), FVector(700, 0, 0), 40.0, 100.0 },
+		{ TEXT("Sector B"), FVector(0, 900, 0), 150.0, 1000.0 },
+		{ TEXT("Sector C"), FVector(-900, -400, 0), 600.0, 10000.0 },
+	};
+	for (const FDraft& D : Drafts)
+	{
+		if (ADustZone* Z = InWorld.SpawnActor<ADustZone>(Floor + D.Offset, FRotator::ZeroRotator))
+		{
+			Z->ZoneName = D.Name;
+			Z->Capacity = D.Capacity;
+			Z->UnlockCost = D.Cost;
+		}
+	}
 }
 
 bool ULunarEconomySubsystem::IsTickable() const

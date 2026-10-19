@@ -29,6 +29,9 @@ public:
 	bool BuyUpgrade(FName Id);
 
 	UFUNCTION(BlueprintPure, Category = "Lunar")
+	double GetZoneCapacity() const { return ZoneCapacity; }
+
+	UFUNCTION(BlueprintPure, Category = "Lunar")
 	double GetCredits() const { return Credits; }
 
 	UFUNCTION(BlueprintPure, Category = "Lunar")
@@ -45,6 +48,8 @@ public:
 protected:
 	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
 	virtual TStatId GetStatId() const override;
+	/** Spawns three placeholder zones next to the player start if the level has none. */
+	virtual void OnWorldBeginPlay(UWorld& InWorld) override;
 
 private:
 	double Credits = 0.0;
