@@ -229,7 +229,6 @@ void ULunarEconomySubsystem::Tick(float DeltaTime)
 		if (!Z.IsValid()) { continue; }
 		double Taken = (Z == VacuumZone) ? InvGain : 0.0;
 		if (Z->Dust > 0.0 && ActiveCap > 0.0) { Taken += AutoGain * Z->Capacity / ActiveCap; }
-		if (Z == VacuumZone && InvGain > 0.0) { Z->NotePickup(static_cast<float>(InvGain)); } // 1 pile per dust unit hand-vacuumed
 		Z->Dust = LunarEconomy::StepDust(Z->Dust, Z->MaxDust(), Z->Capacity, Z->SettleFraction, Taken, DeltaTime);
 	}
 }

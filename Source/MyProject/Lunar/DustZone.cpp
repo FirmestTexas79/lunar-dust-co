@@ -42,7 +42,7 @@ void ADustZone::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 	Taken = FMath::Max(0.f, Taken - RespawnPerSecond * DeltaSeconds); // piles settle back
 	const double Fill = (bUnlocked && MaxDust() > 0.0) ? Dust / MaxDust() : 0.0;
-	const int32 Target = FMath::Clamp(FMath::RoundToInt(PileCount * FMath::Sqrt(static_cast<float>(Fill)) - Taken), Dust > 1.0 ? 2 : 0, PileCount); // sqrt + floor so low dust still shows piles
+	const int32 Target = FMath::Clamp(FMath::RoundToInt(PileCount * static_cast<float>(Fill) - Taken), Dust > 1.0 ? 2 : 0, PileCount); // piles follow the dust percentage 1:1, at least 2 while any dust is left
 	if (Target == Shown || PilePos.Num() != PileCount)
 	{
 		return;

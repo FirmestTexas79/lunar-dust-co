@@ -29,14 +29,14 @@ public:
 
 	/** Fraction of Capacity per second at which dust re-settles. 0.25 = zone sustains 25% of its cap long-term. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Lunar")
-	double SettleFraction = 0.25;
+	double SettleFraction = 0.5;
 
 	/** Current dust stock in credits (0..MaxDust). Income above the base supply drains it. */
 	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Lunar")
 	double Dust = 0.0;
 
 	/** Full stock = 20 s of the zone at full capacity. */
-	double MaxDust() const { return Capacity * 20.0; }
+	double MaxDust() const { return Capacity * 5.0; }
 
 	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Lunar")
 	bool bUnlocked = false;
@@ -53,7 +53,7 @@ public:
 
 private:
 	static constexpr int32 PileCount = 40;
-	static constexpr float RespawnPerSecond = 0.2f; // piles re-settle slowly so vacuuming is visible
+	static constexpr float RespawnPerSecond = 2.0f; // drone-carried piles come back fast
 
 	UPROPERTY()
 	UInstancedStaticMeshComponent* Piles;
