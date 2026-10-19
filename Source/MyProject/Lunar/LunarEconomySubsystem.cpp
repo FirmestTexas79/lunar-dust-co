@@ -6,6 +6,8 @@
 #include "Lunar/DustZone.h"
 #include "EngineUtils.h"
 #include "GameFramework/PlayerStart.h"
+#include "Lunar/AutomationUnit.h"
+#include "Kismet/GameplayStatics.h"
 
 void ULunarEconomySubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
@@ -115,8 +117,25 @@ FString ULunarEconomySubsystem::GetStatusText() const
 	return Text;
 }
 
+void ULunarEconomySubsystem::SyncUnits()
+{
+	Units.RemoveAll([](const TWeakObjectPtr<AAutomationUnit>& U) { return !U.IsValid(); });
+	int32 Wanted = 0;
+	for (const FLunarUpgradeDef& U : GetDefault<ULunarEconomySettings>()->Upgrades)
+	{
+		if (U.Effect == ELunarUpgradeEffect::AutoIncome) { Wanted += GetLevel(U.Id); }
+	}
+	Wanted = FMath::Min(Wanted, 12);
+	const APawn* Player = UGameplayStatics::GetPlayerPawn(GetWorld(), 0);
+	while (Player && Units.Num() < Wanted)
+	{
+		Units.Add(GetWorld()->SpawnActor<AAutomationUnit>(Player->GetActorLocation() + FVector(0, 0, 200), FRotator::ZeroRotator));
+	}
+}
+
 void ULunarEconomySubsystem::Tick(float DeltaTime)
 {
+	SyncUnits();
 	const double Income = GetIncomePerSecond();
 	Credits += Income * DeltaTime;
 

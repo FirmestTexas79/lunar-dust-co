@@ -38,7 +38,7 @@ Pravidla: každý týden končí hratelnou verzí. Co se nestihne, vypadne (nejd
 | Třída | Role |
 |---|---|
 | `ULunarEconomySubsystem` | kredity, příjem za sekundu, nákup upgradů |
-| `UUpgradeData` (DataAsset) | cena, růst ceny, efekt, odemykací podmínka |
+| `FLunarUpgradeDef` (řádek v `ULunarEconomySettings`, Project Settings) | cena, růst ceny, efekt, odemykací podmínka |
 | `ADustZone` | množství prachu, usazování, odemčeno/zamčeno |
 | `AVacuumCharacter` | pohyb v nízké gravitaci, ruční vysávání |
 | `AAutomationUnit` | robot/dron uklízející zónu |
