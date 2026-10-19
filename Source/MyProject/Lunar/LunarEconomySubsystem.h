@@ -56,6 +56,8 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "Lunar")
 	double GetCredits() const { return Credits; }
+	/** A drone unloaded: pay its share of the automatic income earned since its last delivery. */
+	void PayDrone(float Seconds) { Credits += AutoRate / FMath::Max(1, Units.Num()) * Seconds; }
 
 	UFUNCTION(BlueprintPure, Category = "Lunar")
 	double GetIncomePerSecond() const;
@@ -87,6 +89,7 @@ private:
 	TArray<TWeakObjectPtr<class ADustZone>> Zones;
 	TWeakObjectPtr<class ADustZone> VacuumZone;
 	bool bTeleported = false;
+	double AutoRate = 0.0; // credits/s earned by drones, paid out in lumps when they unload
 	TArray<TWeakObjectPtr<class AAutomationUnit>> Units;
 
 	/** One visible drone per owned level of any AutoIncome upgrade (max 12, ponytail: purely cosmetic). */

@@ -1,6 +1,7 @@
 #include "Lunar/AutomationUnit.h"
 #include "Lunar/DustZone.h"
 #include "Lunar/DustDepot.h"
+#include "Lunar/LunarEconomySubsystem.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
@@ -52,6 +53,7 @@ void AAutomationUnit::PickTarget()
 void AAutomationUnit::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	SinceDelivery += DeltaSeconds;
 	if (WaitLeft > 0.f) { WaitLeft -= DeltaSeconds; return; }
 
 	if (State == EState::Loading)
@@ -67,6 +69,8 @@ void AAutomationUnit::Tick(float DeltaSeconds)
 		if (const ADustDepot* Depot = TActorIterator<ADustDepot>(GetWorld()) ? *TActorIterator<ADustDepot>(GetWorld()) : nullptr)
 		{
 			const_cast<ADustDepot*>(Depot)->Delivered++;
+		if (ULunarEconomySubsystem* E = GetWorld()->GetSubsystem<ULunarEconomySubsystem>()) { E->PayDrone(SinceDelivery); }
+		SinceDelivery = 0.f;
 		}
 		State = EState::ToZone;
 		bHasTarget = false;

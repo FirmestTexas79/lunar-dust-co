@@ -31,6 +31,7 @@ private:
 	FVector Target = FVector::ZeroVector;
 	bool bHasTarget = false;
 	float WaitLeft = 0.f;
+	float SinceDelivery = 0.f; // time since the last payout; credits arrive when the cargo does
 
 	/** Picks the next leg for the current state. Falls back to hovering in place if there is no zone/depot yet. */
 	void PickTarget();

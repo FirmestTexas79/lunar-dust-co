@@ -215,7 +215,7 @@ void ULunarEconomySubsystem::Tick(float DeltaTime)
 	const double InvGain = FMath::Clamp(Manual * Scale * DeltaTime, 0.0, GetInventoryCapacity() - Inventory);
 	const double AutoGain = Auto * Scale * DeltaTime;
 	Inventory += InvGain;
-	Credits += AutoGain; // drones deliver on their own, no selling needed
+	AutoRate = DeltaTime > 0.f ? AutoGain / DeltaTime : 0.0; // paid when drones unload (PayDrone)
 
 	// Manual dust comes from the zone the player stands in; drones take theirs from every zone that still has
 	// dust, split by capacity. Zones settle back afterwards.
