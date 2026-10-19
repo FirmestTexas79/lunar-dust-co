@@ -34,19 +34,30 @@ void ULunarEconomySubsystem::OnWorldBeginPlay(UWorld& InWorld)
 		const FVector From = Floor + FVector(0, 0, 300);
 		if (InWorld.LineTraceSingleByChannel(Hit, From, From - FVector(0, 0, 3000), ECC_WorldStatic)) { Floor.Z = Hit.ImpactPoint.Z; }
 		Floor.Z += 2.0;
+		// remove the template room, then build an open lunar plain with wall lines the player has to pass through
+		for (TActorIterator<AStaticMeshActor> It(&InWorld); It; ++It) { It->Destroy(); }
 		if (UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")))
 		{
-			if (AStaticMeshActor* Ground = InWorld.SpawnActor<AStaticMeshActor>(FVector(Floor.X, Floor.Y, Floor.Z - 50.0), FRotator::ZeroRotator))
+			auto Box = [&](FVector Center, FVector Scale)
 			{
-				Ground->GetStaticMeshComponent()->SetMobility(EComponentMobility::Movable);
-				Ground->GetStaticMeshComponent()->SetStaticMesh(Cube);
-				Ground->SetActorScale3D(FVector(200, 200, 1)); // ponytail: flat placeholder surface, replace with the Blender base
+				if (AStaticMeshActor* A = InWorld.SpawnActor<AStaticMeshActor>(Center, FRotator::ZeroRotator))
+				{
+					A->GetStaticMeshComponent()->SetMobility(EComponentMobility::Movable);
+					A->GetStaticMeshComponent()->SetStaticMesh(Cube);
+					A->SetActorScale3D(Scale);
+				}
+			};
+			Box(FVector(Floor.X + 3000, Floor.Y, Floor.Z - 50.0), FVector(200, 200, 1)); // ponytail: flat placeholder surface, replace with the Blender base
+			for (const double WallX : { 1300.0, 3100.0, 4900.0 }) // walls with a 600 cm gap in the middle
+			{
+				Box(FVector(Floor.X + WallX, Floor.Y + 900, Floor.Z + 250), FVector(1, 12, 5));
+				Box(FVector(Floor.X + WallX, Floor.Y - 900, Floor.Z + 250), FVector(1, 12, 5));
 			}
 		}
 	}
 	if (!TActorIterator<ADustDepot>(&InWorld))
 	{
-		InWorld.SpawnActor<ADustDepot>(Floor + FVector(-450, 0, 50), FRotator::ZeroRotator); // ponytail: fixed spot, place by hand when the level is designed
+		InWorld.SpawnActor<ADustDepot>(Floor + FVector(350, -350, 50), FRotator::ZeroRotator); // ponytail: fixed spot, place by hand when the level is designed
 	}
 	if (TActorIterator<ADustZone>(&InWorld))
 	{
@@ -57,9 +68,9 @@ void ULunarEconomySubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	struct FDraft { const TCHAR* Name; FVector Offset; double Capacity; double Cost; };
 	const FDraft Drafts[] = {
 		{ TEXT("Start"), FVector(350, 0, 0), GetDefault<ULunarEconomySettings>()->StartCapacity, 0.0 },
-		{ TEXT("Sektor A"), FVector(900, -500, 0), 40.0, 100.0 },
-		{ TEXT("Sektor B"), FVector(900, 550, 0), 150.0, 1000.0 },
-		{ TEXT("Sektor C"), FVector(1700, 0, 0), 600.0, 10000.0 },
+		{ TEXT("Sektor A"), FVector(2200, 0, 0), 40.0, 100.0 },
+		{ TEXT("Sektor B"), FVector(4000, 0, 0), 150.0, 1000.0 },
+		{ TEXT("Sektor C"), FVector(5800, 0, 0), 600.0, 10000.0 },
 	};
 	for (const FDraft& D : Drafts)
 	{
