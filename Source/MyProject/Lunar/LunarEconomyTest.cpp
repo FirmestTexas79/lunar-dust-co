@@ -12,6 +12,9 @@ bool FLunarEconomyMathTest::RunTest(const FString& Parameters)
 	TestNearlyEqual(TEXT("level 1 grows by factor"), LunarEconomy::CostOfNextLevel(10.0, 1.15, 1), 11.5);
 	TestEqual(TEXT("income capped by zones"), LunarEconomy::CapIncome(100.0, 20.0), 20.0);
 	TestEqual(TEXT("income below cap untouched"), LunarEconomy::CapIncome(5.0, 20.0), 5.0);
+	TestEqual(TEXT("dust settles up to max"), LunarEconomy::StepDust(100.0, 100.0, 10.0, 0.25, 0.0, 1.0), 100.0);
+	TestEqual(TEXT("consumption balanced by settling"), LunarEconomy::StepDust(50.0, 100.0, 10.0, 0.25, 5.0, 2.0), 50.0);
+	TestEqual(TEXT("dust never below zero"), LunarEconomy::StepDust(1.0, 100.0, 10.0, 0.25, 5.0, 1.0), 0.0);
 	return true;
 }
 #endif

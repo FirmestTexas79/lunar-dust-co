@@ -18,6 +18,9 @@ public:
 	void SetVacuuming(bool bInVacuuming) { bVacuuming = bInVacuuming; }
 
 	/** Called by an unlocked ADustZone: raises how many credits/s the dust supply can support. */
+	/** Called by ADustZone::TryUnlock. */
+	void RegisterZone(class ADustZone* Zone) { Zones.Add(Zone); }
+
 	UFUNCTION(BlueprintCallable, Category = "Lunar")
 	void AddZoneCapacity(double Amount) { ZoneCapacity += Amount; }
 
@@ -29,7 +32,7 @@ public:
 	bool BuyUpgrade(FName Id);
 
 	UFUNCTION(BlueprintPure, Category = "Lunar")
-	double GetZoneCapacity() const { return ZoneCapacity; }
+	double GetZoneCapacity() const;
 
 	UFUNCTION(BlueprintPure, Category = "Lunar")
 	double GetCredits() const { return Credits; }
@@ -56,4 +59,5 @@ private:
 	double ZoneCapacity = 0.0;
 	bool bVacuuming = false;
 	TMap<FName, int32> Levels;
+	TArray<TWeakObjectPtr<class ADustZone>> Zones;
 };

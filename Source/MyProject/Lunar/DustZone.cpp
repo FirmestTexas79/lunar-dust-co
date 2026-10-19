@@ -26,7 +26,8 @@ bool ADustZone::TryUnlock()
 		return false;
 	}
 	Eco->AddCredits(-UnlockCost);
-	Eco->AddZoneCapacity(Capacity);
 	bUnlocked = true;
+	Dust = MaxDust();
+	Eco->RegisterZone(this);
 	return true;
 }

@@ -51,6 +51,18 @@ TStatId ULunarEconomySubsystem::GetStatId() const
 	RETURN_QUICK_DECLARE_CYCLE_STAT(ULunarEconomySubsystem, STATGROUP_Tickables);
 }
 
+// Base supply (start area + console bonus; never runs dry, ponytail: give it a dust stock too if it feels too easy)
+// plus every unlocked zone that still has dust.
+double ULunarEconomySubsystem::GetZoneCapacity() const
+{
+	double Cap = ZoneCapacity;
+	for (const TWeakObjectPtr<ADustZone>& Z : Zones)
+	{
+		if (Z.IsValid() && Z->Dust > 0.0) { Cap += Z->Capacity; }
+	}
+	return Cap;
+}
+
 double ULunarEconomySubsystem::GetIncomePerSecond() const
 {
 	const ULunarEconomySettings* S = GetDefault<ULunarEconomySettings>();
@@ -65,7 +77,7 @@ double ULunarEconomySubsystem::GetIncomePerSecond() const
 		case ELunarUpgradeEffect::Multiplier: Mult += Add; break;
 		}
 	}
-	return LunarEconomy::CapIncome(((bVacuuming ? Manual : 0.0) + Auto) * Mult, ZoneCapacity);
+	return LunarEconomy::CapIncome(((bVacuuming ? Manual : 0.0) + Auto) * Mult, GetZoneCapacity());
 }
 
 double ULunarEconomySubsystem::GetNextCost(FName Id) const
@@ -105,7 +117,22 @@ FString ULunarEconomySubsystem::GetStatusText() const
 
 void ULunarEconomySubsystem::Tick(float DeltaTime)
 {
-	Credits += GetIncomePerSecond() * DeltaTime;
+	const double Income = GetIncomePerSecond();
+	Credits += Income * DeltaTime;
+
+	// Income beyond the base supply is taken from the zones' dust, split by capacity.
+	double ActiveCap = 0.0;
+	for (const TWeakObjectPtr<ADustZone>& Z : Zones)
+	{
+		if (Z.IsValid() && Z->Dust > 0.0) { ActiveCap += Z->Capacity; }
+	}
+	const double FromZones = FMath::Max(0.0, Income - ZoneCapacity) * DeltaTime;
+	for (const TWeakObjectPtr<ADustZone>& Z : Zones)
+	{
+		if (!Z.IsValid()) { continue; }
+		const double Share = (Z->Dust > 0.0 && ActiveCap > 0.0) ? FromZones * Z->Capacity / ActiveCap : 0.0;
+		Z->Dust = LunarEconomy::StepDust(Z->Dust, Z->MaxDust(), Z->Capacity, Z->SettleFraction, Share, DeltaTime);
+	}
 }
 
 // Console: lunar.vacuum 1|0, lunar.buy <id>, lunar.add <credits>, lunar.zone <capacity>

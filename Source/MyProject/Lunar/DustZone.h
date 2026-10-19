@@ -23,6 +23,17 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Lunar")
 	FString ZoneName = TEXT("Sector");
 
+	/** Fraction of Capacity per second at which dust re-settles. 0.25 = zone sustains 25% of its cap long-term. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Lunar")
+	double SettleFraction = 0.25;
+
+	/** Current dust stock in credits (0..MaxDust). Income above the base supply drains it. */
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Lunar")
+	double Dust = 0.0;
+
+	/** Full stock = 20 s of the zone at full capacity. */
+	double MaxDust() const { return Capacity * 20.0; }
+
 	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Lunar")
 	bool bUnlocked = false;
 

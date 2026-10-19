@@ -50,6 +50,12 @@ namespace LunarEconomy
 		return BaseCost * FMath::Pow(CostGrowth, static_cast<double>(Level));
 	}
 
+	/** One tick of a zone's dust stock: dust is consumed by income and re-settles at Capacity*SettleFraction per second. */
+	inline double StepDust(double Dust, double Max, double Capacity, double SettleFraction, double Consumed, double Dt)
+	{
+		return FMath::Clamp(Dust - Consumed + Capacity * SettleFraction * Dt, 0.0, Max);
+	}
+
 	/** Income is limited by how much dust the unlocked zones can supply per second. */
 	inline double CapIncome(double GrossIncome, double ZoneCapacity)
 	{

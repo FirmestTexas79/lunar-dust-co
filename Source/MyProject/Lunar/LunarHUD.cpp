@@ -40,7 +40,7 @@ void ALunarHUD::DrawHUD()
 	{
 		const FVector2D S = [&]{ FVector P = Project(Z->GetActorLocation() + FVector(0, 0, 120)); return FVector2D(P.X, P.Y); }();
 		if (Project(Z->GetActorLocation()).Z <= 0.f) { continue; } // behind the camera
-		const FString Label = Z->bUnlocked ? FString::Printf(TEXT("%s (unlocked, +%.0f/s)"), *Z->ZoneName, Z->Capacity)
+		const FString Label = Z->bUnlocked ? FString::Printf(TEXT("%s - dust %.0f%%"), *Z->ZoneName, 100.0 * Z->Dust / Z->MaxDust())
 			: FString::Printf(TEXT("%s - [E] unlock %.0f (+%.0f/s)"), *Z->ZoneName, Z->UnlockCost, Z->Capacity);
 		DrawText(Label, Z->bUnlocked ? FLinearColor::Green : FLinearColor::Yellow, S.X, S.Y, GEngine->GetLargeFont(), 0.7f);
 	}
