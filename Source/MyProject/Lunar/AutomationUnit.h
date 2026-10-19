@@ -12,6 +12,8 @@ UCLASS()
 class MYPROJECT_API AAutomationUnit : public AActor
 {
 	GENERATED_BODY()
+public:
+	virtual void BeginPlay() override;
 
 public:
 	AAutomationUnit();

@@ -1,4 +1,5 @@
 #include "Lunar/AutomationUnit.h"
+#include "Lunar/LunarVisual.h"
 #include "Lunar/DustZone.h"
 #include "Lunar/DustDepot.h"
 #include "Lunar/LunarEconomySubsystem.h"
@@ -87,4 +88,11 @@ void AAutomationUnit::Tick(float DeltaSeconds)
 		else if (State == EState::ToDepot) { State = EState::Unloading; WaitLeft = 0.5f; }
 		else { WaitLeft = 1.0f; } // nothing to do yet: retry later
 	}
+}
+
+void AAutomationUnit::BeginPlay()
+{
+	Super::BeginPlay();
+	LunarVisual::Tint(Cast<UPrimitiveComponent>(RootComponent), LunarVisual::Drone);
+	LunarVisual::Tint(Cargo, LunarVisual::Cargo);
 }
