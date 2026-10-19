@@ -20,6 +20,10 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Economy")
 	double BaseManualPower = 1.0;
 
+	/** Backpack size (dust units) before any upgrade. Vacuuming stops when it is full; sell at the depot. */
+	UPROPERTY(Config, EditAnywhere, Category = "Economy")
+	double BackpackCapacity = 100.0;
+
 	/** Dust capacity (credits/s) of the starting area. Unlocked ADustZone actors add their own. */
 	UPROPERTY(Config, EditAnywhere, Category = "Economy")
 	double StartCapacity = 20.0;

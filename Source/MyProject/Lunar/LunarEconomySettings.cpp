@@ -18,5 +18,6 @@ ULunarEconomySettings::ULunarEconomySettings()
 	Add(TEXT("drone"), TEXT("Mini drone"), 40.0, 1.15, 0.5, ELunarUpgradeEffect::AutoIncome);
 	Add(TEXT("robot"), TEXT("Cleaning robot"), 500.0, 1.14, 5.0, ELunarUpgradeEffect::AutoIncome);
 	Add(TEXT("clean"), TEXT("Autonomous cleaner"), 6000.0, 1.13, 50.0, ELunarUpgradeEffect::AutoIncome);
+	Add(TEXT("pack"), TEXT("Bigger backpack"), 150.0, 1.4, 50.0, ELunarUpgradeEffect::Capacity);
 	Add(TEXT("filter"), TEXT("Efficient filters"), 400.0, 1.6, 0.10, ELunarUpgradeEffect::Multiplier);
 }

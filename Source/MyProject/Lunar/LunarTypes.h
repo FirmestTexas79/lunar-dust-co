@@ -10,7 +10,8 @@ enum class ELunarUpgradeEffect : uint8
 {
 	ManualPower UMETA(DisplayName = "Manual power (credits/s while vacuuming)"),
 	AutoIncome UMETA(DisplayName = "Automatic income (credits/s)"),
-	Multiplier UMETA(DisplayName = "Income multiplier (added to 1.0)")
+	Multiplier UMETA(DisplayName = "Income multiplier (added to 1.0)"),
+	Capacity UMETA(DisplayName = "Backpack capacity (dust units)")
 };
 
 /** One upgrade row of the balance table. Edited in Project Settings > Game > Lunar Dust Co. */

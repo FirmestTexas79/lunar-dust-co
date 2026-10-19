@@ -12,6 +12,7 @@
 #include "Lunar/LunarEconomySubsystem.h"
 #include "Lunar/LunarEconomySettings.h"
 #include "Lunar/DustZone.h"
+#include "Lunar/DustDepot.h"
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
 #include "Engine/World.h"
@@ -80,8 +81,15 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 			}
 			if (Best) { Best->TryUnlock(); }
 		}
-		// Keys 1..5 buy the matching upgrade from the settings table.
-		const FKey Keys[] = { EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five };
+		if (PC->WasInputKeyJustPressed(EKeys::F))
+		{
+			for (const ADustDepot* D : TActorRange<ADustDepot>(GetWorld()))
+			{
+				if (FVector::Dist(D->GetActorLocation(), GetActorLocation()) < 450.f) { Eco->SellInventory(); break; }
+			}
+		}
+		// Keys 1..6 buy the matching upgrade from the settings table.
+		const FKey Keys[] = { EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five, EKeys::Six };
 		const TArray<FLunarUpgradeDef>& Ups = GetDefault<ULunarEconomySettings>()->Upgrades;
 		for (int32 i = 0; i < UE_ARRAY_COUNT(Keys) && i < Ups.Num(); ++i)
 		{

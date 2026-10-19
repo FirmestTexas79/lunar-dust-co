@@ -38,6 +38,17 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Lunar")
 	double GetZoneCapacity() const;
 
+	/** Dust carried by the player. Vacuuming fills it, selling at the depot turns it into credits. */
+	UFUNCTION(BlueprintPure, Category = "Lunar")
+	double GetInventory() const { return Inventory; }
+
+	UFUNCTION(BlueprintPure, Category = "Lunar")
+	double GetInventoryCapacity() const;
+
+	/** Sells the whole inventory (1 dust = 1 credit). Returns the amount sold. */
+	UFUNCTION(BlueprintCallable, Category = "Lunar")
+	double SellInventory();
+
 	UFUNCTION(BlueprintPure, Category = "Lunar")
 	double GetCredits() const { return Credits; }
 
@@ -60,6 +71,10 @@ protected:
 
 private:
 	double Credits = 0.0;
+	double Inventory = 0.0;
+
+	/** Gross dust/s from manual vacuuming (0 when idle or backpack full) and from automation, both with multiplier, before the zone cap. */
+	void GetGross(double& Manual, double& Auto) const;
 	double ZoneCapacity = 0.0;
 	bool bVacuuming = false;
 	bool bShopOpen = false;

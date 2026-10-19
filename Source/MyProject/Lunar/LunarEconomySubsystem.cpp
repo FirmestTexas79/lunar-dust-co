@@ -74,10 +74,12 @@ double ULunarEconomySubsystem::GetZoneCapacity() const
 	return Cap;
 }
 
-double ULunarEconomySubsystem::GetIncomePerSecond() const
+void ULunarEconomySubsystem::GetGross(double& Manual, double& Auto) const
 {
 	const ULunarEconomySettings* S = GetDefault<ULunarEconomySettings>();
-	double Manual = S->BaseManualPower, Auto = 0.0, Mult = 1.0;
+	Manual = S->BaseManualPower;
+	Auto = 0.0;
+	double Mult = 1.0;
 	for (const FLunarUpgradeDef& U : S->Upgrades)
 	{
 		const double Add = U.EffectPerLevel * GetLevel(U.Id);
@@ -86,11 +88,38 @@ double ULunarEconomySubsystem::GetIncomePerSecond() const
 		case ELunarUpgradeEffect::ManualPower: Manual += Add; break;
 		case ELunarUpgradeEffect::AutoIncome: Auto += Add; break;
 		case ELunarUpgradeEffect::Multiplier: Mult += Add; break;
+		case ELunarUpgradeEffect::Capacity: break; // handled by GetInventoryCapacity
 		}
 	}
-	return LunarEconomy::CapIncome(((bVacuuming ? Manual : 0.0) + Auto) * Mult, GetZoneCapacity());
+	Manual = (bVacuuming && Inventory < GetInventoryCapacity()) ? Manual * Mult : 0.0;
+	Auto *= Mult;
 }
 
+double ULunarEconomySubsystem::GetIncomePerSecond() const
+{
+	double Manual = 0.0, Auto = 0.0;
+	GetGross(Manual, Auto);
+	return LunarEconomy::CapIncome(Manual + Auto, GetZoneCapacity());
+}
+
+double ULunarEconomySubsystem::GetInventoryCapacity() const
+{
+	const ULunarEconomySettings* S = GetDefault<ULunarEconomySettings>();
+	double Cap = S->BackpackCapacity;
+	for (const FLunarUpgradeDef& U : S->Upgrades)
+	{
+		if (U.Effect == ELunarUpgradeEffect::Capacity) { Cap += U.EffectPerLevel * GetLevel(U.Id); }
+	}
+	return Cap;
+}
+
+double ULunarEconomySubsystem::SellInventory()
+{
+	const double Sold = Inventory;
+	Credits += Sold;
+	Inventory = 0.0;
+	return Sold;
+}
 double ULunarEconomySubsystem::GetNextCost(FName Id) const
 {
 	for (const FLunarUpgradeDef& U : GetDefault<ULunarEconomySettings>()->Upgrades)
@@ -145,8 +174,14 @@ void ULunarEconomySubsystem::SyncUnits()
 void ULunarEconomySubsystem::Tick(float DeltaTime)
 {
 	SyncUnits();
-	const double Income = GetIncomePerSecond();
-	Credits += Income * DeltaTime;
+	double Manual = 0.0, Auto = 0.0;
+	GetGross(Manual, Auto);
+	const double Gross = Manual + Auto;
+	const double Scale = Gross > 0.0 ? GetIncomePerSecond() / Gross : 0.0; // zone cap shrinks both parts alike
+	const double InvGain = FMath::Clamp(Manual * Scale * DeltaTime, 0.0, GetInventoryCapacity() - Inventory);
+	Inventory += InvGain;
+	Credits += Auto * Scale * DeltaTime; // drones deliver on their own, no selling needed
+	const double Income = DeltaTime > 0.f ? (InvGain + Auto * Scale * DeltaTime) / DeltaTime : 0.0; // dust actually taken
 
 	// Income beyond the base supply is taken from the zones' dust, split by capacity.
 	double ActiveCap = 0.0;
