@@ -8,6 +8,7 @@
 #include "GameFramework/PlayerStart.h"
 #include "Lunar/AutomationUnit.h"
 #include "Lunar/DustDepot.h"
+#include "Lunar/EventDirector.h"
 #include "Kismet/GameplayStatics.h"
 #include "Engine/StaticMeshActor.h"
 #include "Components/StaticMeshComponent.h"
@@ -75,6 +76,22 @@ void ULunarEconomySubsystem::OnWorldBeginPlay(UWorld& InWorld)
 			if (D.Cost <= 0.0) { Z->TryUnlock(); } // free start area
 		}
 	}
+
+	// Events: use the Blueprint child set in Project Settings (BP_EventDirector) if there is one, else the plain C++ class.
+	TSubclassOf<AEventDirector> DirectorClass = GetDefault<ULunarEconomySettings>()->EventDirectorClass.LoadSynchronous();
+	InWorld.SpawnActor<AEventDirector>(DirectorClass ? DirectorClass.Get() : AEventDirector::StaticClass(), FVector::ZeroVector, FRotator::ZeroRotator);
+}
+
+void ULunarEconomySubsystem::ShowMessage(const FText& Text, float Seconds)
+{
+	EventMessage = Text;
+	MessageUntil = GetWorld()->GetTimeSeconds() + Seconds;
+}
+
+bool ULunarEconomySubsystem::GetActiveMessage(FText& OutText) const
+{
+	if (GetWorld() && GetWorld()->GetTimeSeconds() < MessageUntil) { OutText = EventMessage; return true; }
+	return false;
 }
 
 bool ULunarEconomySubsystem::IsTickable() const
@@ -117,7 +134,7 @@ void ULunarEconomySubsystem::GetGross(double& Manual, double& Auto) const
 		}
 	}
 	Manual = (bVacuuming && HasVacuumTarget() && Inventory < GetInventoryCapacity()) ? Manual * Mult : 0.0;
-	Auto *= Mult;
+	Auto *= Mult * AutoScale;
 }
 
 double ULunarEconomySubsystem::GetIncomePerSecond() const

@@ -59,6 +59,16 @@ public:
 	/** A drone unloaded: pay its share of the automatic income earned since its last delivery. */
 	void PayDrone(float Seconds) { Credits += AutoRate / FMath::Max(1, Units.Num()) * Seconds; }
 
+	/** Multiplier on drone income (1 = normal). Events like the solar storm lower it for a while. */
+	UFUNCTION(BlueprintCallable, Category = "Lunar")
+	void SetAutoScale(double Scale) { AutoScale = Scale; }
+
+	/** One-line message for the player (event announcements). Shown by the HUD until Seconds pass. */
+	UFUNCTION(BlueprintCallable, Category = "Lunar")
+	void ShowMessage(const FText& Text, float Seconds);
+
+	bool GetActiveMessage(FText& OutText) const;
+
 	UFUNCTION(BlueprintPure, Category = "Lunar")
 	double GetIncomePerSecond() const;
 
@@ -89,6 +99,9 @@ private:
 	TArray<TWeakObjectPtr<class ADustZone>> Zones;
 	TWeakObjectPtr<class ADustZone> VacuumZone;
 	bool bTeleported = false;
+	double AutoScale = 1.0;
+	FText EventMessage;
+	double MessageUntil = 0.0;
 	double AutoRate = 0.0; // credits/s earned by drones, paid out in lumps when they unload
 	TArray<TWeakObjectPtr<class AAutomationUnit>> Units;
 

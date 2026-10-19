@@ -4,6 +4,7 @@
 #include "CoreMinimal.h"
 #include "Engine/DeveloperSettings.h"
 #include "Lunar/LunarTypes.h"
+#include "Lunar/EventDirector.h"
 #include "LunarEconomySettings.generated.h"
 
 UCLASS(Config = Game, DefaultConfig, meta = (DisplayName = "Lunar Dust Co"))
@@ -30,4 +31,8 @@ public:
 
 	UPROPERTY(Config, EditAnywhere, Category = "Economy")
 	TArray<FLunarUpgradeDef> Upgrades;
+
+	/** Blueprint child of AEventDirector to spawn (e.g. BP_EventDirector). Empty = the plain C++ class. */
+	UPROPERTY(Config, EditAnywhere, Category = "Events")
+	TSoftClassPtr<AEventDirector> EventDirectorClass;
 };
