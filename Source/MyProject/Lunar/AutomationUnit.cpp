@@ -111,6 +111,7 @@ void AAutomationUnit::Tick(float DeltaSeconds)
 void AAutomationUnit::BeginPlay()
 {
 	Super::BeginPlay();
-	LunarVisual::Tint(Cast<UPrimitiveComponent>(RootComponent), LunarVisual::Drone);
+	UStaticMeshComponent* Body = Cast<UStaticMeshComponent>(RootComponent);
+	if (Body && Body->GetStaticMesh() && Body->GetStaticMesh()->GetPathName().StartsWith(TEXT("/Engine/"))) { LunarVisual::Tint(Body, LunarVisual::Drone); } // Blender models keep M_Palette
 	LunarVisual::Tint(Cargo, LunarVisual::Cargo);
 }
