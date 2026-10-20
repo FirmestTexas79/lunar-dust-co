@@ -194,9 +194,10 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 		{
 			const bool bOpen = !Eco->IsShopOpen();
 			Eco->SetShopOpen(bOpen);
-			PC->bShowMouseCursor = bOpen;
+			PC->bShowMouseCursor = false; // ponytail: shop is driven by the keyboard (arrows/WASD, Enter, Q/E), no mouse capture issues
 			PC->SetIgnoreLookInput(bOpen);
-			if (bOpen) { PC->SetInputMode(FInputModeGameAndUI()); } else { PC->SetInputMode(FInputModeGameOnly()); }
+			PC->SetIgnoreMoveInput(bOpen);
+			PC->SetInputMode(FInputModeGameOnly());
 		}
 		// Hand drill: hold Q (needs the "drill" upgrade). Bit = 2 x 2 x 2 voxels of 2.5 cm (5 cm) + the "bit" upgrades (2 voxels wider per level).
 		// Digs inside the 5 x 5 m zones, and anywhere deeper than 1 m (tunnels). Deeper voxels give more dust; stops when the backpack is full.

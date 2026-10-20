@@ -141,9 +141,39 @@ void ALunarHUD::DrawHUD()
 	Text(FString::Printf(TEXT("PRACH DOD\u00c1N %.0f"), Eco->GetDeliveredDust()), X0 + 420, 48, Dim, 0.6f);
 	if (Button(X0 + 780, 36, 130, 40, TEXT("ZAV\u0158\u00cdT / Backspace"), false, Orange) || PC->WasInputKeyJustPressed(EKeys::BackSpace)) // Tab itself is handled by the character
 	{
-		Eco->SetShopOpen(false); PC->bShowMouseCursor = false; PC->SetIgnoreLookInput(false); PC->SetInputMode(FInputModeGameOnly());
+		Eco->SetShopOpen(false); PC->bShowMouseCursor = false; PC->SetIgnoreLookInput(false); PC->SetIgnoreMoveInput(false); PC->SetInputMode(FInputModeGameOnly());
 		return;
 	}
+
+	// Keyboard navigation (the mouse still works where the viewport lets it).
+	auto Pressed = [&](FKey A, FKey B) { return PC->WasInputKeyJustPressed(A) || PC->WasInputKeyJustPressed(B); };
+	if (Pressed(EKeys::Q, EKeys::PageUp)) { Tab = (Tab + 4) % 5; }
+	if (Pressed(EKeys::E, EKeys::PageDown)) { Tab = (Tab + 1) % 5; }
+	if (PC->WasInputKeyJustPressed(EKeys::R)) { Eco->UnlockNextTier(); }
+	if (Tab != 4)
+	{
+		const TArray<FLunarUpgradeDef>& NU = Cfg->Upgrades;
+		const FLunarUpgradeDef* Cur = NU.FindByPredicate([&](const FLunarUpgradeDef& U) { return U.Id == Selected && U.Branch == Tab; });
+		if (!Cur)
+		{
+			for (const FLunarUpgradeDef& U : NU) { if (U.Branch == Tab && (!Cur || U.Tier < Cur->Tier || (U.Tier == Cur->Tier && U.Column < Cur->Column))) { Cur = &U; } }
+			if (Cur) { Selected = Cur->Id; }
+		}
+		else
+		{
+			const int32 DT = Pressed(EKeys::Down, EKeys::S) ? 1 : Pressed(EKeys::Up, EKeys::W) ? -1 : 0;
+			const int32 DC = Pressed(EKeys::Right, EKeys::D) ? 1 : Pressed(EKeys::Left, EKeys::A) ? -1 : 0;
+			const FLunarUpgradeDef* Best = nullptr;
+			for (const FLunarUpgradeDef& U : NU)
+			{
+				if (U.Branch != Tab) { continue; }
+				const bool bOk = DT ? (U.Tier == Cur->Tier + DT) : DC ? (U.Tier == Cur->Tier && (U.Column - Cur->Column) * DC > 0) : false;
+				if (bOk && (!Best || FMath::Abs(U.Column - Cur->Column) < FMath::Abs(Best->Column - Cur->Column))) { Best = &U; }
+			}
+			if (Best) { Selected = Best->Id; }
+		}
+	}
+	Text(TEXT("\u0161ipky/WASD v\u00fdb\u011br   Enter koup\u011bt   Q/E z\u00e1lo\u017eka   R odemknout vrstvu   Tab/Backspace zav\u0159\u00edt"), X0 + 24, 692, Dim, 0.5f);
 
 	// Layer gates
 	const int32 Open = Eco->GetUnlockedTier();
@@ -194,6 +224,8 @@ void ALunarHUD::DrawHUD()
 		{
 			if (ZI >= 4) { break; }
 			const float ZX = TX + (ZI % 2) * 366, ZY = 150.f + (ZI / 2) * 190;
+			const FKey NumKeys[4] = { EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four };
+			if (PC->WasInputKeyJustPressed(NumKeys[ZI]) && !Z->bUnlocked) { Z->TryUnlock(); }
 			++ZI;
 			Rect(Row, ZX, ZY, 350, 170);
 			Text(Z->ZoneName, ZX + 16, ZY + 12, Light, 0.9f);
@@ -207,7 +239,7 @@ void ALunarHUD::DrawHUD()
 			else
 			{
 				Text(FString::Printf(TEXT("+%.0f kredit\u016f/s kapacita"), Z->Capacity), ZX + 16, ZY + 62, Dim, 0.6f);
-				if (Button(ZX + 16, ZY + 104, 318, 48, FString::Printf(TEXT("Odemknout %.0f"), Z->UnlockCost), Eco->GetCredits() >= Z->UnlockCost, Blue))
+				if (Button(ZX + 16, ZY + 104, 318, 48, FString::Printf(TEXT("[%d] Odemknout %.0f"), ZI, Z->UnlockCost), Eco->GetCredits() >= Z->UnlockCost, Blue))
 				{
 					Z->TryUnlock();
 				}
@@ -268,7 +300,7 @@ void ALunarHUD::DrawHUD()
 	const FLunarUpgradeDef* Sel = Ups.FindByPredicate([&](const FLunarUpgradeDef& U) { return U.Id == Selected; });
 	if (!Sel)
 	{
-		Text(TEXT("Vyber vylep\u0161en\u00ed kliknut\u00edm."), X0 + 32, 592, Dim, 0.7f);
+		Text(TEXT("Vyber vylep\u0161en\u00ed \u0161ipkami."), X0 + 32, 592, Dim, 0.7f);
 		return;
 	}
 	Text(Sel->DisplayName, X0 + 32, 550, Light, 1.0f);
