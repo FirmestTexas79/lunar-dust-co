@@ -17,6 +17,8 @@
 #include "Lunar/DayNightDirector.h"
 #include "Kismet/GameplayStatics.h"
 #include "Engine/StaticMeshActor.h"
+#include "Engine/PointLight.h"
+#include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 
@@ -38,9 +40,9 @@ void ULunarEconomySubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	const FVector Floor(0.0, 0.0, 50000.0);
 	{		if (UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")))
 		{
-			auto Box = [&](FVector Center, FVector Scale, FLinearColor Color)
+			auto Box = [&](FVector Center, FVector Scale, FLinearColor Color, FRotator Rot = FRotator::ZeroRotator)
 			{
-				if (AStaticMeshActor* A = InWorld.SpawnActor<AStaticMeshActor>(Center, FRotator::ZeroRotator))
+				if (AStaticMeshActor* A = InWorld.SpawnActor<AStaticMeshActor>(Center, Rot))
 				{
 					A->GetStaticMeshComponent()->SetMobility(EComponentMobility::Movable);
 					A->GetStaticMeshComponent()->SetStaticMesh(Cube);
@@ -49,12 +51,44 @@ void ULunarEconomySubsystem::OnWorldBeginPlay(UWorld& InWorld)
 				}
 			};
 			Box(FVector(Floor.X + 3000, Floor.Y, Floor.Z - 50.0), FVector(200, 200, 1), LunarVisual::Regolith); // ponytail: flat placeholder surface, replace with the Blender base
-			for (const double WallX : { 1300.0, 3100.0, 4900.0 }) // walls with a 600 cm gap in the middle
+			// Zones by walls: start (around the base, x < 1300), surroundings (1300..4900), crater (> 4900). 600 cm gate in the middle of each wall.
+			for (const double WallX : { 1300.0, 3100.0, 4900.0 })
 			{
-				Box(FVector(Floor.X + WallX, Floor.Y + 900, Floor.Z + 250), FVector(1, 12, 5), LunarVisual::Wall);
-				Box(FVector(Floor.X + WallX, Floor.Y - 900, Floor.Z + 250), FVector(1, 12, 5), LunarVisual::Wall);
+				Box(FVector(Floor.X + WallX, Floor.Y + 4150, Floor.Z + 250), FVector(1, 77, 5), LunarVisual::Wall);
+				Box(FVector(Floor.X + WallX, Floor.Y - 4150, Floor.Z + 250), FVector(1, 77, 5), LunarVisual::Wall);
 			}
-		}
+			// Crater: a low rim ring around Sektor C (open on the west side) and a dark floor disc. ponytail: cubes, replace with a sculpted mesh.
+			{
+				const FLinearColor Rim(0.38f, 0.36f, 0.34f);
+				for (int32 k = 0; k < 16; ++k)
+				{
+					const double Ang = k * 22.5;
+					if (Ang > 150.0 && Ang < 210.0) { continue; } // entrance
+					const double R = FMath::DegreesToRadians(Ang);
+					Box(Floor + FVector(5900 + 900 * FMath::Cos(R), 900 * FMath::Sin(R), 70), FVector(3.8, 1.5, 1.4), Rim, FRotator(0, Ang + 90, 0));
+				}
+				Box(Floor + FVector(5900, 0, 1), FVector(17, 17, 0.02), FLinearColor(0.18f, 0.17f, 0.17f));
+			}
+			// Cave in the surroundings zone: tunnel (x 1600..2400, y 4050..4350) into a chamber (x 2400..2900, y 3900..4500), roof 260 cm up, a lamp inside.
+			{
+				const double Hz = 130.0;
+				Box(Floor + FVector(2000, 4200, 260), FVector(8, 3, 0.2), LunarVisual::Wall);          // tunnel roof
+				Box(Floor + FVector(2650, 4200, 260), FVector(5, 6, 0.2), LunarVisual::Wall);          // chamber roof
+				Box(Floor + FVector(2000, 4050, Hz), FVector(8, 0.2, 2.6), LunarVisual::Wall);         // tunnel sides
+				Box(Floor + FVector(2000, 4350, Hz), FVector(8, 0.2, 2.6), LunarVisual::Wall);
+				Box(Floor + FVector(2650, 3900, Hz), FVector(5, 0.2, 2.6), LunarVisual::Wall);         // chamber sides
+				Box(Floor + FVector(2650, 4500, Hz), FVector(5, 0.2, 2.6), LunarVisual::Wall);
+				Box(Floor + FVector(2900, 4200, Hz), FVector(0.2, 6, 2.6), LunarVisual::Wall);         // chamber end
+				Box(Floor + FVector(2400, 3975, Hz), FVector(0.2, 1.5, 2.6), LunarVisual::Wall);       // chamber front, either side of the tunnel
+				Box(Floor + FVector(2400, 4425, Hz), FVector(0.2, 1.5, 2.6), LunarVisual::Wall);
+				if (APointLight* L = InWorld.SpawnActor<APointLight>(Floor + FVector(2650, 4200, 200), FRotator::ZeroRotator))
+				{
+					L->GetLightComponent()->SetMobility(EComponentMobility::Movable);
+					L->GetLightComponent()->SetIntensity(4000.f);
+					L->GetLightComponent()->SetLightColor(FLinearColor(1.f, 0.7f, 0.4f));
+					L->PointLightComponent->SetAttenuationRadius(900.f);
+				}
+			}		}
 	}
 	// Controls hint for the first seconds (same line the events use).
 	ShowMessage(FText::FromString(TEXT("LMB vys\u00e1v\u00e1n\u00ed, RMB st\u0159\u00edlen\u00ed, F prodej, Tab obchod. P\u0159es den t\u011b\u017e, v noci bra\u0148 z\u00e1kladnu. C\u00edl: odemkni Sektor C.")), 18.f);
@@ -79,6 +113,10 @@ void ULunarEconomySubsystem::OnWorldBeginPlay(UWorld& InWorld)
 			{ TEXT("SM_Rock_04"), FVector(5600, 2500, 0), 10, 1 },
 			{ TEXT("SM_Rock_04"), FVector(2500, -3200, 0), 140, 1.2 },
 			{ TEXT("SM_Rock_04"), FVector(-300, 2300, 0), 80, 1 },
+			{ TEXT("SM_Rock_01"), FVector(1450, 4450, 0), 100, 1.2 },  // cave mouth
+			{ TEXT("SM_Rock_03"), FVector(1450, 3950, 0), 20, 1 },
+			{ TEXT("SM_Rock_02"), FVector(6000, -2500, 0), 70, 1.4 },  // crater surroundings
+			{ TEXT("SM_Rock_04"), FVector(7300, 1200, 0), 200, 1.4 },
 		};
 		for (const FProp& P : Props)
 		{
@@ -99,6 +137,7 @@ void ULunarEconomySubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	if (!TActorIterator<ADrillField>(&InWorld))
 	{
 		InWorld.SpawnActor<ADrillField>(Floor + FVector(400, 1400, 0), FRotator::ZeroRotator);
+		InWorld.SpawnActor<ADrillField>(Floor + FVector(2650, 4200, 0), FRotator::ZeroRotator); // in the cave: dust settles slowly under the roof
 		// A roof over the +Y half of the patch (a shelter): dust settles slower under it than under the open sky.
 		if (UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")))
 		{
