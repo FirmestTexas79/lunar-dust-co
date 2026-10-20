@@ -49,7 +49,39 @@ void ULunarEconomySubsystem::OnWorldBeginPlay(UWorld& InWorld)
 			}
 		}
 	}
-	if (!TActorIterator<ADustDepot>(&InWorld))
+	// Decoration from the Blender models in /Game/Art/Meshes. ponytail: hardcoded spots, move to a data table when the level is designed.
+	{
+		struct FProp { const TCHAR* Mesh; FVector Pos; double Yaw; double Scale; };
+		const FProp Props[] = {
+			{ TEXT("SM_Base_Module"), FVector(-1200, 0, 0), 0, 1 },
+			{ TEXT("SM_Base_Corridor"), FVector(-592.5, 0, 0), 90, 1 },
+			{ TEXT("SM_Prop_Antenna"), FVector(-1200, 800, 0), 0, 1 },
+			{ TEXT("SM_Prop_Container"), FVector(-1200, -800, 0), 0, 1 },
+			{ TEXT("SM_Prop_SolarPanel"), FVector(-1800, 500, 0), 90, 1 },
+			{ TEXT("SM_Prop_SolarPanel"), FVector(-1800, 1000, 0), 90, 1 },
+			{ TEXT("SM_Crater"), FVector(3000, 2900, 2), 0, 1 },
+			{ TEXT("SM_Rock_01"), FVector(800, 1700, 0), 30, 1 },
+			{ TEXT("SM_Rock_01"), FVector(5300, -1700, 0), 200, 1.3 },
+			{ TEXT("SM_Rock_02"), FVector(1700, 2000, 0), 120, 1 },
+			{ TEXT("SM_Rock_02"), FVector(4400, -2100, 0), 300, 1.2 },
+			{ TEXT("SM_Rock_03"), FVector(900, -2200, 0), 60, 1 },
+			{ TEXT("SM_Rock_03"), FVector(4000, 1900, 0), 250, 1 },
+			{ TEXT("SM_Rock_04"), FVector(5600, 2500, 0), 10, 1 },
+			{ TEXT("SM_Rock_04"), FVector(2500, -3200, 0), 140, 1.2 },
+			{ TEXT("SM_Rock_04"), FVector(-300, 2300, 0), 80, 1 },
+		};
+		for (const FProp& P : Props)
+		{
+			UStaticMesh* M = LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/Art/Meshes/%s.%s"), P.Mesh, P.Mesh));
+			AStaticMeshActor* A = M ? InWorld.SpawnActor<AStaticMeshActor>(Floor + P.Pos, FRotator(0, P.Yaw, 0)) : nullptr;
+			if (A)
+			{
+				A->GetStaticMeshComponent()->SetMobility(EComponentMobility::Movable);
+				A->GetStaticMeshComponent()->SetStaticMesh(M);
+				A->SetActorScale3D(FVector(P.Scale));
+			}
+		}
+	}	if (!TActorIterator<ADustDepot>(&InWorld))
 	{
 		InWorld.SpawnActor<ADustDepot>(Floor + FVector(350, -350, 50), FRotator::ZeroRotator); // ponytail: fixed spot, place by hand when the level is designed
 	}
