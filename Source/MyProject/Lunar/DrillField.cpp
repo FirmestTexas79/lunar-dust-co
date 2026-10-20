@@ -14,6 +14,8 @@ ADrillField::ADrillField()
 	Cubes->SetCollisionEnabled(ECollisionEnabled::NoCollision); // ponytail: the patch has no collision, you stand in it; digging is a ray march over the heights
 	Cubes->SetCastShadow(false);
 	H.Init(MaxH, N * N);
+	TileAcc.Init(0.f, Tiles * Tiles);
+	TileRoof.Init(0, Tiles * Tiles);
 }
 
 void ADrillField::Refresh(int32 I)
@@ -65,22 +67,44 @@ int32 ADrillField::Drill(const FVector& Eye, const FVector& Dir, int32 Width, in
 void ADrillField::Tick(float Dt)
 {
 	Super::Tick(Dt);
-	// Dust slowly settles back into the holes: ~20 random columns per 0.5 s, each that is dug grows by one voxel.
-	// Under open sky it settles at full speed; under a roof (anything blocking a ray straight up) only 1 in 5 tries counts.
+	// Sediment per 20 x 20 cm tile: every tile with a deficit collects dust (open sky full speed, roofed slower). When its
+	// counter passes 1, a layer of one voxel is laid on EVERY column of the tile (so a zigzag floor stays zigzag, just higher).
 	Settle += Dt;
 	if (Settle < 0.5f) { return; }
+	const float Step = Settle;
 	Settle = 0.f;
+	RoofTimer -= Step;
+	const bool bRecheck = RoofTimer <= 0.f;
+	if (bRecheck) { RoofTimer = 10.f; }
 	bool bAny = false;
-	for (int32 K = 0; K < 20; ++K)
+	for (int32 T = 0; T < Tiles * Tiles; ++T)
 	{
-		const int32 I = FMath::RandRange(0, N * N - 1);
-		if (H[I] >= MaxH) { continue; }
-		const FVector Top = GetActorLocation() + FVector((I % N - N / 2 + 0.5f) * Voxel, (I / N - N / 2 + 0.5f) * Voxel, H[I] * Voxel + 1.f);
-		FHitResult Hit;
-		FCollisionQueryParams Params(SCENE_QUERY_STAT(Settle), false, this);
-		const bool bRoof = GetWorld()->LineTraceSingleByChannel(Hit, Top, Top + FVector(0.f, 0.f, 3000.f), ECC_Visibility, Params);
-		if (bRoof && FMath::FRand() > 0.2f) { continue; }
-		++H[I]; Refresh(I); bAny = true;
+		const int32 TX = T % Tiles, TY = T / Tiles;
+		if (bRecheck)
+		{
+			const FVector Top = GetActorLocation() + FVector(((TX + 0.5f) * TileCols - N / 2) * Voxel, ((TY + 0.5f) * TileCols - N / 2) * Voxel, MaxH * Voxel + 1.f);
+			FHitResult Hit;
+			FCollisionQueryParams Params(SCENE_QUERY_STAT(Sediment), false, this);
+			TileRoof[T] = GetWorld()->LineTraceSingleByChannel(Hit, Top, Top + FVector(0.f, 0.f, 3000.f), ECC_Visibility, Params) ? 1 : 0;
+		}
+		bool bDeficit = false;
+		for (int32 CY = 0; CY < TileCols && !bDeficit; ++CY)
+		{
+			for (int32 CX = 0; CX < TileCols; ++CX) { if (H[(TY * TileCols + CY) * N + TX * TileCols + CX] < MaxH) { bDeficit = true; break; } }
+		}
+		if (!bDeficit) { TileAcc[T] = 0.f; continue; }
+		TileAcc[T] += Step / FMath::Max(0.1f, SecondsPerLayer) * (TileRoof[T] ? RoofFactor : 1.f);
+		if (TileAcc[T] < 1.f) { continue; }
+		TileAcc[T] -= 1.f;
+		for (int32 CY = 0; CY < TileCols; ++CY)
+		{
+			for (int32 CX = 0; CX < TileCols; ++CX)
+			{
+				const int32 I = (TY * TileCols + CY) * N + TX * TileCols + CX;
+				if (H[I] < MaxH) { ++H[I]; Refresh(I); }
+			}
+		}
+		bAny = true;
 	}
 	if (bAny) { Cubes->MarkRenderStateDirty(); }
 }
