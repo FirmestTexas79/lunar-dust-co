@@ -203,6 +203,7 @@ double ULunarEconomySubsystem::SellInventory()
 {
 	const double Sold = Inventory;
 	Credits += Sold;
+	DeliveredDust += Sold;
 	Inventory = 0.0;
 	if (Sold >= 1.0) { LunarAudio::Play2D(GetWorld(), TEXT("SFX_Sell")); }
 	return Sold;
@@ -231,13 +232,34 @@ static const FLunarUpgradeDef* FindUpgrade(FName Id)
 bool ULunarEconomySubsystem::IsAvailable(FName Id) const
 {
 	const FLunarUpgradeDef* U = FindUpgrade(Id);
-	return U && (U->Requires.IsNone() || GetLevel(U->Requires) > 0);
+	return U && U->Tier <= UnlockedTier && (U->Requires.IsNone() || GetLevel(U->Requires) > 0);
 }
 
 bool ULunarEconomySubsystem::IsMaxed(FName Id) const
 {
 	const FLunarUpgradeDef* U = FindUpgrade(Id);
 	return U && LunarEconomy::IsMaxed(U->MaxLevel, GetLevel(Id));
+}
+
+const FLunarTierGate* ULunarEconomySubsystem::GetNextGate() const
+{
+	const TArray<FLunarTierGate>& Gates = GetDefault<ULunarEconomySettings>()->TierGates;
+	return Gates.IsValidIndex(UnlockedTier) ? &Gates[UnlockedTier] : nullptr;
+}
+
+bool ULunarEconomySubsystem::CanUnlockNextTier() const
+{
+	const FLunarTierGate* G = GetNextGate();
+	return G && Credits >= G->Credits && DeliveredDust >= G->DeliveredDust;
+}
+
+bool ULunarEconomySubsystem::UnlockNextTier()
+{
+	if (!CanUnlockNextTier()) { return false; }
+	Credits -= GetNextGate()->Credits;
+	++UnlockedTier;
+	LunarAudio::Play2D(GetWorld(), TEXT("SFX_Unlock"));
+	return true;
 }
 
 bool ULunarEconomySubsystem::BuyUpgrade(FName Id)
@@ -358,6 +380,12 @@ void ULunarEconomySubsystem::LoadFromSlot()
 	Credits = Save->Credits;
 	Inventory = Save->Inventory;
 	Levels = Save->Levels;
+	DeliveredDust = Save->DeliveredDust;
+	UnlockedTier = Save->UnlockedTier;
+	for (const FLunarUpgradeDef& U : GetDefault<ULunarEconomySettings>()->Upgrades)
+	{
+		if (GetLevel(U.Id) > 0) { UnlockedTier = FMath::Max(UnlockedTier, U.Tier); } // older saves bought nodes before layers existed
+	}
 
 	// Income earned while away: drones only, half rate, at most one hour. ponytail: flat rule, tune when balancing.
 	const double Away = FMath::Min((FDateTime::UtcNow() - Save->SavedAt).GetTotalSeconds(), 3600.0);
@@ -382,6 +410,8 @@ void ULunarEconomySubsystem::SaveToSlot()
 	Save->Inventory = Inventory;
 	Save->SavedAt = FDateTime::UtcNow();
 	Save->Levels = Levels;
+	Save->DeliveredDust = DeliveredDust;
+	Save->UnlockedTier = UnlockedTier;
 	for (const TWeakObjectPtr<ADustZone>& Z : Zones)
 	{
 		if (Z.IsValid()) { Save->UnlockedZones.Add(Z->ZoneName); }
@@ -418,6 +448,9 @@ static FAutoConsoleCommandWithWorldAndArgs CmdBuy(TEXT("lunar.buy"), TEXT("lunar
 			UE_LOG(LogTemp, Display, TEXT("lunar.buy %s: %s"), *A[0], E->BuyUpgrade(FName(*A[0])) ? TEXT("ok") : TEXT("failed"));
 		}
 	}));
+
+static FAutoConsoleCommandWithWorld CmdTier(TEXT("lunar.tier"), TEXT("lunar.tier - open the next skill tree layer (if affordable)"),
+	FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* W) { if (ULunarEconomySubsystem* E = Eco(W)) { UE_LOG(LogTemp, Display, TEXT("lunar.tier: %s"), E->UnlockNextTier() ? TEXT("ok") : TEXT("failed")); } }));
 
 static FAutoConsoleCommandWithWorldAndArgs CmdAdd(TEXT("lunar.add"), TEXT("lunar.add <credits>"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld* W)

@@ -65,7 +65,28 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Lunar")
 	double GetCredits() const { return Credits; }
 	/** A drone unloaded: pay its share of the automatic income earned since its last delivery. */
-	void PayDrone(float Seconds) { Credits += AutoRate / FMath::Max(1, Units.Num()) * Seconds; }
+	void PayDrone(float Seconds)
+	{
+		const double Pay = AutoRate / FMath::Max(1, Units.Num()) * Seconds;
+		Credits += Pay;
+		DeliveredDust += Pay; // ponytail: 1 credit of drone income counts as 1 delivered dust
+	}
+
+	/** Skill tree layers: 0 = only Layer I open. Higher layers are opened with UnlockNextTier (price = TierGates). */
+	UFUNCTION(BlueprintPure, Category = "Lunar")
+	int32 GetUnlockedTier() const { return UnlockedTier; }
+
+	UFUNCTION(BlueprintPure, Category = "Lunar")
+	double GetDeliveredDust() const { return DeliveredDust; }
+
+	/** Price of the next layer, or null when all layers are open. */
+	const struct FLunarTierGate* GetNextGate() const;
+
+	UFUNCTION(BlueprintPure, Category = "Lunar")
+	bool CanUnlockNextTier() const;
+
+	UFUNCTION(BlueprintCallable, Category = "Lunar")
+	bool UnlockNextTier();
 
 	/** Multiplier on drone income (1 = normal). Events like the solar storm lower it for a while. */
 	UFUNCTION(BlueprintCallable, Category = "Lunar")
@@ -107,6 +128,8 @@ protected:
 
 private:
 	double Credits = 0.0;
+	double DeliveredDust = 0.0;
+	int32 UnlockedTier = 0;
 	bool bLoaded = false;
 	bool bLoading = false;
 	bool bWon = false;

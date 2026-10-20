@@ -12,4 +12,7 @@ class MYPROJECT_API ALunarHUD : public AHUD
 
 public:
 	virtual void DrawHUD() override;
+
+	int32 Tab = 0;	// shop tab: 0-2 skill tree branches, 3 zones
+	FName Selected;	// skill tree node shown in the description panel
 };

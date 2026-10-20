@@ -50,12 +50,29 @@ struct FLunarUpgradeDef
 	UPROPERTY(EditAnywhere, BlueprintReadOnly)
 	FName Requires;
 
-	/** Skill tree layout: Branch is the column, Tier the row (0 = top). */
+	/** Skill tree layout: Branch is the shop tab, Column the chain inside it, Tier the layer (row, 0 = Layer I). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly)
 	int32 Branch = 0;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	int32 Column = 0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
 	int32 Tier = 0;
+};
+
+/** Price of opening the next skill tree layer. Credits are spent; delivered dust is a threshold (not spent). New currencies get a field here. */
+USTRUCT(BlueprintType)
+struct FLunarTierGate
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	double Credits = 0.0;
+
+	/** Total dust delivered to the company so far (selling + drones). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	double DeliveredDust = 0.0;
 };
 
 namespace LunarEconomy

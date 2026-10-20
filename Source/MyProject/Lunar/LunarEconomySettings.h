@@ -34,6 +34,10 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Economy")
 	TArray<FLunarUpgradeDef> Upgrades;
 
+	/** Gate i opens skill tree Layer i+2 (element 0 = Layer II, element 1 = Layer III). */
+	UPROPERTY(Config, EditAnywhere, Category = "Economy")
+	TArray<FLunarTierGate> TierGates;
+
 	/** Blueprint child of AEventDirector to spawn (e.g. BP_EventDirector). Empty = the plain C++ class. */
 	UPROPERTY(Config, EditAnywhere, Category = "Events")
 	TSoftClassPtr<AEventDirector> EventDirectorClass;
