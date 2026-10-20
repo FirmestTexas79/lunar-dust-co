@@ -86,6 +86,9 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 		}
 		Eco->SetVacuumZone(Nearest);
 		Eco->SetVacuuming(!Eco->IsShopOpen() && PC->IsInputKeyDown(EKeys::LeftMouseButton));
+		// Feedback: the held vacuum shakes and pushes forward while it really sucks dust.
+		const bool bSuck = Eco->IsVacuuming() && Eco->HasVacuumTarget();
+		VacuumMesh->SetRelativeLocation(FVector(45.f, 22.f, -26.f) + (bSuck ? FVector(3.f, 0.f, 0.f) + FMath::VRand() * 0.8f : FVector::ZeroVector));
 		if (PC->WasInputKeyJustPressed(EKeys::Tab))
 		{
 			const bool bOpen = !Eco->IsShopOpen();
