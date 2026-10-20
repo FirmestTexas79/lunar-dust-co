@@ -332,6 +332,20 @@ void ULunarEconomySubsystem::LoadFromSlot()
 	Credits = Save->Credits;
 	Inventory = Save->Inventory;
 	Levels = Save->Levels;
+
+	// Income earned while away: drones only, half rate, at most one hour. ponytail: flat rule, tune when balancing.
+	const double Away = FMath::Min((FDateTime::UtcNow() - Save->SavedAt).GetTotalSeconds(), 3600.0);
+	if (Save->SavedAt.GetTicks() > 0 && Away > 60.0)
+	{
+		double Manual = 0.0, Auto = 0.0;
+		GetGross(Manual, Auto);
+		const double Earned = 0.5 * LunarEconomy::CapIncome(Auto, GetZoneCapacity()) * Away;
+		if (Earned >= 1.0)
+		{
+			Credits += Earned;
+			ShowMessage(FText::FromString(FString::Printf(TEXT("Drony vyd\u011blaly %.0f kredit\u016f, zat\u00edmco jsi byl pry\u010d."), Earned)), 10.f);
+		}
+	}
 }
 
 void ULunarEconomySubsystem::SaveToSlot()
@@ -340,6 +354,7 @@ void ULunarEconomySubsystem::SaveToSlot()
 	ULunarSaveGame* Save = Cast<ULunarSaveGame>(UGameplayStatics::CreateSaveGameObject(ULunarSaveGame::StaticClass()));
 	Save->Credits = Credits;
 	Save->Inventory = Inventory;
+	Save->SavedAt = FDateTime::UtcNow();
 	Save->Levels = Levels;
 	for (const TWeakObjectPtr<ADustZone>& Z : Zones)
 	{
