@@ -19,6 +19,11 @@ bool FLunarEconomyMathTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("one-time node open before purchase"), LunarEconomy::IsMaxed(1, 0));
 	TestTrue(TEXT("one-time node maxed after purchase"), LunarEconomy::IsMaxed(1, 1));
 	TestTrue(TEXT("multi-level node maxed at its limit"), LunarEconomy::IsMaxed(5, 5));
+	TestEqual(TEXT("first wave has 4 enemies"), LunarWaves::WaveCount(1), 4);
+	TestEqual(TEXT("wave grows by 2 per day"), LunarWaves::WaveCount(5), 12);
+	TestEqual(TEXT("wave is capped"), LunarWaves::WaveCount(500), 40);
+	TestEqual(TEXT("enemies get tougher"), LunarWaves::EnemyHealth(3), 70.f);
+	TestEqual(TEXT("enemy speed is capped"), LunarWaves::EnemySpeed(500), 300.f);
 	return true;
 }
 #endif

@@ -12,6 +12,7 @@
 #include "Lunar/LunarSaveGame.h"
 #include "Lunar/LunarAudio.h"
 #include "Lunar/EventDirector.h"
+#include "Lunar/DayNightDirector.h"
 #include "Kismet/GameplayStatics.h"
 #include "Engine/StaticMeshActor.h"
 #include "Components/StaticMeshComponent.h"
@@ -119,6 +120,10 @@ void ULunarEconomySubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	// Events: use the Blueprint child set in Project Settings (BP_EventDirector) if there is one, else the plain C++ class.
 	TSubclassOf<AEventDirector> DirectorClass = GetDefault<ULunarEconomySettings>()->EventDirectorClass.LoadSynchronous();
 	InWorld.SpawnActor<AEventDirector>(DirectorClass ? DirectorClass.Get() : AEventDirector::StaticClass(), FVector::ZeroVector, FRotator::ZeroRotator);
+
+	// Day and night with waves of enemies: Blueprint child BP_DayNight if it exists.
+	TSubclassOf<ADayNightDirector> NightClass = GetDefault<ULunarEconomySettings>()->DayNightDirectorClass.LoadSynchronous();
+	InWorld.SpawnActor<ADayNightDirector>(NightClass ? NightClass.Get() : ADayNightDirector::StaticClass(), FVector::ZeroVector, FRotator::ZeroRotator);
 }
 
 void ULunarEconomySubsystem::ShowMessage(const FText& Text, float Seconds)
@@ -170,6 +175,9 @@ void ULunarEconomySubsystem::GetGross(double& Manual, double& Auto) const
 		case ELunarUpgradeEffect::AutoIncome: Auto += Add; break;
 		case ELunarUpgradeEffect::Multiplier: Mult += Add; break;
 		case ELunarUpgradeEffect::Capacity: break; // handled by GetInventoryCapacity
+		case ELunarUpgradeEffect::TurretCount:
+		case ELunarUpgradeEffect::TurretDamage:
+		case ELunarUpgradeEffect::BaseHealth: break; // used by the day/night director and the turrets
 		}
 	}
 	Manual = (bVacuuming && HasVacuumTarget() && Inventory < GetInventoryCapacity()) ? Manual * Mult : 0.0;
@@ -239,6 +247,16 @@ bool ULunarEconomySubsystem::IsMaxed(FName Id) const
 {
 	const FLunarUpgradeDef* U = FindUpgrade(Id);
 	return U && LunarEconomy::IsMaxed(U->MaxLevel, GetLevel(Id));
+}
+
+double ULunarEconomySubsystem::GetEffectSum(ELunarUpgradeEffect Effect) const
+{
+	double Sum = 0.0;
+	for (const FLunarUpgradeDef& U : GetDefault<ULunarEconomySettings>()->Upgrades)
+	{
+		if (U.Effect == Effect) { Sum += U.EffectPerLevel * GetLevel(U.Id); }
+	}
+	return Sum;
 }
 
 const FLunarTierGate* ULunarEconomySubsystem::GetNextGate() const
@@ -381,6 +399,7 @@ void ULunarEconomySubsystem::LoadFromSlot()
 	Inventory = Save->Inventory;
 	Levels = Save->Levels;
 	DeliveredDust = Save->DeliveredDust;
+	Day = FMath::Max(1, Save->Day);
 	UnlockedTier = Save->UnlockedTier;
 	for (const FLunarUpgradeDef& U : GetDefault<ULunarEconomySettings>()->Upgrades)
 	{
@@ -411,6 +430,7 @@ void ULunarEconomySubsystem::SaveToSlot()
 	Save->SavedAt = FDateTime::UtcNow();
 	Save->Levels = Levels;
 	Save->DeliveredDust = DeliveredDust;
+	Save->Day = Day;
 	Save->UnlockedTier = UnlockedTier;
 	for (const TWeakObjectPtr<ADustZone>& Z : Zones)
 	{

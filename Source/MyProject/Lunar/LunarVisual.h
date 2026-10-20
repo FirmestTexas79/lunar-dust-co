@@ -14,6 +14,8 @@ namespace LunarVisual
 	inline const FLinearColor Depot(1.00f, 0.38f, 0.04f);      // depot (orange)
 	inline const FLinearColor Drone(0.10f, 0.55f, 0.90f);      // drone (blue)
 	inline const FLinearColor Cargo(0.90f, 0.80f, 0.55f);      // carried dust
+	inline const FLinearColor Enemy(0.85f, 0.10f, 0.15f);      // night enemy (red)
+	inline const FLinearColor Turret(0.35f, 0.38f, 0.45f);     // defense turret (steel)
 
 	inline void Tint(UPrimitiveComponent* C, const FLinearColor& Color)
 	{

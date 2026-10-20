@@ -17,6 +17,9 @@
 #include "Lunar/DustZone.h"
 #include "Lunar/DustDepot.h"
 #include "Lunar/LunarVisual.h"
+#include "Lunar/EnemyUnit.h"
+#include "Lunar/LunarFx.h"
+#include "Lunar/LunarAudio.h"
 #include "NiagaraComponent.h"
 #include "Components/AudioComponent.h"
 #include "Sound/SoundBase.h"
@@ -160,6 +163,21 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 				Fx[i]->SetVisibility(true);
 			}
 			else { Fx[i]->SetVisibility(false); }
+		}
+		// Blaster: right mouse button, instant hit, no ammo. ponytail: the vacuum doubles as the gun; 20 damage, 0.35 s between shots.
+		FireCooldown -= DeltaSeconds;
+		if (!Eco->IsShopOpen() && FireCooldown <= 0.f && PC->IsInputKeyDown(EKeys::RightMouseButton))
+		{
+			FireCooldown = 0.35f;
+			FVector ViewLoc; FRotator ViewRot;
+			PC->GetPlayerViewPoint(ViewLoc, ViewRot);
+			const FVector End = ViewLoc + ViewRot.Vector() * 6000.f;
+			FHitResult Hit;
+			FCollisionQueryParams Params(SCENE_QUERY_STAT(Blaster), false, this);
+			const bool bHit = GetWorld()->LineTraceSingleByChannel(Hit, ViewLoc, End, ECC_Visibility, Params);
+			LunarFx::Tracer(GetWorld(), VacuumMesh->GetComponentTransform().TransformPosition(FVector(0.f, -48.f, 0.f)), bHit ? FVector(Hit.ImpactPoint) : End);
+			LunarAudio::Play2D(this, TEXT("SFX_Shoot"), 0.5f);
+			if (AEnemyUnit* Enemy = bHit ? Cast<AEnemyUnit>(Hit.GetActor()) : nullptr) { Enemy->TakeHit(20.f); }
 		}
 		if (PC->WasInputKeyJustPressed(EKeys::Tab))
 		{

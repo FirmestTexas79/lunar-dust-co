@@ -11,7 +11,10 @@ enum class ELunarUpgradeEffect : uint8
 	ManualPower UMETA(DisplayName = "Manual power (credits/s while vacuuming)"),
 	AutoIncome UMETA(DisplayName = "Automatic income (credits/s)"),
 	Multiplier UMETA(DisplayName = "Income multiplier (added to 1.0)"),
-	Capacity UMETA(DisplayName = "Backpack capacity (dust units)")
+	Capacity UMETA(DisplayName = "Backpack capacity (dust units)"),
+	TurretCount UMETA(DisplayName = "Defense turrets built (max 4)"),
+	TurretDamage UMETA(DisplayName = "Turret damage per shot (added)"),
+	BaseHealth UMETA(DisplayName = "Base integrity (added)")
 };
 
 /** One upgrade row of the balance table. Edited in Project Settings > Game > Lunar Dust Co. */
@@ -100,4 +103,19 @@ namespace LunarEconomy
 	{
 		return FMath::Min(GrossIncome, ZoneCapacity);
 	}
+}
+
+namespace LunarWaves
+{
+	/** Night wave for day `Day` (1-based): count, enemy health and speed grow with the day. */
+	inline int32 WaveCount(int32 Day) { return FMath::Min(4 + 2 * (Day - 1), 40); }
+	inline float EnemyHealth(int32 Day) { return 40.f + 15.f * (Day - 1); }
+	inline float EnemySpeed(int32 Day) { return FMath::Min(170.f + 6.f * (Day - 1), 300.f); }
+}
+
+namespace LunarArena
+{
+	// The arena is built in code (see ULunarEconomySubsystem::OnWorldBeginPlay); these are its floor level and the base module.
+	inline const FVector Floor(0.0, 0.0, 50000.0);
+	inline const FVector Base(-1200.0, 0.0, 50000.0);
 }

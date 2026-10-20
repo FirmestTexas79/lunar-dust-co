@@ -3,6 +3,7 @@
 #include "Lunar/LunarEconomySettings.h"
 #include "Lunar/DustZone.h"
 #include "Lunar/DustDepot.h"
+#include "Lunar/DayNightDirector.h"
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
@@ -25,7 +26,7 @@ void ALunarHUD::DrawHUD()
 	UFont* Font = GEngine->GetLargeFont();
 	const FLinearColor Panel(0.11f, 0.11f, 0.13f), Row(0.15f, 0.15f, 0.18f), Light(0.91f, 0.91f, 0.93f),
 		Dim(0.66f, 0.66f, 0.70f), Orange(0.95f, 0.55f, 0.11f), Blue(0.23f, 0.56f, 0.86f), Green(0.49f, 0.86f, 0.62f),
-		Dark(0.08f, 0.08f, 0.10f), Border(0.29f, 0.29f, 0.33f);
+		Dark(0.08f, 0.08f, 0.10f), Border(0.29f, 0.29f, 0.33f), Red(0.86f, 0.27f, 0.22f);
 
 	auto Rect = [&](const FLinearColor& C, float X, float Y, float W, float H) { DrawRect(C, X * S, Y * S, W * S, H * S); };
 	auto Text = [&](const FString& T, float X, float Y, const FLinearColor& C, float Scale) { DrawText(T, C, X * S, Y * S, Font, Scale * S); };
@@ -61,6 +62,33 @@ void ALunarHUD::DrawHUD()
 	Rect(Border, 52, 158, 220, 8);
 	Rect(FLinearColor(0.79f, 0.72f, 0.61f), 52, 158, 220 * InvFill, 8);
 
+	// Day / night banner with base integrity (top centre)
+	for (ADayNightDirector* DN : TActorRange<ADayNightDirector>(GetWorld()))
+	{
+		const bool bNight = DN->IsNight();
+		const int32 Sec = FMath::CeilToInt(DN->GetTimeLeft());
+		const float HP = DN->GetMaxBaseHealth() > 0.f ? FMath::Clamp(DN->GetBaseHealth() / DN->GetMaxBaseHealth(), 0.f, 1.f) : 0.f;
+		Rect(Panel, 520, 32, 240, 100);
+		Rect(bNight ? Red : Orange, 520, 32, 240, 5);
+		Text(FString::Printf(TEXT("%s %d"), bNight ? TEXT("NOC") : TEXT("DEN"), DN->GetDay()), 536, 42, bNight ? Red : Orange, 0.8f);
+		Text(FString::Printf(TEXT("%d:%02d"), Sec / 60, Sec % 60), 676, 44, Light, 0.7f);
+		Text(FString::Printf(TEXT("Z\u00c1KLADNA %.0f / %.0f"), DN->GetBaseHealth(), DN->GetMaxBaseHealth()), 536, 74, Dim, 0.55f);
+		Rect(Border, 536, 98, 208, 8);
+		Rect(HP > 0.5f ? Green : Red, 536, 98, 208 * HP, 8);
+		if (bNight) { Text(FString::Printf(TEXT("nep\u0159\u00e1tel\u00e9: %d"), DN->GetEnemiesAlive()), 536, 112, Light, 0.5f); }
+	}
+
+	// Crosshair (blaster)
+	if (!Eco->IsShopOpen())
+	{
+		const float CX = Canvas->SizeX * 0.5f, CY = Canvas->SizeY * 0.5f;
+		const FLinearColor Cross(0.91f, 0.91f, 0.93f, 0.8f);
+		DrawRect(Cross, CX - 12, CY - 1, 8, 2);
+		DrawRect(Cross, CX + 4, CY - 1, 8, 2);
+		DrawRect(Cross, CX - 1, CY - 12, 2, 8);
+		DrawRect(Cross, CX - 1, CY + 4, 2, 8);
+	}
+
 	// Zone labels in the world
 	for (ADustZone* Z : TActorRange<ADustZone>(GetWorld()))
 	{
@@ -80,13 +108,12 @@ void ALunarHUD::DrawHUD()
 	if (!Eco->IsShopOpen())
 	{
 		if (Eco->IsVacuuming() && !Eco->HasVacuumTarget()) { Text(TEXT("\u017d\u00e1dn\u00fd prach v dosahu - dojdi do zapra\u0161en\u00e9 z\u00f3ny"), 52, 160, Orange, 0.6f); }
-	Text(TEXT("LMB vys\u00e1v\u00e1n\u00ed  |  F prodej v depu  |  E odemknout z\u00f3nu  |  Tab obchod"), 32, 684, Light, 0.65f);
+	Text(TEXT("LMB vys\u00e1v\u00e1n\u00ed  |  RMB st\u0159\u00edlen\u00ed  |  F prodej v depu  |  E odemknout z\u00f3nu  |  Tab obchod"), 32, 684, Light, 0.65f);
 		return;
 	}
 
 	// Shop panel: layer gates, category tabs, skill tree per tab, description of the selected node.
 	const ULunarEconomySettings* Cfg = GetDefault<ULunarEconomySettings>();
-	const FLinearColor Red(0.86f, 0.27f, 0.22f);
 	auto Hit = [&](float X, float Y, float W, float H) { return bClick && MX >= X * S && MX <= (X + W) * S && MY >= Y * S && MY <= (Y + H) * S; };
 
 	const float X0 = 320.f;
@@ -126,8 +153,8 @@ void ALunarHUD::DrawHUD()
 	}
 
 	// Tabs
-	const TCHAR* Tabs[] = { TEXT("POSTAVA"), TEXT("AUTOMATIZACE"), TEXT("Z\u00c1KLADNA"), TEXT("Z\u00d3NY") };
-	for (int32 i = 0; i < 4; ++i)
+	const TCHAR* Tabs[] = { TEXT("POSTAVA"), TEXT("AUTOMATIZACE"), TEXT("Z\u00c1KLADNA"), TEXT("OBRANA"), TEXT("Z\u00d3NY") };
+	for (int32 i = 0; i < 5; ++i)
 	{
 		const float TY = 140.f + i * 52.f;
 		Rect(Tab == i ? Blue : Row, X0 + 16, TY, 140, 44);
@@ -136,7 +163,7 @@ void ALunarHUD::DrawHUD()
 	}
 
 	const float TX = X0 + 180;
-	if (Tab == 3)
+	if (Tab == 4)
 	{
 		// Zones: 2 x 2 cards. ponytail: room for four zones.
 		int32 ZI = 0;
@@ -229,6 +256,9 @@ void ALunarHUD::DrawHUD()
 	case ELunarUpgradeEffect::AutoIncome: Effect = FString::Printf(TEXT("+%.1f kredit\u016f/s automaticky za \u00farove\u0148"), Sel->EffectPerLevel); break;
 	case ELunarUpgradeEffect::Multiplier: Effect = FString::Printf(TEXT("+%.0f%% ke ve\u0161ker\u00e9mu p\u0159\u00edjmu za \u00farove\u0148"), Sel->EffectPerLevel * 100.0); break;
 	case ELunarUpgradeEffect::Capacity: Effect = FString::Printf(TEXT("+%.0f kapacita batohu za \u00farove\u0148"), Sel->EffectPerLevel); break;
+	case ELunarUpgradeEffect::TurretCount: Effect = FString::Printf(TEXT("+%.0f obrann\u00e1 v\u011b\u017e na z\u00e1kladn\u011b (max 4)"), Sel->EffectPerLevel); break;
+	case ELunarUpgradeEffect::TurretDamage: Effect = FString::Printf(TEXT("+%.0f po\u0161kozen\u00ed v\u011b\u017e\u00ed za \u00farove\u0148"), Sel->EffectPerLevel); break;
+	case ELunarUpgradeEffect::BaseHealth: Effect = FString::Printf(TEXT("+%.0f integrity z\u00e1kladny za \u00farove\u0148"), Sel->EffectPerLevel); break;
 	}
 	Text(Effect, X0 + 32, 590, Light, 0.65f);
 

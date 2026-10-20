@@ -34,7 +34,17 @@ ULunarEconomySettings::ULunarEconomySettings()
 	Add(TEXT("filter"), TEXT("Efektivn\u00ed filtry"), 400.0, 1.6, 0.10, E::Multiplier, 2, 0, 0, TEXT(""), 0);
 	Add(TEXT("route"), TEXT("Optimalizace tras"), 3000.0, 1.0, 0.5, E::Multiplier, 2, 0, 1, TEXT("filter"), 1);
 
+	// Obrana (tab 3): turrets and base integrity for the night waves.
+	Add(TEXT("turret"), TEXT("Obrann\u00e1 v\u011b\u017e"), 200.0, 1.8, 1.0, E::TurretCount, 3, 0, 0, TEXT(""), 4);
+	Add(TEXT("wall"), TEXT("Zpevn\u011bn\u00e1 z\u00e1kladna"), 250.0, 1.5, 50.0, E::BaseHealth, 3, 1, 0, TEXT(""), 5);
+	Add(TEXT("tdmg"), TEXT("Siln\u011bj\u0161\u00ed n\u00e1boje"), 400.0, 1.5, 6.0, E::TurretDamage, 3, 0, 1, TEXT("turret"), 5);
+	Add(TEXT("bunker"), TEXT("Opevn\u011bn\u00ed"), 1500.0, 1.0, 150.0, E::BaseHealth, 3, 1, 1, TEXT("wall"), 1);
+
 	// Gates: Layer II and Layer III.
 	TierGates.Add({ 500.0, 200.0 });
 	TierGates.Add({ 5000.0, 2000.0 });
+
+	// Blueprint children are optional: the C++ class is used when the asset does not exist yet.
+	EventDirectorClass = TSoftClassPtr<AEventDirector>(FSoftObjectPath(TEXT("/Game/Blueprints/BP_EventDirector.BP_EventDirector_C")));
+	DayNightDirectorClass = TSoftClassPtr<ADayNightDirector>(FSoftObjectPath(TEXT("/Game/Blueprints/BP_DayNight.BP_DayNight_C")));
 }

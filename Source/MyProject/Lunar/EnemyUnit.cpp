@@ -1,0 +1,61 @@
+#include "Lunar/EnemyUnit.h"
+#include "Lunar/DayNightDirector.h"
+#include "Lunar/DustZone.h"
+#include "Lunar/LunarEconomySubsystem.h"
+#include "Lunar/LunarVisual.h"
+#include "Lunar/LunarAudio.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/World.h"
+#include "UObject/ConstructorHelpers.h"
+
+AEnemyUnit::AEnemyUnit()
+{
+	PrimaryActorTick.bCanEverTick = true;
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cube(TEXT("/Engine/BasicShapes/Cube.Cube"));
+	UStaticMeshComponent* Body = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Body"));
+	RootComponent = Body;
+	if (Cube.Succeeded()) { Body->SetStaticMesh(Cube.Object); }
+	Body->SetRelativeScale3D(FVector(0.5, 0.5, 0.9)); // 50 x 50 x 90 cm
+	// Only shots (visibility traces) see the enemy; nobody collides with it.
+	Body->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+	Body->SetCollisionResponseToAllChannels(ECR_Ignore);
+	Body->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
+}
+
+void AEnemyUnit::Init(ADayNightDirector* InDirector, const FVector& InGoal, float InHealth, float InSpeed, double InBounty)
+{
+	Director = InDirector;
+	Goal = InGoal;
+	Health = InHealth;
+	Speed = InSpeed;
+	Bounty = InBounty;
+	LunarVisual::Tint(Cast<UStaticMeshComponent>(RootComponent), LunarVisual::Enemy);
+}
+
+void AEnemyUnit::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	const FVector Pos = GetActorLocation();
+	const FVector Flat(Goal.X - Pos.X, Goal.Y - Pos.Y, 0.0);
+	if (Flat.Size() < 650.0) // reached the base: damage it and blow up
+	{
+		if (Director.IsValid()) { Director->DamageBase(BaseDamage); }
+		Destroy();
+		return;
+	}
+	const FVector Step = Flat.GetSafeNormal() * Speed * DeltaSeconds;
+	const float Bob = FMath::Sin(GetWorld()->GetTimeSeconds() * 6.f + GetUniqueID()) * 6.f; // ponytail: a bobbing walk instead of an animation
+	SetActorLocation(FVector(Pos.X + Step.X, Pos.Y + Step.Y, Goal.Z + 45.0 + Bob));
+	SetActorRotation(FRotator(0.f, Flat.Rotation().Yaw, 0.f));
+}
+
+bool AEnemyUnit::TakeHit(float Damage)
+{
+	Health -= Damage;
+	if (Health > 0.f) { return false; }
+	if (ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>()) { Eco->AddCredits(Bounty); }
+	LunarAudio::Play2D(this, TEXT("SFX_Hit"), 0.6f);
+	Destroy();
+	return true;
+}

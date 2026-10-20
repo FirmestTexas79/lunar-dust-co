@@ -3,6 +3,7 @@
 
 #include "CoreMinimal.h"
 #include "Subsystems/WorldSubsystem.h"
+#include "Lunar/LunarTypes.h"
 #include "LunarEconomySubsystem.generated.h"
 
 UCLASS()
@@ -72,6 +73,16 @@ public:
 		DeliveredDust += Pay; // ponytail: 1 credit of drone income counts as 1 delivered dust
 	}
 
+	/** Total of EffectPerLevel x owned level over all upgrades with this effect (turret count, turret damage, base integrity...). */
+	double GetEffectSum(ELunarUpgradeEffect Effect) const;
+
+	/** Current day (a night wave per day; saved). */
+	UFUNCTION(BlueprintPure, Category = "Lunar")
+	int32 GetDay() const { return Day; }
+
+	UFUNCTION(BlueprintCallable, Category = "Lunar")
+	void SetDay(int32 NewDay) { Day = FMath::Max(1, NewDay); }
+
 	/** Skill tree layers: 0 = only Layer I open. Higher layers are opened with UnlockNextTier (price = TierGates). */
 	UFUNCTION(BlueprintPure, Category = "Lunar")
 	int32 GetUnlockedTier() const { return UnlockedTier; }
@@ -130,6 +141,7 @@ private:
 	double Credits = 0.0;
 	double DeliveredDust = 0.0;
 	int32 UnlockedTier = 0;
+	int32 Day = 1;
 	bool bLoaded = false;
 	bool bLoading = false;
 	bool bWon = false;

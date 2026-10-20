@@ -17,5 +17,6 @@ public:
 	UPROPERTY() FDateTime SavedAt; // for the income earned while the game was closed
 	UPROPERTY() int32 UnlockedTier = 0; // highest skill tree layer opened (0 = Layer I)
 	UPROPERTY() double DeliveredDust = 0.0;
+	UPROPERTY() int32 Day = 1;
 	UPROPERTY() TArray<FString> UnlockedZones; // by ZoneName; dust stock of a zone is not saved, it refills on load
 };
