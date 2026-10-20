@@ -135,11 +135,15 @@ void ALunarHUD::DrawHUD()
 	const ULunarEconomySettings* Cfg = GetDefault<ULunarEconomySettings>();
 	auto Hit = [&](float X, float Y, float W, float H) { return bClick && MX >= X * S && MX <= (X + W) * S && MY >= Y * S && MY <= (Y + H) * S; };
 
-	const float X0 = 320.f;
+	const float X0 = FMath::Max(16.f, (Canvas->SizeX / S - 928.f) * 0.5f); // ponytail: centred on any aspect ratio
 	Rect(Panel, X0, 32, 928, 656);
 	Text(TEXT("OBCHOD"), X0 + 24, 42, Light, 0.9f);
 	Text(FString::Printf(TEXT("PRACH DOD\u00c1N %.0f"), Eco->GetDeliveredDust()), X0 + 420, 48, Dim, 0.6f);
-	Text(TEXT("Tab: zav\u0159\u00edt"), X0 + 790, 48, Dim, 0.6f);
+	if (Button(X0 + 780, 36, 130, 40, TEXT("ZAV\u0158\u00cdT / Backspace"), false, Orange) || PC->WasInputKeyJustPressed(EKeys::BackSpace)) // Tab itself is handled by the character
+	{
+		Eco->SetShopOpen(false); PC->bShowMouseCursor = false; PC->SetIgnoreLookInput(false); PC->SetInputMode(FInputModeGameOnly());
+		return;
+	}
 
 	// Layer gates
 	const int32 Open = Eco->GetUnlockedTier();
