@@ -20,7 +20,8 @@ public class MyProject : ModuleRules
 			"UMG",
 			"Slate",
 			"DeveloperSettings",
-			"Niagara"
+			"Niagara",
+			"ProceduralMeshComponent"
 		});
 
 		PrivateDependencyModuleNames.AddRange(new string[] { });

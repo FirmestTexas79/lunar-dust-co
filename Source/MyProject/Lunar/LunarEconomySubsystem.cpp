@@ -9,7 +9,7 @@
 #include "GameFramework/PlayerStart.h"
 #include "Lunar/AutomationUnit.h"
 #include "Lunar/DustDepot.h"
-#include "Lunar/DrillField.h"
+#include "Lunar/LunarTerrain.h"
 #include "Lunar/QuestGiver.h"
 #include "Lunar/LunarSaveGame.h"
 #include "Lunar/LunarAudio.h"
@@ -35,65 +35,66 @@ void ULunarEconomySubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	{
 		return;
 	}
-	// The template level streams in (World Partition) and its floor is dished, so build our own arena far above it and
-	// move the player there (Tick). ponytail: fixed arena origin, replace with the real Blender base level.
-	const FVector Floor(0.0, 0.0, 50000.0);
-	{		if (UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")))
+	// The template level streams in (World Partition) and its floor is dished, so build our own world far above it and
+	// move the player there (Tick). ponytail: fixed origin, replace with the real Blender level.
+	const FVector Floor = LunarArena::Floor;
+	if (UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")))
+	{
+		auto Box = [&](FVector Center, FVector Scale, FLinearColor Color, FRotator Rot = FRotator::ZeroRotator)
 		{
-			auto Box = [&](FVector Center, FVector Scale, FLinearColor Color, FRotator Rot = FRotator::ZeroRotator)
+			if (AStaticMeshActor* A = InWorld.SpawnActor<AStaticMeshActor>(Center, Rot))
 			{
-				if (AStaticMeshActor* A = InWorld.SpawnActor<AStaticMeshActor>(Center, Rot))
-				{
-					A->GetStaticMeshComponent()->SetMobility(EComponentMobility::Movable);
-					A->GetStaticMeshComponent()->SetStaticMesh(Cube);
-					A->SetActorScale3D(Scale);
-					LunarVisual::Tint(A->GetStaticMeshComponent(), Color);
-				}
-			};
-			Box(FVector(Floor.X + 3000, Floor.Y, Floor.Z - 50.0), FVector(200, 200, 1), LunarVisual::Regolith); // ponytail: flat placeholder surface, replace with the Blender base
-			// Zones by walls: start (around the base, x < 1300), surroundings (1300..4900), crater (> 4900). 600 cm gate in the middle of each wall.
-			for (const double WallX : { 1300.0, 3100.0, 4900.0 })
-			{
-				Box(FVector(Floor.X + WallX, Floor.Y + 4150, Floor.Z + 250), FVector(1, 77, 5), LunarVisual::Wall);
-				Box(FVector(Floor.X + WallX, Floor.Y - 4150, Floor.Z + 250), FVector(1, 77, 5), LunarVisual::Wall);
+				A->GetStaticMeshComponent()->SetMobility(EComponentMobility::Movable);
+				A->GetStaticMeshComponent()->SetStaticMesh(Cube);
+				A->SetActorScale3D(Scale);
+				LunarVisual::Tint(A->GetStaticMeshComponent(), Color);
 			}
-			// Crater: a low rim ring around Sektor C (open on the west side) and a dark floor disc. ponytail: cubes, replace with a sculpted mesh.
+		};
+		// Surface slab: 1 m thick, never dug, 300 x 200 m, with a 5 x 5 m hole at each dig zone (the terrain fills the holes).
+		// Split the rectangle at the hole edges and fill every cell that is not a hole.
+		TArray<double> Xs = { LunarArena::WorldMinX, LunarArena::WorldMaxX }, Ys = { LunarArena::WorldMinY, LunarArena::WorldMaxY };
+		TArray<FBox2D> Holes;
+		for (int32 i = 0; i < 3; ++i)
+		{
+			const FBox2D R = ALunarTerrain::ZoneRect(i);
+			Holes.Add(R);
+			Xs.Add(R.Min.X); Xs.Add(R.Max.X); Ys.Add(R.Min.Y); Ys.Add(R.Max.Y);
+		}
+		Xs.Sort(); Ys.Sort();
+		for (int32 xi = 0; xi + 1 < Xs.Num(); ++xi)
+		{
+			for (int32 yi = 0; yi + 1 < Ys.Num(); ++yi)
 			{
-				const FLinearColor Rim(0.38f, 0.36f, 0.34f);
-				for (int32 k = 0; k < 16; ++k)
-				{
-					const double Ang = k * 22.5;
-					if (Ang > 150.0 && Ang < 210.0) { continue; } // entrance
-					const double R = FMath::DegreesToRadians(Ang);
-					Box(Floor + FVector(5900 + 900 * FMath::Cos(R), 900 * FMath::Sin(R), 70), FVector(3.8, 1.5, 1.4), Rim, FRotator(0, Ang + 90, 0));
-				}
-				Box(Floor + FVector(5900, 0, 1), FVector(17, 17, 0.02), FLinearColor(0.18f, 0.17f, 0.17f));
+				const double W = Xs[xi + 1] - Xs[xi], H = Ys[yi + 1] - Ys[yi];
+				if (W < 1.0 || H < 1.0) { continue; }
+				const FVector2D Mid(Xs[xi] + W * 0.5, Ys[yi] + H * 0.5);
+				bool bHole = false;
+				for (const FBox2D& R : Holes) { bHole |= R.IsInside(Mid); }
+				if (!bHole) { Box(Floor + FVector(Mid.X, Mid.Y, -50.0), FVector(W / 100.0, H / 100.0, 1.0), LunarVisual::Regolith); }
 			}
-			// Cave in the surroundings zone: tunnel (x 1600..2400, y 4050..4350) into a chamber (x 2400..2900, y 3900..4500), roof 260 cm up, a lamp inside.
-			{
-				const double Hz = 130.0;
-				Box(Floor + FVector(2000, 4200, 260), FVector(8, 3, 0.2), LunarVisual::Wall);          // tunnel roof
-				Box(Floor + FVector(2650, 4200, 260), FVector(5, 6, 0.2), LunarVisual::Wall);          // chamber roof
-				Box(Floor + FVector(2000, 4050, Hz), FVector(8, 0.2, 2.6), LunarVisual::Wall);         // tunnel sides
-				Box(Floor + FVector(2000, 4350, Hz), FVector(8, 0.2, 2.6), LunarVisual::Wall);
-				Box(Floor + FVector(2650, 3900, Hz), FVector(5, 0.2, 2.6), LunarVisual::Wall);         // chamber sides
-				Box(Floor + FVector(2650, 4500, Hz), FVector(5, 0.2, 2.6), LunarVisual::Wall);
-				Box(Floor + FVector(2900, 4200, Hz), FVector(0.2, 6, 2.6), LunarVisual::Wall);         // chamber end
-				Box(Floor + FVector(2400, 3975, Hz), FVector(0.2, 1.5, 2.6), LunarVisual::Wall);       // chamber front, either side of the tunnel
-				Box(Floor + FVector(2400, 4425, Hz), FVector(0.2, 1.5, 2.6), LunarVisual::Wall);
-				if (APointLight* L = InWorld.SpawnActor<APointLight>(Floor + FVector(2650, 4200, 200), FRotator::ZeroRotator))
-				{
-					L->GetLightComponent()->SetMobility(EComponentMobility::Movable);
-					L->GetLightComponent()->SetIntensity(4000.f);
-					L->GetLightComponent()->SetLightColor(FLinearColor(1.f, 0.7f, 0.4f));
-					L->PointLightComponent->SetAttenuationRadius(900.f);
-				}
-			}		}
+		}
+		// Crater (location 3): a low rim ring open on the west side and a dark floor disc. ponytail: cubes, replace with a sculpted mesh.
+		const FLinearColor Rim(0.38f, 0.36f, 0.34f);
+		const FVector CraterC = Floor + FVector(15000, -270, 0);
+		for (int32 k = 0; k < 16; ++k)
+		{
+			const double Ang = k * 22.5;
+			if (Ang > 150.0 && Ang < 210.0) { continue; } // entrance
+			const double Rad = FMath::DegreesToRadians(Ang);
+			Box(CraterC + FVector(900 * FMath::Cos(Rad), 900 * FMath::Sin(Rad), 70), FVector(3.8, 1.5, 1.4), Rim, FRotator(0, Ang + 90, 0));
+		}
+		Box(CraterC + FVector(0, 0, 1), FVector(17, 17, 0.02), FLinearColor(0.18f, 0.17f, 0.17f));
+	}
+	// The diggable ground under the dig zones and under the slab.
+	if (!TActorIterator<ALunarTerrain>(&InWorld))
+	{
+		InWorld.SpawnActor<ALunarTerrain>(FVector(LunarArena::WorldMinX, LunarArena::WorldMinY, Floor.Z), FRotator::ZeroRotator);
 	}
 	// Controls hint for the first seconds (same line the events use).
-	ShowMessage(FText::FromString(TEXT("LMB vys\u00e1v\u00e1n\u00ed, RMB st\u0159\u00edlen\u00ed, F prodej, Tab obchod. P\u0159es den t\u011b\u017e, v noci bra\u0148 z\u00e1kladnu. C\u00edl: odemkni Sektor C.")), 18.f);
+	ShowMessage(FText::FromString(TEXT("LMB vys\u00e1v\u00e1n\u00ed, RMB st\u0159\u00edlen\u00ed, F prodej, Q vrt\u00e1n\u00ed v z\u00f3n\u00e1ch 5\u00d75 m, Tab obchod. P\u0159es den t\u011b\u017e, v noci bra\u0148 z\u00e1kladnu.")), 18.f);
 
-	// Decoration from the Blender models in /Game/Art/Meshes. ponytail: hardcoded spots, move to a data table when the level is designed.
+	// Decoration from the Blender models in /Game/Art/Meshes. The old line-shaped layout is moved into the three locations by X:
+	// base group -> location 1, middle -> location 2, far -> location 3. ponytail: hardcoded spots, move to a data table when the level is designed.
 	{
 		struct FProp { const TCHAR* Mesh; FVector Pos; double Yaw; double Scale; };
 		const FProp Props[] = {
@@ -113,15 +114,14 @@ void ULunarEconomySubsystem::OnWorldBeginPlay(UWorld& InWorld)
 			{ TEXT("SM_Rock_04"), FVector(5600, 2500, 0), 10, 1 },
 			{ TEXT("SM_Rock_04"), FVector(2500, -3200, 0), 140, 1.2 },
 			{ TEXT("SM_Rock_04"), FVector(-300, 2300, 0), 80, 1 },
-			{ TEXT("SM_Rock_01"), FVector(1450, 4450, 0), 100, 1.2 },  // cave mouth
-			{ TEXT("SM_Rock_03"), FVector(1450, 3950, 0), 20, 1 },
-			{ TEXT("SM_Rock_02"), FVector(6000, -2500, 0), 70, 1.4 },  // crater surroundings
+			{ TEXT("SM_Rock_02"), FVector(6000, -2500, 0), 70, 1.4 },
 			{ TEXT("SM_Rock_04"), FVector(7300, 1200, 0), 200, 1.4 },
 		};
 		for (const FProp& P : Props)
 		{
 			UStaticMesh* M = LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/Art/Meshes/%s.%s"), P.Mesh, P.Mesh));
-			AStaticMeshActor* A = M ? InWorld.SpawnActor<AStaticMeshActor>(Floor + P.Pos, FRotator(0, P.Yaw, 0)) : nullptr;
+			const FVector Shift = P.Pos.X < 1500 ? LunarArena::S1 : (P.Pos.X < 5000 ? LunarArena::S2 : LunarArena::S3);
+			AStaticMeshActor* A = M ? InWorld.SpawnActor<AStaticMeshActor>(Floor + Shift + P.Pos, FRotator(0, P.Yaw, 0)) : nullptr;
 			if (A)
 			{
 				A->GetStaticMeshComponent()->SetMobility(EComponentMobility::Movable);
@@ -129,27 +129,15 @@ void ULunarEconomySubsystem::OnWorldBeginPlay(UWorld& InWorld)
 				A->SetActorScale3D(FVector(P.Scale));
 			}
 		}
-	}	if (!TActorIterator<ADustDepot>(&InWorld))
-	{
-		InWorld.SpawnActor<ADustDepot>(Floor + FVector(350, -350, 50), FRotator::ZeroRotator); // ponytail: fixed spot, place by hand when the level is designed
 	}
-	// Hand drill patch and the three quest givers. ponytail: fixed spots like the depot.
-	if (!TActorIterator<ADrillField>(&InWorld))
+	if (!TActorIterator<ADustDepot>(&InWorld))
 	{
-		InWorld.SpawnActor<ADrillField>(Floor + FVector(400, 1400, 0), FRotator::ZeroRotator);
-		InWorld.SpawnActor<ADrillField>(Floor + FVector(2650, 4200, 0), FRotator::ZeroRotator); // in the cave: dust settles slowly under the roof
-		// A roof over the +Y half of the patch (a shelter): dust settles slower under it than under the open sky.
-		if (UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")))
-		{
-			if (AStaticMeshActor* Roof = InWorld.SpawnActor<AStaticMeshActor>(Floor + FVector(400, 1450, 260), FRotator::ZeroRotator))
-			{
-				Roof->GetStaticMeshComponent()->SetMobility(EComponentMobility::Movable);
-				Roof->GetStaticMeshComponent()->SetStaticMesh(Cube);
-				Roof->SetActorScale3D(FVector(2.4, 1.0, 0.1));
-				LunarVisual::Tint(Roof->GetStaticMeshComponent(), LunarVisual::Wall);
-			}
-		}
-		const FVector Spots[] = { FVector(-600, 1200, 90), FVector(2500, 1800, 90), FVector(4000, -1800, 90) };
+		InWorld.SpawnActor<ADustDepot>(Floor + LunarArena::S1 + FVector(350, -350, 50), FRotator::ZeroRotator); // ponytail: fixed spot, place by hand when the level is designed
+	}
+	// The three quest givers, one per location.
+	if (!TActorIterator<AQuestGiver>(&InWorld))
+	{
+		const FVector Spots[] = { FVector(650, -4900, 90), FVector(-55, 5330, 90), FVector(13100, -2070, 90) };
 		for (int32 i = 0; i < 3; ++i)
 		{
 			if (AQuestGiver* G = InWorld.SpawnActor<AQuestGiver>(Floor + Spots[i], FRotator::ZeroRotator)) { G->QuestIndex = i; }
@@ -170,7 +158,8 @@ void ULunarEconomySubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	};
 	for (const FDraft& D : Drafts)
 	{
-		if (ADustZone* Z = InWorld.SpawnActor<ADustZone>(Floor + D.Offset + FVector(0, 0, 5), FRotator::ZeroRotator))
+		const FVector Shift = D.Offset.X < 1500 ? LunarArena::S1 : (D.Offset.X < 5000 ? LunarArena::S2 : LunarArena::S3);
+		if (ADustZone* Z = InWorld.SpawnActor<ADustZone>(Floor + Shift + D.Offset + FVector(0, 0, 5), FRotator::ZeroRotator))
 		{
 			Z->ZoneName = D.Name;
 			Z->Capacity = D.Capacity;
@@ -187,7 +176,6 @@ void ULunarEconomySubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	TSubclassOf<ADayNightDirector> NightClass = GetDefault<ULunarEconomySettings>()->DayNightDirectorClass.LoadSynchronous();
 	InWorld.SpawnActor<ADayNightDirector>(NightClass ? NightClass.Get() : ADayNightDirector::StaticClass(), FVector::ZeroVector, FRotator::ZeroRotator);
 }
-
 void ULunarEconomySubsystem::ShowMessage(const FText& Text, float Seconds, FName Voice)
 {
 	EventMessage = Text;
@@ -433,7 +421,7 @@ void ULunarEconomySubsystem::Tick(float DeltaTime)
 	SyncUnits();
 	if (!bTeleported)
 	{
-		if (APawn* P = UGameplayStatics::GetPlayerPawn(GetWorld(), 0)) { P->SetActorLocation(FVector(0.0, 0.0, 50120.0)); bTeleported = true; }
+		if (APawn* P = UGameplayStatics::GetPlayerPawn(GetWorld(), 0)) { P->SetActorLocation(LunarArena::Base + FVector(450.0, 0.0, 120.0)); bTeleported = true; }
 	}
 	double Manual = 0.0, Auto = 0.0;
 	GetGross(Manual, Auto);

@@ -151,10 +151,8 @@ void ADayNightDirector::SpawnEnemy()
 {
 	const ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>();
 	const int32 Day = Eco ? Eco->GetDay() : 1;
-	// From the open west half of the arena, so the walls of the dust zones are never crossed. ponytail: straight-line walk, no pathfinding.
-	FVector P = LunarArena::Floor;
-	if (FMath::RandBool()) { P += FVector(FMath::FRandRange(-6500.f, -5000.f), FMath::FRandRange(-6000.f, 6000.f), 0.f); }
-	else { P += FVector(FMath::FRandRange(-5000.f, 800.f), FMath::RandBool() ? FMath::FRandRange(5000.f, 8000.f) : FMath::FRandRange(-8000.f, -5000.f), 0.f); }
+	// Out of the east/south of the base (the world edge is just behind it). ponytail: straight-line walk, no pathfinding.
+	FVector P = LunarArena::Base + FVector(FMath::FRandRange(3500.f, 5500.f), FMath::FRandRange(-2500.f, 2500.f), 0.f);
 	P.Z += 45.f;
 	if (AEnemyUnit* E = GetWorld()->SpawnActor<AEnemyUnit>(P, FRotator::ZeroRotator))
 	{

@@ -4,7 +4,8 @@
 #include "Lunar/DustZone.h"
 #include "Lunar/DustDepot.h"
 #include "Lunar/QuestGiver.h"
-#include "Lunar/DrillField.h"
+#include "Lunar/LunarTerrain.h"
+#include "Lunar/LunarTypes.h"
 #include "Lunar/DayNightDirector.h"
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
@@ -115,21 +116,20 @@ void ALunarHUD::DrawHUD()
 			const FVector P = Project(G->GetActorLocation() + FVector(0, 0, 150));
 			if (P.Z > 0.f && FVector::Dist(G->GetActorLocation(), Pawn->GetActorLocation()) < 350.f) { DrawText(TEXT("[E] mluvit"), Orange, P.X - 40.f * S, P.Y, Font, 0.7f * S); }
 		}
-		for (ADrillField* F : TActorRange<ADrillField>(GetWorld()))
+		for (ALunarTerrain* T : TActorRange<ALunarTerrain>(GetWorld()))
 		{
-			const FVector P = Project(F->GetActorLocation() + FVector(0, 0, 60));
-			if (P.Z > 0.f && FVector::Dist(F->GetActorLocation(), Pawn->GetActorLocation()) < 400.f)
+			for (int32 I = 0; I < 3; ++I)
 			{
-				DrawText(Eco->GetLevel(FName(TEXT("drill"))) > 0 ? TEXT("[Q] vrtat") : TEXT("Vrtani: koupit vrtacku v obchodu"), Light, P.X - 40.f * S, P.Y, Font, 0.7f * S);
+				const FBox2D Z = ALunarTerrain::ZoneRect(I);
+				const FVector Mid(Z.GetCenter().X, Z.GetCenter().Y, LunarArena::Floor.Z + 60.0);
+				const FVector P = Project(Mid);
+				if (P.Z > 0.f && FVector::Dist2D(Mid, Pawn->GetActorLocation()) < 1500.0)
+				{
+					DrawText(Eco->GetLevel(FName(TEXT("drill"))) > 0 ? TEXT("[Q] vrtat - zona 5x5 m") : TEXT("Zona vrtani: koupit vrtacku v obchodu"), Light, P.X - 60.f * S, P.Y, Font, 0.7f * S);
+				}
 			}
-		}
-	}
-	if (!Eco->IsShopOpen())
-	{
-		if (Eco->IsVacuuming() && !Eco->HasVacuumTarget()) { Text(TEXT("\u017d\u00e1dn\u00fd prach v dosahu - dojdi do zapra\u0161en\u00e9 z\u00f3ny"), 52, 160, Orange, 0.6f); }
-	Text(TEXT("LMB vys\u00e1v\u00e1n\u00ed  |  RMB st\u0159\u00edlen\u00ed  |  F prodej v depu  |  Q vrt\u00e1n\u00ed  |  E mluvit / odemknout z\u00f3nu  |  Tab obchod"), 32, 684, Light, 0.65f);
-		return;
-	}
+			break;
+		}	}
 
 	// Shop panel: layer gates, category tabs, skill tree per tab, description of the selected node.
 	const ULunarEconomySettings* Cfg = GetDefault<ULunarEconomySettings>();

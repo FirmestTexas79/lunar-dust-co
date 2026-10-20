@@ -116,7 +116,12 @@ namespace LunarWaves
 
 namespace LunarArena
 {
-	// The arena is built in code (see ULunarEconomySubsystem::OnWorldBeginPlay); these are its floor level and the base module.
+	// One big world built in code (ULunarEconomySubsystem::OnWorldBeginPlay): 300 m (X) x 200 m (Y), 50 m of diggable ground under the floor.
+	// Three locations like the sketch: 1 base (north-west), 2 surroundings (north-east), 3 crater (south). Each has a 5 x 5 m dig zone.
 	inline const FVector Floor(0.0, 0.0, 50000.0);
-	inline const FVector Base(-1200.0, 0.0, 50000.0);
+	inline const FVector Base(50.0, -6100.0, 50000.0);
+	inline constexpr double WorldMinX = -7000.0, WorldMaxX = 23000.0, WorldMinY = -10000.0, WorldMaxY = 10000.0;
+	inline const FVector2D ZoneCenter[3] = { FVector2D(900.0, -7600.0), FVector2D(545.0, 4900.0), FVector2D(15000.0, 2300.0) };
+	// Where the content of the old line-shaped arena (base / sectors A, B / crater) was moved to, per location.
+	inline const FVector S1(1250.0, -6100.0, 0.0), S2(-2555.0, 3530.0, 0.0), S3(9100.0, -270.0, 0.0);
 }

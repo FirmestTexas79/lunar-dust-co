@@ -18,7 +18,9 @@
 #include "Lunar/DustDepot.h"
 #include "Lunar/LunarVisual.h"
 #include "Lunar/EnemyUnit.h"
-#include "Lunar/DrillField.h"
+#include "Lunar/LunarTerrain.h"
+#include "Lunar/LunarTypes.h"
+#include "Components/PointLightComponent.h"
 #include "Lunar/QuestGiver.h"
 #include "Lunar/LunarFx.h"
 #include "Lunar/LunarAudio.h"
@@ -84,6 +86,13 @@ AMyProjectCharacter::AMyProjectCharacter()
 		if (MoteMesh.Succeeded()) { C->SetStaticMesh(MoteMesh.Object); }
 		Fx.Add(C);
 	}
+
+	Headlamp = CreateDefaultSubobject<UPointLightComponent>(TEXT("Headlamp"));
+	Headlamp->SetupAttachment(FirstPersonCameraComponent);
+	Headlamp->SetIntensity(3000.f);
+	Headlamp->SetAttenuationRadius(1400.f);
+	Headlamp->SetCastShadows(false);
+	Headlamp->SetVisibility(false);
 
 	// configure the character comps
 	GetMesh()->SetOwnerNoSee(true);
@@ -189,28 +198,28 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 			PC->SetIgnoreLookInput(bOpen);
 			if (bOpen) { PC->SetInputMode(FInputModeGameAndUI()); } else { PC->SetInputMode(FInputModeGameOnly()); }
 		}
-		// Hand drill: hold Q (needs the "drill" upgrade). 2x2 voxels (2.5 cm) at first, wider with "bit"; 0.1 dust per voxel, stops when the backpack is full.
+		// Hand drill: hold Q (needs the "drill" upgrade). Bit = 3 voxels (75 cm, so the capsule fits) + the "bit" upgrades.
+		// Digs inside the 5 x 5 m zones, and anywhere deeper than 1 m (tunnels). Deeper voxels give more dust; stops when the backpack is full.
 		DrillCooldown -= DeltaSeconds;
+		const FVector Feet = GetActorLocation() - FVector(0.0, 0.0, GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
+		Headlamp->SetVisibility(Feet.Z < LunarArena::Floor.Z - 40.0); // dark below the slab
 		if (!Eco->IsShopOpen() && DrillCooldown <= 0.f && Eco->GetLevel(FName(TEXT("drill"))) > 0 && PC->IsInputKeyDown(EKeys::Q))
 		{
-			DrillCooldown = 0.12f;
+			DrillCooldown = 0.3f;
 			FVector ViewLoc; FRotator ViewRot;
 			PC->GetPlayerViewPoint(ViewLoc, ViewRot);
-			const double PerVoxel = 0.1;
-			const int32 Budget = static_cast<int32>((Eco->GetInventoryCapacity() - Eco->GetInventory()) / PerVoxel);
-			for (ADrillField* F : TActorRange<ADrillField>(GetWorld()))
+			for (ALunarTerrain* T : TActorRange<ALunarTerrain>(GetWorld()))
 			{
-				const int32 Got = F->Drill(ViewLoc, ViewRot.Vector(), 2 + static_cast<int32>(Eco->GetEffectSum(ELunarUpgradeEffect::DrillSize)), 2, Budget);
-				if (Got > 0)
+				double Dust = 0.0; int32 Voxels = 0;
+				if (T->DigAtView(ViewLoc, ViewRot.Vector(), Feet, 3 + static_cast<int32>(Eco->GetEffectSum(ELunarUpgradeEffect::DrillSize)), Eco->GetInventoryCapacity() - Eco->GetInventory(), Dust, Voxels))
 				{
-					Eco->AddDust(Got * PerVoxel);
-					Eco->SetLevel(FName(TEXT("stat_dug")), Eco->GetLevel(FName(TEXT("stat_dug"))) + Got);
+					Eco->AddDust(Dust);
+					Eco->SetLevel(FName(TEXT("stat_dug")), Eco->GetLevel(FName(TEXT("stat_dug"))) + Voxels);
 					LunarAudio::Play2D(this, TEXT("SFX_Hit"), 0.25f);
-					break;
 				}
+				break;
 			}
-		}
-		// E next to a quest giver talks to them; otherwise it unlocks a zone (below).
+		}		// E next to a quest giver talks to them; otherwise it unlocks a zone (below).
 		bool bTalked = false;
 		if (PC->WasInputKeyJustPressed(EKeys::E))
 		{
