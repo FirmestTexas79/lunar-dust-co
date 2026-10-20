@@ -12,19 +12,22 @@ AAutomationUnit::AAutomationUnit()
 {
 	PrimaryActorTick.bCanEverTick = true;
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> Sphere(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> DroneMesh(TEXT("/Game/Art/Meshes/SM_Drone.SM_Drone"));
+	const bool bDrone = DroneMesh.Succeeded();
 
 	UStaticMeshComponent* Body = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Body"));
 	RootComponent = Body;
 	// Placeholder visual: engine sphere until the Blender drone exists.
-	if (Sphere.Succeeded()) { Body->SetStaticMesh(Sphere.Object); }
-	Body->SetRelativeScale3D(FVector(0.4));
+	if (bDrone) { Body->SetStaticMesh(DroneMesh.Object); }
+	else if (Sphere.Succeeded()) { Body->SetStaticMesh(Sphere.Object); }
+	Body->SetRelativeScale3D(FVector(bDrone ? 1.5 : 0.4)); // drone mesh is ~47 cm wide
 	Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 
 	Cargo = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Cargo"));
 	Cargo->SetupAttachment(RootComponent);
 	if (Sphere.Succeeded()) { Cargo->SetStaticMesh(Sphere.Object); }
-	Cargo->SetRelativeLocation(FVector(0, 0, -70));
-	Cargo->SetRelativeScale3D(FVector(0.45)); // relative to the body, so ~18 cm
+	Cargo->SetRelativeLocation(FVector(0, 0, bDrone ? -14 : -70));
+	Cargo->SetRelativeScale3D(FVector(bDrone ? 0.12 : 0.45)); // relative to the body, so ~18 cm
 	Cargo->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Cargo->SetVisibility(false);
 }
