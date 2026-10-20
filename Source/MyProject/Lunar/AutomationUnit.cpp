@@ -32,6 +32,20 @@ AAutomationUnit::AAutomationUnit()
 	Cargo->SetVisibility(false);
 }
 
+void AAutomationUnit::MakeGround()
+{
+	bGround = true;
+	Speed = 220.f;
+	UStaticMeshComponent* Body = Cast<UStaticMeshComponent>(GetRootComponent());
+	if (UStaticMesh* M = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Art/Meshes/SM_Robot.SM_Robot")))
+	{
+		Body->SetStaticMesh(M);
+		Body->SetRelativeScale3D(FVector(1.2));
+		Cargo->SetRelativeLocation(FVector(0, 0, 75));
+		Cargo->SetRelativeScale3D(FVector(0.15));
+	}
+}
+
 void AAutomationUnit::PickTarget()
 {
 	bHasTarget = true;
@@ -44,12 +58,12 @@ void AAutomationUnit::PickTarget()
 		}
 		if (Choices.Num() == 0) { Target = GetActorLocation(); Zone.Reset(); return; } // nothing to carry: hover
 		Zone = Choices[FMath::RandRange(0, Choices.Num() - 1)];
-		Target = Zone->GetActorLocation() + FVector(FMath::FRandRange(-120.f, 120.f), FMath::FRandRange(-120.f, 120.f), 140.f);
+		Target = Zone->GetActorLocation() + FVector(FMath::FRandRange(-120.f, 120.f), FMath::FRandRange(-120.f, 120.f), bGround ? 0.f : 140.f);
 	}
 	else // ToDepot
 	{
 		const ADustDepot* Depot = TActorIterator<ADustDepot>(GetWorld()) ? *TActorIterator<ADustDepot>(GetWorld()) : nullptr;
-		Target = (Depot ? Depot->GetActorLocation() : GetActorLocation()) + FVector(0, 0, 180.f);
+		Target = (Depot ? Depot->GetActorLocation() : GetActorLocation()) + FVector(0, 0, bGround ? 0.f : 180.f);
 	}
 }
 
@@ -82,6 +96,7 @@ void AAutomationUnit::Tick(float DeltaSeconds)
 
 	if (!bHasTarget) { PickTarget(); }
 	const FVector Pos = FMath::VInterpConstantTo(GetActorLocation(), Target, DeltaSeconds, Speed);
+	if (!Pos.Equals(GetActorLocation(), 0.01)) { SetActorRotation(FRotator(0.f, (Pos - GetActorLocation()).Rotation().Yaw + 90.f, 0.f)); } // Blender front is -Y in Unreal
 	SetActorLocation(Pos);
 	if (FVector::DistSquared(Pos, Target) < 25.f)
 	{

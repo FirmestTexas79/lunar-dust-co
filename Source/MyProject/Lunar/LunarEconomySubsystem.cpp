@@ -238,19 +238,26 @@ FString ULunarEconomySubsystem::GetStatusText() const
 void ULunarEconomySubsystem::SyncUnits()
 {
 	Units.RemoveAll([](const TWeakObjectPtr<AAutomationUnit>& U) { return !U.IsValid(); });
-	int32 Wanted = 0;
+	// Robots for the "robot" upgrade, flying drones for every other AutoIncome upgrade (cosmetic, capped: 12 drones, 6 robots).
+	int32 WantedDrones = 0;
 	for (const FLunarUpgradeDef& U : GetDefault<ULunarEconomySettings>()->Upgrades)
 	{
-		if (U.Effect == ELunarUpgradeEffect::AutoIncome) { Wanted += GetLevel(U.Id); }
+		if (U.Effect == ELunarUpgradeEffect::AutoIncome && U.Id != FName(TEXT("robot"))) { WantedDrones += GetLevel(U.Id); }
 	}
-	Wanted = FMath::Min(Wanted, 12);
+	WantedDrones = FMath::Min(WantedDrones, 12);
+	const int32 WantedRobots = FMath::Min(GetLevel(FName(TEXT("robot"))), 6);
+	int32 Drones = 0, Robots = 0;
+	for (const TWeakObjectPtr<AAutomationUnit>& U : Units) { (U->IsGround() ? Robots : Drones)++; }
 	const APawn* Player = UGameplayStatics::GetPlayerPawn(GetWorld(), 0);
-	while (Player && Units.Num() < Wanted)
+	while (Player && (Drones < WantedDrones || Robots < WantedRobots))
 	{
-		Units.Add(GetWorld()->SpawnActor<AAutomationUnit>(Player->GetActorLocation() + FVector(0, 0, 200), FRotator::ZeroRotator));
+		const bool bRobot = Drones >= WantedDrones;
+		AAutomationUnit* Unit = GetWorld()->SpawnActor<AAutomationUnit>(Player->GetActorLocation() + FVector(0, 0, 200), FRotator::ZeroRotator);
+		if (!Unit) { break; }
+		if (bRobot) { Unit->MakeGround(); Robots++; } else { Drones++; }
+		Units.Add(Unit);
 	}
 }
-
 void ULunarEconomySubsystem::Tick(float DeltaTime)
 {
 	if (!bLoaded) { LoadFromSlot(); } // zones exist since OnWorldBeginPlay

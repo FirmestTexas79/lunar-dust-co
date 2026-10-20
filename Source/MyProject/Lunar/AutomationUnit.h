@@ -20,12 +20,17 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Lunar")
 	float Speed = 350.f;
 
+	/** Ground robot (SM_Robot) instead of the flying drone. Call right after spawning. */
+	void MakeGround();
+	bool IsGround() const { return bGround; }
+
 private:
 	enum class EState : uint8 { ToZone, Loading, ToDepot, Unloading };
 
 	UPROPERTY()
 	UStaticMeshComponent* Cargo;
 
+	bool bGround = false;
 	EState State = EState::ToZone;
 	TWeakObjectPtr<class ADustZone> Zone;
 	FVector Target = FVector::ZeroVector;
