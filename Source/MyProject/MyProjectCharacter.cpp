@@ -18,6 +18,8 @@
 #include "Lunar/DustDepot.h"
 #include "Lunar/LunarVisual.h"
 #include "NiagaraComponent.h"
+#include "Components/AudioComponent.h"
+#include "Sound/SoundBase.h"
 #include "NiagaraSystem.h"
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
@@ -56,6 +58,10 @@ AMyProjectCharacter::AMyProjectCharacter()
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> VacuumAsset(TEXT("/Game/Art/Meshes/SM_Vacuum.SM_Vacuum"));
 	if (VacuumAsset.Succeeded()) { VacuumMesh->SetStaticMesh(VacuumAsset.Object); }
 
+	VacuumSound = CreateDefaultSubobject<UAudioComponent>(TEXT("VacuumSound"));
+	VacuumSound->SetupAttachment(VacuumMesh);
+	VacuumSound->SetAutoActivate(false);
+	VacuumSound->SetVolumeMultiplier(0.35f);
 	VacuumFx = CreateDefaultSubobject<UNiagaraComponent>(TEXT("VacuumFx"));
 	VacuumFx->SetupAttachment(VacuumMesh);
 	VacuumFx->SetAutoActivate(false);
@@ -94,6 +100,7 @@ AMyProjectCharacter::AMyProjectCharacter()
 void AMyProjectCharacter::BeginPlay()
 {
 	Super::BeginPlay();
+	VacuumSound->SetSound(LoadObject<USoundBase>(nullptr, TEXT("/Game/Audio/SFX_VacuumLoop.SFX_VacuumLoop")));
 	if (UNiagaraSystem* Sys = GetDefault<ULunarEconomySettings>()->VacuumEffect.LoadSynchronous()) { VacuumFx->SetAsset(Sys); bNiagara = true; }
 	if (Fx.Num() > 0) { LunarVisual::Tint(Fx[0], LunarVisual::Dust); }
 	for (UStaticMeshComponent* C : Fx) { if (C && C != Fx[0]) { C->SetMaterial(0, Fx[0]->GetMaterial(0)); } }
@@ -121,6 +128,8 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 
 		// Dust motes: ~12 per second from random piles to the nozzle (the Blender nozzle tip is at about -48 cm on local Y).
 		FxSpawn = bSuck ? FxSpawn + 12.f * DeltaSeconds : 0.f;
+		if (bSuck && !VacuumSound->IsPlaying()) { VacuumSound->Play(); }
+		else if (!bSuck && VacuumSound->IsPlaying()) { VacuumSound->FadeOut(0.15f, 0.f); }
 		const FVector Nozzle = VacuumMesh->GetComponentTransform().TransformPosition(FVector(0.f, -48.f, 0.f));
 		if (bNiagara)
 		{

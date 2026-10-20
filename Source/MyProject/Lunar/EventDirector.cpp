@@ -1,6 +1,7 @@
 #include "Lunar/EventDirector.h"
 #include "Lunar/LunarEconomySubsystem.h"
 #include "Lunar/DustZone.h"
+#include "Lunar/LunarAudio.h"
 #include "EngineUtils.h"
 #include "Engine/World.h"
 #include "HAL/IConsoleManager.h"
@@ -61,6 +62,7 @@ void AEventDirector::TriggerEvent(ELunarEvent Type)
 		Text = FString::Printf(TEXT("Meteorit dopadl do zóny %s! Rychle ho vysaj."), *Zone->ZoneName);
 	}
 
+	LunarAudio::Play2D(this, TEXT("SFX_Event"));
 	Eco->ShowMessage(FText::FromString(Text), Duration);
 	OnEventStarted(Type, FText::FromString(Text), Duration);
 }

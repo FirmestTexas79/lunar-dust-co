@@ -10,6 +10,7 @@
 #include "Lunar/AutomationUnit.h"
 #include "Lunar/DustDepot.h"
 #include "Lunar/LunarSaveGame.h"
+#include "Lunar/LunarAudio.h"
 #include "Lunar/EventDirector.h"
 #include "Kismet/GameplayStatics.h"
 #include "Engine/StaticMeshActor.h"
@@ -203,6 +204,7 @@ double ULunarEconomySubsystem::SellInventory()
 	const double Sold = Inventory;
 	Credits += Sold;
 	Inventory = 0.0;
+	if (Sold >= 1.0) { LunarAudio::Play2D(GetWorld(), TEXT("SFX_Sell")); }
 	return Sold;
 }
 double ULunarEconomySubsystem::GetNextCost(FName Id) const
@@ -226,6 +228,7 @@ bool ULunarEconomySubsystem::BuyUpgrade(FName Id)
 	}
 	Credits -= Cost;
 	Levels.FindOrAdd(Id)++;
+	LunarAudio::Play2D(GetWorld(), TEXT("SFX_Buy"));
 	return true;
 }
 
