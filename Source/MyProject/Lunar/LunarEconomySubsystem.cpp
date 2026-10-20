@@ -55,7 +55,7 @@ void ULunarEconomySubsystem::OnWorldBeginPlay(UWorld& InWorld)
 		}
 	}
 	// Controls hint for the first seconds (same line the events use).
-	ShowMessage(FText::FromString(TEXT("Vys\u00e1vej prach (lev\u00e9 tla\u010d\u00edtko my\u0161i), prodej ve skladu (F), nakupuj v obchod\u011b (Tab). C\u00edl: odemkni Sektor C.")), 15.f);
+	ShowMessage(FText::FromString(TEXT("LMB vys\u00e1v\u00e1n\u00ed, RMB st\u0159\u00edlen\u00ed, F prodej, Tab obchod. P\u0159es den t\u011b\u017e, v noci bra\u0148 z\u00e1kladnu. C\u00edl: odemkni Sektor C.")), 18.f);
 
 	// Decoration from the Blender models in /Game/Art/Meshes. ponytail: hardcoded spots, move to a data table when the level is designed.
 	{
