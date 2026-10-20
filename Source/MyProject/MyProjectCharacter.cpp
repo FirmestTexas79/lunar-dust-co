@@ -16,6 +16,7 @@
 #include "Lunar/LunarEconomySettings.h"
 #include "Lunar/DustZone.h"
 #include "Lunar/DustDepot.h"
+#include "Lunar/LunarVisual.h"
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
 #include "Engine/World.h"
@@ -53,6 +54,20 @@ AMyProjectCharacter::AMyProjectCharacter()
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> VacuumAsset(TEXT("/Game/Art/Meshes/SM_Vacuum.SM_Vacuum"));
 	if (VacuumAsset.Succeeded()) { VacuumMesh->SetStaticMesh(VacuumAsset.Object); }
 
+	// Dust motes (engine spheres, one shared dust-coloured material set in BeginPlay).
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> MoteMesh(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+	Motes.SetNum(FxPool);
+	for (int32 i = 0; i < FxPool; ++i)
+	{
+		UStaticMeshComponent* C = CreateDefaultSubobject<UStaticMeshComponent>(*FString::Printf(TEXT("Mote%d"), i));
+		C->SetupAttachment(RootComponent);
+		C->SetCollisionProfileName(FName("NoCollision"));
+		C->SetCastShadow(false);
+		C->SetVisibility(false);
+		if (MoteMesh.Succeeded()) { C->SetStaticMesh(MoteMesh.Object); }
+		Fx.Add(C);
+	}
+
 	// configure the character comps
 	GetMesh()->SetOwnerNoSee(true);
 	GetMesh()->FirstPersonPrimitiveType = EFirstPersonPrimitiveType::WorldSpaceRepresentation;
@@ -68,6 +83,13 @@ AMyProjectCharacter::AMyProjectCharacter()
 	GetCharacterMovement()->JumpZVelocity = 300.f;
 
 	PrimaryActorTick.bCanEverTick = true;
+}
+
+void AMyProjectCharacter::BeginPlay()
+{
+	Super::BeginPlay();
+	if (Fx.Num() > 0) { LunarVisual::Tint(Fx[0], LunarVisual::Dust); }
+	for (UStaticMeshComponent* C : Fx) { if (C && C != Fx[0]) { C->SetMaterial(0, Fx[0]->GetMaterial(0)); } }
 }
 
 void AMyProjectCharacter::Tick(float DeltaSeconds)
@@ -89,6 +111,28 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 		// Feedback: the held vacuum shakes and pushes forward while it really sucks dust.
 		const bool bSuck = Eco->IsVacuuming() && Eco->HasVacuumTarget();
 		VacuumMesh->SetRelativeLocation(FVector(45.f, 22.f, -26.f) + (bSuck ? FVector(3.f, 0.f, 0.f) + FMath::VRand() * 0.8f : FVector::ZeroVector));
+
+		// Dust motes: ~12 per second from random piles to the nozzle (the Blender nozzle tip is at about -48 cm on local Y).
+		FxSpawn = bSuck ? FxSpawn + 12.f * DeltaSeconds : 0.f;
+		const FVector Nozzle = VacuumMesh->GetComponentTransform().TransformPosition(FVector(0.f, -48.f, 0.f));
+		for (int32 i = 0; i < Fx.Num() && i < Motes.Num(); ++i)
+		{
+			FFxMote& M = Motes[i];
+			FVector P;
+			if (M.Age >= M.Life && FxSpawn >= 1.f && Nearest && Nearest->GetRandomPilePos(P))
+			{
+				M.Start = P; M.Age = 0.f; M.Life = FMath::FRandRange(0.35f, 0.55f); FxSpawn -= 1.f;
+			}
+			if (M.Age < M.Life)
+			{
+				M.Age += DeltaSeconds;
+				const float T = FMath::Clamp(M.Age / M.Life, 0.f, 1.f);
+				Fx[i]->SetWorldLocation(FMath::Lerp(M.Start, Nozzle, T * T) + FVector(0.f, 0.f, FMath::Sin(T * PI) * 20.f)); // accelerates, small arc
+				Fx[i]->SetWorldScale3D(FVector(0.035f * (1.f - 0.6f * T)));
+				Fx[i]->SetVisibility(true);
+			}
+			else { Fx[i]->SetVisibility(false); }
+		}
 		if (PC->WasInputKeyJustPressed(EKeys::Tab))
 		{
 			const bool bOpen = !Eco->IsShopOpen();

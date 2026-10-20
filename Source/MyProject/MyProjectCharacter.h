@@ -36,6 +36,14 @@ class AMyProjectCharacter : public ACharacter
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components", meta = (AllowPrivateAccess = "true"))
 	UStaticMeshComponent* VacuumMesh;
 
+	/** Pool of small dust motes that fly from the piles to the nozzle while vacuuming (few and short-lived on purpose). */
+	static constexpr int32 FxPool = 20;
+	UPROPERTY()
+	TArray<UStaticMeshComponent*> Fx;
+	struct FFxMote { FVector Start = FVector::ZeroVector; float Age = 0.f; float Life = 0.f; };
+	TArray<FFxMote> Motes;
+	float FxSpawn = 0.f;
+
 protected:
 
 	/** Jump Input Action */
@@ -56,6 +64,7 @@ protected:
 	
 public:
 	AMyProjectCharacter();
+	virtual void BeginPlay() override;
 
 	/** Left mouse button = vacuum (feeds ULunarEconomySubsystem). */
 	virtual void Tick(float DeltaSeconds) override;
