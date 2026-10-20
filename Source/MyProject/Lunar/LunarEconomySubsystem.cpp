@@ -8,6 +8,7 @@
 #include "GameFramework/PlayerStart.h"
 #include "Lunar/AutomationUnit.h"
 #include "Lunar/DustDepot.h"
+#include "Lunar/LunarSaveGame.h"
 #include "Lunar/EventDirector.h"
 #include "Kismet/GameplayStatics.h"
 #include "Engine/StaticMeshActor.h"
@@ -252,6 +253,9 @@ void ULunarEconomySubsystem::SyncUnits()
 
 void ULunarEconomySubsystem::Tick(float DeltaTime)
 {
+	if (!bLoaded) { LoadFromSlot(); } // zones exist since OnWorldBeginPlay
+	SaveTimer += DeltaTime;
+	if (SaveTimer > 30.f) { SaveTimer = 0.f; SaveToSlot(); }
 	SyncUnits();
 	if (!bTeleported)
 	{
@@ -281,6 +285,58 @@ void ULunarEconomySubsystem::Tick(float DeltaTime)
 		Z->Dust = LunarEconomy::StepDust(Z->Dust, Z->MaxDust(), Z->Capacity, Z->SettleFraction, Taken, DeltaTime);
 	}
 }
+static const TCHAR* SaveSlot = TEXT("Lunar");
+
+void ULunarEconomySubsystem::Deinitialize()
+{
+	if (GetWorld() && GetWorld()->IsGameWorld()) { SaveToSlot(); }
+	Super::Deinitialize();
+}
+
+void ULunarEconomySubsystem::LoadFromSlot()
+{
+	bLoaded = true;
+	ULunarSaveGame* Save = Cast<ULunarSaveGame>(UGameplayStatics::LoadGameFromSlot(SaveSlot, 0));
+	if (!Save) { return; }
+	for (ADustZone* Z : TActorRange<ADustZone>(GetWorld()))
+	{
+		if (!Z->bUnlocked && Save->UnlockedZones.Contains(Z->ZoneName))
+		{
+			Credits += Z->UnlockCost; // ponytail: pay-and-unlock nets zero, so TryUnlock stays the only unlock path
+			Z->TryUnlock();
+		}
+	}
+	Credits = Save->Credits;
+	Inventory = Save->Inventory;
+	Levels = Save->Levels;
+}
+
+void ULunarEconomySubsystem::SaveToSlot()
+{
+	if (!bLoaded || bSkipSave) { return; } // never overwrite the save with a world that did not load it yet
+	ULunarSaveGame* Save = Cast<ULunarSaveGame>(UGameplayStatics::CreateSaveGameObject(ULunarSaveGame::StaticClass()));
+	Save->Credits = Credits;
+	Save->Inventory = Inventory;
+	Save->Levels = Levels;
+	for (const TWeakObjectPtr<ADustZone>& Z : Zones)
+	{
+		if (Z.IsValid()) { Save->UnlockedZones.Add(Z->ZoneName); }
+	}
+	UGameplayStatics::SaveGameToSlot(Save, SaveSlot, 0);
+}
+
+void ULunarEconomySubsystem::ResetSave()
+{
+	UGameplayStatics::DeleteGameInSlot(SaveSlot, 0);
+	bSkipSave = true;
+}
+
+// Console: lunar.save, lunar.resetsave
+static FAutoConsoleCommandWithWorld CmdSave(TEXT("lunar.save"), TEXT("lunar.save"),
+	FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* W) { if (ULunarEconomySubsystem* E = W ? W->GetSubsystem<ULunarEconomySubsystem>() : nullptr) { E->SaveToSlot(); } }));
+static FAutoConsoleCommandWithWorld CmdResetSave(TEXT("lunar.resetsave"), TEXT("lunar.resetsave - delete the save"),
+	FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* W) { if (ULunarEconomySubsystem* E = W ? W->GetSubsystem<ULunarEconomySubsystem>() : nullptr) { E->ResetSave(); } }));
+
 // Console: lunar.vacuum 1|0, lunar.buy <id>, lunar.add <credits>, lunar.zone <capacity>
 static ULunarEconomySubsystem* Eco(UWorld* W) { return W ? W->GetSubsystem<ULunarEconomySubsystem>() : nullptr; }
 

@@ -1,0 +1,18 @@
+// Lunar Dust Co. - what is stored between game sessions (one slot, see ULunarEconomySubsystem::SaveToSlot).
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/SaveGame.h"
+#include "LunarSaveGame.generated.h"
+
+UCLASS()
+class MYPROJECT_API ULunarSaveGame : public USaveGame
+{
+	GENERATED_BODY()
+
+public:
+	UPROPERTY() double Credits = 0.0;
+	UPROPERTY() double Inventory = 0.0;
+	UPROPERTY() TMap<FName, int32> Levels;
+	UPROPERTY() TArray<FString> UnlockedZones; // by ZoneName; dust stock of a zone is not saved, it refills on load
+};

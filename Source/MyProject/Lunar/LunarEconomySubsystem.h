@@ -80,14 +80,26 @@ public:
 
 	FString GetStatusText() const;
 
+	/** Writes credits, upgrade levels and unlocked zones to the save slot (also runs every 30 s and when the world ends). */
+	UFUNCTION(BlueprintCallable, Category = "Lunar")
+	void SaveToSlot();
+
+	/** Deletes the save; nothing is saved again until the next game start. */
+	void ResetSave();
+
 protected:
 	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
+	virtual void Deinitialize() override;
 	virtual TStatId GetStatId() const override;
 	/** Spawns three placeholder zones next to the player start if the level has none. */
 	virtual void OnWorldBeginPlay(UWorld& InWorld) override;
 
 private:
 	double Credits = 0.0;
+	bool bLoaded = false;
+	bool bSkipSave = false;
+	float SaveTimer = 0.f;
+	void LoadFromSlot();
 	double Inventory = 0.0;
 
 	/** Gross dust/s from manual vacuuming (0 when idle or backpack full) and from automation, both with multiplier, before the zone cap. */
