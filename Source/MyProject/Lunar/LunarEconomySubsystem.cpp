@@ -4,6 +4,7 @@
 #include "Engine/World.h"
 #include "HAL/IConsoleManager.h"
 #include "Lunar/DustZone.h"
+#include "Lunar/LunarVisual.h"
 #include "EngineUtils.h"
 #include "GameFramework/PlayerStart.h"
 #include "Lunar/AutomationUnit.h"
@@ -33,20 +34,21 @@ void ULunarEconomySubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	const FVector Floor(0.0, 0.0, 50000.0);
 	{		if (UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")))
 		{
-			auto Box = [&](FVector Center, FVector Scale)
+			auto Box = [&](FVector Center, FVector Scale, FLinearColor Color)
 			{
 				if (AStaticMeshActor* A = InWorld.SpawnActor<AStaticMeshActor>(Center, FRotator::ZeroRotator))
 				{
 					A->GetStaticMeshComponent()->SetMobility(EComponentMobility::Movable);
 					A->GetStaticMeshComponent()->SetStaticMesh(Cube);
 					A->SetActorScale3D(Scale);
+					LunarVisual::Tint(A->GetStaticMeshComponent(), Color);
 				}
 			};
-			Box(FVector(Floor.X + 3000, Floor.Y, Floor.Z - 50.0), FVector(200, 200, 1)); // ponytail: flat placeholder surface, replace with the Blender base
+			Box(FVector(Floor.X + 3000, Floor.Y, Floor.Z - 50.0), FVector(200, 200, 1), LunarVisual::Regolith); // ponytail: flat placeholder surface, replace with the Blender base
 			for (const double WallX : { 1300.0, 3100.0, 4900.0 }) // walls with a 600 cm gap in the middle
 			{
-				Box(FVector(Floor.X + WallX, Floor.Y + 900, Floor.Z + 250), FVector(1, 12, 5));
-				Box(FVector(Floor.X + WallX, Floor.Y - 900, Floor.Z + 250), FVector(1, 12, 5));
+				Box(FVector(Floor.X + WallX, Floor.Y + 900, Floor.Z + 250), FVector(1, 12, 5), LunarVisual::Wall);
+				Box(FVector(Floor.X + WallX, Floor.Y - 900, Floor.Z + 250), FVector(1, 12, 5), LunarVisual::Wall);
 			}
 		}
 	}

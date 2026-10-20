@@ -1,4 +1,5 @@
 #include "Lunar/DustZone.h"
+#include "Lunar/LunarVisual.h"
 #include "Lunar/LunarEconomySubsystem.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -30,6 +31,10 @@ ADustZone::ADustZone()
 void ADustZone::BeginPlay()
 {
 	Super::BeginPlay();
+	for (UActorComponent* C : GetComponents()) // the pad is the plain mesh, the piles the instanced one
+	{
+		if (UStaticMeshComponent* S = Cast<UStaticMeshComponent>(C)) { LunarVisual::Tint(S, S == Piles ? LunarVisual::Dust : LunarVisual::Pad); }
+	}
 	FRandomStream Rand(GetUniqueID());
 	for (int32 i = 0; i < PileCount; ++i)
 	{

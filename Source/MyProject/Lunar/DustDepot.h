@@ -9,6 +9,8 @@ UCLASS()
 class MYPROJECT_API ADustDepot : public AActor
 {
 	GENERATED_BODY()
+public:
+	virtual void BeginPlay() override;
 
 public:
 	ADustDepot();
