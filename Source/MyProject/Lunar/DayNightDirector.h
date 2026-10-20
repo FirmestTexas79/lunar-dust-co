@@ -17,6 +17,7 @@ class MYPROJECT_API ADayNightDirector : public AActor
 public:
 	ADayNightDirector();
 	virtual void Tick(float DeltaSeconds) override;
+	virtual void BeginPlay() override;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "DayNight")
 	float DayLength = 150.f;
@@ -76,6 +77,12 @@ public:
 	void OnBaseHit(float Health);
 
 private:
+	/** Looping background music, one calm track for the day and one tense for the night; cross-faded. */
+	UPROPERTY()
+	class UAudioComponent* MusicDay;
+	UPROPERTY()
+	class UAudioComponent* MusicNight;
+	void SetMusic(bool bNightTrack);
 	bool bNight = false;
 	float TimeLeft = 0.f;
 	float BaseHealth = -1.f; // set on the first tick

@@ -6,6 +6,8 @@
 #include "Lunar/LunarTypes.h"
 #include "Lunar/LunarAudio.h"
 #include "Components/LightComponent.h"
+#include "Components/AudioComponent.h"
+#include "Sound/SoundWave.h"
 #include "Engine/DirectionalLight.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -15,6 +17,31 @@ ADayNightDirector::ADayNightDirector()
 {
 	PrimaryActorTick.bCanEverTick = true;
 	TimeLeft = DayLength;
+	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
+	MusicDay = CreateDefaultSubobject<UAudioComponent>(TEXT("MusicDay"));
+	MusicNight = CreateDefaultSubobject<UAudioComponent>(TEXT("MusicNight"));
+	for (UAudioComponent* M : { MusicDay, MusicNight }) { M->SetupAttachment(RootComponent); M->bAutoActivate = false; M->bIsUISound = true; }
+}
+
+void ADayNightDirector::BeginPlay()
+{
+	Super::BeginPlay();
+	// ponytail: music_day / music_night are 40 s seamless synth loops; replace with composed tracks later.
+	const TCHAR* Names[] = { TEXT("music_day"), TEXT("music_night") };
+	UAudioComponent* Comps[] = { MusicDay, MusicNight };
+	for (int32 i = 0; i < 2; ++i)
+	{
+		if (USoundWave* W = LoadObject<USoundWave>(nullptr, *FString::Printf(TEXT("/Game/Audio/%s.%s"), Names[i], Names[i]))) { W->bLooping = true; Comps[i]->SetSound(W); }
+	}
+	SetMusic(false);
+}
+
+void ADayNightDirector::SetMusic(bool bNightTrack)
+{
+	UAudioComponent* On = bNightTrack ? MusicNight : MusicDay;
+	UAudioComponent* Off = bNightTrack ? MusicDay : MusicNight;
+	if (Off && Off->IsPlaying()) { Off->FadeOut(2.f, 0.f); }
+	if (On && On->GetSound() && !On->IsPlaying()) { On->FadeIn(2.f, 0.35f); }
 }
 
 int32 ADayNightDirector::GetDay() const
@@ -65,6 +92,7 @@ void ADayNightDirector::StartNight()
 	ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>();
 	if (!Eco) { return; }
 	bNight = true;
+	SetMusic(true);
 	TimeLeft = NightLength;
 	SpawnLeft = LunarWaves::WaveCount(Eco->GetDay());
 	SpawnInterval = NightLength * 0.6f / FMath::Max(1, SpawnLeft);
@@ -87,6 +115,7 @@ void ADayNightDirector::Dawn(bool bHeld)
 	if (!Eco) { return; }
 	for (TActorIterator<AEnemyUnit> It(GetWorld()); It; ++It) { It->Destroy(); } // leftovers retreat at dawn
 	bNight = false;
+	SetMusic(false);
 	SpawnLeft = 0;
 	TimeLeft = DayLength;
 	BaseHealth = GetMaxBaseHealth(); // ponytail: free repair at dawn
