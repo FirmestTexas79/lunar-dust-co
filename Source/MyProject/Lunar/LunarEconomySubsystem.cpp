@@ -52,6 +52,9 @@ void ULunarEconomySubsystem::OnWorldBeginPlay(UWorld& InWorld)
 			}
 		}
 	}
+	// Controls hint for the first seconds (same line the events use).
+	ShowMessage(FText::FromString(TEXT("Vys\u00e1vej prach (lev\u00e9 tla\u010d\u00edtko my\u0161i), prodej ve skladu (F), nakupuj v obchod\u011b (Tab). C\u00edl: odemkni Sektor C.")), 15.f);
+
 	// Decoration from the Blender models in /Game/Art/Meshes. ponytail: hardcoded spots, move to a data table when the level is designed.
 	{
 		struct FProp { const TCHAR* Mesh; FVector Pos; double Yaw; double Scale; };
@@ -263,6 +266,17 @@ void ULunarEconomySubsystem::SyncUnits()
 void ULunarEconomySubsystem::Tick(float DeltaTime)
 {
 	if (!bLoaded) { LoadFromSlot(); } // zones exist since OnWorldBeginPlay
+	if (!bWon)
+	{
+		for (const TWeakObjectPtr<ADustZone>& Z : Zones)
+		{
+			if (Z.IsValid() && Z->ZoneName == TEXT("Sektor C"))
+			{
+				bWon = true; // goal reached, the game just keeps going (ponytail: no end screen)
+				ShowMessage(FText::FromString(TEXT("Gratuluji! Odemkl jsi Sektor C, cel\u00fd m\u011bs\u00ed\u010dn\u00ed prach je tv\u016fj.")), 12.f);
+			}
+		}
+	}
 	SaveTimer += DeltaTime;
 	if (SaveTimer > 30.f) { SaveTimer = 0.f; SaveToSlot(); }
 	SyncUnits();

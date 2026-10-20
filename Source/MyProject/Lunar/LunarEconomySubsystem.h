@@ -97,6 +97,7 @@ protected:
 private:
 	double Credits = 0.0;
 	bool bLoaded = false;
+	bool bWon = false;
 	bool bSkipSave = false;
 	float SaveTimer = 0.f;
 	void LoadFromSlot();
