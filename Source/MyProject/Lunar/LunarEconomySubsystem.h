@@ -80,6 +80,9 @@ public:
 
 	FString GetStatusText() const;
 
+	/** True while a save is being applied (zones unlock silently then). */
+	bool IsLoading() const { return bLoading; }
+
 	/** Writes credits, upgrade levels and unlocked zones to the save slot (also runs every 30 s and when the world ends). */
 	UFUNCTION(BlueprintCallable, Category = "Lunar")
 	void SaveToSlot();
@@ -97,6 +100,7 @@ protected:
 private:
 	double Credits = 0.0;
 	bool bLoaded = false;
+	bool bLoading = false;
 	bool bWon = false;
 	bool bSkipSave = false;
 	float SaveTimer = 0.f;

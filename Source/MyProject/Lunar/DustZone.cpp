@@ -1,5 +1,6 @@
 #include "Lunar/DustZone.h"
 #include "Lunar/LunarVisual.h"
+#include "Lunar/LunarAudio.h"
 #include "Lunar/LunarEconomySubsystem.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -71,5 +72,6 @@ bool ADustZone::TryUnlock()
 	bUnlocked = true;
 	Dust = MaxDust();
 	Eco->RegisterZone(this);
+	if (!Eco->IsLoading() && UnlockCost > 0.0) { LunarAudio::Play2D(this, TEXT("SFX_Unlock")); }
 	return true;
 }

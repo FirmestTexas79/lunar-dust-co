@@ -324,6 +324,7 @@ void ULunarEconomySubsystem::LoadFromSlot()
 	bLoaded = true;
 	ULunarSaveGame* Save = Cast<ULunarSaveGame>(UGameplayStatics::LoadGameFromSlot(SaveSlot, 0));
 	if (!Save) { return; }
+	bLoading = true;
 	for (ADustZone* Z : TActorRange<ADustZone>(GetWorld()))
 	{
 		if (!Z->bUnlocked && Save->UnlockedZones.Contains(Z->ZoneName))
@@ -332,6 +333,7 @@ void ULunarEconomySubsystem::LoadFromSlot()
 			Z->TryUnlock();
 		}
 	}
+	bLoading = false;
 	Credits = Save->Credits;
 	Inventory = Save->Inventory;
 	Levels = Save->Levels;
