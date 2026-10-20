@@ -7,6 +7,8 @@
 #include "Lunar/EventDirector.h"
 #include "LunarEconomySettings.generated.h"
 
+class UNiagaraSystem;
+
 UCLASS(Config = Game, DefaultConfig, meta = (DisplayName = "Lunar Dust Co"))
 class MYPROJECT_API ULunarEconomySettings : public UDeveloperSettings
 {
@@ -35,4 +37,8 @@ public:
 	/** Blueprint child of AEventDirector to spawn (e.g. BP_EventDirector). Empty = the plain C++ class. */
 	UPROPERTY(Config, EditAnywhere, Category = "Events")
 	TSoftClassPtr<AEventDirector> EventDirectorClass;
+
+	/** Niagara system for the dust flying into the vacuum (user params: Source, Target as positions). Empty = simple built-in motes. */
+	UPROPERTY(Config, EditAnywhere, Category = "Effects")
+	TSoftObjectPtr<UNiagaraSystem> VacuumEffect;
 };

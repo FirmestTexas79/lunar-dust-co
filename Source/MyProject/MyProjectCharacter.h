@@ -11,6 +11,7 @@ class UInputComponent;
 class USkeletalMeshComponent;
 class UCameraComponent;
 class UStaticMeshComponent;
+class UNiagaraComponent;
 class UInputAction;
 struct FInputActionValue;
 
@@ -37,6 +38,9 @@ class AMyProjectCharacter : public ACharacter
 	UStaticMeshComponent* VacuumMesh;
 
 	/** Pool of small dust motes that fly from the piles to the nozzle while vacuuming (few and short-lived on purpose). */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components", meta = (AllowPrivateAccess = "true"))
+	UNiagaraComponent* VacuumFx;
+	bool bNiagara = false; // true when Project Settings has a VacuumEffect; the motes below are the fallback
 	static constexpr int32 FxPool = 20;
 	UPROPERTY()
 	TArray<UStaticMeshComponent*> Fx;
