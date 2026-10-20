@@ -37,4 +37,5 @@ private:
 	TWeakObjectPtr<ADayNightDirector> Director;
 	FVector Goal = FVector::ZeroVector;
 	double Bounty = 5.0;
+	float FlashLeft = 0.f; // white hit flash
 };

@@ -4,6 +4,7 @@
 #include "Lunar/LunarEconomySubsystem.h"
 #include "Lunar/LunarVisual.h"
 #include "Lunar/LunarAudio.h"
+#include "Lunar/LunarFx.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
@@ -36,11 +37,13 @@ void AEnemyUnit::Init(ADayNightDirector* InDirector, const FVector& InGoal, floa
 void AEnemyUnit::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	if (FlashLeft > 0.f && (FlashLeft -= DeltaSeconds) <= 0.f) { LunarVisual::Tint(Cast<UStaticMeshComponent>(RootComponent), LunarVisual::Enemy); }
 	const FVector Pos = GetActorLocation();
 	const FVector Flat(Goal.X - Pos.X, Goal.Y - Pos.Y, 0.0);
 	if (Flat.Size() < 650.0) // reached the base: damage it and blow up
 	{
 		if (Director.IsValid()) { Director->DamageBase(BaseDamage); }
+		LunarFx::Burst(GetWorld(), Pos, FLinearColor(3.f, 1.2f, 0.2f), 12); // explodes on the base
 		Destroy();
 		return;
 	}
@@ -53,7 +56,13 @@ void AEnemyUnit::Tick(float DeltaSeconds)
 bool AEnemyUnit::TakeHit(float Damage)
 {
 	Health -= Damage;
-	if (Health > 0.f) { return false; }
+	if (Health > 0.f)
+	{
+		FlashLeft = 0.08f;
+		LunarVisual::Tint(Cast<UStaticMeshComponent>(RootComponent), FLinearColor(4.f, 4.f, 4.f));
+		return false;
+	}
+	LunarFx::Burst(GetWorld(), GetActorLocation(), LunarVisual::Enemy);
 	if (ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>()) { Eco->AddCredits(Bounty); }
 	LunarAudio::Play2D(this, TEXT("SFX_Hit"), 0.6f);
 	Destroy();
