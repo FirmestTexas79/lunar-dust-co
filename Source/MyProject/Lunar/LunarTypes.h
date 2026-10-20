@@ -41,6 +41,21 @@ struct FLunarUpgradeDef
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly)
 	ELunarUpgradeEffect Effect = ELunarUpgradeEffect::ManualPower;
+
+	/** Skill tree: how many levels can be bought. 0 = unlimited, 1 = one-time unlock. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	int32 MaxLevel = 0;
+
+	/** Skill tree: id of the node that must be owned (level >= 1) before this one can be bought. None = root. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	FName Requires;
+
+	/** Skill tree layout: Branch is the column, Tier the row (0 = top). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	int32 Branch = 0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	int32 Tier = 0;
 };
 
 namespace LunarEconomy
@@ -49,6 +64,12 @@ namespace LunarEconomy
 	inline double CostOfNextLevel(double BaseCost, double CostGrowth, int32 Level)
 	{
 		return BaseCost * FMath::Pow(CostGrowth, static_cast<double>(Level));
+	}
+
+	/** True when no more levels can be bought (MaxLevel 0 = unlimited). */
+	inline bool IsMaxed(int32 MaxLevel, int32 Level)
+	{
+		return MaxLevel > 0 && Level >= MaxLevel;
 	}
 
 	/** One tick of a zone's dust stock: dust is consumed by income and re-settles at Capacity*SettleFraction per second. */

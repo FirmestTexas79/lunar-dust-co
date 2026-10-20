@@ -80,27 +80,38 @@ void ALunarHUD::DrawHUD()
 	if (!Eco->IsShopOpen())
 	{
 		if (Eco->IsVacuuming() && !Eco->HasVacuumTarget()) { Text(TEXT("\u017d\u00e1dn\u00fd prach v dosahu - dojdi do zapra\u0161en\u00e9 z\u00f3ny"), 52, 160, Orange, 0.6f); }
-	Text(TEXT("LMB vys\u00e1v\u00e1n\u00ed  |  F prodej v depu  |  E odemknout z\u00f3nu  |  1-6 n\u00e1kup  |  Tab obchod"), 32, 684, Light, 0.65f);
+	Text(TEXT("LMB vys\u00e1v\u00e1n\u00ed  |  F prodej v depu  |  E odemknout z\u00f3nu  |  Tab obchod"), 32, 684, Light, 0.65f);
 		return;
 	}
 
-	// Shop panel
-	const float PX = 1280.f - 32.f - 408.f;
-	Rect(Panel, PX, 32, 408, 656);
-	Text(TEXT("OBCHOD"), PX + 24, 44, Light, 1.0f);
-	Text(TEXT("Tab: zav\u0159\u00edt"), PX + 300, 52, Dim, 0.6f);
+	// Shop panel: skill tree (4 branches x 3 tiers) with the zones below it.
+	const float X0 = 320.f;
+	Rect(Panel, X0, 32, 928, 656);
+	Text(TEXT("OBCHOD - STROM VYLEP\u0160EN\u00cd"), X0 + 24, 44, Light, 1.0f);
+	Text(TEXT("Tab: zav\u0159\u00edt"), X0 + 790, 52, Dim, 0.6f);
 
-	const TArray<FLunarUpgradeDef>& Ups = GetDefault<ULunarEconomySettings>()->Upgrades;
-	for (int32 i = 0; i < Ups.Num(); ++i)
+	const TCHAR* Branches[] = { TEXT("VYS\u00c1V\u00c1N\u00cd"), TEXT("AUTOMATIZACE"), TEXT("BATOH"), TEXT("EFEKTIVITA") };
+	for (int32 b = 0; b < 4; ++b) { Text(Branches[b], X0 + 28 + b * 224, 88, Orange, 0.6f); }
+
+	for (const FLunarUpgradeDef& U : GetDefault<ULunarEconomySettings>()->Upgrades)
 	{
-		const FLunarUpgradeDef& U = Ups[i];
-		const float Y = 102.f + i * 58.f;
+		const float NX = X0 + 24 + U.Branch * 224, NY = 112.f + U.Tier * 136.f;
+		const int32 Lvl = Eco->GetLevel(U.Id);
+		const bool bOpen = Eco->IsAvailable(U.Id), bMax = Eco->IsMaxed(U.Id);
 		const double Cost = Eco->GetNextCost(U.Id);
-		const bool bAfford = Eco->GetCredits() >= Cost;
-		Rect(Row, PX + 24, Y, 360, 52);
-		Rect(Border, PX + 34, Y + 13, 26, 26);
-		Text(FString::FromInt(i + 1), PX + 42, Y + 16, Light, 0.65f);
-		Text(FString::Printf(TEXT("%s  \u00far. %d"), *U.DisplayName, Eco->GetLevel(U.Id)), PX + 72, Y + 6, bAfford ? Light : Dim, 0.7f);
+		const bool bBuy = bOpen && !bMax && Eco->GetCredits() >= Cost;
+
+		if (!U.Requires.IsNone()) { Rect(bOpen ? Orange : Border, NX + 102, NY - 16, 4, 16); } // link to the node above
+		Rect(Row, NX, NY, 208, 120);
+		Rect(Lvl > 0 ? Orange : Border, NX, NY, 5, 120);
+		Text(U.DisplayName, NX + 16, NY + 8, bOpen ? Light : Dim, 0.7f);
+
+		FString LvlText;
+		if (U.MaxLevel == 1) { LvlText = Lvl > 0 ? TEXT("odem\u010deno") : TEXT("jednor\u00e1zov\u00e9"); }
+		else if (U.MaxLevel > 1) { LvlText = FString::Printf(TEXT("\u00far. %d / %d"), Lvl, U.MaxLevel); }
+		else { LvlText = FString::Printf(TEXT("\u00far. %d"), Lvl); }
+		Text(LvlText, NX + 16, NY + 32, (U.MaxLevel == 1 && Lvl > 0) ? Green : Dim, 0.55f);
+
 		FString Effect;
 		switch (U.Effect)
 		{
@@ -109,34 +120,41 @@ void ALunarHUD::DrawHUD()
 		case ELunarUpgradeEffect::Multiplier: Effect = FString::Printf(TEXT("+%.0f%% ke ve\u0161ker\u00e9mu p\u0159\u00edjmu"), U.EffectPerLevel * 100.0); break;
 		case ELunarUpgradeEffect::Capacity: Effect = FString::Printf(TEXT("+%.0f kapacita batohu"), U.EffectPerLevel); break;
 		}
-		Text(Effect, PX + 72, Y + 28, Dim, 0.55f);
-		if (Button(PX + 292, Y + 4, 84, 44, FString::Printf(TEXT("%.0f"), Cost), bAfford, Orange))
+		Text(Effect, NX + 16, NY + 52, Dim, 0.5f);
+
+		FString Label;
+		if (bMax) { Label = TEXT("MAX"); }
+		else if (!bOpen) { Label = TEXT("zam\u010deno"); }
+		else { Label = FString::Printf(TEXT("%.0f"), Cost); }
+		if (Button(NX + 14, NY + 78, 180, 34, Label, bBuy, Orange))
 		{
 			Eco->BuyUpgrade(U.Id);
 		}
 	}
 
-	Text(TEXT("Z\u00d3NY"), PX + 24, 458, Dim, 0.6f);
-	float ZY = 478.f;
+	Text(TEXT("Z\u00d3NY"), X0 + 28, 526, Dim, 0.6f);
+	int32 ZI = 0;
 	for (ADustZone* Z : TActorRange<ADustZone>(GetWorld()))
 	{
-		Rect(Row, PX + 24, ZY, 360, 54);
-		Text(Z->ZoneName, PX + 36, ZY + 6, Light, 0.7f);
+		if (ZI >= 4) { break; } // ponytail: the zone row has room for four
+		const float ZX = X0 + 24 + ZI * 224, ZY = 550.f;
+		++ZI;
+		Rect(Row, ZX, ZY, 208, 122);
+		Text(Z->ZoneName, ZX + 14, ZY + 8, Light, 0.7f);
 		if (Z->bUnlocked)
 		{
 			const float Fill = Z->MaxDust() > 0.0 ? FMath::Clamp(Z->Dust / Z->MaxDust(), 0.0, 1.0) : 0.f;
-			Text(FString::Printf(TEXT("odem\u010deno - prach %.0f%%"), Fill * 100.f), PX + 36, ZY + 28, Green, 0.55f);
-			Rect(Border, PX + 230, ZY + 22, 140, 8);
-			Rect(FLinearColor(0.79f, 0.72f, 0.61f), PX + 230, ZY + 22, 140 * Fill, 8);
+			Text(FString::Printf(TEXT("odem\u010deno - prach %.0f%%"), Fill * 100.f), ZX + 14, ZY + 40, Green, 0.55f);
+			Rect(Border, ZX + 14, ZY + 70, 180, 8);
+			Rect(FLinearColor(0.79f, 0.72f, 0.61f), ZX + 14, ZY + 70, 180 * Fill, 8);
 		}
 		else
 		{
-			Text(FString::Printf(TEXT("+%.0f kredit\u016f/s kapacita"), Z->Capacity), PX + 36, ZY + 28, Dim, 0.55f);
-			if (Button(PX + 262, ZY + 5, 112, 44, FString::Printf(TEXT("Odemknout %.0f"), Z->UnlockCost), Eco->GetCredits() >= Z->UnlockCost, Blue))
+			Text(FString::Printf(TEXT("+%.0f kredit\u016f/s kapacita"), Z->Capacity), ZX + 14, ZY + 40, Dim, 0.55f);
+			if (Button(ZX + 14, ZY + 70, 180, 40, FString::Printf(TEXT("Odemknout %.0f"), Z->UnlockCost), Eco->GetCredits() >= Z->UnlockCost, Blue))
 			{
 				Z->TryUnlock();
 			}
 		}
-		ZY += 60.f;
 	}
 }

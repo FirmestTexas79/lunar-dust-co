@@ -36,7 +36,15 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Lunar")
 	void AddCredits(double Amount) { Credits += Amount; }
 
-	/** Buys one level of the upgrade. Returns false if unknown id or not enough credits. */
+	/** Skill tree: the prerequisite node is owned (roots are always available). */
+	UFUNCTION(BlueprintPure, Category = "Lunar")
+	bool IsAvailable(FName Id) const;
+
+	/** Skill tree: the node has reached its MaxLevel. */
+	UFUNCTION(BlueprintPure, Category = "Lunar")
+	bool IsMaxed(FName Id) const;
+
+	/** Buys one level of the upgrade. Returns false if unknown id, locked, maxed or not enough credits. */
 	UFUNCTION(BlueprintCallable, Category = "Lunar")
 	bool BuyUpgrade(FName Id);
 

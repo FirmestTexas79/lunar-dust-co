@@ -185,13 +185,6 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 				if (FVector::Dist(D->GetActorLocation(), GetActorLocation()) < 450.f) { Eco->SellInventory(); break; }
 			}
 		}
-		// Keys 1..6 buy the matching upgrade from the settings table.
-		const FKey Keys[] = { EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five, EKeys::Six };
-		const TArray<FLunarUpgradeDef>& Ups = GetDefault<ULunarEconomySettings>()->Upgrades;
-		for (int32 i = 0; i < UE_ARRAY_COUNT(Keys) && i < Ups.Num(); ++i)
-		{
-			if (PC->WasInputKeyJustPressed(Keys[i])) { Eco->BuyUpgrade(Ups[i].Id); }
-		}
 	}
 }
 

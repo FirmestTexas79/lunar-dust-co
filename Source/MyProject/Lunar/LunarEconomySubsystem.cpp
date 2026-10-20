@@ -219,10 +219,31 @@ double ULunarEconomySubsystem::GetNextCost(FName Id) const
 	return -1.0;
 }
 
+static const FLunarUpgradeDef* FindUpgrade(FName Id)
+{
+	for (const FLunarUpgradeDef& U : GetDefault<ULunarEconomySettings>()->Upgrades)
+	{
+		if (U.Id == Id) { return &U; }
+	}
+	return nullptr;
+}
+
+bool ULunarEconomySubsystem::IsAvailable(FName Id) const
+{
+	const FLunarUpgradeDef* U = FindUpgrade(Id);
+	return U && (U->Requires.IsNone() || GetLevel(U->Requires) > 0);
+}
+
+bool ULunarEconomySubsystem::IsMaxed(FName Id) const
+{
+	const FLunarUpgradeDef* U = FindUpgrade(Id);
+	return U && LunarEconomy::IsMaxed(U->MaxLevel, GetLevel(Id));
+}
+
 bool ULunarEconomySubsystem::BuyUpgrade(FName Id)
 {
 	const double Cost = GetNextCost(Id);
-	if (Cost < 0.0 || Credits < Cost)
+	if (Cost < 0.0 || !IsAvailable(Id) || IsMaxed(Id) || Credits < Cost)
 	{
 		return false;
 	}
