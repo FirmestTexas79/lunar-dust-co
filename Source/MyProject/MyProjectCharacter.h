@@ -52,6 +52,7 @@ class AMyProjectCharacter : public ACharacter
 	TArray<FFxMote> Motes;
 	float FxSpawn = 0.f;
 	float DrillCooldown = 0.f; // hand drill (Q)
+	float ShopToggleCooldown = 0.f;
 	UPROPERTY()
 	UPointLightComponent* Headlamp; // switched on underground
 	float FireCooldown = 0.f; // blaster (right mouse button)

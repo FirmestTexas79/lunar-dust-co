@@ -190,9 +190,12 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 			LunarAudio::Play2D(this, TEXT("SFX_Shoot"), 0.5f);
 			if (AEnemyUnit* Enemy = bHit ? Cast<AEnemyUnit>(Hit.GetActor()) : nullptr) { Enemy->TakeHit(20.f); }
 		}
-		if (PC->WasInputKeyJustPressed(EKeys::Tab))
+		ShopToggleCooldown -= DeltaSeconds;
+		if (ShopToggleCooldown <= 0.f && (PC->WasInputKeyJustPressed(EKeys::Tab) || (Eco->IsShopOpen() && PC->WasInputKeyJustPressed(EKeys::BackSpace))))
 		{
+			ShopToggleCooldown = 0.3f; // debounce
 			const bool bOpen = !Eco->IsShopOpen();
+			UE_LOG(LogTemp, Display, TEXT("Lunar: shop %s"), bOpen ? TEXT("open") : TEXT("closed"));
 			Eco->SetShopOpen(bOpen);
 			PC->bShowMouseCursor = bOpen; // mouse clicks the upgrades; the keyboard (arrows/WASD, Enter, Q/E) works too
 			PC->SetIgnoreLookInput(bOpen);

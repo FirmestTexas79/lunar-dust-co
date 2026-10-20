@@ -131,6 +131,8 @@ void ALunarHUD::DrawHUD()
 			break;
 		}	}
 
+	if (!Eco->IsShopOpen()) { return; } // the shop panel below is drawn only while it is open
+
 	// Shop panel: layer gates, category tabs, skill tree per tab, description of the selected node.
 	const ULunarEconomySettings* Cfg = GetDefault<ULunarEconomySettings>();
 	auto Hit = [&](float X, float Y, float W, float H) { return bClick && MX >= X * S && MX <= (X + W) * S && MY >= Y * S && MY <= (Y + H) * S; };
