@@ -50,6 +50,7 @@ class AMyProjectCharacter : public ACharacter
 	struct FFxMote { FVector Start = FVector::ZeroVector; float Age = 0.f; float Life = 0.f; };
 	TArray<FFxMote> Motes;
 	float FxSpawn = 0.f;
+	float DrillCooldown = 0.f; // hand drill (Q)
 	float FireCooldown = 0.f; // blaster (right mouse button)
 
 protected:

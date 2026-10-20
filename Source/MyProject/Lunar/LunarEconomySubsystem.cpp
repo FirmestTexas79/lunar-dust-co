@@ -9,6 +9,8 @@
 #include "GameFramework/PlayerStart.h"
 #include "Lunar/AutomationUnit.h"
 #include "Lunar/DustDepot.h"
+#include "Lunar/DrillField.h"
+#include "Lunar/QuestGiver.h"
 #include "Lunar/LunarSaveGame.h"
 #include "Lunar/LunarAudio.h"
 #include "Lunar/EventDirector.h"
@@ -92,6 +94,16 @@ void ULunarEconomySubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	}	if (!TActorIterator<ADustDepot>(&InWorld))
 	{
 		InWorld.SpawnActor<ADustDepot>(Floor + FVector(350, -350, 50), FRotator::ZeroRotator); // ponytail: fixed spot, place by hand when the level is designed
+	}
+	// Hand drill patch and the three quest givers. ponytail: fixed spots like the depot.
+	if (!TActorIterator<ADrillField>(&InWorld))
+	{
+		InWorld.SpawnActor<ADrillField>(Floor + FVector(400, 1400, 0), FRotator::ZeroRotator);
+		const FVector Spots[] = { FVector(-600, 1200, 90), FVector(2500, 1800, 90), FVector(4000, -1800, 90) };
+		for (int32 i = 0; i < 3; ++i)
+		{
+			if (AQuestGiver* G = InWorld.SpawnActor<AQuestGiver>(Floor + Spots[i], FRotator::ZeroRotator)) { G->QuestIndex = i; }
+		}
 	}
 	if (TActorIterator<ADustZone>(&InWorld))
 	{
@@ -177,7 +189,8 @@ void ULunarEconomySubsystem::GetGross(double& Manual, double& Auto) const
 		case ELunarUpgradeEffect::Capacity: break; // handled by GetInventoryCapacity
 		case ELunarUpgradeEffect::TurretCount:
 		case ELunarUpgradeEffect::TurretDamage:
-		case ELunarUpgradeEffect::BaseHealth: break; // used by the day/night director and the turrets
+		case ELunarUpgradeEffect::BaseHealth:
+		case ELunarUpgradeEffect::DrillSize: break; // used by the day/night director and the turrets
 		}
 	}
 	Manual = (bVacuuming && HasVacuumTarget() && Inventory < GetInventoryCapacity()) ? Manual * Mult : 0.0;

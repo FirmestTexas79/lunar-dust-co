@@ -108,7 +108,7 @@ void ALunarHUD::DrawHUD()
 	if (!Eco->IsShopOpen())
 	{
 		if (Eco->IsVacuuming() && !Eco->HasVacuumTarget()) { Text(TEXT("\u017d\u00e1dn\u00fd prach v dosahu - dojdi do zapra\u0161en\u00e9 z\u00f3ny"), 52, 160, Orange, 0.6f); }
-	Text(TEXT("LMB vys\u00e1v\u00e1n\u00ed  |  RMB st\u0159\u00edlen\u00ed  |  F prodej v depu  |  E odemknout z\u00f3nu  |  Tab obchod"), 32, 684, Light, 0.65f);
+	Text(TEXT("LMB vys\u00e1v\u00e1n\u00ed  |  RMB st\u0159\u00edlen\u00ed  |  F prodej v depu  |  Q vrt\u00e1n\u00ed  |  E mluvit / odemknout z\u00f3nu  |  Tab obchod"), 32, 684, Light, 0.65f);
 		return;
 	}
 

@@ -18,6 +18,8 @@
 #include "Lunar/DustDepot.h"
 #include "Lunar/LunarVisual.h"
 #include "Lunar/EnemyUnit.h"
+#include "Lunar/DrillField.h"
+#include "Lunar/QuestGiver.h"
 #include "Lunar/LunarFx.h"
 #include "Lunar/LunarAudio.h"
 #include "NiagaraComponent.h"
@@ -187,7 +189,37 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 			PC->SetIgnoreLookInput(bOpen);
 			if (bOpen) { PC->SetInputMode(FInputModeGameAndUI()); } else { PC->SetInputMode(FInputModeGameOnly()); }
 		}
+		// Hand drill: hold Q (needs the "drill" upgrade). 2x2 voxels (2.5 cm) at first, wider with "bit"; 0.1 dust per voxel, stops when the backpack is full.
+		DrillCooldown -= DeltaSeconds;
+		if (!Eco->IsShopOpen() && DrillCooldown <= 0.f && Eco->GetLevel(FName(TEXT("drill"))) > 0 && PC->IsInputKeyDown(EKeys::Q))
+		{
+			DrillCooldown = 0.12f;
+			FVector ViewLoc; FRotator ViewRot;
+			PC->GetPlayerViewPoint(ViewLoc, ViewRot);
+			const double PerVoxel = 0.1;
+			const int32 Budget = static_cast<int32>((Eco->GetInventoryCapacity() - Eco->GetInventory()) / PerVoxel);
+			for (ADrillField* F : TActorRange<ADrillField>(GetWorld()))
+			{
+				const int32 Got = F->Drill(ViewLoc, ViewRot.Vector(), 2 + static_cast<int32>(Eco->GetEffectSum(ELunarUpgradeEffect::DrillSize)), 2, Budget);
+				if (Got > 0)
+				{
+					Eco->AddDust(Got * PerVoxel);
+					Eco->SetLevel(FName(TEXT("stat_dug")), Eco->GetLevel(FName(TEXT("stat_dug"))) + Got);
+					LunarAudio::Play2D(this, TEXT("SFX_Hit"), 0.25f);
+					break;
+				}
+			}
+		}
+		// E next to a quest giver talks to them; otherwise it unlocks a zone (below).
+		bool bTalked = false;
 		if (PC->WasInputKeyJustPressed(EKeys::E))
+		{
+			for (AQuestGiver* G : TActorRange<AQuestGiver>(GetWorld()))
+			{
+				if (FVector::Dist(G->GetActorLocation(), GetActorLocation()) < 350.f) { G->Talk(Eco); bTalked = true; break; }
+			}
+		}
+		if (!bTalked && PC->WasInputKeyJustPressed(EKeys::E))
 		{
 			ADustZone* Best = nullptr;
 			for (ADustZone* Z : TActorRange<ADustZone>(GetWorld()))

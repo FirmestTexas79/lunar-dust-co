@@ -59,6 +59,12 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Lunar")
 	double GetInventoryCapacity() const;
 
+	/** Puts drilled dust into the backpack; returns what fitted. */
+	double AddDust(double Amount) { const double Ok = FMath::Clamp(Amount, 0.0, GetInventoryCapacity() - Inventory); Inventory += Ok; return Ok; }
+
+	/** Free-form counters and quest states (saved with the upgrade levels; e.g. q_net, stat_dug). */
+	void SetLevel(FName Id, int32 Level) { Levels.FindOrAdd(Id) = Level; }
+
 	/** Sells the whole inventory (1 dust = 1 credit). Returns the amount sold. */
 	UFUNCTION(BlueprintCallable, Category = "Lunar")
 	double SellInventory();
