@@ -198,20 +198,20 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 			PC->SetIgnoreLookInput(bOpen);
 			if (bOpen) { PC->SetInputMode(FInputModeGameAndUI()); } else { PC->SetInputMode(FInputModeGameOnly()); }
 		}
-		// Hand drill: hold Q (needs the "drill" upgrade). Bit = 3 voxels (75 cm, so the capsule fits) + the "bit" upgrades.
+		// Hand drill: hold Q (needs the "drill" upgrade). Bit = 2 x 2 x 2 voxels of 2.5 cm (5 cm) + the "bit" upgrades (2 voxels wider per level).
 		// Digs inside the 5 x 5 m zones, and anywhere deeper than 1 m (tunnels). Deeper voxels give more dust; stops when the backpack is full.
 		DrillCooldown -= DeltaSeconds;
 		const FVector Feet = GetActorLocation() - FVector(0.0, 0.0, GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
 		Headlamp->SetVisibility(Feet.Z < LunarArena::Floor.Z - 40.0); // dark below the slab
 		if (!Eco->IsShopOpen() && DrillCooldown <= 0.f && Eco->GetLevel(FName(TEXT("drill"))) > 0 && PC->IsInputKeyDown(EKeys::Q))
 		{
-			DrillCooldown = 0.3f;
+			DrillCooldown = 0.1f;
 			FVector ViewLoc; FRotator ViewRot;
 			PC->GetPlayerViewPoint(ViewLoc, ViewRot);
 			for (ALunarTerrain* T : TActorRange<ALunarTerrain>(GetWorld()))
 			{
 				double Dust = 0.0; int32 Voxels = 0;
-				if (T->DigAtView(ViewLoc, ViewRot.Vector(), Feet, 3 + static_cast<int32>(Eco->GetEffectSum(ELunarUpgradeEffect::DrillSize)), Eco->GetInventoryCapacity() - Eco->GetInventory(), Dust, Voxels))
+				if (T->DigAtView(ViewLoc, ViewRot.Vector(), 2 + static_cast<int32>(Eco->GetEffectSum(ELunarUpgradeEffect::DrillSize)), Eco->GetInventoryCapacity() - Eco->GetInventory(), Dust, Voxels))
 				{
 					Eco->AddDust(Dust);
 					Eco->SetLevel(FName(TEXT("stat_dug")), Eco->GetLevel(FName(TEXT("stat_dug"))) + Voxels);

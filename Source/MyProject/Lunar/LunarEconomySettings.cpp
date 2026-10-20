@@ -28,7 +28,7 @@ ULunarEconomySettings::ULunarEconomySettings()
 	Add(TEXT("stretcher"), TEXT("No\u0161\u00edtka"), 1200.0, 1.0, 200.0, E::Capacity, 0, 1, 1, TEXT("pack"), 1);
 	Add(TEXT("container"), TEXT("P\u0159epravn\u00ed kontejner"), 6000.0, 1.0, 500.0, E::Capacity, 0, 1, 2, TEXT("stretcher"), 1);
 	Add(TEXT("drill"), TEXT("Ru\u010dn\u00ed vrta\u010dka (Q)"), 250.0, 1.0, 0.0, E::DrillSize, 0, 2, 0, TEXT(""), 1);
-	Add(TEXT("bit"), TEXT("\u0160ir\u0161\u00ed vrt\u00e1k"), 500.0, 1.8, 1.0, E::DrillSize, 0, 2, 1, TEXT("drill"), 3);
+	Add(TEXT("bit"), TEXT("\u0160ir\u0161\u00ed vrt\u00e1k"), 500.0, 1.6, 2.0, E::DrillSize, 0, 2, 1, TEXT("drill"), 6);
 	Add(TEXT("drone"), TEXT("Mini dron"), 40.0, 1.15, 0.5, E::AutoIncome, 1, 0, 0, TEXT(""), 0);
 	Add(TEXT("robot"), TEXT("\u010cist\u00edc\u00ed robot"), 500.0, 1.14, 5.0, E::AutoIncome, 1, 0, 1, TEXT("drone"), 0);
 	Add(TEXT("clean"), TEXT("Autonomn\u00ed \u010disti\u010d"), 6000.0, 1.13, 50.0, E::AutoIncome, 1, 0, 2, TEXT("robot"), 0);

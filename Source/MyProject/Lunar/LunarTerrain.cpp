@@ -70,35 +70,39 @@ bool ALunarTerrain::DigVoxel(int32 X, int32 Y, int32 Z)
 	if (Z < 0 || IsProtected(X, Y, Z) || IsDug(X, Y, Z)) { return false; }
 	const FIntVector CC(FloorDiv(X, C), FloorDiv(Y, C), FloorDiv(Z, C));
 	Dug.FindOrAdd(CC).Add((Z - CC.Z * C) * C * C + (Y - CC.Y * C) * C + (X - CC.X * C));
+	Sediment.FindOrAdd(FIntPoint(FloorDiv(X, SedCell), FloorDiv(Y, SedCell)));
 	// the chunk itself and the chunks of the six neighbours (their faces next to this voxel change)
 	MarkDirty(X, Y, Z); MarkDirty(X + 1, Y, Z); MarkDirty(X - 1, Y, Z); MarkDirty(X, Y + 1, Z); MarkDirty(X, Y - 1, Z); MarkDirty(X, Y, Z + 1); MarkDirty(X, Y, Z - 1);
 	return true;
 }
 
-bool ALunarTerrain::DigAtView(const FVector& Eye, const FVector& Dir, const FVector& Feet, int32 Width, double MaxDust, double& OutDust, int32& OutVoxels)
+void ALunarTerrain::FillVoxel(int32 X, int32 Y, int32 Z)
+{
+	const FIntVector CC(FloorDiv(X, C), FloorDiv(Y, C), FloorDiv(Z, C));
+	if (TSet<int32>* S = Dug.Find(CC))
+	{
+		S->Remove((Z - CC.Z * C) * C * C + (Y - CC.Y * C) * C + (X - CC.X * C));
+		if (S->Num() == 0) { Dug.Remove(CC); }
+	}
+	MarkDirty(X, Y, Z); MarkDirty(X + 1, Y, Z); MarkDirty(X - 1, Y, Z); MarkDirty(X, Y + 1, Z); MarkDirty(X, Y - 1, Z); MarkDirty(X, Y, Z + 1); MarkDirty(X, Y, Z - 1);
+}
+
+bool ALunarTerrain::DigAtView(const FVector& Eye, const FVector& Dir, int32 Width, double MaxDust, double& OutDust, int32& OutVoxels)
 {
 	OutDust = 0.0; OutVoxels = 0;
 	FHitResult Hit;
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(Dig), true); // complex: the chunk meshes only have triangle collision
-	if (!GetWorld()->LineTraceSingleByChannel(Hit, Eye, Eye + Dir * 400.f, ECC_Visibility, Params) || Hit.GetActor() != this) { return false; }
-	const FIntVector Vx = ToVoxel(Hit.ImpactPoint - Hit.ImpactNormal * (V * 0.5f));
+	if (!GetWorld()->LineTraceSingleByChannel(Hit, Eye, Eye + Dir * 250.f, ECC_Visibility, Params) || Hit.GetActor() != this) { return false; }
+	const FIntVector Vx = ToVoxel(Hit.ImpactPoint - Hit.ImpactNormal * (V * 0.5f * Width)); // the bit sits inside the material, its face on the surface
 	const int32 H0 = Width / 2;
-	FIntVector Min, Size;
-	if (FMath::Abs(Dir.Z) > 0.6f) { Size = FIntVector(Width, Width, Width); Min = FIntVector(Vx.X - H0, Vx.Y - H0, Dir.Z < 0.f ? Vx.Z : Vx.Z - Width + 1); }
-	else
+	for (int32 Z = Vx.Z - H0; Z < Vx.Z - H0 + Width; ++Z)
 	{
-		const int32 Fz = ToVoxel(Feet + FVector(0, 0, 2.f)).Z; // the voxel row the feet stand in
-		Size = FIntVector(Width, Width, 8);
-		Min = FIntVector(Vx.X - H0, Vx.Y - H0, Fz - 7);
-	}
-	for (int32 Z = Min.Z; Z < Min.Z + Size.Z; ++Z)
-	{
-		for (int32 Y = Min.Y; Y < Min.Y + Size.Y; ++Y)
+		for (int32 Y = Vx.Y - H0; Y < Vx.Y - H0 + Width; ++Y)
 		{
-			for (int32 X = Min.X; X < Min.X + Size.X; ++X)
+			for (int32 X = Vx.X - H0; X < Vx.X - H0 + Width; ++X)
 			{
 				if (Z < 0 || IsProtected(X, Y, Z) || IsDug(X, Y, Z)) { continue; }
-				const double Dust = 0.02 * (1.0 + Z * V / 1000.0); // ponytail: +100 % per 10 m depth
+				const double Dust = 0.01 * (1.0 + Z * V / 1000.0); // ponytail: +100 % per 10 m depth
 				if (OutDust + Dust > MaxDust) { return OutVoxels > 0; }
 				DigVoxel(X, Y, Z);
 				OutDust += Dust; ++OutVoxels;
@@ -129,11 +133,35 @@ void ALunarTerrain::BeginPlay()
 void ALunarTerrain::Tick(float Dt)
 {
 	Super::Tick(Dt);
-	int32 Budget = 4; // chunk rebuilds per frame
+	int32 Budget = 6; // chunk rebuilds per frame
 	for (auto It = Dirty.CreateIterator(); It && Budget > 0; ++It, --Budget)
 	{
 		BuildChunk(*It);
 		It.RemoveCurrent();
+	}
+	// Sediment: every 25 cm cell that has a hole collects dust; at 1.0 a layer of one voxel is laid on EVERY column of the cell
+	// (on top of the column's floor, so a zigzag bottom stays zigzag, just higher). Columns with solid ground at the surface get nothing.
+	SedTimer += Dt;
+	if (SedTimer < 0.5f) { return; }
+	const float Step = SedTimer;
+	SedTimer = 0.f;
+	for (auto It = Sediment.CreateIterator(); It; ++It)
+	{
+		It.Value() += Step / FMath::Max(0.1f, SecondsPerLayer);
+		if (It.Value() < 1.f) { continue; }
+		It.Value() -= 1.f;
+		bool bFilled = false;
+		for (int32 LY = 0; LY < SedCell; ++LY)
+		{
+			for (int32 LX = 0; LX < SedCell; ++LX)
+			{
+				const int32 X = It.Key().X * SedCell + LX, Y = It.Key().Y * SedCell + LY;
+				int32 Z = 0;
+				while (Z < NZ && IsDug(X, Y, Z)) { ++Z; }
+				if (Z > 0 && Z < NZ) { FillVoxel(X, Y, Z - 1); bFilled = true; } // air reachable from the sky above the first solid voxel
+			}
+		}
+		if (!bFilled) { It.RemoveCurrent(); } // nothing left to fill in this cell
 	}
 }
 
@@ -141,11 +169,11 @@ void ALunarTerrain::BuildChunk(const FIntVector& CC)
 {
 	TArray<FVector> Vtx, Nrm;
 	TArray<int32> Tri;
-	// A square face on a voxel boundary, wound clockwise seen from its normal side (UE is left-handed).
-	auto Quad = [&](FVector O, int32 Axis, int32 NSign)
+	// A rectangle on a voxel boundary (Size voxels wide), wound clockwise seen from its normal side (UE is left-handed).
+	auto Quad = [&](FVector O, int32 Axis, int32 NSign, float Size)
 	{
 		FVector U(0.0), W(0.0), N(0.0);
-		U[(Axis + 1) % 3] = V; W[(Axis + 2) % 3] = V; N[Axis] = NSign;
+		U[(Axis + 1) % 3] = V * Size; W[(Axis + 2) % 3] = V * Size; N[Axis] = NSign;
 		FVector Q[4] = { O, O + U, O + U + W, O + W };
 		if (NSign < 0) { Q[1] = O + W; Q[3] = O + U; }
 		const int32 B = Vtx.Num();
@@ -172,23 +200,32 @@ void ALunarTerrain::BuildChunk(const FIntVector& CC)
 				if (!Wall(X + D.DX, Y + D.DY, Z + D.DZ)) { continue; }
 				FVector O(X * V, Y * V, -(Z + 1) * V); // min corner of the dug voxel
 				O[D.Axis] += D.Sign > 0 ? V : 0.f;
-				Quad(O, D.Axis, -D.Sign);
+				Quad(O, D.Axis, -D.Sign, 1.f);
 			}
 		}
 	}
 	if (CC.Z == 0) // the untouched surface inside a zone
 	{
-		for (int32 LY = 0; LY < C; ++LY)
+		bool bWholeZone = true, bUntouched = true;
+		for (int32 LY = 0; LY < C && bWholeZone; ++LY) { for (int32 LX = 0; LX < C; ++LX) { if (!InZone(CC.X * C + LX, CC.Y * C + LY)) { bWholeZone = false; break; } } }
+		if (bWholeZone)
 		{
-			for (int32 LX = 0; LX < C; ++LX)
+			for (int32 LY = 0; LY < C && bUntouched; ++LY) { for (int32 LX = 0; LX < C; ++LX) { if (IsDug(CC.X * C + LX, CC.Y * C + LY, 0)) { bUntouched = false; break; } } }
+		}
+		if (bWholeZone && bUntouched) { Quad(FVector(CC.X * C * V, CC.Y * C * V, 0.0), 2, 1, static_cast<float>(C)); } // one big quad
+		else
+		{
+			for (int32 LY = 0; LY < C; ++LY)
 			{
-				const int32 X = CC.X * C + LX, Y = CC.Y * C + LY;
-				if (InZone(X, Y) && !IsDug(X, Y, 0)) { Quad(FVector(X * V, Y * V, 0.0), 2, 1); }
+				for (int32 LX = 0; LX < C; ++LX)
+				{
+					const int32 X = CC.X * C + LX, Y = CC.Y * C + LY;
+					if (InZone(X, Y) && !IsDug(X, Y, 0)) { Quad(FVector(X * V, Y * V, 0.0), 2, 1, 1.f); }
+				}
 			}
 		}
 	}
 
-	if (Vtx.Num() > 0) { UE_LOG(LogTemp, Display, TEXT("Lunar: terrain chunk %d,%d,%d built, %d verts"), CC.X, CC.Y, CC.Z, Vtx.Num()); }
 	UProceduralMeshComponent** Found = Meshes.Find(CC);
 	if (!Found)
 	{
@@ -206,8 +243,9 @@ void ALunarTerrain::BuildChunk(const FIntVector& CC)
 	if (Vtx.Num() == 0) { (*Found)->ClearMeshSection(0); return; }
 	(*Found)->CreateMeshSection(0, Vtx, Tri, Nrm, TArray<FVector2D>(), TArray<FColor>(), TArray<FProcMeshTangent>(), true);
 }
-// lunar.digtest: after 4 s digs 12 bits straight down in the middle of zone 1, then a sideways tunnel, logs what happened and quits (headless check).
-static FAutoConsoleCommandWithWorld GDigTest(TEXT("lunar.digtest"), TEXT("Digs a test shaft and tunnel in zone 1 and exits"),
+
+// lunar.digtest: after 4 s digs one 2x2x2 bit straight down in the middle of zone 1, logs the result, then quits (headless check).
+static FAutoConsoleCommandWithWorld GDigTest(TEXT("lunar.digtest"), TEXT("Digs a test bit in zone 1 and exits"),
 	FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* W)
 	{
 		FTimerHandle H;
@@ -217,15 +255,11 @@ static FAutoConsoleCommandWithWorld GDigTest(TEXT("lunar.digtest"), TEXT("Digs a
 			{
 				const FBox2D Z = ALunarTerrain::ZoneRect(0);
 				const FVector Mid(Z.GetCenter().X, Z.GetCenter().Y, LunarArena::Floor.Z);
-				int32 Total = 0; double Dust = 0.0;
-				for (int32 i = 0; i < 12; ++i)
-				{
-					double D = 0.0; int32 N = 0;
-					if (T->DigAtView(Mid + FVector(0, 0, 200), FVector(0, 0, -1), Mid, 3, 1000.0, D, N)) { Total += N; Dust += D; }
-				}
-				UE_LOG(LogTemp, Display, TEXT("Lunar: digtest shaft dug %d voxels, %.2f dust"), Total, Dust);
+				double D = 0.0; int32 N = 0;
+				const bool bOk = T->DigAtView(Mid + FVector(0, 0, 100), FVector(0, 0, -1), 2, 1000.0, D, N);
+				UE_LOG(LogTemp, Display, TEXT("Lunar: digtest 2x2x2 bit: ok=%d voxels=%d dust=%.3f"), bOk, N, D);
 			}
 			FTimerHandle H2;
-			W->GetTimerManager().SetTimer(H2, FTimerDelegate::CreateLambda([]() { FPlatformMisc::RequestExit(false); }), 3.f, false);
+			W->GetTimerManager().SetTimer(H2, FTimerDelegate::CreateLambda([]() { FPlatformMisc::RequestExit(false); }), 8.f, false);
 		}), 4.f, false);
 	}));
