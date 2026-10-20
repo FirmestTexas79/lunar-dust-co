@@ -66,7 +66,7 @@ void ADrillField::Tick(float Dt)
 {
 	Super::Tick(Dt);
 	// Dust slowly settles back into the holes: ~20 random columns per 0.5 s, each that is dug grows by one voxel.
-	// ponytail: open sky everywhere; caves would settle slower (needs a per-field rate).
+	// Under open sky it settles at full speed; under a roof (anything blocking a ray straight up) only 1 in 5 tries counts.
 	Settle += Dt;
 	if (Settle < 0.5f) { return; }
 	Settle = 0.f;
@@ -74,7 +74,13 @@ void ADrillField::Tick(float Dt)
 	for (int32 K = 0; K < 20; ++K)
 	{
 		const int32 I = FMath::RandRange(0, N * N - 1);
-		if (H[I] < MaxH) { ++H[I]; Refresh(I); bAny = true; }
+		if (H[I] >= MaxH) { continue; }
+		const FVector Top = GetActorLocation() + FVector((I % N - N / 2 + 0.5f) * Voxel, (I / N - N / 2 + 0.5f) * Voxel, H[I] * Voxel + 1.f);
+		FHitResult Hit;
+		FCollisionQueryParams Params(SCENE_QUERY_STAT(Settle), false, this);
+		const bool bRoof = GetWorld()->LineTraceSingleByChannel(Hit, Top, Top + FVector(0.f, 0.f, 3000.f), ECC_Visibility, Params);
+		if (bRoof && FMath::FRand() > 0.2f) { continue; }
+		++H[I]; Refresh(I); bAny = true;
 	}
 	if (bAny) { Cubes->MarkRenderStateDirty(); }
 }

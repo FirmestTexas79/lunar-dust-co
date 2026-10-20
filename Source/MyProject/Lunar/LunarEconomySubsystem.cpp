@@ -99,6 +99,17 @@ void ULunarEconomySubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	if (!TActorIterator<ADrillField>(&InWorld))
 	{
 		InWorld.SpawnActor<ADrillField>(Floor + FVector(400, 1400, 0), FRotator::ZeroRotator);
+		// A roof over the +Y half of the patch (a shelter): dust settles slower under it than under the open sky.
+		if (UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")))
+		{
+			if (AStaticMeshActor* Roof = InWorld.SpawnActor<AStaticMeshActor>(Floor + FVector(400, 1450, 260), FRotator::ZeroRotator))
+			{
+				Roof->GetStaticMeshComponent()->SetMobility(EComponentMobility::Movable);
+				Roof->GetStaticMeshComponent()->SetStaticMesh(Cube);
+				Roof->SetActorScale3D(FVector(2.4, 1.0, 0.1));
+				LunarVisual::Tint(Roof->GetStaticMeshComponent(), LunarVisual::Wall);
+			}
+		}
 		const FVector Spots[] = { FVector(-600, 1200, 90), FVector(2500, 1800, 90), FVector(4000, -1800, 90) };
 		for (int32 i = 0; i < 3; ++i)
 		{
