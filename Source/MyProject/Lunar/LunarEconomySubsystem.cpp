@@ -53,7 +53,7 @@ void ULunarEconomySubsystem::OnWorldBeginPlay(UWorld& InWorld)
 		struct FProp { const TCHAR* Mesh; FVector Pos; double Yaw; double Scale; };
 		const FProp Props[] = {
 			{ TEXT("SM_Base_Module"), FVector(-1200, 0, 0), 0, 1 },
-			{ TEXT("SM_Base_Corridor"), FVector(-600, 0, 0), 90, 1 },
+			{ TEXT("SM_Base_Corridor"), FVector(-592.5, 0, 0), 90, 1 },
 			{ TEXT("SM_Prop_Antenna"), FVector(-1200, 800, 0), 0, 1 },
 			{ TEXT("SM_Prop_Container"), FVector(-1200, -800, 0), 0, 1 },
 			{ TEXT("SM_Prop_SolarPanel"), FVector(-1800, 500, 0), 90, 1 },
