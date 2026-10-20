@@ -3,6 +3,8 @@
 #include "Lunar/LunarEconomySettings.h"
 #include "Lunar/DustZone.h"
 #include "Lunar/DustDepot.h"
+#include "Lunar/QuestGiver.h"
+#include "Lunar/DrillField.h"
 #include "Lunar/DayNightDirector.h"
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
@@ -105,6 +107,23 @@ void ALunarHUD::DrawHUD()
 		if (P.Z > 0.f) { DrawText(FString::Printf(TEXT("Dep\u00f3 [F] prodat prach - dod\u00e1no %d"), D->Delivered), Light, P.X, P.Y, Font, 0.7f * S); }
 	}
 
+	// Prompts: [E] at quest givers, [Q] at the drill patch (only once the drill is bought).
+	if (const APawn* Pawn = PC->GetPawn())
+	{
+		for (AQuestGiver* G : TActorRange<AQuestGiver>(GetWorld()))
+		{
+			const FVector P = Project(G->GetActorLocation() + FVector(0, 0, 150));
+			if (P.Z > 0.f && FVector::Dist(G->GetActorLocation(), Pawn->GetActorLocation()) < 350.f) { DrawText(TEXT("[E] mluvit"), Orange, P.X - 40.f * S, P.Y, Font, 0.7f * S); }
+		}
+		for (ADrillField* F : TActorRange<ADrillField>(GetWorld()))
+		{
+			const FVector P = Project(F->GetActorLocation() + FVector(0, 0, 60));
+			if (P.Z > 0.f && FVector::Dist(F->GetActorLocation(), Pawn->GetActorLocation()) < 400.f)
+			{
+				DrawText(Eco->GetLevel(FName(TEXT("drill"))) > 0 ? TEXT("[Q] vrtat") : TEXT("Vrtani: koupit vrtacku v obchodu"), Light, P.X - 40.f * S, P.Y, Font, 0.7f * S);
+			}
+		}
+	}
 	if (!Eco->IsShopOpen())
 	{
 		if (Eco->IsVacuuming() && !Eco->HasVacuumTarget()) { Text(TEXT("\u017d\u00e1dn\u00fd prach v dosahu - dojdi do zapra\u0161en\u00e9 z\u00f3ny"), 52, 160, Orange, 0.6f); }
