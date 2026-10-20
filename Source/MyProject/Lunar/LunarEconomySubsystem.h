@@ -111,7 +111,10 @@ public:
 
 	/** One-line message for the player (event announcements). Shown by the HUD until Seconds pass. */
 	UFUNCTION(BlueprintCallable, Category = "Lunar")
-	void ShowMessage(const FText& Text, float Seconds);
+	void ShowMessage(const FText& Text, float Seconds, FName Voice = TEXT("blip_base"));
+
+	/** How many characters of the active message are typed out so far (Animal-Crossing style, 35 chars/s). */
+	int32 GetShownChars() const;
 
 	bool GetActiveMessage(FText& OutText) const;
 
@@ -168,6 +171,9 @@ private:
 	double AutoScale = 1.0;
 	FText EventMessage;
 	double MessageUntil = 0.0;
+	double MessageStart = 0.0;
+	FName MessageVoice;
+	int32 BlipChar = 0; // next character index that may blip
 	double AutoRate = 0.0; // credits/s earned by drones, paid out in lumps when they unload
 	TArray<TWeakObjectPtr<class AAutomationUnit>> Units;
 

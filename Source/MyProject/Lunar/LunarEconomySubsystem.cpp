@@ -138,10 +138,18 @@ void ULunarEconomySubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	InWorld.SpawnActor<ADayNightDirector>(NightClass ? NightClass.Get() : ADayNightDirector::StaticClass(), FVector::ZeroVector, FRotator::ZeroRotator);
 }
 
-void ULunarEconomySubsystem::ShowMessage(const FText& Text, float Seconds)
+void ULunarEconomySubsystem::ShowMessage(const FText& Text, float Seconds, FName Voice)
 {
 	EventMessage = Text;
-	MessageUntil = GetWorld()->GetTimeSeconds() + Seconds;
+	MessageStart = GetWorld()->GetTimeSeconds();
+	MessageUntil = MessageStart + Seconds;
+	MessageVoice = Voice;
+	BlipChar = 0;
+}
+
+int32 ULunarEconomySubsystem::GetShownChars() const
+{
+	return GetWorld() ? static_cast<int32>((GetWorld()->GetTimeSeconds() - MessageStart) * 35.0) : 0;
 }
 
 bool ULunarEconomySubsystem::GetActiveMessage(FText& OutText) const
@@ -342,6 +350,22 @@ void ULunarEconomySubsystem::SyncUnits()
 }
 void ULunarEconomySubsystem::Tick(float DeltaTime)
 {
+	// Mumble: one blip per two typed letters (not for spaces/punctuation), random pitch. ponytail: sound per voice, no real speech.
+	if (GetWorld()->GetTimeSeconds() < MessageUntil)
+	{
+		const FString Msg = EventMessage.ToString();
+		const int32 Shown = FMath::Min(GetShownChars(), Msg.Len());
+		for (; BlipChar < Shown; ++BlipChar)
+		{
+			if (BlipChar % 2 == 0 && FChar::IsAlnum(Msg[BlipChar]))
+			{
+				if (USoundBase* S = LoadObject<USoundBase>(nullptr, *FString::Printf(TEXT("/Game/Audio/%s.%s"), *MessageVoice.ToString(), *MessageVoice.ToString())))
+				{
+					UGameplayStatics::PlaySound2D(this, S, 0.5f, FMath::FRandRange(0.8f, 1.25f));
+				}
+			}
+		}
+	}
 	if (!bLoaded) { LoadFromSlot(); } // zones exist since OnWorldBeginPlay
 	if (!bWon)
 	{

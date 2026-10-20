@@ -81,7 +81,8 @@ void AQuestGiver::Talk(ULunarEconomySubsystem* Eco)
 	if (!Eco) { return; }
 	const int32 Idx = FMath::Clamp(QuestIndex, 0, 2);
 	const FQuest& Q = Quests[Idx];
-	auto Say = [Eco](const FString& S) { Eco->ShowMessage(FText::FromString(S), 9.f); };
+	const TCHAR* Voices[] = { TEXT("blip_pavel"), TEXT("blip_ghost"), TEXT("blip_alien") };
+	auto Say = [Eco, Idx, &Voices](const FString& S) { Eco->ShowMessage(FText::FromString(S), 9.f, FName(Voices[Idx])); };
 	const FName Key(*FString::Printf(TEXT("q_%s"), Q.Id)), Base(*FString::Printf(TEXT("qb_%s"), Q.Id));
 	if (Idx > 0 && Eco->GetLevel(FName(*FString::Printf(TEXT("q_%s"), Quests[Idx - 1].Id))) < 2) { Say(Q.Locked); return; }
 	const int32 State = Eco->GetLevel(Key);

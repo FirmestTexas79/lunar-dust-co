@@ -59,7 +59,7 @@ void ALunarHUD::DrawHUD()
 	const double InvCap = Eco->GetInventoryCapacity();
 	const float InvFill = InvCap > 0.0 ? FMath::Clamp(Eco->GetInventory() / InvCap, 0.0, 1.0) : 0.f;
 	FText EventMsg;
-	if (Eco->GetActiveMessage(EventMsg)) { Text(EventMsg.ToString(), 52, 190, Orange, 0.8f); }
+	if (Eco->GetActiveMessage(EventMsg)) { Text(EventMsg.ToString().Left(Eco->GetShownChars()), 52, 190, Orange, 0.8f); }
 	Text(FString::Printf(TEXT("PRACH %.0f / %.0f%s"), Eco->GetInventory(), InvCap, InvFill >= 1.f ? TEXT("  PL\u00c9 - prodej [F]") : TEXT("")), 52, 136, InvFill >= 1.f ? Orange : Dim, 0.6f);
 	Rect(Border, 52, 158, 220, 8);
 	Rect(FLinearColor(0.79f, 0.72f, 0.61f), 52, 158, 220 * InvFill, 8);
