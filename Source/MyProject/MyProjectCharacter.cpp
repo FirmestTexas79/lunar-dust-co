@@ -194,10 +194,17 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 		{
 			const bool bOpen = !Eco->IsShopOpen();
 			Eco->SetShopOpen(bOpen);
-			PC->bShowMouseCursor = false; // ponytail: shop is driven by the keyboard (arrows/WASD, Enter, Q/E), no mouse capture issues
+			PC->bShowMouseCursor = bOpen; // mouse clicks the upgrades; the keyboard (arrows/WASD, Enter, Q/E) works too
 			PC->SetIgnoreLookInput(bOpen);
 			PC->SetIgnoreMoveInput(bOpen);
-			PC->SetInputMode(FInputModeGameOnly());
+			if (bOpen)
+			{
+				FInputModeGameAndUI Mode;
+				Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+				Mode.SetHideCursorDuringCapture(false);
+				PC->SetInputMode(Mode);
+			}
+			else { PC->SetInputMode(FInputModeGameOnly()); }
 		}
 		// Hand drill: hold Q (needs the "drill" upgrade). Bit = 2 x 2 x 2 voxels of 2.5 cm (5 cm) + the "bit" upgrades (2 voxels wider per level).
 		// Digs inside the 5 x 5 m zones, and anywhere deeper than 1 m (tunnels). Deeper voxels give more dust; stops when the backpack is full.
