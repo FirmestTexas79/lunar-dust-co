@@ -7,6 +7,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "Materials/MaterialInstanceDynamic.h"
 
 ALunarFactory::ALunarFactory()
@@ -49,8 +50,30 @@ UStaticMesh* ALunarFactory::ItemMeshOf(int8 Item) const
 bool ALunarFactory::Place(EFab Type, const FIntPoint& C, uint8 Dir, float Z, bool bAnimate)
 {
 	if (Type == EFab::None || !IsFree(C)) { return false; }
+	Dir &= 3;
+	if (Type == EFab::Belt) // auto-connect: a belt that led nowhere turns to the new one, the new one continues the line / leaves a terminal / takes a press output
+	{
+		for (uint8 D = 0; D < 4; ++D)
+		{
+			const FIntPoint N = C + DirVec(D);
+			FFabCell* B = Cells.Find(N);
+			if (!B) { continue; }
+			if (B->Type == EFab::Belt && B->Dir != ((D + 2) & 3) && !Cells.Contains(N + DirVec(B->Dir)))
+			{
+				B->Dir = (D + 2) & 3; B->Prog = 0.f;
+				if (B->Mesh) { B->Mesh->SetWorldRotation(FRotator(0.f, B->Dir * 90.f, 0.f)); }
+			}
+			if (B->Type == EFab::Belt && B->Dir == ((D + 2) & 3) && Dir == D) { Dir = B->Dir; } // feeder behind and we point back into it: continue its line
+			if (B->Type == EFab::Press && N + DirVec(B->Dir) == C) { Dir = B->Dir; }
+		}
+		for (TActorIterator<ADroneTerminal> It(GetWorld()); It; ++It)
+		{
+			const FIntPoint T = CellOf(It->GetActorLocation());
+			for (uint8 D = 0; D < 4; ++D) { if (T + DirVec(D) == C && !Cells.Contains(C + DirVec(D))) { Dir = D; } }
+		}
+	}
 	FFabCell& Cell = Cells.Add(C);
-	Cell.Type = Type; Cell.Dir = Dir & 3; Cell.Z = Z;
+	Cell.Type = Type; Cell.Dir = Dir; Cell.Z = Z;
 	Cell.Mesh = NewObject<UStaticMeshComponent>(this);
 	Cell.Mesh->SetupAttachment(RootComponent);
 	Cell.Mesh->SetStaticMesh(MeshOf(Type));
