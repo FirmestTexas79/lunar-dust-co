@@ -7,6 +7,8 @@
 #include "Engine/StaticMesh.h"
 #include "Kismet/GameplayStatics.h"
 #include "UObject/ConstructorHelpers.h"
+#include "Components/PointLightComponent.h"
+#include "Materials/MaterialInstanceDynamic.h"
 
 namespace
 {
@@ -59,8 +61,53 @@ AQuestGiver::AQuestGiver()
 void AQuestGiver::BeginPlay()
 {
 	Super::BeginPlay();
-	const FQuest& Q = Quests[FMath::Clamp(QuestIndex, 0, 2)];
-	LunarVisual::Tint(Body, Q.Color);
+	const int32 Idx = FMath::Clamp(QuestIndex, 0, 2);
+	const FQuest& Q = Quests[Idx];
+	// Blender models: 0 = Pavel talks through a comm terminal at the base entrance, 1 = the crashed module (locked, a window, the skeleton inside).
+	static const TCHAR* Models[] = { TEXT("/Game/Art/Meshes/SM_CommTerminal.SM_CommTerminal"), TEXT("/Game/Art/Meshes/SM_CrashedModule.SM_CrashedModule"), nullptr };
+	UStaticMesh* Model = Models[Idx] ? LoadObject<UStaticMesh>(nullptr, Models[Idx]) : nullptr;
+	if (Model)
+	{
+		Body->SetStaticMesh(Model);
+		Body->SetRelativeScale3D(FVector(1.0));
+		Body->SetCollisionProfileName(TEXT("BlockAll")); // solid: the module collides with its real triangles (set on the asset), so the window is a real hole
+		Label->SetRelativeScale3D(FVector(1.0));
+		Label->SetRelativeLocation(FVector(0, 0, Idx == 0 ? 240 : 330));
+	}
+	else { LunarVisual::Tint(Body, Q.Color); }
+	if (Model && Idx == 1)
+	{
+		// glass in the round window (+Y side of the module) and a dim cold light inside, so the skeleton is visible
+		UMaterialInterface* Glass = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/EngineDebugMaterials/M_SimpleUnlitTranslucent.M_SimpleUnlitTranslucent"));
+		UStaticMesh* Cyl = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+		if (Cyl)
+		{
+			UStaticMeshComponent* Pane = NewObject<UStaticMeshComponent>(this);
+			Pane->SetupAttachment(Body);
+			Pane->SetStaticMesh(Cyl);
+			Pane->SetRelativeLocation(FVector(20, 128, 115));
+			Pane->SetRelativeRotation(FRotator(0, 0, 90)); // cylinder axis along Y
+			Pane->SetRelativeScale3D(FVector(0.86, 0.86, 0.03));
+			Pane->SetCastShadow(false);
+			Pane->SetCollisionProfileName(TEXT("BlockAll")); // locked: nobody climbs in
+			Pane->RegisterComponent();
+			if (Glass)
+			{
+				UMaterialInstanceDynamic* MI = UMaterialInstanceDynamic::Create(Glass, this);
+				MI->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.6f, 0.8f, 1.f, 0.05f));
+				Pane->SetMaterial(0, MI);
+			}
+		}
+		UPointLightComponent* Lamp = NewObject<UPointLightComponent>(this);
+		Lamp->SetupAttachment(Body);
+		Lamp->SetRelativeLocation(FVector(-40, 20, 170));
+		Lamp->SetIntensityUnits(ELightUnits::Candelas);
+		Lamp->SetIntensity(4.f);
+		Lamp->SetAttenuationRadius(260.f);
+		Lamp->SetLightColor(FLinearColor(0.55f, 0.75f, 1.f)); // ghostly
+		Lamp->SetCastShadows(false);
+		Lamp->RegisterComponent();
+	}
 	Label->SetText(FText::FromString(Q.Name));
 	Label->SetTextRenderColor(Q.Color.ToFColor(true));
 }

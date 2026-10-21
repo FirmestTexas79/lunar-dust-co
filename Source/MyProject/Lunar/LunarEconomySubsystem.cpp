@@ -149,10 +149,21 @@ void ULunarEconomySubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	// The three quest givers, one per location.
 	if (!TActorIterator<AQuestGiver>(&InWorld))
 	{
-		const FVector Spots[] = { FVector(650, -4900, 90), FVector(-55, 5330, 90), FVector(13100, -2070, 90) };
+		// 0 Pavel: comm terminal just outside the base entrance; 1 the ghost: the crashed module (window toward the base); 2 the alien
+		const FVector Spots[] = { FVector(1080, -6330, 0), FVector(-55, 5330, 10), FVector(13100, -2070, 90) };
+		const FRotator Rots[] = { FRotator::ZeroRotator, FRotator(3, 195, 0), FRotator::ZeroRotator };
 		for (int32 i = 0; i < 3; ++i)
 		{
-			if (AQuestGiver* G = InWorld.SpawnActor<AQuestGiver>(Floor + Spots[i], FRotator::ZeroRotator)) { G->QuestIndex = i; }
+			if (AQuestGiver* G = InWorld.SpawnActor<AQuestGiver>(Floor + Spots[i], Rots[i])) { G->QuestIndex = i; }
+		}
+		// Starlink-style dish on the corridor roof by the entrance (Pavel's link)
+		if (UStaticMesh* Dish = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Art/Meshes/SM_Starlink.SM_Starlink")))
+		{
+			if (AStaticMeshActor* A = InWorld.SpawnActor<AStaticMeshActor>(Floor + FVector(900, -6200, 330), FRotator(0, 20, 0)))
+			{
+				A->GetStaticMeshComponent()->SetMobility(EComponentMobility::Movable);
+				A->GetStaticMeshComponent()->SetStaticMesh(Dish);
+			}
 		}
 	}
 	if (TActorIterator<ADustZone>(&InWorld))
