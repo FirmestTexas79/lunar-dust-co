@@ -78,7 +78,7 @@ void AAutomationUnit::Tick(float DeltaSeconds)
 
 	if (State == EState::Loading)
 	{
-		// Suck the ground dust under the unit (leaves a dent that the sediment fills again).
+		// Suck the dust of the 25 cm cells under the unit (it settles there again over time).
 		ALunarTerrain* T = TActorIterator<ALunarTerrain>(GetWorld()) ? *TActorIterator<ALunarTerrain>(GetWorld()) : nullptr;
 		double Got = 0.0; FVector Where;
 		if (T && T->VacuumAtView(GetActorLocation() + FVector(0, 0, bGround ? 100.f : 0.f), FVector(0, 0, -1), 0.5, Got, Where) && Got > 0.0) { Cargo->SetVisibility(true); State = EState::ToDepot; }

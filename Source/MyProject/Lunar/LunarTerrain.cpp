@@ -39,7 +39,7 @@ bool ALunarTerrain::IsProtected(int32 X, int32 Y, int32 Z) const
 	if (X < 0 || X >= NX || Y < 0 || Y >= NY || Z >= NZ - 1) { return true; }
 	const double WX = GetActorLocation().X + (X + 0.5) * V, WY = GetActorLocation().Y + (Y + 0.5) * V;
 	if (!bOpen[RegionOf(WX, WY)]) { return true; }
-	return Z >= DustDepth && Z < CrustDepth && !InDigSpot(WX, WY); // the crust holds the surface together
+	return Z < CrustDepth && !InDigSpot(WX, WY); // the crust holds the surface together
 }
 
 bool ALunarTerrain::InDigSpot(double WX, double WY)
@@ -80,7 +80,11 @@ bool ALunarTerrain::DigVoxel(int32 X, int32 Y, int32 Z)
 	TSet<int32>& S = Dug.FindOrAdd(CC);
 	S.Add((Z - CC.Z * C) * C * C + (Y - CC.Y * C) * C + (X - CC.X * C));
 	if (CC.Z == 0 && S.Num() == 1) { TileOf(CC); } // this chunk column now draws its own top, the tile must leave it out
-	Sediment.FindOrAdd(FIntPoint(FloorDiv(X, SedCell), FloorDiv(Y, SedCell)));
+	if (Z == 0) // a new hole at the surface: the 25 cm cell above it now feeds the hole instead of growing a layer
+	{
+		const FIntPoint Cell(FloorDiv(X, SedCell), FloorDiv(Y, SedCell));
+		if (!PitCells.Contains(Cell)) { PitCells.Add(Cell); DirtyDust.Add(FIntPoint(Cell.X / TileCells, Cell.Y / TileCells)); }
+	}
 	// the chunk itself and the chunks of the six neighbours (their faces next to this voxel change)
 	MarkDirty(X, Y, Z); MarkDirty(X + 1, Y, Z); MarkDirty(X - 1, Y, Z); MarkDirty(X, Y + 1, Z); MarkDirty(X, Y - 1, Z); MarkDirty(X, Y, Z + 1); MarkDirty(X, Y, Z - 1);
 	return true;
@@ -126,43 +130,55 @@ bool ALunarTerrain::DigAtView(const FVector& Eye, const FVector& Dir, int32 Widt
 	return OutVoxels > 0;
 }
 
+int32 ALunarTerrain::DustLevel(int32 CX, int32 CY) const
+{
+	return FMath::Clamp(FMath::FloorToInt(CellDust[CY * NCX + CX] / MaxCellDust * 8.f), 0, 8);
+}
+
 bool ALunarTerrain::VacuumAtView(const FVector& Eye, const FVector& Dir, double Budget, double& OutDust, FVector& OutPoint)
 {
 	OutDust = 0.0; bLastLocked = false;
 	FHitResult Hit;
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(Vacuum), true);
-	if (!GetWorld()->LineTraceSingleByChannel(Hit, Eye, Eye + Dir * 350.f, ECC_Visibility, Params) || Hit.GetActor() != this) { VacCarry = 0.0; return false; }
+	if (!GetWorld()->LineTraceSingleByChannel(Hit, Eye, Eye + Dir * 350.f, ECC_Visibility, Params) || Hit.GetActor() != this) { return false; }
 	OutPoint = Hit.ImpactPoint;
-	const FIntVector Vx = ToVoxel(Hit.ImpactPoint - Hit.ImpactNormal * 0.1f);
-	if (Vx.X < 0 || Vx.X >= NX || Vx.Y < 0 || Vx.Y >= NY) { return false; }
-	if (IsProtected(Vx.X, Vx.Y, 0)) { bLastLocked = true; return false; }
-	VacCarry += Budget;
-	constexpr int32 R = 24; // 60 cm
-	for (int32 Try = 0; VacCarry >= DustPerVoxel && Try < 600; ++Try)
+	const FVector L = Hit.ImpactPoint - GetActorLocation();
+	const int32 CX = FMath::FloorToInt(L.X / (V * SedCell)), CY = FMath::FloorToInt(L.Y / (V * SedCell));
+	if (CX < 0 || CX >= NCX || CY < 0 || CY >= NCY) { return false; }
+	if (!bOpen[RegionOf(Hit.ImpactPoint.X, Hit.ImpactPoint.Y)]) { bLastLocked = true; return false; }
+	// The aimed cell first, then the ring of its 8 neighbours (a 75 cm nozzle).
+	for (int32 Ring = 0; Ring < 2 && OutDust < Budget; ++Ring)
 	{
-		const int32 DX = FMath::RandRange(-R, R), DY = FMath::RandRange(-R, R);
-		if (DX * DX + DY * DY > R * R) { continue; }
-		const int32 X = Vx.X + DX, Y = Vx.Y + DY;
-		int32 Z = 0;
-		while (Z < DustDepth && IsDug(X, Y, Z)) { ++Z; }
-		if (Z >= DustDepth || !DigVoxel(X, Y, Z)) { continue; }
-		VacCarry -= DustPerVoxel; OutDust += DustPerVoxel;
+		for (int32 DY = -Ring; DY <= Ring; ++DY)
+		{
+			for (int32 DX = -Ring; DX <= Ring; ++DX)
+			{
+				const int32 X = CX + DX, Y = CY + DY;
+				if (FMath::Max(FMath::Abs(DX), FMath::Abs(DY)) != Ring || X < 0 || X >= NCX || Y < 0 || Y >= NCY) { continue; }
+				const int32 Before = DustLevel(X, Y);
+				float& D = CellDust[Y * NCX + X];
+				const float Take = FMath::Min<float>(D, Budget - OutDust);
+				D -= Take; OutDust += Take;
+				if (DustLevel(X, Y) != Before) { DirtyDust.Add(FIntPoint(X / TileCells, Y / TileCells)); }
+			}
+		}
 	}
-	VacCarry = FMath::Min(VacCarry, DustPerVoxel * 4.0); // nothing left to take: do not bank the rest
-	return true;
+	return OutDust > 0.0;
 }
-
 void ALunarTerrain::BeginPlay()
 {
 	Super::BeginPlay();
 	if (UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial")))
 	{
 		Mat = UMaterialInstanceDynamic::Create(Base, this);
-		Mat->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.34f, 0.32f, 0.30f));
+		Mat->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.20f, 0.19f, 0.18f)); // bare crust: dark
+		MatDust = UMaterialInstanceDynamic::Create(Base, this);
+		MatDust->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.62f, 0.59f, 0.54f)); // dust: light grey
 	}
+	CellDust.Init(MaxCellDust, NCX * NCY); // ponytail: every start begins fully dusty, the dust map is not saved
 	for (int32 TY = 0; TY < FMath::DivideAndRoundUp(NY / C, TileChunks); ++TY)
 	{
-		for (int32 TX = 0; TX < FMath::DivideAndRoundUp(NX / C, TileChunks); ++TX) { BuildTile(FIntPoint(TX, TY)); } // the ground must exist before the player is put on it
+		for (int32 TX = 0; TX < FMath::DivideAndRoundUp(NX / C, TileChunks); ++TX) { BuildTile(FIntPoint(TX, TY)); BuildDustTile(FIntPoint(TX, TY)); } // the ground must exist before the player is put on it
 	}
 }
 
@@ -181,6 +197,12 @@ void ALunarTerrain::Tick(float Dt)
 		BuildTile(*It);
 		It.RemoveCurrent();
 	}
+	Budget = 4; // dust layer rebuilds per frame
+	for (auto It = DirtyDust.CreateIterator(); It && Budget > 0; ++It, --Budget)
+	{
+		BuildDustTile(*It);
+		It.RemoveCurrent();
+	}
 	// A location is open as soon as one of its dust zones is unlocked (the shop sells them).
 	ZoneTimer += Dt;
 	if (ZoneTimer > 0.5f)
@@ -193,39 +215,87 @@ void ALunarTerrain::Tick(float Dt)
 		}
 		for (int32 I = 0; I < 3; ++I) { bOpen[I] = bNew[I]; }
 	}
-	// Sediment: every 25 cm cell that has a hole collects dust; at 1.0 a layer of one voxel is laid on EVERY column of the cell
-	// (on top of the column's floor, so a zigzag bottom stays zigzag, just higher). Columns with solid ground at the surface get nothing.
+	// Dust settles everywhere: every 25 cm cell fills up in FillSeconds. A cell over a hole lays every half cell of dust as one voxel layer
+	// on all its 10 x 10 columns (on each column's floor, so a zigzag bottom stays zigzag) until the hole is full.
 	SedTimer += Dt;
 	if (SedTimer < 0.5f) { return; }
-	const float Step = SedTimer;
+	const float Grow = SedTimer * MaxCellDust / FMath::Max(1.f, FillSeconds);
 	SedTimer = 0.f;
-	for (auto It = Sediment.CreateIterator(); It; ++It)
+	for (int32 I = 0; I < CellDust.Num(); ++I)
 	{
-		It.Value() += Step / FMath::Max(0.1f, SecondsPerLayer);
-		if (It.Value() < 1.f) { continue; }
-		It.Value() -= 1.f;
+		float& D = CellDust[I];
+		if (D >= MaxCellDust) { continue; }
+		const int32 Before = FMath::FloorToInt(D / MaxCellDust * 8.f);
+		D = FMath::Min(MaxCellDust, D + Grow);
+		if (FMath::FloorToInt(D / MaxCellDust * 8.f) != Before) { DirtyDust.Add(FIntPoint((I % NCX) / TileCells, (I / NCX) / TileCells)); }
+	}
+	const float LayerDust = MaxCellDust * 0.5f;
+	for (auto It = PitCells.CreateIterator(); It; ++It)
+	{
+		float& D = CellDust[It->Y * NCX + It->X];
+		if (D < LayerDust) { continue; }
+		D -= LayerDust;
 		bool bFilled = false;
 		for (int32 LY = 0; LY < SedCell; ++LY)
 		{
 			for (int32 LX = 0; LX < SedCell; ++LX)
 			{
-				const int32 X = It.Key().X * SedCell + LX, Y = It.Key().Y * SedCell + LY;
+				const int32 X = It->X * SedCell + LX, Y = It->Y * SedCell + LY;
 				int32 Z = 0;
 				while (Z < NZ && IsDug(X, Y, Z)) { ++Z; }
 				if (Z > 0 && Z < NZ) { FillVoxel(X, Y, Z - 1); bFilled = true; } // air reachable from the sky above the first solid voxel
 			}
 		}
-		if (!bFilled) { It.RemoveCurrent(); } // nothing left to fill in this cell
+		if (!bFilled) { DirtyDust.Add(FIntPoint(It->X / TileCells, It->Y / TileCells)); It.RemoveCurrent(); } // hole full: the cell grows a layer again
 	}
 }
 
+// The dust layer of one 20 m tile: one quad per run of equal dust level in every 25 cm row, higher = more dust. No collision (feet stand on the crust).
+void ALunarTerrain::BuildDustTile(const FIntPoint& T)
+{
+	TArray<FVector> Vtx, Nrm;
+	TArray<int32> Tri;
+	const float S = V * SedCell;
+	auto Level = [&](int32 X, int32 Y) { return PitCells.Contains(FIntPoint(X, Y)) ? 0 : DustLevel(X, Y); };
+	const int32 X0 = T.X * TileCells, X1 = FMath::Min(X0 + TileCells, NCX), Y0 = T.Y * TileCells, Y1 = FMath::Min(Y0 + TileCells, NCY);
+	for (int32 Y = Y0; Y < Y1; ++Y)
+	{
+		int32 X = X0;
+		while (X < X1)
+		{
+			const int32 L = Level(X, Y), Start = X;
+			while (X < X1 && Level(X, Y) == L) { ++X; }
+			if (L == 0) { continue; } // clean: the dark crust shows
+			const float H = 0.5f + (DustHeight - 0.5f) * L / 8.f; // ponytail: no side walls between levels, the steps are millimetres
+			const FVector O(Start * S, Y * S, H), U((X - Start) * S, 0.0, 0.0), W(0.0, S, 0.0);
+			const int32 B = Vtx.Num();
+			Vtx.Add(O); Vtx.Add(O + U); Vtx.Add(O + U + W); Vtx.Add(O + W);
+			for (int32 K = 0; K < 4; ++K) { Nrm.Add(FVector(0, 0, 1)); }
+			Tri.Append({ B, B + 2, B + 1, B, B + 3, B + 2 });
+		}
+	}
+	UProceduralMeshComponent** Found = DustTiles.Find(T);
+	if (!Found)
+	{
+		UProceduralMeshComponent* PM = NewObject<UProceduralMeshComponent>(this);
+		PM->SetupAttachment(RootComponent);
+		PM->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		PM->SetCastShadow(false);
+		PM->RegisterComponent();
+		PM->SetRelativeLocation(FVector::ZeroVector);
+		if (MatDust) { PM->SetMaterial(0, MatDust); }
+		Found = &DustTiles.Add(T, PM);
+	}
+	if (Vtx.Num() == 0) { (*Found)->ClearMeshSection(0); return; }
+	(*Found)->CreateMeshSection(0, Vtx, Tri, Nrm, TArray<FVector2D>(), TArray<FColor>(), TArray<FProcMeshTangent>(), false);
+}
 // The flat surface: one quad per run of untouched chunk columns in every chunk row of the tile.
 void ALunarTerrain::BuildTile(const FIntPoint& T)
 {
 	TArray<FVector> Vtx, Nrm;
 	TArray<int32> Tri;
-	const int32 NCX = NX / C, NCY = NY / C;
-	const int32 CX0 = T.X * TileChunks, CX1 = FMath::Min(CX0 + TileChunks, NCX), CY0 = T.Y * TileChunks, CY1 = FMath::Min(CY0 + TileChunks, NCY);
+	const int32 NChX = NX / C, NChY = NY / C; // chunk columns
+	const int32 CX0 = T.X * TileChunks, CX1 = FMath::Min(CX0 + TileChunks, NChX), CY0 = T.Y * TileChunks, CY1 = FMath::Min(CY0 + TileChunks, NChY);
 	for (int32 CY = CY0; CY < CY1; ++CY)
 	{
 		int32 CX = CX0;
@@ -330,7 +400,7 @@ static FAutoConsoleCommandWithWorld GDigTest(TEXT("lunar.digtest"), TEXT("Digs a
 		{
 			for (ALunarTerrain* T : TActorRange<ALunarTerrain>(W))
 			{
-				const FVector Mid(LunarArena::S1.X + 900.0, LunarArena::S1.Y, LunarArena::Floor.Z);
+				const FVector Mid(LunarArena::ZoneCenter[0].X, LunarArena::ZoneCenter[0].Y, LunarArena::Floor.Z); // the base dig spot
 				double D = 0.0; int32 N = 0;
 				const bool bOk = T->DigAtView(Mid + FVector(0, 0, 100), FVector(0, 0, -1), 2, 1000.0, D, N);
 				UE_LOG(LogTemp, Display, TEXT("Lunar: digtest 2x2x2 bit: ok=%d voxels=%d dust=%.3f"), bOk, N, D);

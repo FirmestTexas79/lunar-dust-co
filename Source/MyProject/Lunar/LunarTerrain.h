@@ -1,9 +1,10 @@
 // Lunar Dust Co. - the whole ground: a sparse voxel world, 300 x 200 m, 50 m deep, dug in 2.5 cm voxels.
 // Everything starts solid and is NOT stored; only dug voxels are. The untouched surface is drawn by big flat tiles (with collision);
 // chunks that contain dug voxels draw themselves (walls + their own top faces) and the tile leaves them out.
-// Dust is the top DustDepth voxel layers of the ground: the vacuum (LMB) sucks them anywhere. Under it is a 1 m hard crust that only the
-// three dig spots (5 x 5 m, one per location) go through; deeper than 1 m the drill can go sideways in any direction.
-// Dust settles back per 25 cm cell (10 x 10 voxel columns): when the cell's counter overflows, one voxel layer is laid on every column.
+// Dust settles EVERYWHERE on a grid of 25 cm cells (a thin layer drawn above the ground, thicker = more dust); the vacuum (LMB) and the
+// drones take it from the cells. Under the dust is a 1 m hard crust that only the three dig spots (5 x 5 m, one per location) go through;
+// deeper than 1 m the drill goes sideways too. A 25 cm cell over a hole stays a 25 cm cell: its dust is laid into the hole below it
+// as layers of the small 2.5 cm voxels until the hole is full again.
 // The map is split into 3 locations (base, surroundings, crater) that are unlocked one by one; a locked location cannot be dug or vacuumed.
 #pragma once
 #include "CoreMinimal.h"
@@ -27,12 +28,22 @@ public:
 	static constexpr int32 C = 16;         // chunk = 16 voxels (40 cm)
 	static constexpr int32 SedCell = 10;   // sediment cell = 10 voxels = 25 cm
 	static constexpr int32 TileChunks = 50; // surface tile = 50 chunks = 20 m
-	static constexpr int32 DustDepth = 2;  // the top 2 voxel layers (5 cm) are loose dust the vacuum can take
+	static constexpr int32 NCX = NX / SedCell; // 1200 dust cells along X
+	static constexpr int32 NCY = NY / SedCell; // 800 dust cells along Y
+	static constexpr int32 TileCells = TileChunks * C / SedCell; // 80 dust cells per 20 m surface tile
 	static constexpr int32 CrustDepth = 40; // under the dust 1 m of hard crust keeps the surface walkable; only the dig spots go through it
 
-	/** Seconds one sediment layer (one voxel on every column of a 25 cm cell) needs. */
+	/** Seconds an empty 25 cm cell needs to fill up with dust again (over a hole: 2 voxel layers). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Sediment")
-	float SecondsPerLayer = 6.f;
+	float FillSeconds = 90.f;
+
+	/** Dust in a full 25 cm cell. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Sediment")
+	float MaxCellDust = 4.f;
+
+	/** Drawn thickness of a full dust layer, cm. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Sediment")
+	float DustHeight = 2.5f;
 
 	/** Dust one voxel is worth. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dust")
@@ -52,7 +63,7 @@ public:
 	 *  Stops when the dust would exceed MaxDust (backpack). Returns true if anything was dug. Deeper voxels give more dust. */
 	bool DigAtView(const FVector& Eye, const FVector& Dir, int32 Width, double MaxDust, double& OutDust, int32& OutVoxels);
 
-	/** Vacuum: takes up to Budget dust from the top dust layers around the aimed point (radius 60 cm). True when it has a target. */
+	/** Vacuum: takes up to Budget dust from the aimed 25 cm cell, then its 8 neighbours. True when it got some dust. */
 	bool VacuumAtView(const FVector& Eye, const FVector& Dir, double Budget, double& OutDust, FVector& OutPoint);
 
 	bool IsDug(int32 X, int32 Y, int32 Z) const;
@@ -75,13 +86,20 @@ private:
 	TMap<FIntVector, TSet<int32>> Dug; // chunk -> local indices of dug voxels
 	TSet<FIntVector> Dirty;
 	TSet<FIntPoint> DirtyTiles;
-	TMap<FIntPoint, float> Sediment;   // 25 cm cell -> collected sediment (1.0 = one layer)
+	TArray<float> CellDust;            // dust on every 25 cm cell (0..MaxCellDust), index Y * NCX + X
+	TSet<FIntPoint> PitCells;          // cells with a hole at the surface: their dust goes into the hole
+	TSet<FIntPoint> DirtyDust;         // surface tiles whose dust layer must be redrawn
+	int32 DustLevel(int32 CX, int32 CY) const; // 0..8, what is drawn
+	void BuildDustTile(const FIntPoint& T);
 	float SedTimer = 0.f, ZoneTimer = 0.f;
-	double VacCarry = 0.0;
 	UPROPERTY()
 	TMap<FIntVector, UProceduralMeshComponent*> Meshes;
 	UPROPERTY()
 	TMap<FIntPoint, UProceduralMeshComponent*> Tiles;
 	UPROPERTY()
+	TMap<FIntPoint, UProceduralMeshComponent*> DustTiles;
+	UPROPERTY()
 	UMaterialInstanceDynamic* Mat = nullptr;
+	UPROPERTY()
+	UMaterialInstanceDynamic* MatDust = nullptr;
 };
