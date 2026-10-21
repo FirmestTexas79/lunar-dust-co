@@ -61,7 +61,11 @@ class AMyProjectCharacter : public ACharacter
 	FIntPoint LastBuildCell = FIntPoint(MAX_int32, MAX_int32);
 	UPROPERTY()
 	UStaticMeshComponent* Body; // the astronaut (SM_Astronaut): the player's body, seen in third person (V) and as a shadow
-	bool bThirdPerson = false;
+	UPROPERTY()
+	UStaticMeshComponent* ArmR; // gloved astronaut arms in first person, reaching to the held tool
+	UPROPERTY()
+	UStaticMeshComponent* ArmL;
+	void PoseArms();
 	void ApplyTool();          // the held mesh and its place in the hand
 	float ShopToggleCooldown = 0.f;
 	UPROPERTY()

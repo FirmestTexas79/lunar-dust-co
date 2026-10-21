@@ -3,7 +3,7 @@
 #   "C:\Program Files\Epic Games\UE_5.8\Engine\Binaries\Win64\UnrealEditor-Cmd.exe" MyProject.uproject -run=pythonscript -script="Tools/import_models_v3.py"
 import unreal, os
 
-NAMES = ["SM_HandDrill", "SM_DroneTerminal", "SM_Belt", "SM_Press", "SM_Arrow", "SM_Astronaut",
+NAMES = ["SM_HandDrill", "SM_DroneTerminal", "SM_Belt", "SM_Press", "SM_Arrow", "SM_Astronaut", "SM_ArmFP",
          "SM_Prop_Tank", "SM_Prop_BottleRack", "SM_Prop_Fan", "SM_Prop_Generator", "SM_Prop_Pipes", "SM_Prop_Vent"]
 ART = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Art"))
 DEST = "/Game/Art/Meshes"

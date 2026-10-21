@@ -75,8 +75,22 @@ AMyProjectCharacter::AMyProjectCharacter()
 	Body->SetRelativeScale3D(FVector(0.85f));
 	Body->SetCollisionProfileName(FName("NoCollision"));
 	Body->SetOwnerNoSee(true); // first person: you do not see your own head, only the shadow
+	Body->bCastHiddenShadow = true;
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> AstroAsset(TEXT("/Game/Art/Meshes/SM_Astronaut.SM_Astronaut"));
 	if (AstroAsset.Succeeded()) { Body->SetStaticMesh(AstroAsset.Object); }
+
+	// First-person arms: SM_ArmFP (50 cm sleeve and glove along +X, origin at the shoulder), stretched from the shoulder to the hand each tick.
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> ArmAsset(TEXT("/Game/Art/Meshes/SM_ArmFP.SM_ArmFP"));
+	for (UStaticMeshComponent** A : { &ArmR, &ArmL })
+	{
+		*A = CreateDefaultSubobject<UStaticMeshComponent>(A == &ArmR ? TEXT("ArmR") : TEXT("ArmL"));
+		(*A)->SetupAttachment(FirstPersonCameraComponent);
+		(*A)->SetOnlyOwnerSee(true);
+		(*A)->SetCollisionProfileName(FName("NoCollision"));
+		(*A)->SetCastShadow(false);
+		(*A)->FirstPersonPrimitiveType = EFirstPersonPrimitiveType::FirstPerson;
+		if (ArmAsset.Succeeded()) { (*A)->SetStaticMesh(ArmAsset.Object); }
+	}
 
 	VacuumSound = CreateDefaultSubobject<UAudioComponent>(TEXT("VacuumSound"));
 	VacuumSound->SetupAttachment(VacuumMesh);
@@ -135,9 +149,23 @@ void AMyProjectCharacter::BeginPlay()
 	for (UStaticMeshComponent* C : Fx) { if (C && C != Fx[0]) { C->SetMaterial(0, Fx[0]->GetMaterial(0)); } }
 }
 
+void AMyProjectCharacter::PoseArms()
+{
+	auto Reach = [](UStaticMeshComponent* Arm, const FVector& Shoulder, const FVector& Hand)
+	{
+		const FVector D = Hand - Shoulder;
+		Arm->SetRelativeLocationAndRotation(Shoulder, D.Rotation());
+		Arm->SetRelativeScale3D(FVector(FMath::Max(0.2, D.Size() / 50.0), 1.0, 1.0));
+	};
+	// right hand on the tool (follows its shake and swing), left hand resting forward; with an item in hand (slots 4-6) both rest
+	const FVector Grip = Tool < 3 ? FVector(VacuumMesh->GetRelativeLocation()) + FVector(0.f, 0.f, 4.f) : FVector(34.f, 18.f, -30.f);
+	Reach(ArmR, FVector(-12.f, 30.f, -46.f), Grip);
+	Reach(ArmL, FVector(-12.f, -30.f, -46.f), Tool < 3 ? FVector(34.f, -14.f, -30.f) : FVector(34.f, -18.f, -30.f));
+}
+
 void AMyProjectCharacter::ApplyTool()
 {
-	VacuumMesh->SetVisibility(Tool < 3 && !bThirdPerson); // buildable items show only as the ghost
+	VacuumMesh->SetVisibility(Tool < 3); // buildable items show only as the ghost
 	if (Tool >= 3) { return; }
 	static const TCHAR* Paths[3] = { TEXT("/Game/Art/Meshes/SM_Vacuum.SM_Vacuum"), TEXT("/Game/Art/Meshes/SM_HandDrill.SM_HandDrill"), TEXT("/Game/Art/Meshes/SM_Bat.SM_Bat") };
 	static const FVector Locs[3] = { FVector(45.f, 22.f, -26.f), FVector(40.f, 20.f, -22.f), FVector(30.f, 24.f, -18.f) };
@@ -149,6 +177,7 @@ void AMyProjectCharacter::ApplyTool()
 void AMyProjectCharacter::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	PoseArms();
 	APlayerController* PC = Cast<APlayerController>(GetController());
 	if (ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>(); Eco && PC)
 	{
@@ -178,10 +207,6 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 			}
 		}
 		bBuild = Tool >= 3;
-		// V: third-person view (the astronaut seen from behind); the held tool is hidden there. ponytail: the aim traces still start at the camera.
-		if (bFree && PC->WasInputKeyJustPressed(EKeys::V)) { bThirdPerson = !bThirdPerson; Body->SetOwnerNoSee(!bThirdPerson); ApplyTool(); }
-		if (bThirdPerson) { FirstPersonCameraComponent->SetWorldLocation(GetActorLocation() + FVector(0, 0, 64) - PC->GetControlRotation().Vector() * 280.f); }
-		else { FirstPersonCameraComponent->SetRelativeLocation(FVector(0, 0, 64)); }
 		BuildType = static_cast<uint8>(FMath::Max(0, Tool - 2));
 		// Item in hand (slots 4-6): green/red ghost with an arrow, R rotates, LMB builds one from the inventory (hold and drag for belts),
 		// RMB demolishes and returns the item, B buys one more at a fixed price (Shift = 10).

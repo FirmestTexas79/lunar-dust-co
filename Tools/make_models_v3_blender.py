@@ -1,7 +1,7 @@
 # Blender: low poly models v3 for Lunar Dust Co. (palette UVs, +X = Unreal forward, 1 unit = 1 m, origin on the ground).
 # SM_HandDrill (held, origin = grip, tip +X), SM_DroneTerminal (console with landing pad), SM_Belt (1 x 1 m, moves toward +X),
 # SM_Press (brick factory, 1 x 1 m footprint, input -X, output +X), SM_Arrow (build ghost direction), SM_Astronaut (the player's body),
-# base machinery: SM_Prop_Tank, SM_Prop_BottleRack, SM_Prop_Fan, SM_Prop_Generator, SM_Prop_Pipes, SM_Prop_Vent.
+# SM_ArmFP (first-person arm), base machinery: SM_Prop_Tank, SM_Prop_BottleRack, SM_Prop_Fan, SM_Prop_Generator, SM_Prop_Pipes, SM_Prop_Vent.
 # Replaces the drill, terminal, belt and press from make_factory_blender.py. The palette has no yellow: "orange" is the accent.
 # Run: blender -b --python make_models_v3_blender.py   (or pip bpy; set LUNAR_OUT to the folder for the FBX files, default ../Art)
 import bpy, math, os
@@ -179,6 +179,13 @@ ico((0.03, 0, Z0 + 1.76), (0.34, 0.34, 0.33), "white", 1)                  # hel
 cyl((0.275, 0, Z0 + 1.76), 0.22, 0.07, "orange", 6, Y90)                    # visor frame
 cyl((0.31, 0, Z0 + 1.76), 0.16, 0.04, "dark", 6, Y90)
 export("SM_Astronaut")
+
+# ---------- first-person arm: white sleeve, orange cuff, dark glove; 0.5 m along +X, origin at the shoulder ----------
+reset()
+box((0.17, 0, 0), (0.34, 0.1, 0.1), "white")
+box((0.355, 0, 0), (0.03, 0.115, 0.115), "orange")
+box((0.44, 0, 0), (0.13, 0.11, 0.11), "dark")
+export("SM_ArmFP")
 
 # ---------- base machinery (low poly industrial props) ----------
 reset()  # vertical tank with legs, a dome, a level window and a pipe over the top
