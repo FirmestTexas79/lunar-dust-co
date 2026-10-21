@@ -59,18 +59,53 @@ void ULunarEconomySubsystem::OnWorldBeginPlay(UWorld& InWorld)
 				LunarVisual::Tint(A->GetStaticMeshComponent(), Color);
 			}
 		};
-		// Crater (location 3): a low rim ring open on the west side and a dark floor disc. ponytail: cubes, replace with a sculpted mesh.
-		const FLinearColor Rim(0.38f, 0.36f, 0.34f);
+		// Crater (location 3): low poly terrain from Blender (Tools/make_crater_blender.py) - a big crater with a flat floor
+		// (the voxel ground with dust and the dig spot shows through), rim, hills and small craters; an old lander on the floor.
 		const FVector CraterC = Floor + FVector(15000, -270, 0);
-		for (int32 k = 0; k < 16; ++k)
+		auto Prop = [&](const TCHAR* Name, const FVector& Pos, const FRotator& Rot, double Scale = 1.0) -> AStaticMeshActor*
 		{
-			const double Ang = k * 22.5;
-			if (Ang > 150.0 && Ang < 210.0) { continue; } // entrance
-			const double Rad = FMath::DegreesToRadians(Ang);
-			Box(CraterC + FVector(900 * FMath::Cos(Rad), 900 * FMath::Sin(Rad), 70), FVector(3.8, 1.5, 1.4), Rim, FRotator(0, Ang + 90, 0));
+			UStaticMesh* M = LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/Art/Meshes/%s.%s"), Name, Name));
+			AStaticMeshActor* A = M ? InWorld.SpawnActor<AStaticMeshActor>(Pos, Rot) : nullptr;
+			if (A)
+			{
+				A->GetStaticMeshComponent()->SetMobility(EComponentMobility::Movable);
+				A->GetStaticMeshComponent()->SetStaticMesh(M);
+				A->SetActorScale3D(FVector(Scale));
+			}
+			return A;
+		};
+		if (!Prop(TEXT("SM_CraterTerrain"), CraterC, FRotator::ZeroRotator))
+		{
+			for (int32 k = 0; k < 16; ++k) // fallback when the asset is missing: the old ring of boxes
+			{
+				const double Rad = FMath::DegreesToRadians(k * 22.5);
+				Box(CraterC + FVector(900 * FMath::Cos(Rad), 900 * FMath::Sin(Rad), 70), FVector(3.8, 1.5, 1.4), FLinearColor(0.38f, 0.36f, 0.34f), FRotator(0, k * 22.5 + 90, 0));
+			}
 		}
-		Box(CraterC + FVector(0, 0, 1), FVector(17, 17, 0.02), FLinearColor(0.18f, 0.17f, 0.17f));
-	}
+		Prop(TEXT("SM_Lander"), CraterC + FVector(650, 750, 0), FRotator(0, 200, 0));
+		// Boulders on the slopes: dropped onto the terrain a moment later (its collision has to be in the physics scene first).
+		FTimerHandle RockTimer;
+		TWeakObjectPtr<UWorld> WeakWorld(&InWorld);
+		InWorld.GetTimerManager().SetTimer(RockTimer, FTimerDelegate::CreateLambda([WeakWorld, CraterC]()
+		{
+			UWorld* W = WeakWorld.Get();
+			if (!W) { return; }
+			FRandomStream R(7);
+			for (int32 k = 0; k < 45; ++k)
+			{
+				const FVector P = CraterC + FVector(R.FRandRange(-6500.0, 6800.0), R.FRandRange(-5500.0, 5900.0), 0.0);
+				if (FVector::Dist2D(P, CraterC) < 1700.0) { continue; } // keep the floor (dig spot, lander) clear
+				FHitResult Hit;
+				if (!W->LineTraceSingleByChannel(Hit, P + FVector(0, 0, 3000), P - FVector(0, 0, 100), ECC_Visibility)) { continue; }
+				UStaticMesh* M = LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/Art/Meshes/SM_Rock_0%d.SM_Rock_0%d"), 1 + k % 4, 1 + k % 4));
+				if (AStaticMeshActor* A = M ? W->SpawnActor<AStaticMeshActor>(Hit.ImpactPoint - FVector(0, 0, 15), FRotator(R.FRandRange(-10.f, 10.f), R.FRandRange(0.f, 360.f), 0)) : nullptr)
+				{
+					A->GetStaticMeshComponent()->SetMobility(EComponentMobility::Movable);
+					A->GetStaticMeshComponent()->SetStaticMesh(M);
+					A->SetActorScale3D(FVector(R.FRandRange(0.5, 2.4)));
+				}
+			}
+		}), 0.5f, false);	}
 	// The diggable ground under the dig zones and under the slab.
 	if (!TActorIterator<ALunarTerrain>(&InWorld))
 	{
@@ -150,7 +185,7 @@ void ULunarEconomySubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	if (!TActorIterator<AQuestGiver>(&InWorld))
 	{
 		// 0 Pavel: comm terminal just outside the base entrance; 1 the ghost: the crashed module (window toward the base); 2 the alien
-		const FVector Spots[] = { FVector(1080, -6330, 0), FVector(-55, 5330, 10), FVector(13100, -2070, 90) };
+		const FVector Spots[] = { FVector(1080, -6330, 0), FVector(-55, 5330, 10), FVector(13600, -1100, 90) }; // the alien waits on the crater floor
 		const FRotator Rots[] = { FRotator::ZeroRotator, FRotator(3, 195, 0), FRotator::ZeroRotator };
 		for (int32 i = 0; i < 3; ++i)
 		{

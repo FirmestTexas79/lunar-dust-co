@@ -121,7 +121,7 @@ namespace LunarArena
 	inline const FVector Floor(0.0, 0.0, 50000.0);
 	inline const FVector Base(50.0, -6100.0, 50000.0);
 	inline constexpr double WorldMinX = -7000.0, WorldMaxX = 23000.0, WorldMinY = -10000.0, WorldMaxY = 10000.0;
-	inline const FVector2D ZoneCenter[3] = { FVector2D(900.0, -7600.0), FVector2D(545.0, 4900.0), FVector2D(15000.0, 2300.0) };
+	inline const FVector2D ZoneCenter[3] = { FVector2D(900.0, -7600.0), FVector2D(545.0, 4900.0), FVector2D(15000.0, -270.0) }; // the crater dig spot is in the middle of its flat floor
 	// Where the content of the old line-shaped arena (base / sectors A, B / crater) was moved to, per location.
 	inline const FVector S1(1250.0, -6100.0, 0.0), S2(-2555.0, 3530.0, 0.0), S3(9100.0, -270.0, 0.0);
 }
