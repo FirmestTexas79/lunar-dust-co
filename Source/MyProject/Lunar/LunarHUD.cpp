@@ -111,8 +111,12 @@ void ALunarHUD::DrawHUD()
 	Rect(Orange, 32, 32, 6, 150);
 	Text(TEXT("KREDITY"), 52, 42, Dim, 0.6f);
 	Text(FString::Printf(TEXT("%.0f"), Eco->GetCredits()), 52, 62, Light, 1.6f);
-	Text(FString::Printf(TEXT("+%.2f / s"), Eco->GetIncomePerSecond()), 52, 112, FLinearColor(0.95f, 0.72f, 0.29f), 0.7f);
-	Text(FString::Printf(TEXT("limit %.0f / s"), Eco->GetZoneCapacity()), 160, 112, Dim, 0.7f);
+	// smoothed: the limit counts only zones that still hold dust, so it jumps whenever a zone empties or refills (ponytail: display only)
+	const float Dt = GetWorld()->GetDeltaSeconds();
+	ShownIncome = FMath::FInterpTo(ShownIncome, static_cast<float>(Eco->GetIncomePerSecond()), Dt, 3.f);
+	ShownLimit = FMath::FInterpTo(ShownLimit, static_cast<float>(Eco->GetZoneCapacity()), Dt, 3.f);
+	Text(FString::Printf(TEXT("+%.1f / s"), ShownIncome), 52, 112, FLinearColor(0.95f, 0.72f, 0.29f), 0.7f);
+	Text(FString::Printf(TEXT("limit %.0f / s"), ShownLimit), 160, 112, Dim, 0.7f);
 	const double InvCap = Eco->GetInventoryCapacity();
 	const float InvFill = InvCap > 0.0 ? FMath::Clamp(Eco->GetInventory() / InvCap, 0.0, 1.0) : 0.f;
 	FText EventMsg;
