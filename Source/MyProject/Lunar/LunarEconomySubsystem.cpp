@@ -146,7 +146,7 @@ void ULunarEconomySubsystem::OnWorldBeginPlay(UWorld& InWorld)
 			{ TEXT("SM_Base_Module"), FVector(-1200, 0, 0), 0, 1 },
 			{ TEXT("SM_Base_Corridor"), FVector(-592.5, 0, 0), 90, 1 },
 			{ TEXT("SM_Prop_Antenna"), FVector(-1200, 0, 452), 0, 0.6 }, // the dish on the module roof (4.62 m)
-			{ TEXT("SM_Prop_Container"), FVector(-1200, -800, 0), 0, 1 },
+			{ TEXT("SM_Prop_Container"), FVector(-1670, 0, 0), 0, 1 },
 			{ TEXT("SM_Prop_SolarPanel"), FVector(-1330, -120, 462), 90, 1 },
 			{ TEXT("SM_Prop_SolarPanel"), FVector(-1070, 140, 462), 90, 1 },
 			// machinery yard north of the base (tank, gas rack, fan, generator, pipe run), a vent unit by the container
@@ -175,6 +175,7 @@ void ULunarEconomySubsystem::OnWorldBeginPlay(UWorld& InWorld)
 			UStaticMesh* M = LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/Art/Meshes/%s.%s"), P.Mesh, P.Mesh));
 			const FVector Shift = P.Pos.X < 1500 ? LunarArena::S1 : (P.Pos.X < 5000 ? LunarArena::S2 : LunarArena::S3);
 			AStaticMeshActor* A = M ? InWorld.SpawnActor<AStaticMeshActor>(Floor + Shift + P.Pos, FRotator(0, P.Yaw, 0)) : nullptr;
+			UE_LOG(LogTemp, Display, TEXT("Lunar: prop %s mesh=%d spawned=%d at %s"), P.Mesh, M != nullptr, A != nullptr, *(Floor + Shift + P.Pos).ToString());
 			if (A)
 			{
 				A->GetStaticMeshComponent()->SetMobility(EComponentMobility::Movable);

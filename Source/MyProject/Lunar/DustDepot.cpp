@@ -33,7 +33,7 @@ void ADustDepot::SetLevel(int32 NewLevel)
 	static const float PadR[3] = { 260.f, 420.f, 600.f };
 	Box->SetStaticMesh(M);
 	Box->SetRelativeScale3D(FVector(1.0));
-	Box->SetRelativeLocation(FVector(-(PadR[NewLevel - 1] + 120.f), 0.f, -50.f)); // the rocket stands beside the loading spot, drones and the player come to the spot
+	Box->SetRelativeLocation(FVector(PadR[NewLevel - 1] + 200.f, 0.f, -48.f)); // the rocket stands beside the loading spot, drones and the player come to the spot
 }
 
 void ADustDepot::Tick(float Dt)
