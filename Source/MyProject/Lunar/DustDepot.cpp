@@ -1,5 +1,6 @@
 #include "Lunar/DustDepot.h"
 #include "Lunar/LunarVisual.h"
+#include "Lunar/LunarFx.h"
 #include "Lunar/DustZone.h" // LunarEconomySubsystem.h needs the complete type
 #include "Lunar/LunarEconomySubsystem.h"
 #include "Components/StaticMeshComponent.h"
@@ -50,4 +51,12 @@ void ADustDepot::BeginPlay()
 	Super::BeginPlay();
 	SetLevel(1);
 	if (Level == 0) { LunarVisual::Tint(Cast<UPrimitiveComponent>(RootComponent), LunarVisual::Depot); } // placeholder block only
+}
+
+void ADustDepot::LaunchFx()
+{
+	const FBoxSphereBounds B = RootComponent->Bounds;
+	const FVector Foot = B.Origin - FVector(0, 0, B.BoxExtent.Z) + FVector(0, 0, 60);
+	LunarFx::Burst(GetWorld(), Foot, FLinearColor(1.f, 0.6f, 0.15f), 10 + 4 * Level);
+	LunarFx::Burst(GetWorld(), Foot + FVector(0, 0, 40), FLinearColor(0.9f, 0.9f, 0.95f), 8 + 4 * Level);
 }

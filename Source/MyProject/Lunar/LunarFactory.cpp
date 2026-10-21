@@ -1,6 +1,7 @@
 #include "Lunar/LunarFactory.h"
 #include "Lunar/DroneTerminal.h"
 #include "Lunar/LunarVisual.h"
+#include "Lunar/LunarFx.h"
 #include "Lunar/LunarEconomySubsystem.h"
 #include "Lunar/DustZone.h" // LunarEconomySubsystem.h needs the complete type
 #include "Components/StaticMeshComponent.h"
@@ -239,7 +240,8 @@ void ALunarFactory::Tick(float Dt)
 		{
 			if (Cell.Buffer < BrickDust) { Cell.Timer = 0.f; continue; }
 			Cell.Timer += Dt;
-			if (Cell.Timer >= PressTime && Offer(P.Key + DirVec(Cell.Dir), 1)) { Cell.Buffer -= BrickDust; Cell.Timer = 0.f; }
+			if (Cell.Timer >= PressTime && Offer(P.Key + DirVec(Cell.Dir), 1)) { Cell.Buffer -= BrickDust; Cell.Timer = 0.f; LunarFx::Burst(GetWorld(), CenterOf(P.Key, Cell.Z) + FVector(0, 0, 130), FLinearColor(1.f, 0.55f, 0.1f), 8); } // brick done: orange sparks
+			else if (FMath::Fmod(Cell.Timer, 0.7f) < Dt) { LunarFx::Burst(GetWorld(), CenterOf(P.Key, Cell.Z) + FVector(20, 0, 160), FLinearColor(0.9f, 0.9f, 0.95f), 2); } // steam while pressing
 			continue;
 		}
 		if (Cell.Type != EFab::Belt || Cell.Item < 0) { continue; }
@@ -251,7 +253,7 @@ void ALunarFactory::Tick(float Dt)
 			bool bGone = false;
 			if (Next && Next->Type == EFab::Belt && Next->Item < 0) { Next->Item = Cell.Item; Next->Prog = 0.f; UpdateItem(N, *Next); bGone = true; }
 			else if (Next && Next->Type == EFab::Press && Cell.Item == 0 && Next->Buffer < 2 * BrickDust) { Next->Buffer += BagDust; bGone = true; }
-			else if (Next && Next->Type == EFab::Seller) { Sold(Cell.Item == 1 ? BrickValue : BagDust, Cell.Item == 1 ? BrickDust : BagDust); bGone = true; }
+			else if (Next && Next->Type == EFab::Seller) { if (Cell.Item == 1) { LunarFx::Burst(GetWorld(), CenterOf(N, Next->Z) + FVector(0, 0, 60), FLinearColor(1.f, 0.8f, 0.2f), 10); } Sold(Cell.Item == 1 ? BrickValue : BagDust, Cell.Item == 1 ? BrickDust : BagDust); bGone = true; }
 			if (bGone) { Cell.Item = -1; Cell.Prog = 0.f; }
 		}
 		UpdateItem(P.Key, Cell);

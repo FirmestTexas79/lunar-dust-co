@@ -242,7 +242,7 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 				if (PC->WasInputKeyJustPressed(EKeys::RightMouseButton))
 				{
 					const EFab Gone = Fab->Remove(C);
-					if (Gone != EFab::None) { Eco->AddStock(static_cast<int32>(Gone), 1); }
+					if (Gone != EFab::None) { Eco->AddStock(static_cast<int32>(Gone), 1); LunarFx::Burst(GetWorld(), Fab->CenterOf(C, Hit.ImpactPoint.Z) + FVector(0, 0, 40), FLinearColor(0.3f, 0.6f, 1.f), 8); } // blue crumbs
 				}
 			}
 			else { Fab->ShowGhost(EFab::None, FIntPoint(), 0, 0.f, false); }
@@ -450,7 +450,7 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 		{
 			for (const ADustDepot* D : TActorRange<ADustDepot>(GetWorld()))
 			{
-				if (FVector::Dist(D->GetActorLocation(), GetActorLocation()) < 600.f) { Eco->SellInventory(); break; }
+				if (FVector::Dist(D->GetActorLocation(), GetActorLocation()) < 600.f) { if (Eco->SellInventory() >= 1.0) { const_cast<ADustDepot*>(D)->LaunchFx(); } break; }
 			}
 			if (NearTerminal) { Eco->SellInventory(); }
 		}
