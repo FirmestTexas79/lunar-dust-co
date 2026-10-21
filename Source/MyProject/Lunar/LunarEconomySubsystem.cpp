@@ -24,6 +24,7 @@
 #include "PhysicsEngine/BodySetup.h"
 #include "Misc/App.h"
 #include "Lunar/DroneTerminal.h"
+#include "Lunar/LunarSky.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 
@@ -37,6 +38,7 @@ void ULunarEconomySubsystem::OnWorldBeginPlay(UWorld& InWorld)
 {
 	Super::OnWorldBeginPlay(InWorld);
 	bMenu = InWorld.IsGameWorld() && FApp::CanEverRender() && !FParse::Param(FCommandLine::Get(), TEXT("nomenu"));
+	bSkipSave = InWorld.IsGameWorld() && !bMenu; // test runs (-nomenu, no rendering) read slot 1 but never write it
 	RefreshSlots();
 	if (!InWorld.IsGameWorld())
 	{
@@ -74,6 +76,7 @@ void ULunarEconomySubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	{
 		InWorld.SpawnActor<ALunarTerrain>(FVector(LunarArena::WorldMinX, LunarArena::WorldMinY, Floor.Z), FRotator::ZeroRotator);
 	}
+	if (!TActorIterator<ALunarSky>(&InWorld)) { InWorld.SpawnActor<ALunarSky>(); } // stars, Milky Way and Earth instead of a blue sky
 	// The three dig spots (5 x 5 m, one per location), the only way through the crust: an orange frame on the ground.
 	if (UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")))
 	{

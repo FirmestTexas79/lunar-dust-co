@@ -62,7 +62,7 @@ void ALunarTerrain::BuildBarriers()
 	UMaterialInterface* Glass = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/EngineDebugMaterials/M_SimpleUnlitTranslucent.M_SimpleUnlitTranslucent"));
 	if (!Cube) { return; }
 	UMaterialInstanceDynamic* MI = Glass ? UMaterialInstanceDynamic::Create(Glass, this) : nullptr;
-	if (MI) { MI->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.15f, 0.45f, 1.f, 0.25f)); }
+	if (MI) { MI->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.2f, 0.55f, 1.f, 0.06f)); }
 	constexpr double Step = 250.0, Eps = 10.0, Bottom = -100.0, Top = 10000.0; // from under the crust up to 100 m
 	auto Wall = [&](const FVector2D& A, const FVector2D& B)
 	{
@@ -241,9 +241,9 @@ void ALunarTerrain::BeginPlay()
 	if (UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial")))
 	{
 		Mat = UMaterialInstanceDynamic::Create(Base, this);
-		Mat->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.20f, 0.19f, 0.18f)); // bare crust: dark
+		Mat->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.09f, 0.09f, 0.09f)); // bare crust: dark
 		MatDust = UMaterialInstanceDynamic::Create(Base, this);
-		MatDust->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.62f, 0.59f, 0.54f)); // dust: light grey
+		MatDust->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.30f, 0.29f, 0.27f)); // dust: light grey
 	}
 	CellDust.Init(0.f, NCX * NCY); // a location gets full dust when it opens. ponytail: the dust map is not saved
 	CellRegion.SetNumUninitialized(NCX * NCY);

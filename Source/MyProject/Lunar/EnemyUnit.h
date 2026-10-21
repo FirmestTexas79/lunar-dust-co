@@ -38,4 +38,6 @@ private:
 	FVector Goal = FVector::ZeroVector;
 	double Bounty = 5.0;
 	float FlashLeft = 0.f; // white hit flash
+private:
+	bool bBeetle = false; // SM_Beetle found: no tint, wades lower
 };
