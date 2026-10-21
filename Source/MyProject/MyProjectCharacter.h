@@ -52,10 +52,11 @@ class AMyProjectCharacter : public ACharacter
 	TArray<FFxMote> Motes;
 	float FxSpawn = 0.f;
 	float DrillCooldown = 0.f; // hand drill (Q)
-	int32 Tool = 0;            // held tool: 0 vacuum, 1 drill, 2 bat (1/2/3 or the mouse wheel)
+	int32 Tool = 0;            // hotbar slot in hand: 0 vacuum, 1 drill, 2 bat, 3 belt, 4 factory, 5 sell pad (keys 1-6 or the mouse wheel)
 	float SwingLeft = 0.f;     // bat swing
-	bool bBuild = false;       // build mode (B)
+	bool bBuild = false;       // an item (slot 4-6) is in hand: ghost, LMB builds
 	uint8 BuildType = 1;       // EFab: 1 belt, 2 press, 3 sell pad
+	TWeakObjectPtr<class ADroneTerminal> LinkSel; // terminal picked with G, waiting for a belt
 	uint8 BuildDir = 0;
 	FIntPoint LastBuildCell = FIntPoint(MAX_int32, MAX_int32);
 	void ApplyTool();          // the held mesh and its place in the hand
@@ -129,7 +130,7 @@ public:
 
 public:
 	int32 GetTool() const { return Tool; }
-	bool IsBuilding() const { return bBuild; }
+	bool IsBuilding() const { return Tool >= 3; }
 	uint8 GetBuildType() const { return BuildType; }
 };
 

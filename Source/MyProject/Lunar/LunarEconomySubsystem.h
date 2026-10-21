@@ -75,6 +75,10 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "Lunar")
 	double GetCredits() const { return Credits; }
+	/** Inventory of buildable items bought for a fixed price (index = EFab: 1 belt, 2 factory, 3 sell pad). */
+	int32 GetStock(int32 Type) const { return Stock.IsValidIndex(Type) ? Stock[Type] : 0; }
+	void AddStock(int32 Type, int32 N) { if (Stock.IsValidIndex(Type)) { Stock[Type] = FMath::Max(0, Stock[Type] + N); } }
+	TArray<int32> Stock = { 0, 0, 0, 0 };
 	/** A drone unloaded: pay its share of the automatic income earned since its last delivery. */
 	void PayDrone(float Seconds)
 	{

@@ -99,7 +99,9 @@ void AAutomationUnit::PickTarget()
 	}	else // ToDepot
 	{
 		const ADustDepot* Depot = TActorIterator<ADustDepot>(GetWorld()) ? *TActorIterator<ADustDepot>(GetWorld()) : nullptr;
-		Target = (Home.IsValid() ? Home->GetActorLocation() : (Depot ? Depot->GetActorLocation() : GetActorLocation())) + FVector(0, 0, bGround ? 0.f : 180.f);
+		ALunarFactory* F = TActorIterator<ALunarFactory>(GetWorld()) ? *TActorIterator<ALunarFactory>(GetWorld()) : nullptr;
+		const FVector Drop = Home.IsValid() ? (F ? F->DropPoint(Home.Get()) : Home->GetActorLocation()) : (Depot ? Depot->GetActorLocation() : GetActorLocation()); // the terminal's belt, if the player linked one
+		Target = Drop + FVector(0, 0, bGround ? 0.f : 180.f);
 	}
 }
 

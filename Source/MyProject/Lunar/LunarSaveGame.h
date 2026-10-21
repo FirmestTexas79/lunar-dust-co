@@ -22,5 +22,7 @@ public:
 	UPROPERTY() TArray<int32> TerminalDrones; // drones assigned to each of them
 	UPROPERTY() TArray<FIntVector> Factory;   // belts/presses/sell pads: cell X, Y and type * 4 + direction
 	UPROPERTY() TArray<float> FactoryZ;
+	UPROPERTY() TArray<int32> Stock;           // bought belts / factories / sell pads in the inventory
+	UPROPERTY() TArray<FIntVector> TerminalLinks; // terminal index (Z) -> belt cell (X, Y) its drones deliver to
 	UPROPERTY() TArray<FString> UnlockedZones; // by ZoneName; dust stock of a zone is not saved, it refills on load
 };

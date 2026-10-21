@@ -1,6 +1,5 @@
 # Blender: low poly factory + tools for Lunar Dust Co. (palette UVs, +X = Unreal forward, 1 unit = 1 m, origin on the ground).
-# Drone terminal, conveyor belt (1 x 1 m cell, moves items toward +X), press (dust -> bricks, input at -X, output at +X),
-# sell pad, dust bag, brick, hand drill and bat (held tools, origin = grip). Run: blender -b --python make_factory_blender.py
+# Sell pad, dust bag, brick and bat (held tool, origin = grip). Terminal, belt, press and drill moved to make_models_v3_blender.py. Run: blender -b --python make_factory_blender.py
 import bpy, math
 from mathutils import Vector
 
@@ -39,49 +38,6 @@ def export(name):
 
 Y90 = (0, math.radians(90), 0)
 
-# drone terminal: plinth, column, landing pad for drones on top, screen, little radar
-reset()
-box((0, 0, 0.15), (1.0, 1.0, 0.3), "dark")
-box((0, 0, 0.32), (0.9, 0.9, 0.04), "orange")
-cyl((0, 0, 0.85), 0.16, 1.0, "grey", 10)
-cyl((0, 0, 1.4), 0.55, 0.1, "dark", 12)
-cyl((0, 0, 1.46), 0.42, 0.03, "orange", 12)
-for k in range(4):
-    a = math.radians(45 + 90 * k)
-    cyl((0.5 * math.cos(a), 0.5 * math.sin(a), 1.47), 0.04, 0.04, "blue", 6)
-box((0.2, 0, 0.8), (0.06, 0.4, 0.3), "dark", (0, math.radians(-15), 0))
-box((0.235, 0, 0.8), (0.01, 0.34, 0.24), "blue", (0, math.radians(-15), 0))
-cyl((-0.1, 0.25, 1.62), 0.015, 0.25, "grey", 5)
-cone((-0.1, 0.25, 1.78), 0.12, 0.02, 0.08, "white", 8, (math.radians(30), 0, 0))
-export("SM_DroneTerminal")
-
-# conveyor belt cell: frame, dark belt, orange chevron showing the direction (+X), four legs
-reset()
-for y in (-0.38, 0.38):
-    box((0, y, 0.22), (1.0, 0.07, 0.24), "grey")
-box((0, 0, 0.31), (1.0, 0.7, 0.05), "dark")
-for x in (-0.42, 0.42):
-    cyl((x, 0, 0.31), 0.045, 0.72, "grey", 8, (math.radians(90), 0, 0))
-for x in (-0.4, 0.4):
-    for y in (-0.36, 0.36):
-        box((x, y, 0.06), (0.06, 0.06, 0.12), "dark")
-box((0.06, 0.1, 0.345), (0.04, 0.24, 0.012), "orange", (0, 0, math.radians(50)))  # ">" pointing +X
-box((0.06, -0.1, 0.345), (0.04, 0.24, 0.012), "orange", (0, 0, math.radians(-50)))
-export("SM_Belt")
-
-# press: body, top housing with piston, input hopper at the back (-X), output slot at the front (+X)
-reset()
-box((0, 0, 0.5), (0.86, 0.86, 1.0), "grey")
-box((0, 0, 1.15), (0.7, 0.7, 0.3), "dark")
-cyl((0, 0, 1.45), 0.08, 0.35, "white", 8)
-box((0, 0, 1.64), (0.3, 0.3, 0.06), "dark")
-bpy.ops.mesh.primitive_cone_add(vertices=4, radius1=0.38, radius2=0.18, depth=0.4, location=(-0.42, 0, 0.62), rotation=(0, math.radians(-90), math.radians(45))); paint(bpy.context.object, "orange")
-box((0.44, 0, 0.36), (0.04, 0.6, 0.18), "dark")
-for z in (0.12, 0.88):
-    box((0, 0, z), (0.9, 0.9, 0.05), "orange")
-box((0.44, 0.3, 0.75), (0.02, 0.12, 0.12), "blue")
-export("SM_Press")
-
 # sell pad: low platform with an orange rim and a credit sign
 reset()
 box((0, 0, 0.07), (0.95, 0.95, 0.14), "dark")
@@ -100,14 +56,6 @@ reset()
 box((0, 0, 0.075), (0.3, 0.2, 0.15), "white")
 box((0, 0, 0.152), (0.12, 0.08, 0.005), "orange")
 export("SM_Brick")
-
-# hand drill (tip toward +X), origin at the grip
-reset()
-box((0.05, 0, 0.06), (0.18, 0.09, 0.1), "grey")
-box((0.0, 0, -0.02), (0.05, 0.05, 0.12), "dark", (0, math.radians(15), 0))
-box((0.16, 0, 0.06), (0.04, 0.07, 0.07), "orange")
-cone((0.26, 0, 0.06), 0.03, 0.004, 0.16, "white", 8, Y90)
-export("SM_HandDrill")
 
 # bat along +X, origin at the grip
 reset()

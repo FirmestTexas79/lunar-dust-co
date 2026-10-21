@@ -140,23 +140,23 @@ void ALunarHUD::DrawHUD()
 	if (const AMyProjectCharacter* Me = Cast<AMyProjectCharacter>(PC->GetPawn()); Me && !Eco->IsShopOpen())
 	{
 		const float BX = Canvas->SizeX / S * 0.5f;
+		// hotbar: 3 tools and 3 buildable items (count = how many are in the inventory)
+		static const TCHAR* Names[6] = { TEXT("1 Vysava\u010d"), TEXT("2 Vrt\u00e1k"), TEXT("3 P\u00e1lka"), TEXT("4 P\u00e1s"), TEXT("5 Tov\u00e1rna"), TEXT("6 Prodej") };
+		const float X0 = BX - 3 * 112.f;
 		if (Me->IsBuilding())
 		{
 			const EFab T = static_cast<EFab>(Me->GetBuildType());
-			const FString Line = FString::Printf(TEXT("STAVBA: %s (%.0f kr)    1 p\u00e1s  2 lis  3 prodej  |  R oto\u010dit  LMB stav\u011bt  PMB zbourat  B konec"), *ALunarFactory::NameOf(T).ToString(), ALunarFactory::Cost(T));
-			Rect(Panel, BX - 330, 640, 660, 40);
-			Rect(Blue, BX - 330, 640, 660, 4);
-			Text(Line, BX - 318, 652, Light, 0.6f);
+			const FString Line = FString::Printf(TEXT("%s: R oto\u010dit  LMB postavit  PMB zbourat  B koupit za %.0f kr (Shift = 10)  |  G propojit termin\u00e1l s p\u00e1sem"), *ALunarFactory::NameOf(T).ToString(), ALunarFactory::Cost(T));
+			Rect(Panel, BX - 380, 600, 760, 34);
+			Rect(Blue, BX - 380, 600, 760, 4);
+			Text(Line, BX - 368, 612, Light, 0.55f);
 		}
-		else
+		for (int32 I = 0; I < 6; ++I)
 		{
-			static const TCHAR* Names[3] = { TEXT("1 Vysava\u010d"), TEXT("2 Vrt\u00e1k"), TEXT("3 P\u00e1lka") };
-			for (int32 I = 0; I < 3; ++I)
-			{
-				const bool bOn = Me->GetTool() == I;
-				Rect(bOn ? Orange : Panel, BX - 168 + I * 112, 646, 104, 34);
-				Text(Names[I], BX - 158 + I * 112, 654, bOn ? Dark : Light, 0.65f);
-			}
+			const bool bOn = Me->GetTool() == I;
+			const FString Label = I >= 3 ? FString::Printf(TEXT("%s x%d"), Names[I], Eco->GetStock(I - 2)) : FString(Names[I]);
+			Rect(bOn ? Orange : Panel, X0 + I * 112, 646, 104, 34);
+			Text(Label, X0 + I * 112 + 10, 654, bOn ? Dark : Light, 0.6f);
 		}
 	}
 
@@ -182,7 +182,7 @@ void ALunarHUD::DrawHUD()
 		const FVector P = Project(DT->GetActorLocation() + FVector(0, 0, 190));
 		if (P.Z > 0.f && PC->GetPawn() && FVector::Dist(DT->GetActorLocation(), PC->GetPawn()->GetActorLocation()) < 2000.f)
 		{
-			DrawText(FString::Printf(TEXT("Termin\u00e1l: dron\u016f %d [E +1 / R -1], prod\u00e1no %.0f [F]"), DT->AssignedDrones, DT->Sold), Light, P.X - 120.f * S, P.Y, Font, 0.6f * S);
+			DrawText(FString::Printf(TEXT("Termin\u00e1l: dron\u016f %d [E +1 / R -1], prod\u00e1no %.0f [F], [G] p\u00e1s"), DT->AssignedDrones, DT->Sold), Light, P.X - 120.f * S, P.Y, Font, 0.6f * S);
 		}
 	}
 

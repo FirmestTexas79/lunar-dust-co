@@ -16,6 +16,11 @@ ALunarFactory::ALunarFactory()
 	Ghost->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Ghost->SetCastShadow(false);
 	Ghost->SetVisibility(false);
+	GhostArrow = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("GhostArrow"));
+	GhostArrow->SetupAttachment(RootComponent);
+	GhostArrow->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	GhostArrow->SetCastShadow(false);
+	GhostArrow->SetVisibility(false);
 }
 
 double ALunarFactory::Cost(EFab Type)
@@ -25,7 +30,7 @@ double ALunarFactory::Cost(EFab Type)
 
 FText ALunarFactory::NameOf(EFab Type)
 {
-	return FText::FromString(Type == EFab::Belt ? TEXT("Pás") : Type == EFab::Press ? TEXT("Lis na cihly") : TEXT("Prodejní plošina"));
+	return FText::FromString(Type == EFab::Belt ? TEXT("Pás") : Type == EFab::Press ? TEXT("Továrna na cihly") : TEXT("Prodejní plošina"));
 }
 
 UStaticMesh* ALunarFactory::MeshOf(EFab Type) const
@@ -72,13 +77,13 @@ EFab ALunarFactory::Remove(const FIntPoint& C)
 
 void ALunarFactory::ShowGhost(EFab Type, const FIntPoint& C, uint8 Dir, float Z, bool bValid)
 {
-	if (Type == EFab::None) { Ghost->SetVisibility(false); return; }
+	if (Type == EFab::None) { Ghost->SetVisibility(false); GhostArrow->SetVisibility(false); return; }
 	if (!GhostOk)
 	{
 		if (UMaterialInterface* Glass = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/EngineDebugMaterials/M_SimpleUnlitTranslucent.M_SimpleUnlitTranslucent")))
 		{
 			GhostOk = UMaterialInstanceDynamic::Create(Glass, this);
-			GhostOk->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.2f, 0.7f, 1.f, 0.35f));
+			GhostOk->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.15f, 0.95f, 0.3f, 0.35f));
 			GhostBad = UMaterialInstanceDynamic::Create(Glass, this);
 			GhostBad->SetVectorParameterValue(TEXT("Color"), FLinearColor(1.f, 0.2f, 0.15f, 0.35f));
 		}
@@ -87,6 +92,45 @@ void ALunarFactory::ShowGhost(EFab Type, const FIntPoint& C, uint8 Dir, float Z,
 	if (UMaterialInstanceDynamic* M = bValid ? GhostOk : GhostBad) { Ghost->SetMaterial(0, M); }
 	Ghost->SetWorldLocationAndRotation(CenterOf(C, Z) + FVector(0, 0, 1), FRotator(0.f, (Dir & 3) * 90.f, 0.f));
 	Ghost->SetVisibility(true);
+	// arrow: belts and the factory show where they lead (the factory's output side)
+	if (Type != EFab::Seller)
+	{
+		if (!GhostArrow->GetStaticMesh()) { GhostArrow->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Art/Meshes/SM_Arrow.SM_Arrow"))); }
+		if (UMaterialInstanceDynamic* M = bValid ? GhostOk : GhostBad) { GhostArrow->SetMaterial(0, M); }
+		GhostArrow->SetWorldLocationAndRotation(CenterOf(C, Z) + FVector(0, 0, Type == EFab::Press ? 190.0 : 60.0), FRotator(0.f, (Dir & 3) * 90.f, 0.f));
+		GhostArrow->SetVisibility(true);
+	}
+	else { GhostArrow->SetVisibility(false); }
+}
+
+void ALunarFactory::Link(ADroneTerminal* Terminal, const FIntPoint& C) { Links.Add(Terminal, C); }
+void ALunarFactory::Unlink(ADroneTerminal* Terminal) { Links.Remove(Terminal); }
+
+bool ALunarFactory::LinkOf(ADroneTerminal* Terminal, FIntPoint& Out) const
+{
+	const FIntPoint* P = Links.Find(Terminal);
+	if (!P || !IsBelt(*P)) { return false; }
+	Out = *P;
+	return true;
+}
+
+bool ALunarFactory::OutCell(ADroneTerminal* Terminal, FIntPoint& Out) const
+{
+	if (LinkOf(Terminal, Out)) { return true; }
+	const FIntPoint T = CellOf(Terminal->GetActorLocation());
+	for (uint8 D = 0; D < 4; ++D)
+	{
+		const FFabCell* C = Cells.Find(T + DirVec(D));
+		if (C && C->Type == EFab::Belt && C->Dir == D) { Out = T + DirVec(D); return true; }
+	}
+	return false;
+}
+
+FVector ALunarFactory::DropPoint(ADroneTerminal* Terminal) const
+{
+	FIntPoint L;
+	if (LinkOf(Terminal, L)) { return CenterOf(L, Cells.Find(L)->Z); }
+	return Terminal->GetActorLocation();
 }
 
 bool ALunarFactory::Offer(const FIntPoint& C, int8 Item)
@@ -110,17 +154,10 @@ void ALunarFactory::Sold(double Credits, double Dust)
 
 bool ALunarFactory::TerminalInput(ADroneTerminal* Terminal, double Dust)
 {
-	const FIntPoint T = CellOf(Terminal->GetActorLocation());
-	for (uint8 D = 0; D < 4; ++D)
-	{
-		const FFabCell* Out = Cells.Find(T + DirVec(D));
-		if (Out && Out->Type == EFab::Belt && Out->Dir == D)
-		{
-			Stored.FindOrAdd(Terminal) += Dust;
-			return true;
-		}
-	}
-	return false;
+	FIntPoint Out;
+	if (!OutCell(Terminal, Out)) { return false; }
+	Stored.FindOrAdd(Terminal) += Dust;
+	return true;
 }
 
 void ALunarFactory::UpdateItem(const FIntPoint& C, FFabCell& Cell)
@@ -150,12 +187,8 @@ void ALunarFactory::Tick(float Dt)
 		ADroneTerminal* Term = It.Key().Get();
 		if (!Term) { It.RemoveCurrent(); continue; }
 		if (It.Value() < BagDust) { continue; }
-		const FIntPoint T = CellOf(Term->GetActorLocation());
-		for (uint8 D = 0; D < 4; ++D)
-		{
-			const FFabCell* Out = Cells.Find(T + DirVec(D));
-			if (Out && Out->Type == EFab::Belt && Out->Dir == D && Offer(T + DirVec(D), 0)) { It.Value() -= BagDust; break; }
-		}
+		FIntPoint Out;
+		if (OutCell(Term, Out) && Offer(Out, 0)) { It.Value() -= BagDust; }
 	}
 	// belts and presses. ponytail: map order, an item can move a little faster across cells updated later in the same frame
 	for (TPair<FIntPoint, FFabCell>& P : Cells)
@@ -184,7 +217,7 @@ void ALunarFactory::Tick(float Dt)
 	}
 }
 
-// lunar.fabtest: builds terminal -> 3 belts -> press -> belt -> sell pad next to the spawn, puts 20 dust into the terminal,
+// lunar.fabtest: builds terminal -> 3 belts -> press -> belt -> sell pad next to the spawn, puts 100 dust into the terminal,
 // logs the credits and what lies on the belts every 5 s for 40 s, then quits (headless check of the factory).
 #include "Lunar/LunarTypes.h"
 #include "TimerManager.h"
@@ -205,7 +238,7 @@ static FAutoConsoleCommandWithWorld GFabTest(TEXT("lunar.fabtest"), TEXT("Headle
 			F->Place(EFab::Press, T + FIntPoint(4, 0), 0, Z);
 			F->Place(EFab::Belt, T + FIntPoint(5, 0), 0, Z);
 			F->Place(EFab::Seller, T + FIntPoint(6, 0), 0, Z);
-			const bool bOk = Term && F->TerminalInput(Term, 20.0);
+			const bool bOk = Term && F->TerminalInput(Term, 100.0);
 			ULunarEconomySubsystem* Eco = W->GetSubsystem<ULunarEconomySubsystem>();
 			UE_LOG(LogTemp, Display, TEXT("Lunar: fabtest built, terminal takes dust=%d credits=%.1f"), bOk, Eco ? Eco->GetCredits() : -1.0);
 			static int32 N = 0;
@@ -215,7 +248,7 @@ static FAutoConsoleCommandWithWorld GFabTest(TEXT("lunar.fabtest"), TEXT("Headle
 				for (const TPair<FIntPoint, FFabCell>& P : F->GetCells()) { S += FString::Printf(TEXT("[%d,%d t%d i%d b%.0f] "), P.Key.X, P.Key.Y, (int32)P.Value.Type, P.Value.Item, P.Value.Buffer); }
 				ULunarEconomySubsystem* Eco = W->GetSubsystem<ULunarEconomySubsystem>();
 				UE_LOG(LogTemp, Display, TEXT("Lunar: fabtest t=%d credits=%.1f %s"), N * 5, Eco ? Eco->GetCredits() : -1.0, *S);
-				if (++N > 8) { FPlatformMisc::RequestExit(false); }
+				if (++N > 12) { FPlatformMisc::RequestExit(false); }
 			}), 5.f, true);
 		}), 3.f, false);
 	}));

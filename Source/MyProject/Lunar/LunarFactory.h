@@ -1,4 +1,4 @@
-// Lunar Dust Co. - the factory: buildings on a 1 m grid the player places in build mode (B).
+// Lunar Dust Co. - the factory: buildings on a 1 m grid the player places from the hotbar (slots 4-6, bought with B).
 // Belt: moves one item per cell toward its direction. Press: takes dust bags from belts pointing into it and puts a brick
 // (worth more than its dust) on the belt in front of it. Sell pad: sells whatever a belt brings in. A drone terminal with a
 // belt leading away from it packs the dust of its drones into bags on that belt instead of selling it right away.
@@ -39,11 +39,11 @@ public:
 	virtual void Tick(float DeltaSeconds) override;
 
 	static constexpr double CellSize = 100.0;
-	static constexpr double BagDust = 2.0;      // one bag on a belt
-	static constexpr double BrickDust = 10.0;   // dust pressed into one brick
-	static constexpr double BrickValue = 30.0;  // credits for a brick (3x its dust)
+	static constexpr double BagDust = 5.0;      // one bag on a belt
+	static constexpr double BrickDust = 50.0;   // dust pressed into one brick
+	static constexpr double BrickValue = 100.0; // credits for a brick (2x its dust)
 	static constexpr float BeltTime = 0.5f;     // seconds per cell
-	static constexpr float PressTime = 3.f;
+	static constexpr float PressTime = 6.f;
 	static double Cost(EFab Type);
 	static FText NameOf(EFab Type);
 	static FIntPoint CellOf(const FVector& World) { return FIntPoint(FMath::FloorToInt(World.X / CellSize), FMath::FloorToInt(World.Y / CellSize)); }
@@ -55,6 +55,15 @@ public:
 	EFab Remove(const FIntPoint& C);
 	const TMap<FIntPoint, FFabCell>& GetCells() const { return Cells; }
 
+	/** Drones of this terminal deliver to the belt at C instead of the terminal. Unlink with Unlink. */
+	void Link(ADroneTerminal* Terminal, const FIntPoint& C);
+	void Unlink(ADroneTerminal* Terminal);
+	bool IsBelt(const FIntPoint& C) const { const FFabCell* X = Cells.Find(C); return X && X->Type == EFab::Belt; }
+	/** The belt the terminal's drones deliver to (set with Link and still standing). */
+	bool LinkOf(ADroneTerminal* Terminal, FIntPoint& Out) const;
+	/** Where drones/robots of the terminal drop the dust: the linked belt or the terminal itself. */
+	FVector DropPoint(ADroneTerminal* Terminal) const;
+
 	/** A drone brought dust to the terminal. True if the terminal has a belt leading away (the dust goes on it as bags). */
 	bool TerminalInput(ADroneTerminal* Terminal, double Dust);
 
@@ -65,6 +74,11 @@ private:
 	UPROPERTY()
 	TMap<FIntPoint, FFabCell> Cells;
 	TMap<TWeakObjectPtr<ADroneTerminal>, double> Stored; // dust waiting in terminals for a free belt
+	TMap<TWeakObjectPtr<ADroneTerminal>, FIntPoint> Links; // terminal -> belt its drones deliver to
+	/** The belt a terminal puts bags on: its link, else a belt next to it pointing away. */
+	bool OutCell(ADroneTerminal* Terminal, FIntPoint& Out) const;
+	UPROPERTY()
+	UStaticMeshComponent* GhostArrow; // direction arrow above the ghost
 	UPROPERTY()
 	UStaticMeshComponent* Ghost;
 	UPROPERTY()

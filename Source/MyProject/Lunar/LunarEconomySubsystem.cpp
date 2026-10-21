@@ -113,7 +113,7 @@ void ULunarEconomySubsystem::OnWorldBeginPlay(UWorld& InWorld)
 		InWorld.SpawnActor<ALunarTerrain>(FVector(LunarArena::WorldMinX, LunarArena::WorldMinY, Floor.Z), FRotator::ZeroRotator);
 	}
 	if (!TActorIterator<ALunarSky>(&InWorld)) { InWorld.SpawnActor<ALunarSky>(); }
-	if (!TActorIterator<ALunarFactory>(&InWorld)) { InWorld.SpawnActor<ALunarFactory>(); } // belts, presses, sell pads (build mode B) // stars, Milky Way and Earth instead of a blue sky
+	if (!TActorIterator<ALunarFactory>(&InWorld)) { InWorld.SpawnActor<ALunarFactory>(); } // belts, presses, sell pads (hotbar slots 4-6) // stars, Milky Way and Earth instead of a blue sky
 	// The three dig spots (5 x 5 m, one per location), the only way through the crust: an orange frame on the ground.
 	if (UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")))
 	{
@@ -136,7 +136,7 @@ void ULunarEconomySubsystem::OnWorldBeginPlay(UWorld& InWorld)
 		}
 	}
 	// Controls hint for the first seconds (same line the events use).
-	ShowMessage(FText::FromString(TEXT("LMB vys\u00e1v\u00e1n\u00ed, RMB st\u0159\u00edlen\u00ed, F prodej, Q vrt\u00e1n\u00ed v oran\u017eov\u00e9m kopac\u00edm m\u00edst\u011b, 1/2/3 vysava\u010d/vrt\u00e1k/p\u00e1lka, Tab obchod, T dronov\u00fd termin\u00e1l, B stavba (p\u00e1sy, lis), M menu. P\u0159es den t\u011b\u017e, v noci bra\u0148 z\u00e1kladnu.")), 18.f);
+	ShowMessage(FText::FromString(TEXT("LMB vys\u00e1v\u00e1n\u00ed, RMB st\u0159\u00edlen\u00ed, F prodej, Q vrt\u00e1n\u00ed v oran\u017eov\u00e9m kopac\u00edm m\u00edst\u011b, 1-6 vysava\u010d/vrt\u00e1k/p\u00e1lka/p\u00e1s/tov\u00e1rna/prodej, B koup\u00ed kus v ruce, Tab obchod, T dronov\u00fd termin\u00e1l, G propoj\u00ed termin\u00e1l s p\u00e1sem, M menu. P\u0159es den t\u011b\u017e, v noci bra\u0148 z\u00e1kladnu.")), 18.f);
 
 	// Decoration from the Blender models in /Game/Art/Meshes. The old line-shaped layout is moved into the three locations by X:
 	// base group -> location 1, middle -> location 2, far -> location 3. ponytail: hardcoded spots, move to a data table when the level is designed.
@@ -149,6 +149,14 @@ void ULunarEconomySubsystem::OnWorldBeginPlay(UWorld& InWorld)
 			{ TEXT("SM_Prop_Container"), FVector(-1200, -800, 0), 0, 1 },
 			{ TEXT("SM_Prop_SolarPanel"), FVector(-1800, 500, 0), 90, 1 },
 			{ TEXT("SM_Prop_SolarPanel"), FVector(-1800, 1000, 0), 90, 1 },
+			// machinery yard north of the base (tank, gas rack, fan, generator, pipe run), a vent unit by the container, the astronaut statue by the entrance
+			{ TEXT("SM_Prop_Tank"), FVector(-800, 1100, 0), 0, 1 },
+			{ TEXT("SM_Prop_BottleRack"), FVector(-300, 1250, 0), 0, 1 },
+			{ TEXT("SM_Prop_Fan"), FVector(200, 1100, 0), -90, 1 },
+			{ TEXT("SM_Prop_Generator"), FVector(700, 1100, 0), -90, 1 },
+			{ TEXT("SM_Prop_Pipes"), FVector(100, 880, 0), 0, 1 },
+			{ TEXT("SM_Prop_Vent"), FVector(-1500, -1400, 0), 0, 1 },
+			{ TEXT("SM_Astronaut"), FVector(700, -650, 0), 137, 1 },
 			{ TEXT("SM_Crater"), FVector(3000, 2900, 2), 0, 1 },
 			{ TEXT("SM_Rock_01"), FVector(800, 1700, 0), 30, 1 },
 			{ TEXT("SM_Rock_01"), FVector(5300, -1700, 0), 200, 1.3 },
@@ -571,9 +579,13 @@ void ULunarEconomySubsystem::LoadFromSlot()
 	DeliveredDust = Save->DeliveredDust;
 	Day = FMath::Max(1, Save->Day);
 	UnlockedTier = Save->UnlockedTier;
+	if (Save->Stock.Num() == Stock.Num()) { Stock = Save->Stock; }
+	TArray<ADroneTerminal*> Spawned;
 	for (int32 I = 0; I < Save->Terminals.Num(); ++I)
 	{
-		if (ADroneTerminal* DT = GetWorld()->SpawnActor<ADroneTerminal>(Save->Terminals[I], FRotator::ZeroRotator)) { DT->AssignedDrones = Save->TerminalDrones.IsValidIndex(I) ? Save->TerminalDrones[I] : 0; }
+		ADroneTerminal* DT = GetWorld()->SpawnActor<ADroneTerminal>(Save->Terminals[I], FRotator::ZeroRotator);
+		if (DT) { DT->AssignedDrones = Save->TerminalDrones.IsValidIndex(I) ? Save->TerminalDrones[I] : 0; }
+		Spawned.Add(DT);
 	}
 	if (ALunarFactory* F = TActorIterator<ALunarFactory>(GetWorld()) ? *TActorIterator<ALunarFactory>(GetWorld()) : nullptr)
 	{
@@ -582,6 +594,7 @@ void ULunarEconomySubsystem::LoadFromSlot()
 			const FIntVector& V = Save->Factory[I];
 			F->Place(static_cast<EFab>(V.Z / 4), FIntPoint(V.X, V.Y), static_cast<uint8>(V.Z % 4), Save->FactoryZ.IsValidIndex(I) ? Save->FactoryZ[I] : LunarArena::Floor.Z);
 		}
+		for (const FIntVector& L : Save->TerminalLinks) { if (Spawned.IsValidIndex(L.Z) && Spawned[L.Z]) { F->Link(Spawned[L.Z], FIntPoint(L.X, L.Y)); } }
 	}
 	for (const FLunarUpgradeDef& U : GetDefault<ULunarEconomySettings>()->Upgrades)
 	{
@@ -614,9 +627,12 @@ void ULunarEconomySubsystem::SaveToSlot()
 	Save->DeliveredDust = DeliveredDust;
 	Save->Day = Day;
 	Save->UnlockedTier = UnlockedTier;
-	for (const ADroneTerminal* DT : TActorRange<ADroneTerminal>(GetWorld())) { Save->Terminals.Add(DT->GetActorLocation()); Save->TerminalDrones.Add(DT->AssignedDrones); }
+	Save->Stock = Stock;
+	for (ADroneTerminal* DT : TActorRange<ADroneTerminal>(GetWorld())) { Save->Terminals.Add(DT->GetActorLocation()); Save->TerminalDrones.Add(DT->AssignedDrones); }
 	for (const ALunarFactory* F : TActorRange<ALunarFactory>(GetWorld()))
 	{
+		int32 Idx = 0;
+		for (ADroneTerminal* DT : TActorRange<ADroneTerminal>(GetWorld())) { FIntPoint L; if (F->LinkOf(DT, L)) { Save->TerminalLinks.Add(FIntVector(L.X, L.Y, Idx)); } ++Idx; }
 		for (const TPair<FIntPoint, FFabCell>& P : F->GetCells()) { Save->Factory.Add(FIntVector(P.Key.X, P.Key.Y, static_cast<int32>(P.Value.Type) * 4 + P.Value.Dir)); Save->FactoryZ.Add(P.Value.Z); }
 	}
 	for (const TWeakObjectPtr<ADustZone>& Z : Zones)

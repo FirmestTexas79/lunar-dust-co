@@ -127,6 +127,8 @@ void AMyProjectCharacter::BeginPlay()
 
 void AMyProjectCharacter::ApplyTool()
 {
+	VacuumMesh->SetVisibility(Tool < 3); // buildable items show only as the ghost
+	if (Tool >= 3) { return; }
 	static const TCHAR* Paths[3] = { TEXT("/Game/Art/Meshes/SM_Vacuum.SM_Vacuum"), TEXT("/Game/Art/Meshes/SM_HandDrill.SM_HandDrill"), TEXT("/Game/Art/Meshes/SM_Bat.SM_Bat") };
 	static const FVector Locs[3] = { FVector(45.f, 22.f, -26.f), FVector(40.f, 20.f, -22.f), FVector(30.f, 24.f, -18.f) };
 	static const FRotator Rots[3] = { FRotator(0.f, 90.f, 0.f), FRotator::ZeroRotator, FRotator(55.f, 0.f, 0.f) }; // the vacuum nozzle is on -Y, drill and bat point +X
@@ -146,33 +148,38 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 			const double Now = GetWorld()->GetTimeSeconds();
 			if (Now - Last > 4.0) { Last = Now; Eco->ShowMessage(FText::FromString(Text), 3.f); }
 		};
-		// Tools: 1 vacuum, 2 drill (once bought), 3 bat; the mouse wheel cycles. B toggles build mode (factory).
+		// Hotbar: 1 vacuum, 2 drill (once bought), 3 bat, 4 belt, 5 factory, 6 sell pad; the mouse wheel cycles. B buys the item in hand.
 		const bool bFree = !Eco->IsShopOpen();
 		const bool bHasDrill = Eco->GetLevel(FName(TEXT("drill"))) > 0;
 		ALunarFactory* Fab = TActorIterator<ALunarFactory>(GetWorld()) ? *TActorIterator<ALunarFactory>(GetWorld()) : nullptr;
-		if (bFree && PC->WasInputKeyJustPressed(EKeys::B))
-		{
-			bBuild = !bBuild;
-			LastBuildCell = FIntPoint(MAX_int32, MAX_int32);
-			if (!bBuild && Fab) { Fab->ShowGhost(EFab::None, FIntPoint(), 0, 0.f, false); }
-		}
-		if (bFree && !bBuild)
+		if (bFree)
 		{
 			int32 Want = Tool;
-			if (PC->WasInputKeyJustPressed(EKeys::One)) { Want = 0; }
-			if (PC->WasInputKeyJustPressed(EKeys::Two)) { Want = 1; }
-			if (PC->WasInputKeyJustPressed(EKeys::Three)) { Want = 2; }
-			if (PC->WasInputKeyJustPressed(EKeys::MouseScrollDown)) { Want = (Tool + 1) % 3; if (Want == 1 && !bHasDrill) { Want = 2; } }
-			if (PC->WasInputKeyJustPressed(EKeys::MouseScrollUp)) { Want = (Tool + 2) % 3; if (Want == 1 && !bHasDrill) { Want = 0; } }
+			static const FKey Keys[6] = { EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five, EKeys::Six };
+			for (int32 I = 0; I < 6; ++I) { if (PC->WasInputKeyJustPressed(Keys[I])) { Want = I; } }
+			const int32 Dir = PC->WasInputKeyJustPressed(EKeys::MouseScrollDown) ? 1 : PC->WasInputKeyJustPressed(EKeys::MouseScrollUp) ? 5 : 0;
+			for (int32 I = 0; Dir && I < 6; ++I) { Want = (Want + Dir) % 6; if (Want != 1 || bHasDrill) { break; } } // the wheel skips the drill until it is bought
 			if (Want == 1 && !bHasDrill) { LockedMsg(TEXT("Vrt\u00e1k si nejd\u0159\u00edv kup v obchod\u011b (Tab).")); Want = Tool; }
-			if (Want != Tool) { Tool = Want; ApplyTool(); }
+			if (Want != Tool)
+			{
+				Tool = Want; ApplyTool();
+				LastBuildCell = FIntPoint(MAX_int32, MAX_int32);
+				if (Tool < 3 && Fab) { Fab->ShowGhost(EFab::None, FIntPoint(), 0, 0.f, false); }
+			}
 		}
-		// Build mode: 1 belt, 2 press, 3 sell pad, R rotates, LMB builds (hold and drag for belts), RMB demolishes (half back).
+		bBuild = Tool >= 3;
+		BuildType = static_cast<uint8>(FMath::Max(0, Tool - 2));
+		// Item in hand (slots 4-6): green/red ghost with an arrow, R rotates, LMB builds one from the inventory (hold and drag for belts),
+		// RMB demolishes and returns the item, B buys one more at a fixed price (Shift = 10).
 		if (bBuild && bFree && Fab)
 		{
-			if (PC->WasInputKeyJustPressed(EKeys::One)) { BuildType = 1; }
-			if (PC->WasInputKeyJustPressed(EKeys::Two)) { BuildType = 2; }
-			if (PC->WasInputKeyJustPressed(EKeys::Three)) { BuildType = 3; }
+			if (PC->WasInputKeyJustPressed(EKeys::B))
+			{
+				const int32 N = PC->IsInputKeyDown(EKeys::LeftShift) ? 10 : 1;
+				const double Price = ALunarFactory::Cost(static_cast<EFab>(BuildType)) * N;
+				if (Eco->GetCredits() >= Price) { Eco->AddCredits(-Price); Eco->AddStock(BuildType, N); }
+				else { Eco->ShowMessage(FText::FromString(FString::Printf(TEXT("Na to pot\u0159ebuje\u0161 %.0f kredit\u016f."), Price)), 3.f); }
+			}
 			if (PC->WasInputKeyJustPressed(EKeys::R)) { BuildDir = (BuildDir + 1) & 3; }
 			FVector ViewLoc; FRotator ViewRot;
 			PC->GetPlayerViewPoint(ViewLoc, ViewRot);
@@ -185,17 +192,18 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 				const FVector Ctr = Fab->CenterOf(C, 0.f);
 				const ALunarTerrain* Ter = TActorIterator<ALunarTerrain>(GetWorld()) ? *TActorIterator<ALunarTerrain>(GetWorld()) : nullptr;
 				const EFab Type = static_cast<EFab>(BuildType);
-				const bool bOk = Ter && Ter->IsOpenAt(Ctr.X, Ctr.Y) && Fab->IsFree(C) && Eco->GetCredits() >= ALunarFactory::Cost(Type);
+				const bool bOk = Ter && Ter->IsOpenAt(Ctr.X, Ctr.Y) && Fab->IsFree(C) && Eco->GetStock(BuildType) > 0;
 				Fab->ShowGhost(Type, C, BuildDir, Hit.ImpactPoint.Z, bOk);
 				if (PC->IsInputKeyDown(EKeys::LeftMouseButton))
 				{
-					if (C != LastBuildCell && bOk && Fab->Place(Type, C, BuildDir, Hit.ImpactPoint.Z)) { Eco->AddCredits(-ALunarFactory::Cost(Type)); LastBuildCell = C; }
+					if (C != LastBuildCell && bOk && Fab->Place(Type, C, BuildDir, Hit.ImpactPoint.Z)) { Eco->AddStock(BuildType, -1); LastBuildCell = C; }
+					else if (C != LastBuildCell && Eco->GetStock(BuildType) <= 0) { LockedMsg(TEXT("Do\u0161ly kusy. Kup dal\u0161\u00ed kl\u00e1vesou B (Shift = 10).")); }
 				}
 				else { LastBuildCell = FIntPoint(MAX_int32, MAX_int32); }
 				if (PC->WasInputKeyJustPressed(EKeys::RightMouseButton))
 				{
 					const EFab Gone = Fab->Remove(C);
-					if (Gone != EFab::None) { Eco->AddCredits(ALunarFactory::Cost(Gone) * 0.5); }
+					if (Gone != EFab::None) { Eco->AddStock(static_cast<int32>(Gone), 1); }
 				}
 			}
 			else { Fab->ShowGhost(EFab::None, FIntPoint(), 0, 0.f, false); }
@@ -374,6 +382,30 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 		{
 			NearTerminal->AssignedDrones--;
 			Say(FString::Printf(TEXT("Dron uvoln\u011bn, termin\u00e1l m\u00e1 %d."), NearTerminal->AssignedDrones));
+		}
+		// G: aim at a terminal to pick it, then at a belt: its drones carry the dust to that belt. G on the terminal again unlinks it.
+		if (bFree && Fab && PC->WasInputKeyJustPressed(EKeys::G))
+		{
+			FVector ViewLoc; FRotator ViewRot;
+			PC->GetPlayerViewPoint(ViewLoc, ViewRot);
+			FHitResult Hit;
+			FCollisionQueryParams Q(SCENE_QUERY_STAT(LinkTerminal), true, this);
+			if (GetWorld()->LineTraceSingleByChannel(Hit, ViewLoc, ViewLoc + ViewRot.Vector() * 1500.f, ECC_Visibility, Q))
+			{
+				if (ADroneTerminal* DT = Cast<ADroneTerminal>(Hit.GetActor()))
+				{
+					FIntPoint L;
+					if (LinkSel.Get() == DT && Fab->LinkOf(DT, L)) { Fab->Unlink(DT); LinkSel.Reset(); Say(TEXT("Drony zase nos\u00ed prach do termin\u00e1lu.")); }
+					else { LinkSel = DT; Say(TEXT("Termin\u00e1l vybr\u00e1n. Zami\u0159 na p\u00e1s a stiskni G.")); }
+				}
+				else if (LinkSel.IsValid() && Hit.GetActor() == Fab && Fab->IsBelt(ALunarFactory::CellOf(Hit.ImpactPoint - Hit.ImpactNormal * 5.0)))
+				{
+					Fab->Link(LinkSel.Get(), ALunarFactory::CellOf(Hit.ImpactPoint - Hit.ImpactNormal * 5.0));
+					LinkSel.Reset();
+					Say(TEXT("P\u00e1s propojen: drony budou nosit prach na n\u011bj."));
+				}
+				else { Say(TEXT("G: nejd\u0159\u00edv zam\u00ed\u0159 na termin\u00e1l, pak na p\u00e1s.")); }
+			}
 		}
 		if (PC->WasInputKeyJustPressed(EKeys::F))
 		{
