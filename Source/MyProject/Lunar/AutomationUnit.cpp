@@ -1,6 +1,8 @@
 #include "Lunar/AutomationUnit.h"
 #include "Lunar/LunarVisual.h"
-#include "Lunar/DustZone.h"
+#include "Lunar/DustZone.h" // LunarEconomySubsystem.h needs the complete type
+#include "Lunar/LunarTerrain.h"
+#include "Lunar/LunarTypes.h"
 #include "Lunar/DustDepot.h"
 #include "Lunar/LunarEconomySubsystem.h"
 #include "Components/StaticMeshComponent.h"
@@ -52,14 +54,14 @@ void AAutomationUnit::PickTarget()
 	bHasTarget = true;
 	if (State == EState::ToZone)
 	{
-		TArray<ADustZone*> Choices;
-		for (ADustZone* Z : TActorRange<ADustZone>(GetWorld()))
+		// A random spot of ground dust anywhere in the unlocked locations (dust settles everywhere). ponytail: random pick, no "dustiest spot" search.
+		const ALunarTerrain* T = TActorIterator<ALunarTerrain>(GetWorld()) ? *TActorIterator<ALunarTerrain>(GetWorld()) : nullptr;
+		Target = GetActorLocation(); // nothing found: hover and retry
+		for (int32 Try = 0; T && Try < 10; ++Try)
 		{
-			if (Z->bUnlocked && Z->GetVisiblePiles() > 0) { Choices.Add(Z); }
+			const FVector P(FMath::FRandRange(LunarArena::WorldMinX + 500.0, LunarArena::WorldMaxX - 500.0), FMath::FRandRange(LunarArena::WorldMinY + 500.0, LunarArena::WorldMaxY - 500.0), LunarArena::Floor.Z);
+			if (T->bOpen[ALunarTerrain::RegionOf(P.X, P.Y)]) { Target = P + FVector(0, 0, bGround ? 0.f : 140.f); break; }
 		}
-		if (Choices.Num() == 0) { Target = GetActorLocation(); Zone.Reset(); return; } // nothing to carry: hover
-		Zone = Choices[FMath::RandRange(0, Choices.Num() - 1)];
-		Target = Zone->GetActorLocation() + FVector(FMath::FRandRange(-120.f, 120.f), FMath::FRandRange(-120.f, 120.f), bGround ? 0.f : 140.f);
 	}
 	else // ToDepot
 	{
@@ -76,8 +78,11 @@ void AAutomationUnit::Tick(float DeltaSeconds)
 
 	if (State == EState::Loading)
 	{
-		if (Zone.IsValid() && Zone->GetVisiblePiles() > 0) { Zone->NotePickup(); Cargo->SetVisibility(true); State = EState::ToDepot; }
-		else { State = EState::ToZone; } // someone else took the last pile
+		// Suck the ground dust under the unit (leaves a dent that the sediment fills again).
+		ALunarTerrain* T = TActorIterator<ALunarTerrain>(GetWorld()) ? *TActorIterator<ALunarTerrain>(GetWorld()) : nullptr;
+		double Got = 0.0; FVector Where;
+		if (T && T->VacuumAtView(GetActorLocation() + FVector(0, 0, bGround ? 100.f : 0.f), FVector(0, 0, -1), 0.5, Got, Where) && Got > 0.0) { Cargo->SetVisibility(true); State = EState::ToDepot; }
+		else { State = EState::ToZone; } // no dust here (a rock, a building, already sucked): try another spot
 		bHasTarget = false;
 		return;
 	}
@@ -102,7 +107,7 @@ void AAutomationUnit::Tick(float DeltaSeconds)
 	if (FVector::DistSquared(Pos, Target) < 25.f)
 	{
 		bHasTarget = false;
-		if (State == EState::ToZone && Zone.IsValid()) { State = EState::Loading; WaitLeft = 0.8f; }
+		if (State == EState::ToZone) { State = EState::Loading; WaitLeft = 0.8f; }
 		else if (State == EState::ToDepot) { State = EState::Unloading; WaitLeft = 0.5f; }
 		else { WaitLeft = 1.0f; } // nothing to do yet: retry later
 	}

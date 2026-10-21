@@ -68,8 +68,29 @@ void ULunarEconomySubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	{
 		InWorld.SpawnActor<ALunarTerrain>(FVector(LunarArena::WorldMinX, LunarArena::WorldMinY, Floor.Z), FRotator::ZeroRotator);
 	}
+	// The three dig spots (5 x 5 m, one per location), the only way through the crust: an orange frame on the ground.
+	if (UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")))
+	{
+		for (const FVector2D& Spot : LunarArena::ZoneCenter)
+		{
+			for (int32 I = 0; I < 4; ++I)
+			{
+				const bool bAlongY = I < 2;
+				const double S = (I % 2) ? 255.0 : -255.0;
+				const FVector Pos = FVector(Spot.X, Spot.Y, Floor.Z + 1.5) + (bAlongY ? FVector(S, 0, 0) : FVector(0, S, 0));
+				if (AStaticMeshActor* A = InWorld.SpawnActor<AStaticMeshActor>(Pos, FRotator::ZeroRotator))
+				{
+					A->GetStaticMeshComponent()->SetMobility(EComponentMobility::Movable);
+					A->GetStaticMeshComponent()->SetStaticMesh(Cube);
+					A->GetStaticMeshComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+					A->SetActorScale3D(bAlongY ? FVector(0.1, 5.2, 0.03) : FVector(5.2, 0.1, 0.03));
+					LunarVisual::Tint(A->GetStaticMeshComponent(), FLinearColor(1.f, 0.55f, 0.1f));
+				}
+			}
+		}
+	}
 	// Controls hint for the first seconds (same line the events use).
-	ShowMessage(FText::FromString(TEXT("LMB vys\u00e1v\u00e1n\u00ed, RMB st\u0159\u00edlen\u00ed, F prodej, Q vrt\u00e1n\u00ed kdekoliv v odem\u010den\u00e9 lokaci, Tab obchod. P\u0159es den t\u011b\u017e, v noci bra\u0148 z\u00e1kladnu.")), 18.f);
+	ShowMessage(FText::FromString(TEXT("LMB vys\u00e1v\u00e1n\u00ed, RMB st\u0159\u00edlen\u00ed, F prodej, Q vrt\u00e1n\u00ed v oran\u017eov\u00e9m kopac\u00edm m\u00edst\u011b, Tab obchod. P\u0159es den t\u011b\u017e, v noci bra\u0148 z\u00e1kladnu.")), 18.f);
 
 	// Decoration from the Blender models in /Game/Art/Meshes. The old line-shaped layout is moved into the three locations by X:
 	// base group -> location 1, middle -> location 2, far -> location 3. ponytail: hardcoded spots, move to a data table when the level is designed.

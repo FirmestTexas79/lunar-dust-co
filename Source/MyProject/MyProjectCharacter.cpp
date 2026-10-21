@@ -98,7 +98,8 @@ AMyProjectCharacter::AMyProjectCharacter()
 	GetMesh()->SetOwnerNoSee(true);
 	GetMesh()->FirstPersonPrimitiveType = EFirstPersonPrimitiveType::WorldSpaceRepresentation;
 
-	GetCapsuleComponent()->SetCapsuleSize(34.0f, 96.0f);
+	GetCapsuleComponent()->SetCapsuleSize(34.0f, 88.0f); // 1.76 m: the base doors are ~2.3 m with a 30 cm sill, step-up (35) + capsule must fit under the header
+	GetCharacterMovement()->MaxStepHeight = 35.f;
 
 	// Configure character movement
 	GetCharacterMovement()->BrakingDecelerationFalling = 1500.0f;
@@ -126,11 +127,11 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 	APlayerController* PC = Cast<APlayerController>(GetController());
 	if (ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>(); Eco && PC)
 	{
-		auto LockedMsg = [&]()
+		auto LockedMsg = [&](const TCHAR* Text)
 		{
 			static double Last = -100.0;
 			const double Now = GetWorld()->GetTimeSeconds();
-			if (Now - Last > 4.0) { Last = Now; Eco->ShowMessage(FText::FromString(TEXT("Tahle lokace je zam\u010dena. Odemkni ji v obchod\u011b (z\u00e1lo\u017eka Z\u00f3ny).")), 3.f); }
+			if (Now - Last > 4.0) { Last = Now; Eco->ShowMessage(FText::FromString(Text), 3.f); }
 		};
 		// Vacuum: LMB sucks the top dust layers of the ground where the crosshair points, in any unlocked location.
 		FVector SuckPoint = FVector::ZeroVector;
@@ -146,7 +147,7 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 			{
 				double Got = 0.0;
 				if (Room > 0.0 && T->VacuumAtView(ViewLoc, ViewRot.Vector(), FMath::Min(Eco->GetManualRate() * DeltaSeconds, Room), Got, SuckPoint)) { bSuck = true; Eco->AddDust(Got); }
-				else if (T->bLastLocked) { LockedMsg(); }
+				else if (T->bLastLocked) { LockedMsg(TEXT("Tahle lokace je zam\u010dena. Odemkni ji v obchod\u011b (z\u00e1lo\u017eka Z\u00f3ny).")); }
 				break;
 			}
 		}		VacuumMesh->SetRelativeLocation(FVector(45.f, 22.f, -26.f) + (bSuck ? FVector(3.f, 0.f, 0.f) + FMath::VRand() * 0.8f : FVector::ZeroVector));
@@ -238,7 +239,8 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 					Eco->SetLevel(FName(TEXT("stat_dug")), Eco->GetLevel(FName(TEXT("stat_dug"))) + Voxels);
 					LunarAudio::Play2D(this, TEXT("SFX_Hit"), 0.25f);
 				}
-				else if (T->bLastLocked) { LockedMsg(); }
+				else if (T->bLastCrust) { LockedMsg(TEXT("Tvrd\u00e1 krusta. Prokopat ji jde jen v kopac\u00edm m\u00edst\u011b lokace (oran\u017eov\u00fd \u010dtverec 5\u00d75 m), pod 1 m pak i do stran.")); }
+				else if (T->bLastLocked) { LockedMsg(TEXT("Tahle lokace je zam\u010dena. Odemkni ji v obchod\u011b (z\u00e1lo\u017eka Z\u00f3ny).")); }
 				break;
 			}
 		}		// E next to a quest giver talks to them; otherwise it unlocks a zone (below).

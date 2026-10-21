@@ -1,4 +1,4 @@
-// Lunar Dust Co. - a drone/robot that visibly carries dust from unlocked zones to the depot. Income itself is
+// Lunar Dust Co. - a drone/robot that sucks ground dust in unlocked locations and visibly carries it to the depot. Income itself is
 // computed by ULunarEconomySubsystem (AutoIncome upgrades); this actor is the visible side of it.
 #pragma once
 
@@ -34,7 +34,6 @@ private:
 
 	bool bGround = false;
 	EState State = EState::ToZone;
-	TWeakObjectPtr<class ADustZone> Zone;
 	FVector Target = FVector::ZeroVector;
 	bool bHasTarget = false;
 	float WaitLeft = 0.f;
