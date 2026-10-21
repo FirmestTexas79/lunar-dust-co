@@ -59,6 +59,9 @@ class AMyProjectCharacter : public ACharacter
 	TWeakObjectPtr<class ADroneTerminal> LinkSel; // terminal picked with G, waiting for a belt
 	uint8 BuildDir = 0;
 	FIntPoint LastBuildCell = FIntPoint(MAX_int32, MAX_int32);
+	UPROPERTY()
+	UStaticMeshComponent* Body; // the astronaut (SM_Astronaut): the player's body, seen in third person (V) and as a shadow
+	bool bThirdPerson = false;
 	void ApplyTool();          // the held mesh and its place in the hand
 	float ShopToggleCooldown = 0.f;
 	UPROPERTY()

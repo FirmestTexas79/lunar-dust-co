@@ -149,14 +149,13 @@ void ULunarEconomySubsystem::OnWorldBeginPlay(UWorld& InWorld)
 			{ TEXT("SM_Prop_Container"), FVector(-1200, -800, 0), 0, 1 },
 			{ TEXT("SM_Prop_SolarPanel"), FVector(-1800, 500, 0), 90, 1 },
 			{ TEXT("SM_Prop_SolarPanel"), FVector(-1800, 1000, 0), 90, 1 },
-			// machinery yard north of the base (tank, gas rack, fan, generator, pipe run), a vent unit by the container, the astronaut statue by the entrance
+			// machinery yard north of the base (tank, gas rack, fan, generator, pipe run), a vent unit by the container
 			{ TEXT("SM_Prop_Tank"), FVector(-800, 1100, 0), 0, 1 },
 			{ TEXT("SM_Prop_BottleRack"), FVector(-300, 1250, 0), 0, 1 },
 			{ TEXT("SM_Prop_Fan"), FVector(200, 1100, 0), -90, 1 },
 			{ TEXT("SM_Prop_Generator"), FVector(700, 1100, 0), -90, 1 },
 			{ TEXT("SM_Prop_Pipes"), FVector(100, 880, 0), 0, 1 },
 			{ TEXT("SM_Prop_Vent"), FVector(-1500, -1400, 0), 0, 1 },
-			{ TEXT("SM_Astronaut"), FVector(700, -650, 0), 137, 1 },
 			{ TEXT("SM_Crater"), FVector(3000, 2900, 2), 0, 1 },
 			{ TEXT("SM_Rock_01"), FVector(800, 1700, 0), 30, 1 },
 			{ TEXT("SM_Rock_01"), FVector(5300, -1700, 0), 200, 1.3 },

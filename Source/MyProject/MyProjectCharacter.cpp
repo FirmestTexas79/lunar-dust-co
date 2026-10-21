@@ -68,6 +68,16 @@ AMyProjectCharacter::AMyProjectCharacter()
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> VacuumAsset(TEXT("/Game/Art/Meshes/SM_Vacuum.SM_Vacuum"));
 	if (VacuumAsset.Succeeded()) { VacuumMesh->SetStaticMesh(VacuumAsset.Object); }
 
+	// The player is the astronaut. ponytail: a static model, no animation; scaled so the helmet top is at the capsule top.
+	Body = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("AstronautBody"));
+	Body->SetupAttachment(GetCapsuleComponent());
+	Body->SetRelativeLocation(FVector(0.f, 0.f, -88.f));
+	Body->SetRelativeScale3D(FVector(0.85f));
+	Body->SetCollisionProfileName(FName("NoCollision"));
+	Body->SetOwnerNoSee(true); // first person: you do not see your own head, only the shadow
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> AstroAsset(TEXT("/Game/Art/Meshes/SM_Astronaut.SM_Astronaut"));
+	if (AstroAsset.Succeeded()) { Body->SetStaticMesh(AstroAsset.Object); }
+
 	VacuumSound = CreateDefaultSubobject<UAudioComponent>(TEXT("VacuumSound"));
 	VacuumSound->SetupAttachment(VacuumMesh);
 	VacuumSound->SetAutoActivate(false);
@@ -127,7 +137,7 @@ void AMyProjectCharacter::BeginPlay()
 
 void AMyProjectCharacter::ApplyTool()
 {
-	VacuumMesh->SetVisibility(Tool < 3); // buildable items show only as the ghost
+	VacuumMesh->SetVisibility(Tool < 3 && !bThirdPerson); // buildable items show only as the ghost
 	if (Tool >= 3) { return; }
 	static const TCHAR* Paths[3] = { TEXT("/Game/Art/Meshes/SM_Vacuum.SM_Vacuum"), TEXT("/Game/Art/Meshes/SM_HandDrill.SM_HandDrill"), TEXT("/Game/Art/Meshes/SM_Bat.SM_Bat") };
 	static const FVector Locs[3] = { FVector(45.f, 22.f, -26.f), FVector(40.f, 20.f, -22.f), FVector(30.f, 24.f, -18.f) };
@@ -168,6 +178,10 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 			}
 		}
 		bBuild = Tool >= 3;
+		// V: third-person view (the astronaut seen from behind); the held tool is hidden there. ponytail: the aim traces still start at the camera.
+		if (bFree && PC->WasInputKeyJustPressed(EKeys::V)) { bThirdPerson = !bThirdPerson; Body->SetOwnerNoSee(!bThirdPerson); ApplyTool(); }
+		if (bThirdPerson) { FirstPersonCameraComponent->SetWorldLocation(GetActorLocation() + FVector(0, 0, 64) - PC->GetControlRotation().Vector() * 280.f); }
+		else { FirstPersonCameraComponent->SetRelativeLocation(FVector(0, 0, 64)); }
 		BuildType = static_cast<uint8>(FMath::Max(0, Tool - 2));
 		// Item in hand (slots 4-6): green/red ghost with an arrow, R rotates, LMB builds one from the inventory (hold and drag for belts),
 		// RMB demolishes and returns the item, B buys one more at a fixed price (Shift = 10).

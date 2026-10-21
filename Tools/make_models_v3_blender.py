@@ -1,6 +1,6 @@
 # Blender: low poly models v3 for Lunar Dust Co. (palette UVs, +X = Unreal forward, 1 unit = 1 m, origin on the ground).
 # SM_HandDrill (held, origin = grip, tip +X), SM_DroneTerminal (console with landing pad), SM_Belt (1 x 1 m, moves toward +X),
-# SM_Press (brick factory, 1 x 1 m footprint, input -X, output +X), SM_Arrow (build ghost direction), SM_Astronaut (statue on a plinth),
+# SM_Press (brick factory, 1 x 1 m footprint, input -X, output +X), SM_Arrow (build ghost direction), SM_Astronaut (the player's body),
 # base machinery: SM_Prop_Tank, SM_Prop_BottleRack, SM_Prop_Fan, SM_Prop_Generator, SM_Prop_Pipes, SM_Prop_Vent.
 # Replaces the drill, terminal, belt and press from make_factory_blender.py. The palette has no yellow: "orange" is the accent.
 # Run: blender -b --python make_models_v3_blender.py   (or pip bpy; set LUNAR_OUT to the folder for the FBX files, default ../Art)
@@ -154,13 +154,9 @@ box((-0.12, 0, 0), (0.46, 0.14, 0.03), "white")
 cyl((0.2, 0, 0), 0.24, 0.03, "white", 3)
 export("SM_Arrow")
 
-# ---------- astronaut statue on a plinth (look: white suit, orange visor, backpack with antenna), faces +X ----------
+# ---------- astronaut = the player character (origin at the feet; look: white suit, orange visor, backpack with antenna), faces +X ----------
 reset()
-cyl((0, 0, 0.17), 0.85, 0.34, "dark", 10)
-cyl((0, 0, 0.36), 0.78, 0.06, "orange", 10)
-for (x, y, s) in ((0.45, 0.4, 0.1), (-0.4, 0.5, 0.12), (0.2, -0.55, 0.09), (-0.5, -0.3, 0.07), (0.55, -0.15, 0.06)):
-    cone((x, y, 0.4 + s / 2), s, s * 0.35, s, "sand", 5)
-Z0 = 0.39
+Z0 = 0.0
 for y in (-0.1, 0.1):                                                      # legs and boots (one leg stepping forward)
     dx = 0.1 if y > 0 else -0.06
     box((dx, y, Z0 + 0.42), (0.2, 0.19, 0.56), "white", (0, rad(8 if y > 0 else -6), 0))
@@ -174,10 +170,10 @@ box((-0.28, 0, Z0 + 1.25), (0.2, 0.4, 0.52), "white")                      # bac
 box((-0.385, 0, Z0 + 1.25), (0.02, 0.3, 0.38), "grey")
 cyl((-0.3, 0.12, Z0 + 1.75), 0.012, 0.5, "grey", 5)                        # antenna
 ico((-0.3, 0.12, Z0 + 2.0), (0.03, 0.03, 0.03), "dark", 1)
-limb((0.0, -0.26, Z0 + 1.4), (0.06, -0.46, Z0 + 0.98), 0.16, "white")      # arms: one down and out, one raised forward
+limb((0.0, -0.26, Z0 + 1.4), (0.06, -0.46, Z0 + 0.98), 0.16, "white")      # arms hanging, slightly out and forward
 box((0.06, -0.46, Z0 + 0.92), (0.17, 0.17, 0.12), "dark")
-limb((0.0, 0.26, Z0 + 1.4), (0.24, 0.44, Z0 + 1.62), 0.16, "white")
-box((0.27, 0.46, Z0 + 1.66), (0.17, 0.17, 0.13), "dark")
+limb((0.0, 0.26, Z0 + 1.4), (0.12, 0.45, Z0 + 1.0), 0.16, "white")
+box((0.12, 0.46, Z0 + 0.94), (0.17, 0.17, 0.12), "dark")
 cyl((0.02, 0, Z0 + 1.5), 0.17, 0.05, "orange", 8)                          # neck ring
 ico((0.03, 0, Z0 + 1.76), (0.34, 0.34, 0.33), "white", 1)                  # helmet
 cyl((0.275, 0, Z0 + 1.76), 0.22, 0.07, "orange", 6, Y90)                    # visor frame
