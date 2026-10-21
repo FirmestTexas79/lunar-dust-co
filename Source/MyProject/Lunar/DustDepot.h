@@ -11,6 +11,11 @@ class MYPROJECT_API ADustDepot : public AActor
 	GENERATED_BODY()
 public:
 	virtual void BeginPlay() override;
+	virtual void Tick(float DeltaSeconds) override;
+	/** The depot is a rocket that grows with the "rocket" upgrade (1..3). The actor stays at the loading spot beside it. */
+	void SetLevel(int32 NewLevel);
+	int32 Level = 0;
+	float Check = 0.f;
 
 public:
 	ADustDepot();

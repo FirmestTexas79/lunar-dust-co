@@ -145,17 +145,18 @@ void ULunarEconomySubsystem::OnWorldBeginPlay(UWorld& InWorld)
 		const FProp Props[] = {
 			{ TEXT("SM_Base_Module"), FVector(-1200, 0, 0), 0, 1 },
 			{ TEXT("SM_Base_Corridor"), FVector(-592.5, 0, 0), 90, 1 },
-			{ TEXT("SM_Prop_Antenna"), FVector(-1200, 800, 0), 0, 1 },
+			{ TEXT("SM_Prop_Antenna"), FVector(-1200, 0, 462), 0, 0.5 }, // the dish on the module roof (4.62 m)
 			{ TEXT("SM_Prop_Container"), FVector(-1200, -800, 0), 0, 1 },
 			{ TEXT("SM_Prop_SolarPanel"), FVector(-1800, 500, 0), 90, 1 },
 			{ TEXT("SM_Prop_SolarPanel"), FVector(-1800, 1000, 0), 90, 1 },
 			// machinery yard north of the base (tank, gas rack, fan, generator, pipe run), a vent unit by the container
+			// on the north wall of the module (y = +306): pipe run, vent unit, fan
+			{ TEXT("SM_Prop_Pipes"), FVector(-1200, 326, 0), 0, 1 },
+			{ TEXT("SM_Prop_Vent"), FVector(-1000, 351, 0), 90, 1 },
+			{ TEXT("SM_Prop_Fan"), FVector(-1380, 331, 120), 90, 1 },
 			{ TEXT("SM_Prop_Tank"), FVector(-800, 1100, 0), 0, 1 },
 			{ TEXT("SM_Prop_BottleRack"), FVector(-300, 1250, 0), 0, 1 },
-			{ TEXT("SM_Prop_Fan"), FVector(200, 1100, 0), -90, 1 },
 			{ TEXT("SM_Prop_Generator"), FVector(700, 1100, 0), -90, 1 },
-			{ TEXT("SM_Prop_Pipes"), FVector(100, 880, 0), 0, 1 },
-			{ TEXT("SM_Prop_Vent"), FVector(-1500, -1400, 0), 0, 1 },
 			{ TEXT("SM_Crater"), FVector(3000, 2900, 2), 0, 1 },
 			{ TEXT("SM_Rock_01"), FVector(800, 1700, 0), 30, 1 },
 			{ TEXT("SM_Rock_01"), FVector(5300, -1700, 0), 200, 1.3 },
@@ -352,7 +353,7 @@ double ULunarEconomySubsystem::SellInventory()
 	Credits += Sold;
 	DeliveredDust += Sold;
 	Inventory = 0.0;
-	if (Sold >= 1.0) { LunarAudio::Play2D(GetWorld(), TEXT("SFX_Sell")); }
+	if (Sold >= 1.0) { LunarAudio::Play2D(GetWorld(), TEXT("SFX_Sell")); ShowMessage(FText::FromString(FString::Printf(TEXT("Odesl\u00e1no dom\u016f na Zemi: +%.0f kr"), Sold)), 2.5f); }
 	return Sold;
 }
 double ULunarEconomySubsystem::GetNextCost(FName Id) const

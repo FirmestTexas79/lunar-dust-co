@@ -1,5 +1,6 @@
 #include "Lunar/LunarFactory.h"
 #include "Lunar/DroneTerminal.h"
+#include "Lunar/LunarVisual.h"
 #include "Lunar/LunarEconomySubsystem.h"
 #include "Lunar/DustZone.h" // LunarEconomySubsystem.h needs the complete type
 #include "Components/StaticMeshComponent.h"
@@ -44,7 +45,7 @@ UStaticMesh* ALunarFactory::ItemMeshOf(int8 Item) const
 	return LoadObject<UStaticMesh>(nullptr, Item == 1 ? TEXT("/Game/Art/Meshes/SM_Brick.SM_Brick") : TEXT("/Game/Art/Meshes/SM_DustBag.SM_DustBag"));
 }
 
-bool ALunarFactory::Place(EFab Type, const FIntPoint& C, uint8 Dir, float Z)
+bool ALunarFactory::Place(EFab Type, const FIntPoint& C, uint8 Dir, float Z, bool bAnimate)
 {
 	if (Type == EFab::None || !IsFree(C)) { return false; }
 	FFabCell& Cell = Cells.Add(C);
@@ -61,6 +62,26 @@ bool ALunarFactory::Place(EFab Type, const FIntPoint& C, uint8 Dir, float Z)
 	}
 	else { Cell.Mesh->SetCollisionProfileName(TEXT("BlockAll")); }
 	Cell.Mesh->RegisterComponent();
+	if (bAnimate)
+	{
+		Cell.Age = 0.f;
+		Cell.Mesh->SetWorldScale3D(FVector(0.05f));
+		// ponytail: engine spheres, no Niagara. Sparks start in a ball around the cell and fly to its centre.
+		UStaticMesh* Ball = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+		const FVector Ctr = CenterOf(C, Z) + FVector(0, 0, 40);
+		for (int32 I = 0; Ball && I < 18; ++I)
+		{
+			UStaticMeshComponent* S = NewObject<UStaticMeshComponent>(this);
+			S->SetupAttachment(RootComponent);
+			S->SetStaticMesh(Ball);
+			S->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			S->SetCastShadow(false);
+			S->SetWorldScale3D(FVector(0.07f));
+			S->RegisterComponent();
+			LunarVisual::Tint(S, FLinearColor(0.3f, 1.2f, 6.f));
+			Sparks.Add({ S, Ctr + FMath::VRand() * FMath::FRandRange(90.f, 180.f), Ctr + FVector(FMath::FRandRange(-35.f, 35.f), FMath::FRandRange(-35.f, 35.f), FMath::FRandRange(-20.f, 30.f)), -FMath::FRandRange(0.f, 0.3f) });
+		}
+	}
 	return true;
 }
 
@@ -181,6 +202,26 @@ void ALunarFactory::UpdateItem(const FIntPoint& C, FFabCell& Cell)
 void ALunarFactory::Tick(float Dt)
 {
 	Super::Tick(Dt);
+	// materialize: a new building grows from the ground while blue sparks fly into it
+	for (TPair<FIntPoint, FFabCell>& P : Cells)
+	{
+		FFabCell& Cell = P.Value;
+		if (Cell.Age >= BuildTime || !Cell.Mesh) { continue; }
+		Cell.Age += Dt;
+		const float A = FMath::Clamp(Cell.Age / BuildTime, 0.f, 1.f);
+		const float E = 1.f - FMath::Square(1.f - A); // ease out
+		Cell.Mesh->SetWorldScale3D(FVector(FMath::Lerp(0.5f, 1.f, E), FMath::Lerp(0.5f, 1.f, E), FMath::Max(0.03f, E)));
+	}
+	for (int32 I = Sparks.Num() - 1; I >= 0; --I)
+	{
+		FSpark& S = Sparks[I];
+		S.T += Dt / (BuildTime * 0.8f);
+		if (S.T >= 1.f || !S.C) { if (S.C) { S.C->DestroyComponent(); } Sparks.RemoveAtSwap(I); continue; }
+		if (S.T < 0.f) { S.C->SetVisibility(false); continue; }
+		S.C->SetVisibility(true);
+		S.C->SetWorldLocation(FMath::Lerp(S.From, S.To, S.T * S.T));
+		S.C->SetWorldScale3D(FVector(0.07f * (1.f - S.T * 0.6f)));
+	}
 	// terminals: pack waiting dust into bags on their outgoing belt
 	for (auto It = Stored.CreateIterator(); It; ++It)
 	{

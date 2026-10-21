@@ -155,7 +155,7 @@ void AMyProjectCharacter::PoseArms()
 	{
 		const FVector D = Hand - Shoulder;
 		Arm->SetRelativeLocationAndRotation(Shoulder, D.Rotation());
-		Arm->SetRelativeScale3D(FVector(FMath::Max(0.2, D.Size() / 50.0), 1.0, 1.0));
+		Arm->SetRelativeScale3D(FVector(FMath::Max(0.2, D.Size() / 50.0), 0.5, 0.5)); // slimmer: at 1.0 the sleeve filled a quarter of the screen
 	};
 	// right hand on the tool (follows its shake and swing), left hand resting forward; with an item in hand (slots 4-6) both rest
 	const FVector Grip = Tool < 3 ? FVector(VacuumMesh->GetRelativeLocation()) + FVector(0.f, 0.f, 4.f) : FVector(34.f, 18.f, -30.f);
@@ -235,7 +235,7 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 				Fab->ShowGhost(Type, C, BuildDir, Hit.ImpactPoint.Z, bOk);
 				if (PC->IsInputKeyDown(EKeys::LeftMouseButton))
 				{
-					if (C != LastBuildCell && bOk && Fab->Place(Type, C, BuildDir, Hit.ImpactPoint.Z)) { Eco->AddStock(BuildType, -1); LastBuildCell = C; }
+					if (C != LastBuildCell && bOk && Fab->Place(Type, C, BuildDir, Hit.ImpactPoint.Z, true)) { Eco->AddStock(BuildType, -1); LastBuildCell = C; }
 					else if (C != LastBuildCell && Eco->GetStock(BuildType) <= 0) { LockedMsg(TEXT("Do\u0161ly kusy. Kup dal\u0161\u00ed kl\u00e1vesou B (Shift = 10).")); }
 				}
 				else { LastBuildCell = FIntPoint(MAX_int32, MAX_int32); }
@@ -450,7 +450,7 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 		{
 			for (const ADustDepot* D : TActorRange<ADustDepot>(GetWorld()))
 			{
-				if (FVector::Dist(D->GetActorLocation(), GetActorLocation()) < 450.f) { Eco->SellInventory(); break; }
+				if (FVector::Dist(D->GetActorLocation(), GetActorLocation()) < 600.f) { Eco->SellInventory(); break; }
 			}
 			if (NearTerminal) { Eco->SellInventory(); }
 		}

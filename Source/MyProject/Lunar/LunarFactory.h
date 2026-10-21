@@ -26,6 +26,7 @@ struct FFabCell
 	float Prog = 0.f;       // belt: 0..1 along the cell
 	float Buffer = 0.f;     // press: dust inside
 	float Timer = 0.f;      // press: pressing time
+	float Age = 99.f;       // seconds since built; below BuildTime the model grows from nothing
 	UPROPERTY() UStaticMeshComponent* Mesh = nullptr;
 	UPROPERTY() UStaticMeshComponent* ItemMesh = nullptr;
 };
@@ -44,6 +45,7 @@ public:
 	static constexpr double BrickValue = 100.0; // credits for a brick (2x its dust)
 	static constexpr float BeltTime = 0.5f;     // seconds per cell
 	static constexpr float PressTime = 6.f;
+	static constexpr float BuildTime = 0.9f;    // materialize animation
 	static double Cost(EFab Type);
 	static FText NameOf(EFab Type);
 	static FIntPoint CellOf(const FVector& World) { return FIntPoint(FMath::FloorToInt(World.X / CellSize), FMath::FloorToInt(World.Y / CellSize)); }
@@ -51,7 +53,7 @@ public:
 	FVector CenterOf(const FIntPoint& C, float Z) const { return FVector((C.X + 0.5) * CellSize, (C.Y + 0.5) * CellSize, Z); }
 
 	bool IsFree(const FIntPoint& C) const { return !Cells.Contains(C); }
-	bool Place(EFab Type, const FIntPoint& C, uint8 Dir, float Z);
+	bool Place(EFab Type, const FIntPoint& C, uint8 Dir, float Z, bool bAnimate = false);
 	EFab Remove(const FIntPoint& C);
 	const TMap<FIntPoint, FFabCell>& GetCells() const { return Cells; }
 
@@ -77,6 +79,9 @@ private:
 	TMap<TWeakObjectPtr<ADroneTerminal>, FIntPoint> Links; // terminal -> belt its drones deliver to
 	/** The belt a terminal puts bags on: its link, else a belt next to it pointing away. */
 	bool OutCell(ADroneTerminal* Terminal, FIntPoint& Out) const;
+	/** Blue spheres that fly into a new building while it grows. */
+	struct FSpark { UStaticMeshComponent* C; FVector From, To; float T; };
+	TArray<FSpark> Sparks;
 	UPROPERTY()
 	UStaticMeshComponent* GhostArrow; // direction arrow above the ghost
 	UPROPERTY()

@@ -34,6 +34,7 @@ ULunarEconomySettings::ULunarEconomySettings()
 	Add(TEXT("clean"), TEXT("Autonomn\u00ed \u010disti\u010d"), 6000.0, 1.13, 50.0, E::AutoIncome, 1, 0, 2, TEXT("robot"), 0);
 	Add(TEXT("solar"), TEXT("Sol\u00e1rn\u00ed panely"), 2500.0, 1.0, 3.0, E::AutoIncome, 1, 1, 1, TEXT("drone"), 1);
 	Add(TEXT("filter"), TEXT("Efektivn\u00ed filtry"), 400.0, 1.6, 0.10, E::Multiplier, 2, 0, 0, TEXT(""), 0);
+	Add(TEXT("rocket"), TEXT("V\u011bt\u0161\u00ed raketa (depo)"), 1500.0, 3.0, 200.0, E::Capacity, 2, 1, 0, TEXT(""), 2); // each level: bigger rocket, +200 backpack (more load per trip home)
 	Add(TEXT("route"), TEXT("Optimalizace tras"), 3000.0, 1.0, 0.5, E::Multiplier, 2, 0, 1, TEXT("filter"), 1);
 
 	// Obrana (tab 3): turrets and base integrity for the night waves.

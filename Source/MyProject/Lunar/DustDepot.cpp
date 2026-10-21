@@ -1,5 +1,7 @@
 #include "Lunar/DustDepot.h"
 #include "Lunar/LunarVisual.h"
+#include "Lunar/DustZone.h" // LunarEconomySubsystem.h needs the complete type
+#include "Lunar/LunarEconomySubsystem.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "UObject/ConstructorHelpers.h"
@@ -13,10 +15,39 @@ ADustDepot::ADustDepot()
 	if (Cube.Succeeded()) { Box->SetStaticMesh(Cube.Object); }
 	Box->SetRelativeScale3D(FVector(2.0, 2.0, 1.0));
 	Box->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	PrimaryActorTick.bCanEverTick = true;
+}
+
+void ADustDepot::SetLevel(int32 NewLevel)
+{
+	NewLevel = FMath::Clamp(NewLevel, 1, 3);
+	const TCHAR* Paths[3] = { TEXT("/Game/Art/Meshes/SM_Depot_1.SM_Depot_1"), TEXT("/Game/Art/Meshes/SM_Depot_2.SM_Depot_2"), TEXT("/Game/Art/Meshes/SM_Depot_3.SM_Depot_3") };
+	UStaticMeshComponent* Box = Cast<UStaticMeshComponent>(RootComponent);
+	UStaticMesh* M = LoadObject<UStaticMesh>(nullptr, Paths[NewLevel - 1]);
+	if (!Box || !M) { return; } // no model yet: keep the placeholder block
+	Level = NewLevel;
+	static const float PadR[3] = { 260.f, 420.f, 600.f };
+	Box->SetStaticMesh(M);
+	Box->SetRelativeScale3D(FVector(1.0));
+	Box->SetRelativeLocation(FVector(-(PadR[NewLevel - 1] + 120.f), 0.f, -50.f)); // the rocket stands beside the loading spot, drones and the player come to the spot
+}
+
+void ADustDepot::Tick(float Dt)
+{
+	Super::Tick(Dt);
+	Check -= Dt;
+	if (Check > 0.f) { return; }
+	Check = 1.f;
+	if (const ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>())
+	{
+		const int32 Want = 1 + Eco->GetLevel(FName(TEXT("rocket")));
+		if (Want != Level) { SetLevel(Want); }
+	}
 }
 
 void ADustDepot::BeginPlay()
 {
 	Super::BeginPlay();
-	LunarVisual::Tint(Cast<UPrimitiveComponent>(RootComponent), LunarVisual::Depot);
+	SetLevel(1);
+	if (Level == 0) { LunarVisual::Tint(Cast<UPrimitiveComponent>(RootComponent), LunarVisual::Depot); } // placeholder block only
 }
