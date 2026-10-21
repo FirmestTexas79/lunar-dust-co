@@ -1,5 +1,6 @@
 #include "Lunar/LunarTerrain.h"
 #include "Lunar/LunarTypes.h"
+#include "Lunar/DustZone.h"
 #include "ProceduralMeshComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Components/SceneComponent.h"
@@ -7,6 +8,11 @@
 #include "EngineUtils.h"
 #include "TimerManager.h"
 #include "HAL/IConsoleManager.h"
+#include "Engine/Engine.h"
+#include "Kismet/GameplayStatics.h"
+#include "GameFramework/Character.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/PlayerController.h"
 
 namespace
 {
@@ -19,33 +25,16 @@ ALunarTerrain::ALunarTerrain()
 	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 }
 
-FIntPoint ALunarTerrain::ZoneMin(int32 I)
+int32 ALunarTerrain::RegionOf(double WX, double WY)
 {
-	const FVector2D Ctr = LunarArena::ZoneCenter[I];
-	return FIntPoint(FMath::RoundToInt((Ctr.X - 250.0 - LunarArena::WorldMinX) / V), FMath::RoundToInt((Ctr.Y - 250.0 - LunarArena::WorldMinY) / V));
-}
-
-FBox2D ALunarTerrain::ZoneRect(int32 I)
-{
-	const FIntPoint M = ZoneMin(I);
-	const FVector2D Min(LunarArena::WorldMinX + M.X * V, LunarArena::WorldMinY + M.Y * V);
-	return FBox2D(Min, Min + FVector2D(ZoneVox * V, ZoneVox * V));
-}
-
-bool ALunarTerrain::InZone(int32 X, int32 Y) const
-{
-	for (int32 I = 0; I < 3; ++I)
-	{
-		const FIntPoint M = ZoneMin(I);
-		if (X >= M.X && X < M.X + ZoneVox && Y >= M.Y && Y < M.Y + ZoneVox) { return true; }
-	}
-	return false;
+	// ponytail: fixed split like the sketch - base north-west, surroundings north-east, crater in the east. Move to settings when the level is designed.
+	return WX >= 8000.0 ? 2 : (WY >= -1000.0 ? 1 : 0);
 }
 
 bool ALunarTerrain::IsProtected(int32 X, int32 Y, int32 Z) const
 {
 	if (X < 0 || X >= NX || Y < 0 || Y >= NY || Z >= NZ - 1) { return true; }
-	return Z < TopProtected && !InZone(X, Y);
+	return !bOpen[RegionOf(GetActorLocation().X + (X + 0.5) * V, GetActorLocation().Y + (Y + 0.5) * V)];
 }
 
 bool ALunarTerrain::IsDug(int32 X, int32 Y, int32 Z) const
@@ -65,11 +54,18 @@ void ALunarTerrain::MarkDirty(int32 X, int32 Y, int32 Z)
 	Dirty.Add(FIntVector(FloorDiv(X, C), FloorDiv(Y, C), FloorDiv(Z, C)));
 }
 
+void ALunarTerrain::TileOf(const FIntVector& CC)
+{
+	DirtyTiles.Add(FIntPoint(FloorDiv(CC.X, TileChunks), FloorDiv(CC.Y, TileChunks)));
+}
+
 bool ALunarTerrain::DigVoxel(int32 X, int32 Y, int32 Z)
 {
 	if (Z < 0 || IsProtected(X, Y, Z) || IsDug(X, Y, Z)) { return false; }
 	const FIntVector CC(FloorDiv(X, C), FloorDiv(Y, C), FloorDiv(Z, C));
-	Dug.FindOrAdd(CC).Add((Z - CC.Z * C) * C * C + (Y - CC.Y * C) * C + (X - CC.X * C));
+	TSet<int32>& S = Dug.FindOrAdd(CC);
+	S.Add((Z - CC.Z * C) * C * C + (Y - CC.Y * C) * C + (X - CC.X * C));
+	if (CC.Z == 0 && S.Num() == 1) { TileOf(CC); } // this chunk column now draws its own top, the tile must leave it out
 	Sediment.FindOrAdd(FIntPoint(FloorDiv(X, SedCell), FloorDiv(Y, SedCell)));
 	// the chunk itself and the chunks of the six neighbours (their faces next to this voxel change)
 	MarkDirty(X, Y, Z); MarkDirty(X + 1, Y, Z); MarkDirty(X - 1, Y, Z); MarkDirty(X, Y + 1, Z); MarkDirty(X, Y - 1, Z); MarkDirty(X, Y, Z + 1); MarkDirty(X, Y, Z - 1);
@@ -82,18 +78,19 @@ void ALunarTerrain::FillVoxel(int32 X, int32 Y, int32 Z)
 	if (TSet<int32>* S = Dug.Find(CC))
 	{
 		S->Remove((Z - CC.Z * C) * C * C + (Y - CC.Y * C) * C + (X - CC.X * C));
-		if (S->Num() == 0) { Dug.Remove(CC); }
+		if (S->Num() == 0) { Dug.Remove(CC); if (CC.Z == 0) { TileOf(CC); } }
 	}
 	MarkDirty(X, Y, Z); MarkDirty(X + 1, Y, Z); MarkDirty(X - 1, Y, Z); MarkDirty(X, Y + 1, Z); MarkDirty(X, Y - 1, Z); MarkDirty(X, Y, Z + 1); MarkDirty(X, Y, Z - 1);
 }
 
 bool ALunarTerrain::DigAtView(const FVector& Eye, const FVector& Dir, int32 Width, double MaxDust, double& OutDust, int32& OutVoxels)
 {
-	OutDust = 0.0; OutVoxels = 0;
+	OutDust = 0.0; OutVoxels = 0; bLastLocked = false;
 	FHitResult Hit;
-	FCollisionQueryParams Params(SCENE_QUERY_STAT(Dig), true); // complex: the chunk meshes only have triangle collision
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(Dig), true); // complex: the meshes only have triangle collision
 	if (!GetWorld()->LineTraceSingleByChannel(Hit, Eye, Eye + Dir * 250.f, ECC_Visibility, Params) || Hit.GetActor() != this) { return false; }
 	const FIntVector Vx = ToVoxel(Hit.ImpactPoint - Hit.ImpactNormal * (V * 0.5f * Width)); // the bit sits inside the material, its face on the surface
+	if (IsProtected(Vx.X, Vx.Y, FMath::Max(0, Vx.Z)) && Vx.X >= 0 && Vx.X < NX && Vx.Y >= 0 && Vx.Y < NY) { bLastLocked = true; }
 	const int32 H0 = Width / 2;
 	for (int32 Z = Vx.Z - H0; Z < Vx.Z - H0 + Width; ++Z)
 	{
@@ -102,7 +99,7 @@ bool ALunarTerrain::DigAtView(const FVector& Eye, const FVector& Dir, int32 Widt
 			for (int32 X = Vx.X - H0; X < Vx.X - H0 + Width; ++X)
 			{
 				if (Z < 0 || IsProtected(X, Y, Z) || IsDug(X, Y, Z)) { continue; }
-				const double Dust = 0.01 * (1.0 + Z * V / 1000.0); // ponytail: +100 % per 10 m depth
+				const double Dust = DustPerVoxel * (1.0 + Z * V / 1000.0); // ponytail: +100 % per 10 m depth
 				if (OutDust + Dust > MaxDust) { return OutVoxels > 0; }
 				DigVoxel(X, Y, Z);
 				OutDust += Dust; ++OutVoxels;
@@ -110,6 +107,32 @@ bool ALunarTerrain::DigAtView(const FVector& Eye, const FVector& Dir, int32 Widt
 		}
 	}
 	return OutVoxels > 0;
+}
+
+bool ALunarTerrain::VacuumAtView(const FVector& Eye, const FVector& Dir, double Budget, double& OutDust, FVector& OutPoint)
+{
+	OutDust = 0.0; bLastLocked = false;
+	FHitResult Hit;
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(Vacuum), true);
+	if (!GetWorld()->LineTraceSingleByChannel(Hit, Eye, Eye + Dir * 350.f, ECC_Visibility, Params) || Hit.GetActor() != this) { VacCarry = 0.0; return false; }
+	OutPoint = Hit.ImpactPoint;
+	const FIntVector Vx = ToVoxel(Hit.ImpactPoint - Hit.ImpactNormal * 0.1f);
+	if (Vx.X < 0 || Vx.X >= NX || Vx.Y < 0 || Vx.Y >= NY) { return false; }
+	if (IsProtected(Vx.X, Vx.Y, 0)) { bLastLocked = true; return false; }
+	VacCarry += Budget;
+	constexpr int32 R = 24; // 60 cm
+	for (int32 Try = 0; VacCarry >= DustPerVoxel && Try < 600; ++Try)
+	{
+		const int32 DX = FMath::RandRange(-R, R), DY = FMath::RandRange(-R, R);
+		if (DX * DX + DY * DY > R * R) { continue; }
+		const int32 X = Vx.X + DX, Y = Vx.Y + DY;
+		int32 Z = 0;
+		while (Z < DustDepth && IsDug(X, Y, Z)) { ++Z; }
+		if (Z >= DustDepth || !DigVoxel(X, Y, Z)) { continue; }
+		VacCarry -= DustPerVoxel; OutDust += DustPerVoxel;
+	}
+	VacCarry = FMath::Min(VacCarry, DustPerVoxel * 4.0); // nothing left to take: do not bank the rest
+	return true;
 }
 
 void ALunarTerrain::BeginPlay()
@@ -120,13 +143,9 @@ void ALunarTerrain::BeginPlay()
 		Mat = UMaterialInstanceDynamic::Create(Base, this);
 		Mat->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.34f, 0.32f, 0.30f));
 	}
-	for (int32 I = 0; I < 3; ++I) // the zone surfaces need their top faces
+	for (int32 TY = 0; TY < FMath::DivideAndRoundUp(NY / C, TileChunks); ++TY)
 	{
-		const FIntPoint M = ZoneMin(I);
-		for (int32 CY = FloorDiv(M.Y, C); CY <= FloorDiv(M.Y + ZoneVox - 1, C); ++CY)
-		{
-			for (int32 CX = FloorDiv(M.X, C); CX <= FloorDiv(M.X + ZoneVox - 1, C); ++CX) { Dirty.Add(FIntVector(CX, CY, 0)); }
-		}
+		for (int32 TX = 0; TX < FMath::DivideAndRoundUp(NX / C, TileChunks); ++TX) { BuildTile(FIntPoint(TX, TY)); } // the ground must exist before the player is put on it
 	}
 }
 
@@ -138,6 +157,24 @@ void ALunarTerrain::Tick(float Dt)
 	{
 		BuildChunk(*It);
 		It.RemoveCurrent();
+	}
+	Budget = 3; // tile rebuilds per frame
+	for (auto It = DirtyTiles.CreateIterator(); It && Budget > 0; ++It, --Budget)
+	{
+		BuildTile(*It);
+		It.RemoveCurrent();
+	}
+	// A location is open as soon as one of its dust zones is unlocked (the shop sells them).
+	ZoneTimer += Dt;
+	if (ZoneTimer > 0.5f)
+	{
+		ZoneTimer = 0.f;
+		bool bNew[3] = { true, false, false };
+		for (ADustZone* Z : TActorRange<ADustZone>(GetWorld()))
+		{
+			if (Z->bUnlocked) { bNew[RegionOf(Z->GetActorLocation().X, Z->GetActorLocation().Y)] = true; }
+		}
+		for (int32 I = 0; I < 3; ++I) { bOpen[I] = bNew[I]; }
 	}
 	// Sediment: every 25 cm cell that has a hole collects dust; at 1.0 a layer of one voxel is laid on EVERY column of the cell
 	// (on top of the column's floor, so a zigzag bottom stays zigzag, just higher). Columns with solid ground at the surface get nothing.
@@ -165,6 +202,44 @@ void ALunarTerrain::Tick(float Dt)
 	}
 }
 
+// The flat surface: one quad per run of untouched chunk columns in every chunk row of the tile.
+void ALunarTerrain::BuildTile(const FIntPoint& T)
+{
+	TArray<FVector> Vtx, Nrm;
+	TArray<int32> Tri;
+	const int32 NCX = NX / C, NCY = NY / C;
+	const int32 CX0 = T.X * TileChunks, CX1 = FMath::Min(CX0 + TileChunks, NCX), CY0 = T.Y * TileChunks, CY1 = FMath::Min(CY0 + TileChunks, NCY);
+	for (int32 CY = CY0; CY < CY1; ++CY)
+	{
+		int32 CX = CX0;
+		while (CX < CX1)
+		{
+			if (Dug.Contains(FIntVector(CX, CY, 0))) { ++CX; continue; }
+			const int32 Start = CX;
+			while (CX < CX1 && !Dug.Contains(FIntVector(CX, CY, 0))) { ++CX; }
+			const FVector O(Start * C * V, CY * C * V, 0.0), U((CX - Start) * C * V, 0.0, 0.0), W(0.0, C * V, 0.0);
+			const int32 B = Vtx.Num();
+			Vtx.Add(O); Vtx.Add(O + U); Vtx.Add(O + U + W); Vtx.Add(O + W);
+			for (int32 K = 0; K < 4; ++K) { Nrm.Add(FVector(0, 0, 1)); }
+			Tri.Append({ B, B + 1, B + 2, B, B + 2, B + 3 });
+		}
+	}
+	UProceduralMeshComponent** Found = Tiles.Find(T);
+	if (!Found)
+	{
+		UProceduralMeshComponent* PM = NewObject<UProceduralMeshComponent>(this);
+		PM->SetupAttachment(RootComponent);
+		PM->bUseAsyncCooking = false; // simple quads: cook at once so the ground is there when the player is put on it
+		PM->bUseComplexAsSimpleCollision = true;
+		PM->RegisterComponent();
+		PM->SetRelativeLocation(FVector::ZeroVector);
+		if (Mat) { PM->SetMaterial(0, Mat); }
+		Found = &Tiles.Add(T, PM);
+	}
+	if (Vtx.Num() == 0) { (*Found)->ClearMeshSection(0); return; }
+	(*Found)->CreateMeshSection(0, Vtx, Tri, Nrm, TArray<FVector2D>(), TArray<FColor>(), TArray<FProcMeshTangent>(), true);
+}
+
 void ALunarTerrain::BuildChunk(const FIntVector& CC)
 {
 	TArray<FVector> Vtx, Nrm;
@@ -180,13 +255,8 @@ void ALunarTerrain::BuildChunk(const FIntVector& CC)
 		for (const FVector& P : Q) { Vtx.Add(P); Nrm.Add(N); }
 		Tri.Append({ B, B + 1, B + 2, B, B + 2, B + 3 });
 	};
-	// Does the voxel next to a dug one need a wall face? (solid and diggable, or the world border / bottom; not air, not the surface slab)
-	auto Wall = [&](int32 X, int32 Y, int32 Z)
-	{
-		if (Z < 0 || IsDug(X, Y, Z)) { return false; }
-		if (X < 0 || X >= NX || Y < 0 || Y >= NY || Z >= NZ - 1) { return true; }
-		return !IsProtected(X, Y, Z);
-	};
+	// Does the voxel next to a dug one need a wall face? Anything solid: not air above the surface, not dug (the world border and bottom count as solid).
+	auto Wall = [&](int32 X, int32 Y, int32 Z) { return Z >= 0 && !IsDug(X, Y, Z); };
 	struct FDir { int32 DX, DY, DZ, Axis, Sign; };
 	static const FDir Dirs[6] = { { 1, 0, 0, 0, 1 }, { -1, 0, 0, 0, -1 }, { 0, 1, 0, 1, 1 }, { 0, -1, 0, 1, -1 }, { 0, 0, 1, 2, -1 }, { 0, 0, -1, 2, 1 } };
 
@@ -203,24 +273,14 @@ void ALunarTerrain::BuildChunk(const FIntVector& CC)
 				Quad(O, D.Axis, -D.Sign, 1.f);
 			}
 		}
-	}
-	if (CC.Z == 0) // the untouched surface inside a zone
-	{
-		bool bWholeZone = true, bUntouched = true;
-		for (int32 LY = 0; LY < C && bWholeZone; ++LY) { for (int32 LX = 0; LX < C; ++LX) { if (!InZone(CC.X * C + LX, CC.Y * C + LY)) { bWholeZone = false; break; } } }
-		if (bWholeZone)
-		{
-			for (int32 LY = 0; LY < C && bUntouched; ++LY) { for (int32 LX = 0; LX < C; ++LX) { if (IsDug(CC.X * C + LX, CC.Y * C + LY, 0)) { bUntouched = false; break; } } }
-		}
-		if (bWholeZone && bUntouched) { Quad(FVector(CC.X * C * V, CC.Y * C * V, 0.0), 2, 1, static_cast<float>(C)); } // one big quad
-		else
+		if (CC.Z == 0) // this chunk column is left out of the surface tile: it draws the top faces of its undug columns itself
 		{
 			for (int32 LY = 0; LY < C; ++LY)
 			{
 				for (int32 LX = 0; LX < C; ++LX)
 				{
 					const int32 X = CC.X * C + LX, Y = CC.Y * C + LY;
-					if (InZone(X, Y) && !IsDug(X, Y, 0)) { Quad(FVector(X * V, Y * V, 0.0), 2, 1, 1.f); }
+					if (!IsDug(X, Y, 0)) { Quad(FVector(X * V, Y * V, 0.0), 2, 1, 1.f); }
 				}
 			}
 		}
@@ -232,7 +292,7 @@ void ALunarTerrain::BuildChunk(const FIntVector& CC)
 		if (Vtx.Num() == 0) { return; }
 		UProceduralMeshComponent* PM = NewObject<UProceduralMeshComponent>(this);
 		PM->SetupAttachment(RootComponent);
-		PM->bUseAsyncCooking = true;
+		PM->bUseAsyncCooking = CC.Z > 1; // the ground the player stands on is cooked at once, deeper chunks in the background
 		PM->bUseComplexAsSimpleCollision = true;
 		PM->SetCastShadow(true);
 		PM->RegisterComponent();
@@ -244,8 +304,8 @@ void ALunarTerrain::BuildChunk(const FIntVector& CC)
 	(*Found)->CreateMeshSection(0, Vtx, Tri, Nrm, TArray<FVector2D>(), TArray<FColor>(), TArray<FProcMeshTangent>(), true);
 }
 
-// lunar.digtest: after 4 s digs one 2x2x2 bit straight down in the middle of zone 1, logs the result, then quits (headless check).
-static FAutoConsoleCommandWithWorld GDigTest(TEXT("lunar.digtest"), TEXT("Digs a test bit in zone 1 and exits"),
+// lunar.digtest: after 4 s digs one 2x2x2 bit and vacuums the dust layer near the spawn, logs the result, then quits (headless check).
+static FAutoConsoleCommandWithWorld GDigTest(TEXT("lunar.digtest"), TEXT("Digs and vacuums a test bit near the spawn and exits"),
 	FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* W)
 	{
 		FTimerHandle H;
@@ -253,11 +313,15 @@ static FAutoConsoleCommandWithWorld GDigTest(TEXT("lunar.digtest"), TEXT("Digs a
 		{
 			for (ALunarTerrain* T : TActorRange<ALunarTerrain>(W))
 			{
-				const FBox2D Z = ALunarTerrain::ZoneRect(0);
-				const FVector Mid(Z.GetCenter().X, Z.GetCenter().Y, LunarArena::Floor.Z);
+				const FVector Mid(LunarArena::S1.X + 900.0, LunarArena::S1.Y, LunarArena::Floor.Z);
 				double D = 0.0; int32 N = 0;
 				const bool bOk = T->DigAtView(Mid + FVector(0, 0, 100), FVector(0, 0, -1), 2, 1000.0, D, N);
 				UE_LOG(LogTemp, Display, TEXT("Lunar: digtest 2x2x2 bit: ok=%d voxels=%d dust=%.3f"), bOk, N, D);
+				double V = 0.0; FVector P;
+				const bool bV = T->VacuumAtView(Mid + FVector(200, 0, 100), FVector(0, 0, -1), 5.0, V, P);
+				UE_LOG(LogTemp, Display, TEXT("Lunar: vacuum ok=%d dust=%.3f"), bV, V);
+				const bool bLocked = T->VacuumAtView(FVector(20000, 0, LunarArena::Floor.Z + 100), FVector(0, 0, -1), 5.0, V, P);
+				UE_LOG(LogTemp, Display, TEXT("Lunar: vacuum in crater (locked) ok=%d locked=%d"), bLocked, T->bLastLocked);
 			}
 			FTimerHandle H2;
 			W->GetTimerManager().SetTimer(H2, FTimerDelegate::CreateLambda([]() { FPlatformMisc::RequestExit(false); }), 8.f, false);
@@ -265,9 +329,6 @@ static FAutoConsoleCommandWithWorld GDigTest(TEXT("lunar.digtest"), TEXT("Digs a
 	}));
 
 // lunar.where: logs the player's position, movement mode and what is below every second for 12 s, then quits (headless check of the spawn).
-#include "Kismet/GameplayStatics.h"
-#include "GameFramework/Character.h"
-#include "GameFramework/CharacterMovementComponent.h"
 static FAutoConsoleCommandWithWorld GWhere(TEXT("lunar.where"), TEXT("Logs where the player is"),
 	FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* W)
 	{
@@ -285,4 +346,37 @@ static FAutoConsoleCommandWithWorld GWhere(TEXT("lunar.where"), TEXT("Logs where
 			else { UE_LOG(LogTemp, Display, TEXT("Lunar: where t=%d no pawn"), N); }
 			if (++N >= 12) { FPlatformMisc::RequestExit(false); }
 		}), 1.f, true);
+	}));
+
+// lunar.shot X Y Up Yaw Pitch [vac]: puts the player there, takes a screenshot (needs rendering, no -nullrhi), then quits.
+static FAutoConsoleCommandWithWorldAndArgs GShot(TEXT("lunar.shot"), TEXT("lunar.shot X Y Up Yaw Pitch [vac]"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld* W)
+	{
+		if (A.Num() < 5) { return; }
+		const FVector Pos(FCString::Atod(*A[0]), FCString::Atod(*A[1]), LunarArena::Floor.Z + FCString::Atod(*A[2]));
+		const FRotator Rot(FCString::Atof(*A[4]), FCString::Atof(*A[3]), 0.f);
+		const bool bVac = A.Num() > 5;
+		FTimerHandle H, H2, H3;
+		W->GetTimerManager().SetTimer(H, FTimerDelegate::CreateLambda([W, Pos, Rot]()
+		{
+			if (APawn* P = UGameplayStatics::GetPlayerPawn(W, 0))
+			{
+				P->SetActorLocation(Pos);
+				if (APlayerController* PC = Cast<APlayerController>(P->GetController())) { PC->SetControlRotation(Rot); }
+			}
+		}), 3.f, false);
+		if (bVac)
+		{
+			W->GetTimerManager().SetTimer(H2, FTimerDelegate::CreateLambda([W, Pos, Rot]()
+			{
+				for (ALunarTerrain* T : TActorRange<ALunarTerrain>(W))
+				{
+					double D = 0.0; FVector P;
+					for (int32 I = 0; I < 30; ++I) { T->VacuumAtView(Pos + FVector(0, 0, 50), Rot.Vector(), 4.0, D, P); }
+				}
+			}), 4.f, false);
+		}
+		W->GetTimerManager().SetTimer(H3, FTimerDelegate::CreateLambda([W]() { GEngine->Exec(W, TEXT("HighResShot 1280x720")); }), 6.f, false);
+		FTimerHandle H4;
+		W->GetTimerManager().SetTimer(H4, FTimerDelegate::CreateLambda([]() { FPlatformMisc::RequestExit(false); }), 11.f, false);
 	}));

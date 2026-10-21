@@ -126,19 +126,30 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 	APlayerController* PC = Cast<APlayerController>(GetController());
 	if (ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>(); Eco && PC)
 	{
-		// Manual vacuuming needs real dust: the nearest unlocked zone with dust within reach (2D).
-		ADustZone* Nearest = nullptr;
-		float BestD = 230.f;
-		for (ADustZone* Z : TActorRange<ADustZone>(GetWorld()))
+		auto LockedMsg = [&]()
 		{
-			const float D = FVector::Dist2D(Z->GetActorLocation(), GetActorLocation());
-			if (Z->bUnlocked && Z->Dust > 0.0 && D < BestD) { BestD = D; Nearest = Z; }
-		}
-		Eco->SetVacuumZone(Nearest);
-		Eco->SetVacuuming(!Eco->IsShopOpen() && PC->IsInputKeyDown(EKeys::LeftMouseButton));
-		// Feedback: the held vacuum shakes and pushes forward while it really sucks dust.
-		const bool bSuck = Eco->IsVacuuming() && Eco->HasVacuumTarget();
-		VacuumMesh->SetRelativeLocation(FVector(45.f, 22.f, -26.f) + (bSuck ? FVector(3.f, 0.f, 0.f) + FMath::VRand() * 0.8f : FVector::ZeroVector));
+			static double Last = -100.0;
+			const double Now = GetWorld()->GetTimeSeconds();
+			if (Now - Last > 4.0) { Last = Now; Eco->ShowMessage(FText::FromString(TEXT("Tahle lokace je zam\u010dena. Odemkni ji v obchod\u011b (z\u00e1lo\u017eka Z\u00f3ny).")), 3.f); }
+		};
+		// Vacuum: LMB sucks the top dust layers of the ground where the crosshair points, in any unlocked location.
+		FVector SuckPoint = FVector::ZeroVector;
+		bool bSuck = false;
+		const bool bHeld = !Eco->IsShopOpen() && PC->IsInputKeyDown(EKeys::LeftMouseButton);
+		Eco->SetVacuuming(bHeld);
+		if (bHeld)
+		{
+			FVector ViewLoc; FRotator ViewRot;
+			PC->GetPlayerViewPoint(ViewLoc, ViewRot);
+			const double Room = Eco->GetInventoryCapacity() - Eco->GetInventory();
+			for (ALunarTerrain* T : TActorRange<ALunarTerrain>(GetWorld()))
+			{
+				double Got = 0.0;
+				if (Room > 0.0 && T->VacuumAtView(ViewLoc, ViewRot.Vector(), FMath::Min(Eco->GetManualRate() * DeltaSeconds, Room), Got, SuckPoint)) { bSuck = true; Eco->AddDust(Got); }
+				else if (T->bLastLocked) { LockedMsg(); }
+				break;
+			}
+		}		VacuumMesh->SetRelativeLocation(FVector(45.f, 22.f, -26.f) + (bSuck ? FVector(3.f, 0.f, 0.f) + FMath::VRand() * 0.8f : FVector::ZeroVector));
 
 		// Dust motes: ~12 per second from random piles to the nozzle (the Blender nozzle tip is at about -48 cm on local Y).
 		FxSpawn = bSuck ? FxSpawn + 12.f * DeltaSeconds : 0.f;
@@ -149,8 +160,7 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 		{
 			if (bSuck)
 			{
-				FVector Source = Nearest ? Nearest->GetActorLocation() + FVector(0.f, 0.f, 10.f) : Nozzle;
-				if (Nearest) { Nearest->GetRandomPilePos(Source); } // a random pile, so the stream wanders over the pad
+				const FVector Source = SuckPoint + FVector(FMath::FRandRange(-30.f, 30.f), FMath::FRandRange(-30.f, 30.f), 5.f); // the stream wanders over the sucked patch
 				VacuumFx->SetVariableVec3(FName(TEXT("User.Source")), Source);
 				VacuumFx->SetVariableVec3(FName(TEXT("User.Target")), Nozzle);
 				if (!VacuumFx->IsActive()) { VacuumFx->Activate(true); }
@@ -161,7 +171,7 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 		{
 			FFxMote& M = Motes[i];
 			FVector P;
-			if (M.Age >= M.Life && FxSpawn >= 1.f && Nearest && Nearest->GetRandomPilePos(P))
+			if (M.Age >= M.Life && FxSpawn >= 1.f && bSuck && (P = SuckPoint + FVector(FMath::FRandRange(-30.f, 30.f), FMath::FRandRange(-30.f, 30.f), 5.f), true))
 			{
 				M.Start = P; M.Age = 0.f; M.Life = FMath::FRandRange(0.35f, 0.55f); FxSpawn -= 1.f;
 			}
@@ -228,6 +238,7 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 					Eco->SetLevel(FName(TEXT("stat_dug")), Eco->GetLevel(FName(TEXT("stat_dug"))) + Voxels);
 					LunarAudio::Play2D(this, TEXT("SFX_Hit"), 0.25f);
 				}
+				else if (T->bLastLocked) { LockedMsg(); }
 				break;
 			}
 		}		// E next to a quest giver talks to them; otherwise it unlocks a zone (below).

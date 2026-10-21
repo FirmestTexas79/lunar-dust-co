@@ -22,6 +22,8 @@ public:
 	void SetVacuumZone(class ADustZone* Zone) { VacuumZone = Zone; }
 	bool IsVacuuming() const { return bVacuuming; }
 	bool HasVacuumTarget() const;
+	/** Dust per second the vacuum can take (base power + upgrades, with the multiplier). */
+	double GetManualRate() const;
 
 	/** Shop panel state (UI only; lives here so the HUD and the character share it). */
 	void SetShopOpen(bool bOpen) { bShopOpen = bOpen; }

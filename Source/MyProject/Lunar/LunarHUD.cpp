@@ -92,16 +92,6 @@ void ALunarHUD::DrawHUD()
 		DrawRect(Cross, CX - 1, CY + 4, 2, 8);
 	}
 
-	// Zone labels in the world
-	for (ADustZone* Z : TActorRange<ADustZone>(GetWorld()))
-	{
-		const FVector P = Project(Z->GetActorLocation() + FVector(0, 0, 120));
-		if (P.Z <= 0.f) { continue; }
-		const FString Label = Z->bUnlocked ? FString::Printf(TEXT("%s - prach %.0f%%"), *Z->ZoneName, 100.0 * Z->Dust / Z->MaxDust())
-			: FString::Printf(TEXT("%s - odemknout %.0f"), *Z->ZoneName, Z->UnlockCost);
-		DrawText(Label, Z->bUnlocked ? Green : FLinearColor::Yellow, P.X, P.Y, Font, 0.7f * S);
-	}
-
 	for (ADustDepot* D : TActorRange<ADustDepot>(GetWorld()))
 	{
 		const FVector P = Project(D->GetActorLocation() + FVector(0, 0, 160));
@@ -116,20 +106,7 @@ void ALunarHUD::DrawHUD()
 			const FVector P = Project(G->GetActorLocation() + FVector(0, 0, 150));
 			if (P.Z > 0.f && FVector::Dist(G->GetActorLocation(), Pawn->GetActorLocation()) < 350.f) { DrawText(TEXT("[E] mluvit"), Orange, P.X - 40.f * S, P.Y, Font, 0.7f * S); }
 		}
-		for (ALunarTerrain* T : TActorRange<ALunarTerrain>(GetWorld()))
-		{
-			for (int32 I = 0; I < 3; ++I)
-			{
-				const FBox2D Z = ALunarTerrain::ZoneRect(I);
-				const FVector Mid(Z.GetCenter().X, Z.GetCenter().Y, LunarArena::Floor.Z + 60.0);
-				const FVector P = Project(Mid);
-				if (P.Z > 0.f && FVector::Dist2D(Mid, Pawn->GetActorLocation()) < 1500.0)
-				{
-					DrawText(Eco->GetLevel(FName(TEXT("drill"))) > 0 ? TEXT("[Q] vrtat - zona 5x5 m") : TEXT("Zona vrtani: koupit vrtacku v obchodu"), Light, P.X - 60.f * S, P.Y, Font, 0.7f * S);
-				}
-			}
-			break;
-		}	}
+	}
 
 	if (!Eco->IsShopOpen()) { return; } // the shop panel below is drawn only while it is open
 

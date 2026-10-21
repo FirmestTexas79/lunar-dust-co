@@ -21,6 +21,7 @@
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
+#include "PhysicsEngine/BodySetup.h"
 
 void ULunarEconomySubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
@@ -50,29 +51,6 @@ void ULunarEconomySubsystem::OnWorldBeginPlay(UWorld& InWorld)
 				LunarVisual::Tint(A->GetStaticMeshComponent(), Color);
 			}
 		};
-		// Surface slab: 1 m thick, never dug, 300 x 200 m, with a 5 x 5 m hole at each dig zone (the terrain fills the holes).
-		// Split the rectangle at the hole edges and fill every cell that is not a hole.
-		TArray<double> Xs = { LunarArena::WorldMinX, LunarArena::WorldMaxX }, Ys = { LunarArena::WorldMinY, LunarArena::WorldMaxY };
-		TArray<FBox2D> Holes;
-		for (int32 i = 0; i < 3; ++i)
-		{
-			const FBox2D R = ALunarTerrain::ZoneRect(i);
-			Holes.Add(R);
-			Xs.Add(R.Min.X); Xs.Add(R.Max.X); Ys.Add(R.Min.Y); Ys.Add(R.Max.Y);
-		}
-		Xs.Sort(); Ys.Sort();
-		for (int32 xi = 0; xi + 1 < Xs.Num(); ++xi)
-		{
-			for (int32 yi = 0; yi + 1 < Ys.Num(); ++yi)
-			{
-				const double W = Xs[xi + 1] - Xs[xi], H = Ys[yi + 1] - Ys[yi];
-				if (W < 1.0 || H < 1.0) { continue; }
-				const FVector2D Mid(Xs[xi] + W * 0.5, Ys[yi] + H * 0.5);
-				bool bHole = false;
-				for (const FBox2D& R : Holes) { bHole |= R.IsInside(Mid); }
-				if (!bHole) { Box(Floor + FVector(Mid.X, Mid.Y, -50.0), FVector(W / 100.0, H / 100.0, 1.0), LunarVisual::Regolith); }
-			}
-		}
 		// Crater (location 3): a low rim ring open on the west side and a dark floor disc. ponytail: cubes, replace with a sculpted mesh.
 		const FLinearColor Rim(0.38f, 0.36f, 0.34f);
 		const FVector CraterC = Floor + FVector(15000, -270, 0);
@@ -91,7 +69,7 @@ void ULunarEconomySubsystem::OnWorldBeginPlay(UWorld& InWorld)
 		InWorld.SpawnActor<ALunarTerrain>(FVector(LunarArena::WorldMinX, LunarArena::WorldMinY, Floor.Z), FRotator::ZeroRotator);
 	}
 	// Controls hint for the first seconds (same line the events use).
-	ShowMessage(FText::FromString(TEXT("LMB vys\u00e1v\u00e1n\u00ed, RMB st\u0159\u00edlen\u00ed, F prodej, Q vrt\u00e1n\u00ed v z\u00f3n\u00e1ch 5\u00d75 m, Tab obchod. P\u0159es den t\u011b\u017e, v noci bra\u0148 z\u00e1kladnu.")), 18.f);
+	ShowMessage(FText::FromString(TEXT("LMB vys\u00e1v\u00e1n\u00ed, RMB st\u0159\u00edlen\u00ed, F prodej, Q vrt\u00e1n\u00ed kdekoliv v odem\u010den\u00e9 lokaci, Tab obchod. P\u0159es den t\u011b\u017e, v noci bra\u0148 z\u00e1kladnu.")), 18.f);
 
 	// Decoration from the Blender models in /Game/Art/Meshes. The old line-shaped layout is moved into the three locations by X:
 	// base group -> location 1, middle -> location 2, far -> location 3. ponytail: hardcoded spots, move to a data table when the level is designed.
@@ -125,6 +103,10 @@ void ULunarEconomySubsystem::OnWorldBeginPlay(UWorld& InWorld)
 			if (A)
 			{
 				A->GetStaticMeshComponent()->SetMobility(EComponentMobility::Movable);
+				if (FString(P.Mesh).StartsWith(TEXT("SM_Base"))) // the hollow base: a convex hull would close the doors, so use the real triangles
+				{
+					if (UBodySetup* BS = M->GetBodySetup()) { BS->CollisionTraceFlag = CTF_UseComplexAsSimple; BS->InvalidatePhysicsData(); BS->CreatePhysicsMeshes(); }
+				}
 				A->GetStaticMeshComponent()->SetStaticMesh(M);
 				A->SetActorScale3D(FVector(P.Scale));
 			}
@@ -165,6 +147,7 @@ void ULunarEconomySubsystem::OnWorldBeginPlay(UWorld& InWorld)
 			Z->Capacity = D.Capacity;
 			Z->UnlockCost = D.Cost;
 			if (D.Cost <= 0.0) { Z->TryUnlock(); } // free start area
+			Z->SetActorHiddenInGame(true); // ponytail: invisible anchor; drones still fly to it until they get the ground as target
 		}
 	}
 
@@ -248,6 +231,18 @@ double ULunarEconomySubsystem::GetIncomePerSecond() const
 	double Manual = 0.0, Auto = 0.0;
 	GetGross(Manual, Auto);
 	return LunarEconomy::CapIncome(Manual + Auto, GetZoneCapacity());
+}
+
+double ULunarEconomySubsystem::GetManualRate() const
+{
+	const ULunarEconomySettings* S = GetDefault<ULunarEconomySettings>();
+	double Manual = S->BaseManualPower, Mult = 1.0;
+	for (const FLunarUpgradeDef& U : S->Upgrades)
+	{
+		if (U.Effect == ELunarUpgradeEffect::ManualPower) { Manual += U.EffectPerLevel * GetLevel(U.Id); }
+		else if (U.Effect == ELunarUpgradeEffect::Multiplier) { Mult += U.EffectPerLevel * GetLevel(U.Id); }
+	}
+	return Manual * Mult;
 }
 
 bool ULunarEconomySubsystem::HasVacuumTarget() const
