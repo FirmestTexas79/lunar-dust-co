@@ -77,13 +77,13 @@ void ULunarEconomySubsystem::OnWorldBeginPlay(UWorld& InWorld)
 			{
 				const bool bAlongY = I < 2;
 				const double S = (I % 2) ? 255.0 : -255.0;
-				const FVector Pos = FVector(Spot.X, Spot.Y, Floor.Z + 1.5) + (bAlongY ? FVector(S, 0, 0) : FVector(0, S, 0));
+				const FVector Pos = FVector(Spot.X, Spot.Y, Floor.Z + 15.0) + (bAlongY ? FVector(S, 0, 0) : FVector(0, S, 0));
 				if (AStaticMeshActor* A = InWorld.SpawnActor<AStaticMeshActor>(Pos, FRotator::ZeroRotator))
 				{
 					A->GetStaticMeshComponent()->SetMobility(EComponentMobility::Movable);
 					A->GetStaticMeshComponent()->SetStaticMesh(Cube);
 					A->GetStaticMeshComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-					A->SetActorScale3D(bAlongY ? FVector(0.1, 5.2, 0.03) : FVector(5.2, 0.1, 0.03));
+					A->SetActorScale3D(bAlongY ? FVector(0.1, 5.2, 0.3) : FVector(5.2, 0.1, 0.3));
 					LunarVisual::Tint(A->GetStaticMeshComponent(), FLinearColor(1.f, 0.55f, 0.1f));
 				}
 			}
@@ -155,9 +155,9 @@ void ULunarEconomySubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	struct FDraft { const TCHAR* Name; FVector Offset; double Capacity; double Cost; };
 	const FDraft Drafts[] = {
 		{ TEXT("Start"), FVector(350, 0, 0), GetDefault<ULunarEconomySettings>()->StartCapacity, 0.0 },
-		{ TEXT("Sektor A"), FVector(2200, 0, 0), 40.0, 100.0 },
-		{ TEXT("Sektor B"), FVector(4000, 0, 0), 150.0, 1000.0 },
-		{ TEXT("Sektor C"), FVector(5800, 0, 0), 600.0, 10000.0 },
+		// one hidden anchor per location: buying it opens the whole location (ALunarTerrain::RegionOf)
+		{ TEXT("Okol\u00ed"), FVector(4000, 0, 0), 150.0, 1000.0 },
+		{ TEXT("Kr\u00e1ter"), FVector(5800, 0, 0), 600.0, 10000.0 },
 	};
 	for (const FDraft& D : Drafts)
 	{

@@ -57,10 +57,13 @@ void AAutomationUnit::PickTarget()
 		// A random spot of ground dust anywhere in the unlocked locations (dust settles everywhere). ponytail: random pick, no "dustiest spot" search.
 		const ALunarTerrain* T = TActorIterator<ALunarTerrain>(GetWorld()) ? *TActorIterator<ALunarTerrain>(GetWorld()) : nullptr;
 		Target = GetActorLocation(); // nothing found: hover and retry
-		for (int32 Try = 0; T && Try < 10; ++Try)
+		for (int32 Try = 0; T && Try < 30; ++Try)
 		{
 			const FVector P(FMath::FRandRange(LunarArena::WorldMinX + 500.0, LunarArena::WorldMaxX - 500.0), FMath::FRandRange(LunarArena::WorldMinY + 500.0, LunarArena::WorldMaxY - 500.0), LunarArena::Floor.Z);
-			if (T->bOpen[ALunarTerrain::RegionOf(P.X, P.Y)]) { Target = P + FVector(0, 0, bGround ? 0.f : 140.f); break; }
+			// the target and the straight way there must be in unlocked locations (the barriers go up to the sky)
+			bool bOk = true;
+			for (int32 K = 0; K <= 20 && bOk; ++K) { const FVector Q = FMath::Lerp(GetActorLocation(), P, K / 20.0); bOk = T->IsOpenAt(Q.X, Q.Y); }
+			if (bOk) { Target = P + FVector(0, 0, bGround ? 0.f : 140.f); break; }
 		}
 	}
 	else // ToDepot
