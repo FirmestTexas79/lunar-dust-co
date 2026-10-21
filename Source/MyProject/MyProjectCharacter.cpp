@@ -22,6 +22,8 @@
 #include "Lunar/LunarTypes.h"
 #include "Components/PointLightComponent.h"
 #include "Lunar/QuestGiver.h"
+#include "Lunar/DroneTerminal.h"
+#include "Lunar/AutomationUnit.h"
 #include "Lunar/LunarFx.h"
 #include "Lunar/LunarAudio.h"
 #include "NiagaraComponent.h"
@@ -47,8 +49,8 @@ AMyProjectCharacter::AMyProjectCharacter()
 
 	// Create the Camera Component	
 	FirstPersonCameraComponent = CreateDefaultSubobject<UCameraComponent>(TEXT("First Person Camera"));
-	FirstPersonCameraComponent->SetupAttachment(FirstPersonMesh, FName("head"));
-	FirstPersonCameraComponent->SetRelativeLocationAndRotation(FVector(-2.8f, 5.89f, 0.0f), FRotator(0.0f, 90.0f, -90.0f));
+	FirstPersonCameraComponent->SetupAttachment(GetCapsuleComponent()); // eyes on the capsule: the animated arms/body are hidden (they jerked the view)
+	FirstPersonCameraComponent->SetRelativeLocationAndRotation(FVector(0.0f, 0.0f, 64.0f), FRotator::ZeroRotator);
 	FirstPersonCameraComponent->bUsePawnControlRotation = true;
 	FirstPersonCameraComponent->bEnableFirstPersonFieldOfView = true;
 	FirstPersonCameraComponent->bEnableFirstPersonScale = true;
@@ -115,6 +117,7 @@ AMyProjectCharacter::AMyProjectCharacter()
 void AMyProjectCharacter::BeginPlay()
 {
 	Super::BeginPlay();
+	for (USkeletalMeshComponent* M : { FirstPersonMesh, GetMesh() }) { if (M) { M->SetVisibility(false); M->SetComponentTickEnabled(false); } } // no mannequin
 	VacuumSound->SetSound(LoadObject<USoundBase>(nullptr, TEXT("/Game/Audio/SFX_VacuumLoop.SFX_VacuumLoop")));
 	if (UNiagaraSystem* Sys = GetDefault<ULunarEconomySettings>()->VacuumEffect.LoadSynchronous()) { VacuumFx->SetAsset(Sys); bNiagara = true; }
 	if (Fx.Num() > 0) { LunarVisual::Tint(Fx[0], LunarVisual::Dust); }
@@ -233,7 +236,7 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 			for (ALunarTerrain* T : TActorRange<ALunarTerrain>(GetWorld()))
 			{
 				double Dust = 0.0; int32 Voxels = 0;
-				if (T->DigAtView(ViewLoc, ViewRot.Vector(), 2 + static_cast<int32>(Eco->GetEffectSum(ELunarUpgradeEffect::DrillSize)), Eco->GetInventoryCapacity() - Eco->GetInventory(), Dust, Voxels))
+				if (T->DigAtView(ViewLoc, ViewRot.Vector(), 1 + static_cast<int32>(Eco->GetEffectSum(ELunarUpgradeEffect::DrillSize)), Eco->GetInventoryCapacity() - Eco->GetInventory(), Dust, Voxels))
 				{
 					Eco->AddDust(Dust);
 					Eco->SetLevel(FName(TEXT("stat_dug")), Eco->GetLevel(FName(TEXT("stat_dug"))) + Voxels);
@@ -252,14 +255,38 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 				if (FVector::Dist(G->GetActorLocation(), GetActorLocation()) < 350.f) { G->Talk(Eco); bTalked = true; break; }
 			}
 		}
-		if (!bTalked && PC->WasInputKeyJustPressed(EKeys::E))
+		// Drone terminal: T builds one where the crosshair points; next to one E gives it a drone, R takes one back.
+		auto Say = [&](const FString& Msg) { Eco->ShowMessage(FText::FromString(Msg), 4.f); };
+		if (!Eco->IsShopOpen() && PC->WasInputKeyJustPressed(EKeys::T))
 		{
-			ADustZone* Best = nullptr;
-			for (ADustZone* Z : TActorRange<ADustZone>(GetWorld()))
+			FVector ViewLoc; FRotator ViewRot;
+			PC->GetPlayerViewPoint(ViewLoc, ViewRot);
+			FHitResult Hit;
+			FCollisionQueryParams Q(SCENE_QUERY_STAT(PlaceTerminal), true, this);
+			const ALunarTerrain* Ground = GetWorld()->LineTraceSingleByChannel(Hit, ViewLoc, ViewLoc + ViewRot.Vector() * 1000.f, ECC_Visibility, Q) ? Cast<ALunarTerrain>(Hit.GetActor()) : nullptr;
+			if (!Ground || !Ground->IsOpenAt(Hit.ImpactPoint.X, Hit.ImpactPoint.Y)) { Say(TEXT("Termin\u00e1l jde postavit jen na zem v odem\u010den\u00e9 lokaci (mi\u0159 na zem, do 10 m).")); }
+			else if (Eco->GetCredits() < ADroneTerminal::Cost) { Say(FString::Printf(TEXT("Dronov\u00fd termin\u00e1l stoj\u00ed %.0f kredit\u016f."), ADroneTerminal::Cost)); }
+			else
 			{
-				if (!Z->bUnlocked && FVector::Dist(Z->GetActorLocation(), GetActorLocation()) < 500.f && (!Best || FVector::Dist(Z->GetActorLocation(), GetActorLocation()) < FVector::Dist(Best->GetActorLocation(), GetActorLocation()))) { Best = Z; }
+				Eco->AddCredits(-ADroneTerminal::Cost);
+				GetWorld()->SpawnActor<ADroneTerminal>(FVector(Hit.ImpactPoint.X, Hit.ImpactPoint.Y, LunarArena::Floor.Z), FRotator::ZeroRotator);
+				Say(TEXT("Termin\u00e1l postaven. U n\u011bj: E p\u0159id\u00e1 dron, R ubere dron, F prod\u00e1 prach."));
 			}
-			if (Best) { Best->TryUnlock(); }
+		}
+		ADroneTerminal* NearTerminal = nullptr;
+		for (ADroneTerminal* DT : TActorRange<ADroneTerminal>(GetWorld())) { if (FVector::Dist2D(DT->GetActorLocation(), GetActorLocation()) < 300.f) { NearTerminal = DT; break; } }
+		if (NearTerminal && !bTalked && PC->WasInputKeyJustPressed(EKeys::E))
+		{
+			int32 Units = 0, Assigned = 0;
+			for (AAutomationUnit* U : TActorRange<AAutomationUnit>(GetWorld())) { ++Units; }
+			for (ADroneTerminal* DT : TActorRange<ADroneTerminal>(GetWorld())) { Assigned += DT->AssignedDrones; }
+			if (Assigned < Units) { NearTerminal->AssignedDrones++; Say(FString::Printf(TEXT("Dron p\u0159i\u0159azen, termin\u00e1l m\u00e1 %d."), NearTerminal->AssignedDrones)); }
+			else { Say(TEXT("Nem\u00e1\u0161 voln\u00fd dron. Kup dal\u0161\u00ed v obchod\u011b.")); }
+		}
+		if (NearTerminal && PC->WasInputKeyJustPressed(EKeys::R) && NearTerminal->AssignedDrones > 0)
+		{
+			NearTerminal->AssignedDrones--;
+			Say(FString::Printf(TEXT("Dron uvoln\u011bn, termin\u00e1l m\u00e1 %d."), NearTerminal->AssignedDrones));
 		}
 		if (PC->WasInputKeyJustPressed(EKeys::F))
 		{
@@ -267,6 +294,7 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 			{
 				if (FVector::Dist(D->GetActorLocation(), GetActorLocation()) < 450.f) { Eco->SellInventory(); break; }
 			}
+			if (NearTerminal) { Eco->SellInventory(); }
 		}
 	}
 }

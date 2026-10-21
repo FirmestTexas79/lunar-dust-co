@@ -22,6 +22,10 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "PhysicsEngine/BodySetup.h"
+#include "Misc/App.h"
+#include "Lunar/DroneTerminal.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 
 void ULunarEconomySubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
@@ -32,6 +36,8 @@ void ULunarEconomySubsystem::Initialize(FSubsystemCollectionBase& Collection)
 void ULunarEconomySubsystem::OnWorldBeginPlay(UWorld& InWorld)
 {
 	Super::OnWorldBeginPlay(InWorld);
+	bMenu = InWorld.IsGameWorld() && FApp::CanEverRender() && !FParse::Param(FCommandLine::Get(), TEXT("nomenu"));
+	RefreshSlots();
 	if (!InWorld.IsGameWorld())
 	{
 		return;
@@ -90,7 +96,7 @@ void ULunarEconomySubsystem::OnWorldBeginPlay(UWorld& InWorld)
 		}
 	}
 	// Controls hint for the first seconds (same line the events use).
-	ShowMessage(FText::FromString(TEXT("LMB vys\u00e1v\u00e1n\u00ed, RMB st\u0159\u00edlen\u00ed, F prodej, Q vrt\u00e1n\u00ed v oran\u017eov\u00e9m kopac\u00edm m\u00edst\u011b, Tab obchod. P\u0159es den t\u011b\u017e, v noci bra\u0148 z\u00e1kladnu.")), 18.f);
+	ShowMessage(FText::FromString(TEXT("LMB vys\u00e1v\u00e1n\u00ed, RMB st\u0159\u00edlen\u00ed, F prodej, Q vrt\u00e1n\u00ed v oran\u017eov\u00e9m kopac\u00edm m\u00edst\u011b, Tab obchod, T dronov\u00fd termin\u00e1l, M menu. P\u0159es den t\u011b\u017e, v noci bra\u0148 z\u00e1kladnu.")), 18.f);
 
 	// Decoration from the Blender models in /Game/Art/Meshes. The old line-shaped layout is moved into the three locations by X:
 	// base group -> location 1, middle -> location 2, far -> location 3. ponytail: hardcoded spots, move to a data table when the level is designed.
@@ -396,7 +402,8 @@ void ULunarEconomySubsystem::SyncUnits()
 	while (Player && (Drones < WantedDrones || Robots < WantedRobots))
 	{
 		const bool bRobot = Drones >= WantedDrones;
-		AAutomationUnit* Unit = GetWorld()->SpawnActor<AAutomationUnit>(Player->GetActorLocation() + FVector(0, 0, 200), FRotator::ZeroRotator);
+		const ADustDepot* Depot = TActorIterator<ADustDepot>(GetWorld()) ? *TActorIterator<ADustDepot>(GetWorld()) : nullptr; // spawn at the depot: the player may not be inside a location yet
+		AAutomationUnit* Unit = GetWorld()->SpawnActor<AAutomationUnit>((Depot ? Depot->GetActorLocation() : Player->GetActorLocation()) + FVector(0, 0, 200), FRotator::ZeroRotator);
 		if (!Unit) { break; }
 		if (bRobot) { Unit->MakeGround(); Robots++; } else { Drones++; }
 		Units.Add(Unit);
@@ -420,15 +427,15 @@ void ULunarEconomySubsystem::Tick(float DeltaTime)
 			}
 		}
 	}
-	if (!bLoaded) { LoadFromSlot(); } // zones exist since OnWorldBeginPlay
+	if (!bLoaded && !bMenu) { LoadFromSlot(); } // zones exist since OnWorldBeginPlay; with the menu the chosen slot loads it
 	if (!bWon)
 	{
 		for (const TWeakObjectPtr<ADustZone>& Z : Zones)
 		{
-			if (Z.IsValid() && Z->ZoneName == TEXT("Sektor C"))
+			if (Z.IsValid() && Z->ZoneName == TEXT("Kr\u00e1ter") && Z->bUnlocked)
 			{
 				bWon = true; // goal reached, the game just keeps going (ponytail: no end screen)
-				ShowMessage(FText::FromString(TEXT("Gratuluji! Odemkl jsi Sektor C, cel\u00fd m\u011bs\u00ed\u010dn\u00ed prach je tv\u016fj.")), 12.f);
+				ShowMessage(FText::FromString(TEXT("Gratuluji! Odemkl jsi Kr\u00e1ter, cel\u00fd m\u011bs\u00ed\u010dn\u00ed prach je tv\u016fj.")), 12.f);
 			}
 		}
 	}
@@ -463,7 +470,28 @@ void ULunarEconomySubsystem::Tick(float DeltaTime)
 		Z->Dust = LunarEconomy::StepDust(Z->Dust, Z->MaxDust(), Z->Capacity, Z->SettleFraction, Taken, DeltaTime);
 	}
 }
-static const TCHAR* SaveSlot = TEXT("Lunar");
+void ULunarEconomySubsystem::RefreshSlots()
+{
+	SlotInfo.SetNum(3);
+	for (int32 I = 1; I <= 3; ++I)
+	{
+		const ULunarSaveGame* S = Cast<ULunarSaveGame>(UGameplayStatics::LoadGameFromSlot(SlotName(I), 0));
+		SlotInfo[I - 1] = S ? FString::Printf(TEXT("Den %d, %.0f kredit\u016f"), FMath::Max(1, S->Day), S->Credits) : FString();
+	}
+}
+
+void ULunarEconomySubsystem::PlaySlot(int32 InSlot)
+{
+	Slot = FMath::Clamp(InSlot, 1, 3);
+	bMenu = false;
+	LoadFromSlot();
+}
+
+void ULunarEconomySubsystem::DeleteSlot(int32 InSlot)
+{
+	UGameplayStatics::DeleteGameInSlot(SlotName(InSlot), 0);
+	RefreshSlots();
+}
 
 void ULunarEconomySubsystem::Deinitialize()
 {
@@ -474,7 +502,7 @@ void ULunarEconomySubsystem::Deinitialize()
 void ULunarEconomySubsystem::LoadFromSlot()
 {
 	bLoaded = true;
-	ULunarSaveGame* Save = Cast<ULunarSaveGame>(UGameplayStatics::LoadGameFromSlot(SaveSlot, 0));
+	ULunarSaveGame* Save = Cast<ULunarSaveGame>(UGameplayStatics::LoadGameFromSlot(SlotName(Slot), 0));
 	if (!Save) { return; }
 	bLoading = true;
 	for (ADustZone* Z : TActorRange<ADustZone>(GetWorld()))
@@ -492,6 +520,10 @@ void ULunarEconomySubsystem::LoadFromSlot()
 	DeliveredDust = Save->DeliveredDust;
 	Day = FMath::Max(1, Save->Day);
 	UnlockedTier = Save->UnlockedTier;
+	for (int32 I = 0; I < Save->Terminals.Num(); ++I)
+	{
+		if (ADroneTerminal* DT = GetWorld()->SpawnActor<ADroneTerminal>(Save->Terminals[I], FRotator::ZeroRotator)) { DT->AssignedDrones = Save->TerminalDrones.IsValidIndex(I) ? Save->TerminalDrones[I] : 0; }
+	}
 	for (const FLunarUpgradeDef& U : GetDefault<ULunarEconomySettings>()->Upgrades)
 	{
 		if (GetLevel(U.Id) > 0) { UnlockedTier = FMath::Max(UnlockedTier, U.Tier); } // older saves bought nodes before layers existed
@@ -523,16 +555,17 @@ void ULunarEconomySubsystem::SaveToSlot()
 	Save->DeliveredDust = DeliveredDust;
 	Save->Day = Day;
 	Save->UnlockedTier = UnlockedTier;
+	for (const ADroneTerminal* DT : TActorRange<ADroneTerminal>(GetWorld())) { Save->Terminals.Add(DT->GetActorLocation()); Save->TerminalDrones.Add(DT->AssignedDrones); }
 	for (const TWeakObjectPtr<ADustZone>& Z : Zones)
 	{
 		if (Z.IsValid()) { Save->UnlockedZones.Add(Z->ZoneName); }
 	}
-	UGameplayStatics::SaveGameToSlot(Save, SaveSlot, 0);
+	UGameplayStatics::SaveGameToSlot(Save, SlotName(Slot), 0);
 }
 
 void ULunarEconomySubsystem::ResetSave()
 {
-	UGameplayStatics::DeleteGameInSlot(SaveSlot, 0);
+	UGameplayStatics::DeleteGameInSlot(SlotName(Slot), 0);
 	bSkipSave = true;
 }
 

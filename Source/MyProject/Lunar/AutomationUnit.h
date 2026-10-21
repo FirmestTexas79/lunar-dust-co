@@ -37,7 +37,10 @@ private:
 	FVector Target = FVector::ZeroVector;
 	bool bHasTarget = false;
 	float WaitLeft = 0.f;
-	float SinceDelivery = 0.f; // time since the last payout; credits arrive when the cargo does
+	float SinceDelivery = 0.f;
+	TWeakObjectPtr<class ADroneTerminal> Home; // terminal duty: work within its radius and sell there
+	double CargoDust = 0.0;
+	int32 CountAt(const class ADroneTerminal* DT) const; // time since the last payout; credits arrive when the cargo does
 
 	/** Picks the next leg for the current state. Falls back to hovering in place if there is no zone/depot yet. */
 	void PickTarget();

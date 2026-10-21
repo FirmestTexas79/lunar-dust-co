@@ -306,7 +306,7 @@ void ALunarTerrain::Tick(float Dt)
 		}
 	}
 	// Dust settles everywhere: every 25 cm cell fills up in FillSeconds. A cell over a hole lays every half cell of dust as one voxel layer
-	// on all its 10 x 10 columns (on each column's floor, so a zigzag bottom stays zigzag) until the hole is full.
+	// on all its 5 x 5 columns (on each column's floor, so a zigzag bottom stays zigzag) until the hole is full.
 	SedTimer += Dt;
 	if (SedTimer < 0.5f) { return; }
 	const float Grow = SedTimer * MaxCellDust / FMath::Max(1.f, FillSeconds);

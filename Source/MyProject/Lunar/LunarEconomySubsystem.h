@@ -70,6 +70,8 @@ public:
 	/** Sells the whole inventory (1 dust = 1 credit). Returns the amount sold. */
 	UFUNCTION(BlueprintCallable, Category = "Lunar")
 	double SellInventory();
+	/** Dust sold straight away (drone terminals): 1 dust = 1 credit. */
+	void SellDirect(double Dust) { Credits += Dust; DeliveredDust += Dust; }
 
 	UFUNCTION(BlueprintPure, Category = "Lunar")
 	double GetCredits() const { return Credits; }
@@ -141,6 +143,15 @@ public:
 	/** Deletes the save; nothing is saved again until the next game start. */
 	void ResetSave();
 
+	/** Main menu with 3 save slots, shown at the start of a rendered game (skip with -nomenu). */
+	bool IsMenuOpen() const { return bMenu; }
+	/** Plays slot 1..3 (a new game if it is empty). */
+	void PlaySlot(int32 InSlot);
+	void DeleteSlot(int32 InSlot);
+	/** "Den 5, 22281 kreditu" or empty for an empty slot. */
+	FString GetSlotInfo(int32 InSlot) const { return SlotInfo.IsValidIndex(InSlot - 1) ? SlotInfo[InSlot - 1] : FString(); }
+	static FString SlotName(int32 InSlot) { return InSlot <= 1 ? FString(TEXT("Lunar")) : FString::Printf(TEXT("Lunar%d"), InSlot); } // slot 1 keeps the old save
+
 protected:
 	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
 	virtual void Deinitialize() override;
@@ -157,6 +168,10 @@ private:
 	bool bLoading = false;
 	bool bWon = false;
 	bool bSkipSave = false;
+	bool bMenu = false;
+	int32 Slot = 1;
+	TArray<FString> SlotInfo;
+	void RefreshSlots();
 	float SaveTimer = 0.f;
 	void LoadFromSlot();
 	double Inventory = 0.0;

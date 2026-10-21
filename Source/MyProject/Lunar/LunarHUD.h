@@ -15,4 +15,5 @@ public:
 
 	int32 Tab = 0;	// shop tab: 0-2 skill tree branches, 3 zones
 	FName Selected;	// skill tree node shown in the description panel
+	int32 ArmedDelete = 0; // main menu: slot whose SMAZAT was clicked once (second click deletes)
 };

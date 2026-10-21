@@ -18,5 +18,7 @@ public:
 	UPROPERTY() int32 UnlockedTier = 0; // highest skill tree layer opened (0 = Layer I)
 	UPROPERTY() double DeliveredDust = 0.0;
 	UPROPERTY() int32 Day = 1;
+	UPROPERTY() TArray<FVector> Terminals; // drone terminals placed by the player
+	UPROPERTY() TArray<int32> TerminalDrones; // drones assigned to each of them
 	UPROPERTY() TArray<FString> UnlockedZones; // by ZoneName; dust stock of a zone is not saved, it refills on load
 };

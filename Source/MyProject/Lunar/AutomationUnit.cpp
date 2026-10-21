@@ -2,6 +2,7 @@
 #include "Lunar/LunarVisual.h"
 #include "Lunar/DustZone.h" // LunarEconomySubsystem.h needs the complete type
 #include "Lunar/LunarTerrain.h"
+#include "Lunar/DroneTerminal.h"
 #include "Lunar/LunarTypes.h"
 #include "Lunar/DustDepot.h"
 #include "Lunar/LunarEconomySubsystem.h"
@@ -49,6 +50,13 @@ void AAutomationUnit::MakeGround()
 	}
 }
 
+int32 AAutomationUnit::CountAt(const ADroneTerminal* DT) const
+{
+	int32 N = 0;
+	for (const AAutomationUnit* U : TActorRange<AAutomationUnit>(GetWorld())) { if (U->Home.Get() == DT) { ++N; } }
+	return N;
+}
+
 void AAutomationUnit::PickTarget()
 {
 	bHasTarget = true;
@@ -57,6 +65,28 @@ void AAutomationUnit::PickTarget()
 		// A random spot of ground dust anywhere in the unlocked locations (dust settles everywhere). ponytail: random pick, no "dustiest spot" search.
 		const ALunarTerrain* T = TActorIterator<ALunarTerrain>(GetWorld()) ? *TActorIterator<ALunarTerrain>(GetWorld()) : nullptr;
 		Target = GetActorLocation(); // nothing found: hover and retry
+		if (T && !T->IsOpenAt(GetActorLocation().X, GetActorLocation().Y)) // stranded outside the unlocked locations: fly home to the depot first
+		{
+			const ADustDepot* Depot = TActorIterator<ADustDepot>(GetWorld()) ? *TActorIterator<ADustDepot>(GetWorld()) : nullptr;
+			if (Depot) { Target = Depot->GetActorLocation() + FVector(0, 0, bGround ? 0.f : 140.f); }
+			return;
+		}
+		// Terminal duty: units fill the free places of terminals (AssignedDrones) and leave when a place is taken away.
+		if (Home.IsValid() && CountAt(Home.Get()) > Home->AssignedDrones) { Home.Reset(); }
+		if (!Home.IsValid())
+		{
+			for (ADroneTerminal* DT : TActorRange<ADroneTerminal>(GetWorld())) { if (CountAt(DT) < DT->AssignedDrones) { Home = DT; break; } }
+		}
+		if (Home.IsValid())
+		{
+			for (int32 Try = 0; T && Try < 10; ++Try)
+			{
+				const FVector2D Off = FMath::RandPointInCircle(Home->Radius);
+				const FVector P = Home->GetActorLocation() + FVector(Off.X, Off.Y, 0.0);
+				if (T->IsOpenAt(P.X, P.Y)) { Target = FVector(P.X, P.Y, LunarArena::Floor.Z + (bGround ? 0.f : 140.f)); break; }
+			}
+			return;
+		}
 		for (int32 Try = 0; T && Try < 30; ++Try)
 		{
 			const FVector P(FMath::FRandRange(LunarArena::WorldMinX + 500.0, LunarArena::WorldMaxX - 500.0), FMath::FRandRange(LunarArena::WorldMinY + 500.0, LunarArena::WorldMaxY - 500.0), LunarArena::Floor.Z);
@@ -69,7 +99,7 @@ void AAutomationUnit::PickTarget()
 	else // ToDepot
 	{
 		const ADustDepot* Depot = TActorIterator<ADustDepot>(GetWorld()) ? *TActorIterator<ADustDepot>(GetWorld()) : nullptr;
-		Target = (Depot ? Depot->GetActorLocation() : GetActorLocation()) + FVector(0, 0, bGround ? 0.f : 180.f);
+		Target = (Home.IsValid() ? Home->GetActorLocation() : (Depot ? Depot->GetActorLocation() : GetActorLocation())) + FVector(0, 0, bGround ? 0.f : 180.f);
 	}
 }
 
@@ -84,7 +114,7 @@ void AAutomationUnit::Tick(float DeltaSeconds)
 		// Suck the dust of the 25 cm cells under the unit (it settles there again over time).
 		ALunarTerrain* T = TActorIterator<ALunarTerrain>(GetWorld()) ? *TActorIterator<ALunarTerrain>(GetWorld()) : nullptr;
 		double Got = 0.0; FVector Where;
-		if (T && T->VacuumAtView(GetActorLocation() + FVector(0, 0, bGround ? 100.f : 0.f), FVector(0, 0, -1), 0.5, Got, Where) && Got > 0.0) { Cargo->SetVisibility(true); State = EState::ToDepot; }
+		if (T && T->VacuumAtView(GetActorLocation() + FVector(0, 0, bGround ? 100.f : 0.f), FVector(0, 0, -1), 2.0, Got, Where) && Got > 0.0) { CargoDust = Got; Cargo->SetVisibility(true); State = EState::ToDepot; }
 		else { State = EState::ToZone; } // no dust here (a rock, a building, already sucked): try another spot
 		bHasTarget = false;
 		return;
@@ -92,12 +122,19 @@ void AAutomationUnit::Tick(float DeltaSeconds)
 	if (State == EState::Unloading)
 	{
 		Cargo->SetVisibility(false);
-		if (const ADustDepot* Depot = TActorIterator<ADustDepot>(GetWorld()) ? *TActorIterator<ADustDepot>(GetWorld()) : nullptr)
+		if (Home.IsValid()) // terminal: the cargo is sold right here, on top of the drone pay
+		{
+			if (ULunarEconomySubsystem* E = GetWorld()->GetSubsystem<ULunarEconomySubsystem>()) { E->PayDrone(SinceDelivery); E->SellDirect(CargoDust); }
+			Home->Sold += CargoDust;
+			SinceDelivery = 0.f;
+		}
+		else if (const ADustDepot* Depot = TActorIterator<ADustDepot>(GetWorld()) ? *TActorIterator<ADustDepot>(GetWorld()) : nullptr)
 		{
 			const_cast<ADustDepot*>(Depot)->Delivered++;
 		if (ULunarEconomySubsystem* E = GetWorld()->GetSubsystem<ULunarEconomySubsystem>()) { E->PayDrone(SinceDelivery); }
 		SinceDelivery = 0.f;
 		}
+		CargoDust = 0.0;
 		State = EState::ToZone;
 		bHasTarget = false;
 		return;

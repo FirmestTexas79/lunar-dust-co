@@ -3,6 +3,7 @@
 #include "Lunar/LunarEconomySettings.h"
 #include "Lunar/DustZone.h"
 #include "Lunar/DustDepot.h"
+#include "Lunar/DroneTerminal.h"
 #include "Lunar/QuestGiver.h"
 #include "Lunar/LunarTerrain.h"
 #include "Lunar/LunarTypes.h"
@@ -12,6 +13,7 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
+#include "Kismet/GameplayStatics.h"
 
 // Layout is authored for a 1280x720 canvas (see the shop UI design) and scaled by canvas height.
 // ponytail: hand-drawn HUD with mouse hit-testing in DrawHUD; move to UMG when the UI needs art or animation.
@@ -36,7 +38,7 @@ void ALunarHUD::DrawHUD()
 
 	float MX = 0.f, MY = 0.f;
 	PC->GetMousePosition(MX, MY);
-	const bool bClick = Eco->IsShopOpen() && PC->WasInputKeyJustPressed(EKeys::LeftMouseButton);
+	const bool bClick = (Eco->IsShopOpen() || Eco->IsMenuOpen()) && PC->WasInputKeyJustPressed(EKeys::LeftMouseButton);
 	auto Button = [&](float X, float Y, float W, float H, const FString& Label, bool bOn, const FLinearColor& Fill) -> bool
 	{
 		if (bOn) { Rect(Fill, X, Y, W, H); }
@@ -49,6 +51,57 @@ void ALunarHUD::DrawHUD()
 		DrawText(Label, bOn ? Dark : Dim, X * S + (W * S - TW) * 0.5f, Y * S + (H * S - TH) * 0.5f, Font, 0.7f * S);
 		return bOn && bClick && MX >= X * S && MX <= (X + W) * S && MY >= Y * S && MY <= (Y + H) * S;
 	};
+
+	// Main menu: 3 save slots. The world is paused until a slot is chosen.
+	if (Eco->IsMenuOpen())
+	{
+		if (!UGameplayStatics::IsGamePaused(GetWorld()))
+		{
+			UGameplayStatics::SetGamePaused(GetWorld(), true);
+			PC->bShowMouseCursor = true;
+			FInputModeGameAndUI Mode;
+			Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+			Mode.SetHideCursorDuringCapture(false);
+			PC->SetInputMode(Mode);
+		}
+		DrawRect(FLinearColor(0.02f, 0.02f, 0.03f, 0.92f), 0, 0, Canvas->SizeX, Canvas->SizeY);
+		const float X0 = FMath::Max(16.f, (Canvas->SizeX / S - 560.f) * 0.5f);
+		Rect(Panel, X0, 110, 560, 460);
+		Rect(Orange, X0, 110, 560, 5);
+		Text(TEXT("LUNAR DUST CO."), X0 + 24, 130, Light, 1.4f);
+		Text(TEXT("Vyber pozici ulo\u017een\u00ed (my\u0161 nebo kl\u00e1vesy 1-3)"), X0 + 24, 186, Dim, 0.65f);
+		static const FKey Num[3] = { EKeys::One, EKeys::Two, EKeys::Three };
+		for (int32 I = 0; I < 3; ++I)
+		{
+			const float Y = 225 + I * 105;
+			const FString Info = Eco->GetSlotInfo(I + 1);
+			Rect(Row, X0 + 24, Y, 512, 90);
+			Text(FString::Printf(TEXT("POZICE %d"), I + 1), X0 + 40, Y + 12, Orange, 0.7f);
+			Text(Info.IsEmpty() ? FString(TEXT("pr\u00e1zdn\u00e1")) : Info, X0 + 40, Y + 46, Info.IsEmpty() ? Dim : Light, 0.65f);
+			if (Button(X0 + 290, Y + 25, 120, 40, FString::Printf(TEXT("%s [%d]"), Info.IsEmpty() ? TEXT("NOV\u00c1 HRA") : TEXT("HR\u00c1T"), I + 1), true, Orange) || PC->WasInputKeyJustPressed(Num[I]))
+			{
+				Eco->PlaySlot(I + 1);
+				ArmedDelete = 0;
+				UGameplayStatics::SetGamePaused(GetWorld(), false);
+				PC->bShowMouseCursor = false;
+				PC->SetInputMode(FInputModeGameOnly());
+				return;
+			}
+			if (!Info.IsEmpty() && Button(X0 + 420, Y + 25, 104, 40, ArmedDelete == I + 1 ? TEXT("POTVRDIT?") : TEXT("SMAZAT"), true, Red))
+			{
+				if (ArmedDelete == I + 1) { Eco->DeleteSlot(I + 1); ArmedDelete = 0; }
+				else { ArmedDelete = I + 1; }
+			}
+		}
+		return;
+	}
+	// M: save and back to the main menu (reloads the level).
+	if (!Eco->IsShopOpen() && PC->WasInputKeyJustPressed(EKeys::M))
+	{
+		Eco->SaveToSlot();
+		UGameplayStatics::OpenLevel(GetWorld(), FName(*UGameplayStatics::GetCurrentLevelName(GetWorld(), true)));
+		return;
+	}
 
 	// Credits and income (always visible)
 	Rect(Panel, 32, 32, 260, 150);
@@ -98,6 +151,15 @@ void ALunarHUD::DrawHUD()
 		if (P.Z > 0.f) { DrawText(FString::Printf(TEXT("Dep\u00f3 [F] prodat prach - dod\u00e1no %d"), D->Delivered), Light, P.X, P.Y, Font, 0.7f * S); }
 	}
 
+	for (ADroneTerminal* DT : TActorRange<ADroneTerminal>(GetWorld()))
+	{
+		const FVector P = Project(DT->GetActorLocation() + FVector(0, 0, 190));
+		if (P.Z > 0.f && PC->GetPawn() && FVector::Dist(DT->GetActorLocation(), PC->GetPawn()->GetActorLocation()) < 2000.f)
+		{
+			DrawText(FString::Printf(TEXT("Termin\u00e1l: dron\u016f %d [E +1 / R -1], prod\u00e1no %.0f [F]"), DT->AssignedDrones, DT->Sold), Light, P.X - 120.f * S, P.Y, Font, 0.6f * S);
+		}
+	}
+
 	// Prompts: [E] at quest givers, [Q] at the drill patch (only once the drill is bought).
 	if (const APawn* Pawn = PC->GetPawn())
 	{
@@ -118,7 +180,7 @@ void ALunarHUD::DrawHUD()
 	Rect(Panel, X0, 32, 928, 656);
 	Text(TEXT("OBCHOD"), X0 + 24, 42, Light, 0.9f);
 	Text(FString::Printf(TEXT("PRACH DOD\u00c1N %.0f"), Eco->GetDeliveredDust()), X0 + 420, 48, Dim, 0.6f);
-	if (Button(X0 + 780, 36, 130, 40, TEXT("ZAV\u0158\u00cdT / Backspace"), false, Orange) || PC->WasInputKeyJustPressed(EKeys::BackSpace)) // Tab itself is handled by the character
+	if (Button(X0 + 780, 36, 130, 40, TEXT("ZAV\u0158\u00cdT / Backspace"), true, Orange) || PC->WasInputKeyJustPressed(EKeys::BackSpace)) // Tab itself is handled by the character
 	{
 		Eco->SetShopOpen(false); PC->bShowMouseCursor = false; PC->SetIgnoreLookInput(false); PC->SetIgnoreMoveInput(false); PC->SetInputMode(FInputModeGameOnly());
 		return;

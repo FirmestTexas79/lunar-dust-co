@@ -1,10 +1,10 @@
-// Lunar Dust Co. - the whole ground: a sparse voxel world, 300 x 200 m, 50 m deep, dug in 2.5 cm voxels.
+// Lunar Dust Co. - the whole ground: a sparse voxel world, 300 x 200 m, 50 m deep, dug in 5 cm voxels.
 // Everything starts solid and is NOT stored; only dug voxels are. The untouched surface is drawn by big flat tiles (with collision);
 // chunks that contain dug voxels draw themselves (walls + their own top faces) and the tile leaves them out.
 // Dust settles EVERYWHERE on a grid of 25 cm cells (a thin layer drawn above the ground, thicker = more dust); the vacuum (LMB) and the
 // drones take it from the cells. Under the dust is a 1 m hard crust that only the three dig spots (5 x 5 m, one per location) go through;
 // deeper than 1 m the drill goes sideways too. A 25 cm cell over a hole stays a 25 cm cell: its dust is laid into the hole below it
-// as layers of the small 2.5 cm voxels until the hole is full again.
+// as layers of the small 5 cm voxels until the hole is full again.
 // The map is split into 3 locations (base, surroundings, crater) that are unlocked one by one; a locked location cannot be dug or vacuumed.
 #pragma once
 #include "CoreMinimal.h"
@@ -21,21 +21,21 @@ class MYPROJECT_API ALunarTerrain : public AActor
 public:
 	ALunarTerrain();
 
-	static constexpr float V = 2.5f;       // voxel edge, cm
-	static constexpr int32 NX = 12000;     // 300 m
-	static constexpr int32 NY = 8000;      // 200 m
-	static constexpr int32 NZ = 2000;      // 50 m deep
-	static constexpr int32 C = 16;         // chunk = 16 voxels (40 cm)
-	static constexpr int32 SedCell = 10;   // sediment cell = 10 voxels = 25 cm
-	static constexpr int32 TileChunks = 50; // surface tile = 50 chunks = 20 m
+	static constexpr float V = 5.f;        // voxel edge, cm (the drill takes one 5 cm cube at a time)
+	static constexpr int32 NX = 6000;      // 300 m
+	static constexpr int32 NY = 4000;      // 200 m
+	static constexpr int32 NZ = 1000;      // 50 m deep
+	static constexpr int32 C = 16;         // chunk = 16 voxels (80 cm)
+	static constexpr int32 SedCell = 5;    // dust cell = 5 voxels = 25 cm
+	static constexpr int32 TileChunks = 25; // surface tile = 25 chunks = 20 m
 	static constexpr int32 NCX = NX / SedCell; // 1200 dust cells along X
 	static constexpr int32 NCY = NY / SedCell; // 800 dust cells along Y
 	static constexpr int32 TileCells = TileChunks * C / SedCell; // 80 dust cells per 20 m surface tile
-	static constexpr int32 CrustDepth = 40; // under the dust 1 m of hard crust keeps the surface walkable; only the dig spots go through it
+	static constexpr int32 CrustDepth = 20; // under the dust 1 m of hard crust keeps the surface walkable; only the dig spots go through it
 
 	/** Seconds an empty 25 cm cell needs to fill up with dust again (over a hole: 2 voxel layers). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Sediment")
-	float FillSeconds = 90.f;
+	float FillSeconds = 270.f;
 
 	/** Dust in a full 25 cm cell. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Sediment")
@@ -47,7 +47,7 @@ public:
 
 	/** Dust one voxel is worth. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dust")
-	double DustPerVoxel = 0.02;
+	double DustPerVoxel = 0.16;
 
 	/** Location (0 base, 1 surroundings, 2 crater) of a world position, -1 outside all of them. */
 	static int32 RegionOf(double WorldX, double WorldY);
@@ -60,7 +60,7 @@ public:
 	/** One of the three 5 x 5 m dig spots (one per location), the only way through the crust. */
 	static bool InDigSpot(double WorldX, double WorldY);
 
-	/** Digs a Width x Width x Width bit of voxels (2.5 cm each) where the view ray hits the terrain (reach 2.5 m).
+	/** Digs a Width x Width x Width bit of voxels (5 cm each) where the view ray hits the terrain (reach 2.5 m).
 	 *  Stops when the dust would exceed MaxDust (backpack). Returns true if anything was dug. Deeper voxels give more dust. */
 	bool DigAtView(const FVector& Eye, const FVector& Dir, int32 Width, double MaxDust, double& OutDust, int32& OutVoxels);
 
