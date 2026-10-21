@@ -263,3 +263,26 @@ static FAutoConsoleCommandWithWorld GDigTest(TEXT("lunar.digtest"), TEXT("Digs a
 			W->GetTimerManager().SetTimer(H2, FTimerDelegate::CreateLambda([]() { FPlatformMisc::RequestExit(false); }), 8.f, false);
 		}), 4.f, false);
 	}));
+
+// lunar.where: logs the player's position, movement mode and what is below every second for 12 s, then quits (headless check of the spawn).
+#include "Kismet/GameplayStatics.h"
+#include "GameFramework/Character.h"
+#include "GameFramework/CharacterMovementComponent.h"
+static FAutoConsoleCommandWithWorld GWhere(TEXT("lunar.where"), TEXT("Logs where the player is"),
+	FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* W)
+	{
+		static FTimerHandle H;
+		W->GetTimerManager().SetTimer(H, FTimerDelegate::CreateLambda([W]()
+		{
+			static int32 N = 0;
+			if (ACharacter* P = Cast<ACharacter>(UGameplayStatics::GetPlayerPawn(W, 0)))
+			{
+				FHitResult Hit;
+				W->LineTraceSingleByChannel(Hit, P->GetActorLocation(), P->GetActorLocation() - FVector(0, 0, 3000), ECC_Visibility);
+				UE_LOG(LogTemp, Display, TEXT("Lunar: where t=%d loc=%s vel=%s mode=%d below=%s at %s"), N, *P->GetActorLocation().ToString(), *P->GetVelocity().ToString(),
+					(int32)P->GetCharacterMovement()->MovementMode, Hit.GetActor() ? *Hit.GetActor()->GetName() : TEXT("nothing"), *Hit.ImpactPoint.ToString());
+			}
+			else { UE_LOG(LogTemp, Display, TEXT("Lunar: where t=%d no pawn"), N); }
+			if (++N >= 12) { FPlatformMisc::RequestExit(false); }
+		}), 1.f, true);
+	}));

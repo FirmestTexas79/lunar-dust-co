@@ -421,7 +421,7 @@ void ULunarEconomySubsystem::Tick(float DeltaTime)
 	SyncUnits();
 	if (!bTeleported)
 	{
-		if (APawn* P = UGameplayStatics::GetPlayerPawn(GetWorld(), 0)) { P->SetActorLocation(LunarArena::Base + LunarArena::S1 - FVector(50.0, 0.0, 0.0) + FVector(450.0, 0.0, 120.0)); bTeleported = true; }
+		if (APawn* P = UGameplayStatics::GetPlayerPawn(GetWorld(), 0)) { P->SetActorLocation(FVector(LunarArena::S1.X + 450.0, LunarArena::S1.Y, LunarArena::Base.Z + 120.0)); bTeleported = true; }
 	}
 	double Manual = 0.0, Auto = 0.0;
 	GetGross(Manual, Auto);
