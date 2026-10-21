@@ -61,7 +61,7 @@ AMyProjectCharacter::AMyProjectCharacter()
 	// Held vacuum. The Blender nozzle ends up on -Y in Unreal, so yaw 90 turns it forward. ponytail: fixed hand offset, tune by eye.
 	VacuumMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Vacuum"));
 	VacuumMesh->SetupAttachment(FirstPersonCameraComponent);
-	VacuumMesh->SetRelativeLocationAndRotation(FVector(45.f, 22.f, -26.f), FRotator(0.f, 90.f, 0.f));
+	VacuumMesh->SetRelativeLocationAndRotation(FVector(45.f, 22.f, -20.f), FRotator(0.f, 90.f, 0.f));
 	VacuumMesh->SetOnlyOwnerSee(true);
 	VacuumMesh->SetCollisionProfileName(FName("NoCollision"));
 	VacuumMesh->FirstPersonPrimitiveType = EFirstPersonPrimitiveType::FirstPerson;
@@ -158,9 +158,9 @@ void AMyProjectCharacter::PoseArms()
 		Arm->SetRelativeScale3D(FVector(FMath::Max(0.2, D.Size() / 50.0), 0.5, 0.5)); // slimmer: at 1.0 the sleeve filled a quarter of the screen
 	};
 	// right hand on the tool (follows its shake and swing), left hand resting forward; with an item in hand (slots 4-6) both rest
-	const FVector Grip = Tool < 3 ? FVector(VacuumMesh->GetRelativeLocation()) + FVector(0.f, 0.f, 4.f) : FVector(34.f, 18.f, -30.f);
+	const FVector Grip = Tool < 3 ? FVector(VacuumMesh->GetRelativeLocation()) + FVector(0.f, 0.f, 4.f) : FVector(42.f, 18.f, -17.f);
 	Reach(ArmR, FVector(-12.f, 30.f, -46.f), Grip);
-	Reach(ArmL, FVector(-12.f, -30.f, -46.f), Tool < 3 ? FVector(34.f, -14.f, -30.f) : FVector(34.f, -18.f, -30.f));
+	Reach(ArmL, FVector(-12.f, -30.f, -46.f), Tool < 3 ? FVector(42.f, -14.f, -17.f) : FVector(42.f, -18.f, -17.f));
 }
 
 void AMyProjectCharacter::ApplyTool()
@@ -168,7 +168,7 @@ void AMyProjectCharacter::ApplyTool()
 	VacuumMesh->SetVisibility(Tool < 3); // buildable items show only as the ghost
 	if (Tool >= 3) { return; }
 	static const TCHAR* Paths[3] = { TEXT("/Game/Art/Meshes/SM_Vacuum.SM_Vacuum"), TEXT("/Game/Art/Meshes/SM_HandDrill.SM_HandDrill"), TEXT("/Game/Art/Meshes/SM_Bat.SM_Bat") };
-	static const FVector Locs[3] = { FVector(45.f, 22.f, -26.f), FVector(40.f, 20.f, -22.f), FVector(30.f, 24.f, -18.f) };
+	static const FVector Locs[3] = { FVector(45.f, 22.f, -20.f), FVector(40.f, 20.f, -22.f), FVector(30.f, 24.f, -18.f) };
 	static const FRotator Rots[3] = { FRotator(0.f, 90.f, 0.f), FRotator::ZeroRotator, FRotator(55.f, 0.f, 0.f) }; // the vacuum nozzle is on -Y, drill and bat point +X
 	if (UStaticMesh* M = LoadObject<UStaticMesh>(nullptr, Paths[Tool])) { VacuumMesh->SetStaticMesh(M); }
 	VacuumMesh->SetRelativeLocationAndRotation(Locs[Tool], Rots[Tool]);
@@ -265,7 +265,7 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 				else if (T->bLastLocked) { LockedMsg(TEXT("Tahle lokace je zam\u010dena. Odemkni ji v obchod\u011b (z\u00e1lo\u017eka Z\u00f3ny).")); }
 				break;
 			}
-		}		if (Tool == 0) { VacuumMesh->SetRelativeLocation(FVector(45.f, 22.f, -26.f) + (bSuck ? FVector(3.f, 0.f, 0.f) + FMath::VRand() * 0.8f : FVector::ZeroVector)); }
+		}		if (Tool == 0) { VacuumMesh->SetRelativeLocation(FVector(45.f, 22.f, -20.f) + (bSuck ? FVector(3.f, 0.f, 0.f) + FMath::VRand() * 0.8f : FVector::ZeroVector)); }
 
 		// Dust motes: ~12 per second from random piles to the nozzle (the Blender nozzle tip is at about -48 cm on local Y).
 		FxSpawn = bSuck ? FxSpawn + 12.f * DeltaSeconds : 0.f;

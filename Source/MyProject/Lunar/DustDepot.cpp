@@ -11,7 +11,8 @@ ADustDepot::ADustDepot()
 {
 	// Placeholder visual: engine cube until the Blender container exists.
 	UStaticMeshComponent* Box = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Box"));
-	RootComponent = Box;
+	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root")); // the actor stays on the loading spot, only the rocket mesh is offset
+	Box->SetupAttachment(RootComponent);
 	Box->SetMobility(EComponentMobility::Movable); // the mesh and its place change when the rocket is upgraded
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cube(TEXT("/Engine/BasicShapes/Cube.Cube"));
 	if (Cube.Succeeded()) { Box->SetStaticMesh(Cube.Object); }
@@ -24,7 +25,7 @@ void ADustDepot::SetLevel(int32 NewLevel)
 {
 	NewLevel = FMath::Clamp(NewLevel, 1, 3);
 	const TCHAR* Paths[3] = { TEXT("/Game/Art/Meshes/SM_Depot_1.SM_Depot_1"), TEXT("/Game/Art/Meshes/SM_Depot_2.SM_Depot_2"), TEXT("/Game/Art/Meshes/SM_Depot_3.SM_Depot_3") };
-	UStaticMeshComponent* Box = Cast<UStaticMeshComponent>(RootComponent);
+	UStaticMeshComponent* Box = FindComponentByClass<UStaticMeshComponent>();
 	UStaticMesh* M = LoadObject<UStaticMesh>(nullptr, Paths[NewLevel - 1]);
 	if (!Box || !M) { return; } // no model yet: keep the placeholder block
 	Level = NewLevel;
@@ -52,12 +53,12 @@ void ADustDepot::BeginPlay()
 {
 	Super::BeginPlay();
 	SetLevel(1);
-	if (Level == 0) { LunarVisual::Tint(Cast<UPrimitiveComponent>(RootComponent), LunarVisual::Depot); } // placeholder block only
+	if (Level == 0) { LunarVisual::Tint(FindComponentByClass<UStaticMeshComponent>(), LunarVisual::Depot); } // placeholder block only
 }
 
 void ADustDepot::LaunchFx()
 {
-	const FBoxSphereBounds B = RootComponent->Bounds;
+	const FBoxSphereBounds B = FindComponentByClass<UStaticMeshComponent>()->Bounds;
 	const FVector Foot = B.Origin - FVector(0, 0, B.BoxExtent.Z) + FVector(0, 0, 60);
 	LunarFx::Burst(GetWorld(), Foot, FLinearColor(1.f, 0.6f, 0.15f), 10 + 4 * Level);
 	LunarFx::Burst(GetWorld(), Foot + FVector(0, 0, 40), FLinearColor(0.9f, 0.9f, 0.95f), 8 + 4 * Level);

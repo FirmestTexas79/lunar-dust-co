@@ -147,15 +147,15 @@ void ULunarEconomySubsystem::OnWorldBeginPlay(UWorld& InWorld)
 			{ TEXT("SM_Base_Corridor"), FVector(-592.5, 0, 0), 90, 1 },
 			{ TEXT("SM_Prop_Antenna"), FVector(-1200, 0, 452), 0, 0.6 }, // the dish on the module roof (4.62 m)
 			{ TEXT("SM_Prop_Container"), FVector(-1200, -800, 0), 0, 1 },
-			{ TEXT("SM_Prop_SolarPanel"), FVector(-1800, 500, 0), 90, 1 },
-			{ TEXT("SM_Prop_SolarPanel"), FVector(-1800, 1000, 0), 90, 1 },
+			{ TEXT("SM_Prop_SolarPanel"), FVector(-1330, -120, 462), 90, 1 },
+			{ TEXT("SM_Prop_SolarPanel"), FVector(-1070, 140, 462), 90, 1 },
 			// machinery yard north of the base (tank, gas rack, fan, generator, pipe run), a vent unit by the container
 			// on the north wall of the module (y = +306): pipe run, vent unit, fan
 			{ TEXT("SM_Prop_Pipes"), FVector(-1200, 326, 0), 0, 1 },
 			{ TEXT("SM_Prop_Vent"), FVector(-1000, 351, 0), 90, 1 },
 			{ TEXT("SM_Prop_Fan"), FVector(-1380, 331, 120), 90, 1 },
-			{ TEXT("SM_Prop_Tank"), FVector(-800, 1100, 0), 0, 1 },
-			{ TEXT("SM_Prop_BottleRack"), FVector(-300, 1250, 0), 0, 1 },
+			{ TEXT("SM_Prop_Tank"), FVector(-1500, 390, 0), 0, 1 },
+			{ TEXT("SM_Prop_BottleRack"), FVector(-800, 380, 0), 0, 1 },
 			{ TEXT("SM_Prop_Generator"), FVector(700, 1100, 0), -90, 1 },
 			{ TEXT("SM_Crater"), FVector(3000, 2900, 2), 0, 1 },
 			{ TEXT("SM_Rock_01"), FVector(800, 1700, 0), 30, 1 },
@@ -204,7 +204,7 @@ void ULunarEconomySubsystem::OnWorldBeginPlay(UWorld& InWorld)
 		// Starlink-style dish on the corridor roof by the entrance (Pavel's link)
 		if (UStaticMesh* Dish = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Art/Meshes/SM_Starlink.SM_Starlink")))
 		{
-			if (AStaticMeshActor* A = InWorld.SpawnActor<AStaticMeshActor>(Floor + FVector(900, -6200, 330), FRotator(0, 20, 0)))
+			if (AStaticMeshActor* A = InWorld.SpawnActor<AStaticMeshActor>(Floor + LunarArena::S1 + FVector(-592.5, -100, 330), FRotator(0, 20, 0)))
 			{
 				A->GetStaticMeshComponent()->SetMobility(EComponentMobility::Movable);
 				A->GetStaticMeshComponent()->SetStaticMesh(Dish);
