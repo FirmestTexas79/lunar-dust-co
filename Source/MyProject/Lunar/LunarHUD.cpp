@@ -5,6 +5,7 @@
 #include "Lunar/DustDepot.h"
 #include "Lunar/DroneTerminal.h"
 #include "Lunar/LunarFactory.h"
+#include "Lunar/AutomationUnit.h"
 #include "MyProjectCharacter.h"
 #include "Lunar/QuestGiver.h"
 #include "Lunar/LunarTerrain.h"
@@ -158,6 +159,59 @@ void ALunarHUD::DrawHUD()
 			Rect(bOn ? Orange : Panel, X0 + I * 112, 646, 104, 34);
 			Text(Label, X0 + I * 112 + 10, 654, bOn ? Dark : Light, 0.6f);
 		}
+	}
+
+	// Inventory (I): tools, resources, buyable items and automation at a glance.
+	if (!Eco->IsMenuOpen() && !Eco->IsShopOpen() && PC->WasInputKeyJustPressed(EKeys::I)) { bInventory = !bInventory; }
+	if (bInventory && !Eco->IsMenuOpen() && !Eco->IsShopOpen())
+	{
+		const AMyProjectCharacter* Me = Cast<AMyProjectCharacter>(PC->GetPawn());
+		const float PX = 340.f, PY = 100.f, PW = 600.f, PH = 500.f;
+		Rect(Panel, PX, PY, PW, PH);
+		Rect(Orange, PX, PY, PW, 5);
+		Text(TEXT("INVENT\u00c1\u0158"), PX + 20, PY + 16, Orange, 0.9f);
+		Text(TEXT("I zav\u0159\u00edt"), PX + PW - 100, PY + 22, Dim, 0.5f);
+		// tools
+		Text(TEXT("N\u00c1STROJE"), PX + 20, PY + 62, Dim, 0.55f);
+		static const TCHAR* ToolNames[3] = { TEXT("1 Vysava\u010d"), TEXT("2 Vrt\u00e1k"), TEXT("3 P\u00e1lka") };
+		static const TCHAR* ToolInfo[3] = { TEXT("LMB sac\u00ed prach"), TEXT("Q / LMB kope"), TEXT("LMB \u00fader") };
+		const bool bDrill = Eco->GetLevel(FName(TEXT("drill"))) > 0;
+		for (int32 I = 0; I < 3; ++I)
+		{
+			const bool bHave = I != 1 || bDrill;
+			const float X = PX + 20 + I * 190;
+			Rect(Me && Me->GetTool() == I ? Orange : Row, X, PY + 84, 180, 56);
+			Text(ToolNames[I], X + 10, PY + 92, Me && Me->GetTool() == I ? Dark : (bHave ? Light : Dim), 0.65f);
+			Text(bHave ? FString(ToolInfo[I]) : FString(TEXT("zamknuto (obchod)")), X + 10, PY + 116, Me && Me->GetTool() == I ? Dark : Dim, 0.45f);
+		}
+		// resources
+		Text(TEXT("SUROVINY"), PX + 20, PY + 158, Dim, 0.55f);
+		Text(FString::Printf(TEXT("Prach v kapse: %.0f / %.0f   (F prodat u dep\u00e1 nebo termin\u00e1lu)"), Eco->GetInventory(), Eco->GetInventoryCapacity()), PX + 20, PY + 180, Light, 0.55f);
+		Text(FString::Printf(TEXT("Kredity: %.0f      P\u0159\u00edjem: %.1f / s      Dod\u00e1no prachu: %.0f"), Eco->GetCredits(), Eco->GetIncomePerSecond(), Eco->GetDeliveredDust()), PX + 20, PY + 204, Light, 0.55f);
+		// buyable items
+		Text(TEXT("P\u0158EDM\u011aTY (kup kl\u00e1vesou B s p\u0159edm\u011btem v ruce)"), PX + 20, PY + 244, Dim, 0.55f);
+		int32 Built[4] = { 0, 0, 0, 0 };
+		for (ALunarFactory* F : TActorRange<ALunarFactory>(GetWorld())) { for (const TPair<FIntPoint, FFabCell>& P : F->GetCells()) { ++Built[static_cast<int32>(P.Value.Type) & 3]; } }
+		static const TCHAR* ItemNames[3] = { TEXT("4 P\u00e1s"), TEXT("5 Tov\u00e1rna"), TEXT("6 Prodej") };
+		for (int32 I = 0; I < 3; ++I)
+		{
+			const float X = PX + 20 + I * 190;
+			const EFab T = static_cast<EFab>(I + 1);
+			Rect(Me && Me->GetTool() == I + 3 ? Orange : Row, X, PY + 266, 180, 76);
+			const FLinearColor C = Me && Me->GetTool() == I + 3 ? Dark : Light;
+			Text(ItemNames[I], X + 10, PY + 274, C, 0.65f);
+			Text(FString::Printf(TEXT("v invent\u00e1\u0159i: %d"), Eco->GetStock(I + 1)), X + 10, PY + 298, C, 0.5f);
+			Text(FString::Printf(TEXT("postaveno: %d   cena %.0f kr"), Built[I + 1], ALunarFactory::Cost(T)), X + 10, PY + 318, Me && Me->GetTool() == I + 3 ? Dark : Dim, 0.42f);
+		}
+		// automation
+		Text(TEXT("AUTOMATIZACE"), PX + 20, PY + 360, Dim, 0.55f);
+		int32 Drones = 0, Robots = 0, Terms = 0, Assigned = 0;
+		for (AAutomationUnit* U : TActorRange<AAutomationUnit>(GetWorld())) { if (U->IsGround()) { ++Robots; } else { ++Drones; } }
+		for (ADroneTerminal* DT : TActorRange<ADroneTerminal>(GetWorld())) { ++Terms; Assigned += DT->AssignedDrones; }
+		Text(FString::Printf(TEXT("Drony: %d   Roboti: %d   P\u0159i\u0159azeno termin\u00e1l\u016fm: %d   Termin\u00e1ly: %d"), Drones, Robots, Assigned, Terms), PX + 20, PY + 382, Light, 0.55f);
+		Text(TEXT("Termin\u00e1l: T postavit (500 kr), E/R dron +1/-1, G propojit s p\u00e1sem"), PX + 20, PY + 406, Dim, 0.5f);
+		Text(TEXT("P\u00e1s z termin\u00e1lu -> tov\u00e1rna (50 prachu = cihla za 100 kr) -> prodejn\u00ed plo\u0161ina"), PX + 20, PY + 430, Dim, 0.5f);
+		Text(TEXT("Hotbar: kl\u00e1vesy 1-6 nebo kole\u010dko my\u0161i"), PX + 20, PY + 462, Dim, 0.5f);
 	}
 
 	// Crosshair (blaster)

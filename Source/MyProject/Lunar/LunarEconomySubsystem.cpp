@@ -136,7 +136,7 @@ void ULunarEconomySubsystem::OnWorldBeginPlay(UWorld& InWorld)
 		}
 	}
 	// Controls hint for the first seconds (same line the events use).
-	ShowMessage(FText::FromString(TEXT("LMB vys\u00e1v\u00e1n\u00ed, RMB st\u0159\u00edlen\u00ed, F prodej, Q vrt\u00e1n\u00ed v oran\u017eov\u00e9m kopac\u00edm m\u00edst\u011b, 1-6 vysava\u010d/vrt\u00e1k/p\u00e1lka/p\u00e1s/tov\u00e1rna/prodej, B koup\u00ed kus v ruce, Tab obchod, T dronov\u00fd termin\u00e1l, G propoj\u00ed termin\u00e1l s p\u00e1sem, M menu. P\u0159es den t\u011b\u017e, v noci bra\u0148 z\u00e1kladnu.")), 18.f);
+	ShowMessage(FText::FromString(TEXT("LMB vys\u00e1v\u00e1n\u00ed, RMB st\u0159\u00edlen\u00ed, F prodej, Q vrt\u00e1n\u00ed v oran\u017eov\u00e9m kopac\u00edm m\u00edst\u011b, 1-6 vysava\u010d/vrt\u00e1k/p\u00e1lka/p\u00e1s/tov\u00e1rna/prodej, B koup\u00ed kus v ruce, I invent\u00e1\u0159, Tab obchod, T dronov\u00fd termin\u00e1l, G propoj\u00ed termin\u00e1l s p\u00e1sem, M menu. P\u0159es den t\u011b\u017e, v noci bra\u0148 z\u00e1kladnu.")), 18.f);
 
 	// Decoration from the Blender models in /Game/Art/Meshes. The old line-shaped layout is moved into the three locations by X:
 	// base group -> location 1, middle -> location 2, far -> location 3. ponytail: hardcoded spots, move to a data table when the level is designed.
