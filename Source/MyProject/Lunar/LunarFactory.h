@@ -26,6 +26,8 @@ struct FFabCell
 	float Prog = 0.f;       // belt: 0..1 along the cell
 	float Buffer = 0.f;     // press: dust inside
 	float Timer = 0.f;      // press: pressing time
+	uint8 Curve = 0;        // belt: 0 straight, 1 turns left, 2 turns right (a feeder enters from the side)
+	uint8 Feed = 0;         // belt: direction the item enters with when Curve != 0
 	float Age = 99.f;       // seconds since built; below BuildTime the model grows from nothing
 	UPROPERTY() UStaticMeshComponent* Mesh = nullptr;
 	UPROPERTY() UStaticMeshComponent* ItemMesh = nullptr;
@@ -92,6 +94,8 @@ private:
 	UMaterialInstanceDynamic* GhostBad;
 	EFab GhostType = EFab::None;
 
+	/** Straight or curved model of the belt at C, depending on which neighbour feeds it. */
+	void RefreshCurve(const FIntPoint& C);
 	UStaticMesh* MeshOf(EFab Type) const;
 	UStaticMesh* ItemMeshOf(int8 Item) const;
 	void UpdateItem(const FIntPoint& C, FFabCell& Cell);

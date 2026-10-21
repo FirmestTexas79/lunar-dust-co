@@ -42,6 +42,30 @@ UStaticMesh* ALunarFactory::MeshOf(EFab Type) const
 	return LoadObject<UStaticMesh>(nullptr, Path);
 }
 
+void ALunarFactory::RefreshCurve(const FIntPoint& C)
+{
+	FFabCell* Cell = Cells.Find(C);
+	if (!Cell || Cell->Type != EFab::Belt || !Cell->Mesh) { return; }
+	uint8 Curve = 0, Feed = Cell->Dir;
+	bool bStraight = false;
+	for (uint8 K = 0; K < 4; ++K) // neighbour at C + K pointing back into C moves with direction K + 2
+	{
+		const FFabCell* F = Cells.Find(C + DirVec(K));
+		if (!F || F->Type != EFab::Belt || F->Dir != ((K + 2) & 3)) { continue; }
+		const uint8 Fd = (K + 2) & 3;
+		if (Fd == Cell->Dir) { bStraight = true; }
+		else if (((Fd + 1) & 3) == Cell->Dir) { Curve = 1; Feed = Fd; }
+		else if (((Fd + 3) & 3) == Cell->Dir) { Curve = 2; Feed = Fd; }
+	}
+	if (bStraight) { Curve = 0; }
+	Cell->Curve = Curve; Cell->Feed = Feed;
+	// Blender +Y is -Y in Unreal, so the Blender "L" model turns right in the game
+	UStaticMesh* M = Curve == 0 ? MeshOf(EFab::Belt) : LoadObject<UStaticMesh>(nullptr, Curve == 1 ? TEXT("/Game/Art/Meshes/SM_BeltCurveR.SM_BeltCurveR") : TEXT("/Game/Art/Meshes/SM_BeltCurveL.SM_BeltCurveL"));
+	if (!M) { Cell->Curve = 0; M = MeshOf(EFab::Belt); }
+	if (Cell->Mesh->GetStaticMesh() != M) { Cell->Mesh->SetStaticMesh(M); }
+	Cell->Mesh->SetWorldRotation(FRotator(0.f, (Cell->Curve ? Feed : Cell->Dir) * 90.f, 0.f));
+}
+
 UStaticMesh* ALunarFactory::ItemMeshOf(int8 Item) const
 {
 	return LoadObject<UStaticMesh>(nullptr, Item == 1 ? TEXT("/Game/Art/Meshes/SM_Brick.SM_Brick") : TEXT("/Game/Art/Meshes/SM_DustBag.SM_DustBag"));
@@ -86,6 +110,8 @@ bool ALunarFactory::Place(EFab Type, const FIntPoint& C, uint8 Dir, float Z, boo
 	}
 	else { Cell.Mesh->SetCollisionProfileName(TEXT("BlockAll")); }
 	Cell.Mesh->RegisterComponent();
+	if (Type == EFab::Belt) { RefreshCurve(C); }
+	for (uint8 D = 0; D < 4; ++D) { RefreshCurve(C + DirVec(D)); }
 	if (bAnimate)
 	{
 		Cell.Age = 0.f;
@@ -117,6 +143,7 @@ EFab ALunarFactory::Remove(const FIntPoint& C)
 	if (Cell->Mesh) { Cell->Mesh->DestroyComponent(); }
 	if (Cell->ItemMesh) { Cell->ItemMesh->DestroyComponent(); }
 	Cells.Remove(C);
+	for (uint8 D = 0; D < 4; ++D) { RefreshCurve(C + DirVec(D)); }
 	return Type;
 }
 
@@ -219,8 +246,19 @@ void ALunarFactory::UpdateItem(const FIntPoint& C, FFabCell& Cell)
 	UStaticMesh* M = ItemMeshOf(Cell.Item);
 	if (Cell.ItemMesh->GetStaticMesh() != M) { Cell.ItemMesh->SetStaticMesh(M); }
 	const FIntPoint D = DirVec(Cell.Dir);
-	const FVector Pos = CenterOf(C, Cell.Z) + FVector(D.X, D.Y, 0) * (Cell.Prog - 0.5) * CellSize + FVector(0, 0, 34);
-	Cell.ItemMesh->SetWorldLocationAndRotation(Pos, FRotator(0.f, Cell.Dir * 90.f, 0.f));
+	FVector Pos = CenterOf(C, Cell.Z) + FVector(D.X, D.Y, 0) * (Cell.Prog - 0.5) * CellSize + FVector(0, 0, 34);
+	float Yaw = Cell.Dir * 90.f;
+	if (Cell.Curve)
+	{
+		// quarter circle around the corner: local frame = entering along +X from the -X edge, turning to +Y (left) or -Y (right), then rotated by the feed direction
+		const float S = Cell.Curve == 1 ? 1.f : -1.f;
+		const float A = FMath::DegreesToRadians(-90.f + 90.f * Cell.Prog);
+		const FVector Loc(-0.5f + 0.5f * FMath::Cos(A), S * (0.5f + 0.5f * FMath::Sin(A)), 0.f);
+		const FVector W = FRotator(0.f, Cell.Feed * 90.f, 0.f).RotateVector(Loc * CellSize);
+		Pos = CenterOf(C, Cell.Z) + FVector(W.X, W.Y, 34.f);
+		Yaw = Cell.Feed * 90.f + S * (90.f * Cell.Prog);
+	}
+	Cell.ItemMesh->SetWorldLocationAndRotation(Pos, FRotator(0.f, Yaw, 0.f));
 	Cell.ItemMesh->SetVisibility(true);
 }
 
