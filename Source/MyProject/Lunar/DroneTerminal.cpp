@@ -8,14 +8,15 @@
 ADroneTerminal::ADroneTerminal()
 {
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cube(TEXT("/Engine/BasicShapes/Cube.Cube"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> Model(TEXT("/Game/Art/Meshes/SM_DroneTerminal.SM_DroneTerminal"));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cyl(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
 	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 	// ponytail: engine cube as the terminal, replace with a Blender model
 	Body = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Body"));
 	Body->SetupAttachment(RootComponent);
-	if (Cube.Succeeded()) { Body->SetStaticMesh(Cube.Object); }
-	Body->SetRelativeLocation(FVector(0, 0, 70));
-	Body->SetRelativeScale3D(FVector(0.6, 0.6, 1.4));
+	bModel = Model.Succeeded();
+	if (bModel) { Body->SetStaticMesh(Model.Object); } // Blender: plinth, column, landing pad
+	else if (Cube.Succeeded()) { Body->SetStaticMesh(Cube.Object); Body->SetRelativeLocation(FVector(0, 0, 70)); Body->SetRelativeScale3D(FVector(0.6, 0.6, 1.4)); }
 	Disc = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Disc"));
 	Disc->SetupAttachment(RootComponent);
 	if (Cyl.Succeeded()) { Disc->SetStaticMesh(Cyl.Object); }
@@ -26,7 +27,7 @@ ADroneTerminal::ADroneTerminal()
 void ADroneTerminal::BeginPlay()
 {
 	Super::BeginPlay();
-	LunarVisual::Tint(Body, LunarVisual::Depot);
+	if (!bModel) { LunarVisual::Tint(Body, LunarVisual::Depot); }
 	Disc->SetRelativeLocation(FVector(0, 0, 27)); // just above a full 25 cm dust layer
 	Disc->SetRelativeScale3D(FVector(Radius / 50.0, Radius / 50.0, 0.02)); // engine cylinder: 100 cm wide
 	if (UMaterialInterface* Glass = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/EngineDebugMaterials/M_SimpleUnlitTranslucent.M_SimpleUnlitTranslucent")))

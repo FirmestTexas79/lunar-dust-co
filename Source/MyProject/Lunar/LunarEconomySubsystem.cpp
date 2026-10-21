@@ -25,6 +25,7 @@
 #include "Misc/App.h"
 #include "Lunar/DroneTerminal.h"
 #include "Lunar/LunarSky.h"
+#include "Lunar/LunarFactory.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 
@@ -111,7 +112,8 @@ void ULunarEconomySubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	{
 		InWorld.SpawnActor<ALunarTerrain>(FVector(LunarArena::WorldMinX, LunarArena::WorldMinY, Floor.Z), FRotator::ZeroRotator);
 	}
-	if (!TActorIterator<ALunarSky>(&InWorld)) { InWorld.SpawnActor<ALunarSky>(); } // stars, Milky Way and Earth instead of a blue sky
+	if (!TActorIterator<ALunarSky>(&InWorld)) { InWorld.SpawnActor<ALunarSky>(); }
+	if (!TActorIterator<ALunarFactory>(&InWorld)) { InWorld.SpawnActor<ALunarFactory>(); } // belts, presses, sell pads (build mode B) // stars, Milky Way and Earth instead of a blue sky
 	// The three dig spots (5 x 5 m, one per location), the only way through the crust: an orange frame on the ground.
 	if (UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")))
 	{
@@ -134,7 +136,7 @@ void ULunarEconomySubsystem::OnWorldBeginPlay(UWorld& InWorld)
 		}
 	}
 	// Controls hint for the first seconds (same line the events use).
-	ShowMessage(FText::FromString(TEXT("LMB vys\u00e1v\u00e1n\u00ed, RMB st\u0159\u00edlen\u00ed, F prodej, Q vrt\u00e1n\u00ed v oran\u017eov\u00e9m kopac\u00edm m\u00edst\u011b, Tab obchod, T dronov\u00fd termin\u00e1l, M menu. P\u0159es den t\u011b\u017e, v noci bra\u0148 z\u00e1kladnu.")), 18.f);
+	ShowMessage(FText::FromString(TEXT("LMB vys\u00e1v\u00e1n\u00ed, RMB st\u0159\u00edlen\u00ed, F prodej, Q vrt\u00e1n\u00ed v oran\u017eov\u00e9m kopac\u00edm m\u00edst\u011b, 1/2/3 vysava\u010d/vrt\u00e1k/p\u00e1lka, Tab obchod, T dronov\u00fd termin\u00e1l, B stavba (p\u00e1sy, lis), M menu. P\u0159es den t\u011b\u017e, v noci bra\u0148 z\u00e1kladnu.")), 18.f);
 
 	// Decoration from the Blender models in /Game/Art/Meshes. The old line-shaped layout is moved into the three locations by X:
 	// base group -> location 1, middle -> location 2, far -> location 3. ponytail: hardcoded spots, move to a data table when the level is designed.
@@ -573,6 +575,14 @@ void ULunarEconomySubsystem::LoadFromSlot()
 	{
 		if (ADroneTerminal* DT = GetWorld()->SpawnActor<ADroneTerminal>(Save->Terminals[I], FRotator::ZeroRotator)) { DT->AssignedDrones = Save->TerminalDrones.IsValidIndex(I) ? Save->TerminalDrones[I] : 0; }
 	}
+	if (ALunarFactory* F = TActorIterator<ALunarFactory>(GetWorld()) ? *TActorIterator<ALunarFactory>(GetWorld()) : nullptr)
+	{
+		for (int32 I = 0; I < Save->Factory.Num(); ++I)
+		{
+			const FIntVector& V = Save->Factory[I];
+			F->Place(static_cast<EFab>(V.Z / 4), FIntPoint(V.X, V.Y), static_cast<uint8>(V.Z % 4), Save->FactoryZ.IsValidIndex(I) ? Save->FactoryZ[I] : LunarArena::Floor.Z);
+		}
+	}
 	for (const FLunarUpgradeDef& U : GetDefault<ULunarEconomySettings>()->Upgrades)
 	{
 		if (GetLevel(U.Id) > 0) { UnlockedTier = FMath::Max(UnlockedTier, U.Tier); } // older saves bought nodes before layers existed
@@ -605,6 +615,10 @@ void ULunarEconomySubsystem::SaveToSlot()
 	Save->Day = Day;
 	Save->UnlockedTier = UnlockedTier;
 	for (const ADroneTerminal* DT : TActorRange<ADroneTerminal>(GetWorld())) { Save->Terminals.Add(DT->GetActorLocation()); Save->TerminalDrones.Add(DT->AssignedDrones); }
+	for (const ALunarFactory* F : TActorRange<ALunarFactory>(GetWorld()))
+	{
+		for (const TPair<FIntPoint, FFabCell>& P : F->GetCells()) { Save->Factory.Add(FIntVector(P.Key.X, P.Key.Y, static_cast<int32>(P.Value.Type) * 4 + P.Value.Dir)); Save->FactoryZ.Add(P.Value.Z); }
+	}
 	for (const TWeakObjectPtr<ADustZone>& Z : Zones)
 	{
 		if (Z.IsValid()) { Save->UnlockedZones.Add(Z->ZoneName); }

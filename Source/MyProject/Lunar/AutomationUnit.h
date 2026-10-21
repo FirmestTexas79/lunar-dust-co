@@ -20,7 +20,7 @@ public:
 	virtual void Tick(float DeltaSeconds) override;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Lunar")
-	float Speed = 350.f;
+	float Speed = 140.f;
 
 	/** Ground robot (SM_Robot) instead of the flying drone. Call right after spawning. */
 	void MakeGround();
@@ -40,6 +40,7 @@ private:
 	float SinceDelivery = 0.f;
 	TWeakObjectPtr<class ADroneTerminal> Home; // terminal duty: work within its radius and sell there
 	double CargoDust = 0.0;
+	bool bIdle = false; // no terminal: parked at the depot
 	int32 CountAt(const class ADroneTerminal* DT) const; // time since the last payout; credits arrive when the cargo does
 
 	/** Picks the next leg for the current state. Falls back to hovering in place if there is no zone/depot yet. */

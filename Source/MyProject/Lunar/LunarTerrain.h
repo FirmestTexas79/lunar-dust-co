@@ -35,7 +35,7 @@ public:
 
 	/** Seconds an empty 25 cm cell needs to fill up with dust again (over a hole: 2 voxel layers). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Sediment")
-	float FillSeconds = 270.f;
+	float FillSeconds = 600.f; // 10 minutes: the player has to move on and automate
 
 	/** Dust in a full 25 cm cell. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Sediment")

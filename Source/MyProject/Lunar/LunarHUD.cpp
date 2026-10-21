@@ -4,6 +4,8 @@
 #include "Lunar/DustZone.h"
 #include "Lunar/DustDepot.h"
 #include "Lunar/DroneTerminal.h"
+#include "Lunar/LunarFactory.h"
+#include "MyProjectCharacter.h"
 #include "Lunar/QuestGiver.h"
 #include "Lunar/LunarTerrain.h"
 #include "Lunar/LunarTypes.h"
@@ -132,6 +134,30 @@ void ALunarHUD::DrawHUD()
 		Rect(Border, 536, 98, 208, 8);
 		Rect(HP > 0.5f ? Green : Red, 536, 98, 208 * HP, 8);
 		if (bNight) { Text(FString::Printf(TEXT("nep\u0159\u00e1tel\u00e9: %d"), DN->GetEnemiesAlive()), 536, 112, Light, 0.5f); }
+	}
+
+	// Tool bar / build mode (bottom centre)
+	if (const AMyProjectCharacter* Me = Cast<AMyProjectCharacter>(PC->GetPawn()); Me && !Eco->IsShopOpen())
+	{
+		const float BX = Canvas->SizeX / S * 0.5f;
+		if (Me->IsBuilding())
+		{
+			const EFab T = static_cast<EFab>(Me->GetBuildType());
+			const FString Line = FString::Printf(TEXT("STAVBA: %s (%.0f kr)    1 p\u00e1s  2 lis  3 prodej  |  R oto\u010dit  LMB stav\u011bt  PMB zbourat  B konec"), *ALunarFactory::NameOf(T).ToString(), ALunarFactory::Cost(T));
+			Rect(Panel, BX - 330, 640, 660, 40);
+			Rect(Blue, BX - 330, 640, 660, 4);
+			Text(Line, BX - 318, 652, Light, 0.6f);
+		}
+		else
+		{
+			static const TCHAR* Names[3] = { TEXT("1 Vysava\u010d"), TEXT("2 Vrt\u00e1k"), TEXT("3 P\u00e1lka") };
+			for (int32 I = 0; I < 3; ++I)
+			{
+				const bool bOn = Me->GetTool() == I;
+				Rect(bOn ? Orange : Panel, BX - 168 + I * 112, 646, 104, 34);
+				Text(Names[I], BX - 158 + I * 112, 654, bOn ? Dark : Light, 0.65f);
+			}
+		}
 	}
 
 	// Crosshair (blaster)

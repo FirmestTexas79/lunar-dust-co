@@ -34,4 +34,5 @@ private:
 	UStaticMeshComponent* Body;
 	UPROPERTY()
 	UStaticMeshComponent* Disc; // the work radius on the ground
+	bool bModel = false;
 };

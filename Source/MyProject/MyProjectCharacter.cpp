@@ -23,6 +23,7 @@
 #include "Components/PointLightComponent.h"
 #include "Lunar/QuestGiver.h"
 #include "Lunar/DroneTerminal.h"
+#include "Lunar/LunarFactory.h"
 #include "Lunar/AutomationUnit.h"
 #include "Lunar/LunarFx.h"
 #include "Lunar/LunarAudio.h"
@@ -124,6 +125,15 @@ void AMyProjectCharacter::BeginPlay()
 	for (UStaticMeshComponent* C : Fx) { if (C && C != Fx[0]) { C->SetMaterial(0, Fx[0]->GetMaterial(0)); } }
 }
 
+void AMyProjectCharacter::ApplyTool()
+{
+	static const TCHAR* Paths[3] = { TEXT("/Game/Art/Meshes/SM_Vacuum.SM_Vacuum"), TEXT("/Game/Art/Meshes/SM_HandDrill.SM_HandDrill"), TEXT("/Game/Art/Meshes/SM_Bat.SM_Bat") };
+	static const FVector Locs[3] = { FVector(45.f, 22.f, -26.f), FVector(40.f, 20.f, -22.f), FVector(30.f, 24.f, -18.f) };
+	static const FRotator Rots[3] = { FRotator(0.f, 90.f, 0.f), FRotator::ZeroRotator, FRotator(55.f, 0.f, 0.f) }; // the vacuum nozzle is on -Y, drill and bat point +X
+	if (UStaticMesh* M = LoadObject<UStaticMesh>(nullptr, Paths[Tool])) { VacuumMesh->SetStaticMesh(M); }
+	VacuumMesh->SetRelativeLocationAndRotation(Locs[Tool], Rots[Tool]);
+}
+
 void AMyProjectCharacter::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
@@ -136,10 +146,65 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 			const double Now = GetWorld()->GetTimeSeconds();
 			if (Now - Last > 4.0) { Last = Now; Eco->ShowMessage(FText::FromString(Text), 3.f); }
 		};
+		// Tools: 1 vacuum, 2 drill (once bought), 3 bat; the mouse wheel cycles. B toggles build mode (factory).
+		const bool bFree = !Eco->IsShopOpen();
+		const bool bHasDrill = Eco->GetLevel(FName(TEXT("drill"))) > 0;
+		ALunarFactory* Fab = TActorIterator<ALunarFactory>(GetWorld()) ? *TActorIterator<ALunarFactory>(GetWorld()) : nullptr;
+		if (bFree && PC->WasInputKeyJustPressed(EKeys::B))
+		{
+			bBuild = !bBuild;
+			LastBuildCell = FIntPoint(MAX_int32, MAX_int32);
+			if (!bBuild && Fab) { Fab->ShowGhost(EFab::None, FIntPoint(), 0, 0.f, false); }
+		}
+		if (bFree && !bBuild)
+		{
+			int32 Want = Tool;
+			if (PC->WasInputKeyJustPressed(EKeys::One)) { Want = 0; }
+			if (PC->WasInputKeyJustPressed(EKeys::Two)) { Want = 1; }
+			if (PC->WasInputKeyJustPressed(EKeys::Three)) { Want = 2; }
+			if (PC->WasInputKeyJustPressed(EKeys::MouseScrollDown)) { Want = (Tool + 1) % 3; if (Want == 1 && !bHasDrill) { Want = 2; } }
+			if (PC->WasInputKeyJustPressed(EKeys::MouseScrollUp)) { Want = (Tool + 2) % 3; if (Want == 1 && !bHasDrill) { Want = 0; } }
+			if (Want == 1 && !bHasDrill) { LockedMsg(TEXT("Vrt\u00e1k si nejd\u0159\u00edv kup v obchod\u011b (Tab).")); Want = Tool; }
+			if (Want != Tool) { Tool = Want; ApplyTool(); }
+		}
+		// Build mode: 1 belt, 2 press, 3 sell pad, R rotates, LMB builds (hold and drag for belts), RMB demolishes (half back).
+		if (bBuild && bFree && Fab)
+		{
+			if (PC->WasInputKeyJustPressed(EKeys::One)) { BuildType = 1; }
+			if (PC->WasInputKeyJustPressed(EKeys::Two)) { BuildType = 2; }
+			if (PC->WasInputKeyJustPressed(EKeys::Three)) { BuildType = 3; }
+			if (PC->WasInputKeyJustPressed(EKeys::R)) { BuildDir = (BuildDir + 1) & 3; }
+			FVector ViewLoc; FRotator ViewRot;
+			PC->GetPlayerViewPoint(ViewLoc, ViewRot);
+			FHitResult Hit;
+			FCollisionQueryParams Q(SCENE_QUERY_STAT(Build), true, this);
+			Q.AddIgnoredActor(Fab);
+			if (GetWorld()->LineTraceSingleByChannel(Hit, ViewLoc, ViewLoc + ViewRot.Vector() * 1200.f, ECC_Visibility, Q))
+			{
+				const FIntPoint C = ALunarFactory::CellOf(Hit.ImpactPoint);
+				const FVector Ctr = Fab->CenterOf(C, 0.f);
+				const ALunarTerrain* Ter = TActorIterator<ALunarTerrain>(GetWorld()) ? *TActorIterator<ALunarTerrain>(GetWorld()) : nullptr;
+				const EFab Type = static_cast<EFab>(BuildType);
+				const bool bOk = Ter && Ter->IsOpenAt(Ctr.X, Ctr.Y) && Fab->IsFree(C) && Eco->GetCredits() >= ALunarFactory::Cost(Type);
+				Fab->ShowGhost(Type, C, BuildDir, Hit.ImpactPoint.Z, bOk);
+				if (PC->IsInputKeyDown(EKeys::LeftMouseButton))
+				{
+					if (C != LastBuildCell && bOk && Fab->Place(Type, C, BuildDir, Hit.ImpactPoint.Z)) { Eco->AddCredits(-ALunarFactory::Cost(Type)); LastBuildCell = C; }
+				}
+				else { LastBuildCell = FIntPoint(MAX_int32, MAX_int32); }
+				if (PC->WasInputKeyJustPressed(EKeys::RightMouseButton))
+				{
+					const EFab Gone = Fab->Remove(C);
+					if (Gone != EFab::None) { Eco->AddCredits(ALunarFactory::Cost(Gone) * 0.5); }
+				}
+			}
+			else { Fab->ShowGhost(EFab::None, FIntPoint(), 0, 0.f, false); }
+		}
+
 		// Vacuum: LMB sucks the top dust layers of the ground where the crosshair points, in any unlocked location.
 		FVector SuckPoint = FVector::ZeroVector;
 		bool bSuck = false;
-		const bool bHeld = !Eco->IsShopOpen() && PC->IsInputKeyDown(EKeys::LeftMouseButton);
+		const bool bHeld = bFree && !bBuild && Tool == 0 && PC->IsInputKeyDown(EKeys::LeftMouseButton);
 		Eco->SetVacuuming(bHeld);
 		if (bHeld)
 		{
@@ -153,7 +218,7 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 				else if (T->bLastLocked) { LockedMsg(TEXT("Tahle lokace je zam\u010dena. Odemkni ji v obchod\u011b (z\u00e1lo\u017eka Z\u00f3ny).")); }
 				break;
 			}
-		}		VacuumMesh->SetRelativeLocation(FVector(45.f, 22.f, -26.f) + (bSuck ? FVector(3.f, 0.f, 0.f) + FMath::VRand() * 0.8f : FVector::ZeroVector));
+		}		if (Tool == 0) { VacuumMesh->SetRelativeLocation(FVector(45.f, 22.f, -26.f) + (bSuck ? FVector(3.f, 0.f, 0.f) + FMath::VRand() * 0.8f : FVector::ZeroVector)); }
 
 		// Dust motes: ~12 per second from random piles to the nozzle (the Blender nozzle tip is at about -48 cm on local Y).
 		FxSpawn = bSuck ? FxSpawn + 12.f * DeltaSeconds : 0.f;
@@ -191,7 +256,7 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 		}
 		// Blaster: right mouse button, instant hit, no ammo. ponytail: the vacuum doubles as the gun; 20 damage, 0.35 s between shots.
 		FireCooldown -= DeltaSeconds;
-		if (!Eco->IsShopOpen() && FireCooldown <= 0.f && PC->IsInputKeyDown(EKeys::RightMouseButton))
+		if (bFree && !bBuild && FireCooldown <= 0.f && PC->IsInputKeyDown(EKeys::RightMouseButton))
 		{
 			FireCooldown = 0.35f;
 			FVector ViewLoc; FRotator ViewRot;
@@ -228,7 +293,7 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 		DrillCooldown -= DeltaSeconds;
 		const FVector Feet = GetActorLocation() - FVector(0.0, 0.0, GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
 		Headlamp->SetVisibility(Feet.Z < LunarArena::Floor.Z - 40.0); // dark below the slab
-		if (!Eco->IsShopOpen() && DrillCooldown <= 0.f && Eco->GetLevel(FName(TEXT("drill"))) > 0 && PC->IsInputKeyDown(EKeys::Q))
+		if (!Eco->IsShopOpen() && DrillCooldown <= 0.f && bHasDrill && !bBuild && (PC->IsInputKeyDown(EKeys::Q) || (Tool == 1 && PC->IsInputKeyDown(EKeys::LeftMouseButton))))
 		{
 			DrillCooldown = 0.1f;
 			FVector ViewLoc; FRotator ViewRot;
@@ -247,6 +312,28 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 				break;
 			}
 		}		// E next to a quest giver talks to them; otherwise it unlocks a zone (below).
+		// Bat (tool 3): LMB swings and hits beetles up to 2.8 m in front (45 damage, knocks them back).
+		SwingLeft = FMath::Max(0.f, SwingLeft - DeltaSeconds);
+		if (Tool == 2)
+		{
+			if (bFree && !bBuild && SwingLeft <= 0.f && PC->WasInputKeyJustPressed(EKeys::LeftMouseButton))
+			{
+				SwingLeft = 0.35f;
+				LunarAudio::Play2D(this, TEXT("SFX_Hit"), 0.4f);
+				FVector ViewLoc; FRotator ViewRot;
+				PC->GetPlayerViewPoint(ViewLoc, ViewRot);
+				const FVector Push = FVector(ViewRot.Vector().X, ViewRot.Vector().Y, 0.0).GetSafeNormal() * 120.0;
+				TArray<AEnemyUnit*> Hit;
+				for (AEnemyUnit* E : TActorRange<AEnemyUnit>(GetWorld()))
+				{
+					const FVector To = E->GetActorLocation() - ViewLoc;
+					if (To.Size() < 280.f && FVector::DotProduct(To.GetSafeNormal(), ViewRot.Vector()) > 0.4f) { Hit.Add(E); }
+				}
+				for (AEnemyUnit* E : Hit) { E->SetActorLocation(E->GetActorLocation() + Push); E->TakeHit(45.f); }
+			}
+			const float A = SwingLeft > 0.f ? FMath::Sin((1.f - SwingLeft / 0.35f) * PI) : 0.f;
+			VacuumMesh->SetRelativeRotation(FRotator(55.f - 100.f * A, -20.f * A, 0.f));
+		}
 		bool bTalked = false;
 		if (PC->WasInputKeyJustPressed(EKeys::E))
 		{
@@ -257,7 +344,7 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 		}
 		// Drone terminal: T builds one where the crosshair points; next to one E gives it a drone, R takes one back.
 		auto Say = [&](const FString& Msg) { Eco->ShowMessage(FText::FromString(Msg), 4.f); };
-		if (!Eco->IsShopOpen() && PC->WasInputKeyJustPressed(EKeys::T))
+		if (bFree && !bBuild && PC->WasInputKeyJustPressed(EKeys::T))
 		{
 			FVector ViewLoc; FRotator ViewRot;
 			PC->GetPlayerViewPoint(ViewLoc, ViewRot);
@@ -283,7 +370,7 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 			if (Assigned < Units) { NearTerminal->AssignedDrones++; Say(FString::Printf(TEXT("Dron p\u0159i\u0159azen, termin\u00e1l m\u00e1 %d."), NearTerminal->AssignedDrones)); }
 			else { Say(TEXT("Nem\u00e1\u0161 voln\u00fd dron. Kup dal\u0161\u00ed v obchod\u011b.")); }
 		}
-		if (NearTerminal && PC->WasInputKeyJustPressed(EKeys::R) && NearTerminal->AssignedDrones > 0)
+		if (!bBuild && NearTerminal && PC->WasInputKeyJustPressed(EKeys::R) && NearTerminal->AssignedDrones > 0)
 		{
 			NearTerminal->AssignedDrones--;
 			Say(FString::Printf(TEXT("Dron uvoln\u011bn, termin\u00e1l m\u00e1 %d."), NearTerminal->AssignedDrones));

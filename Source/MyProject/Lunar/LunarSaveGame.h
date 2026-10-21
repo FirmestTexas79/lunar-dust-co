@@ -20,5 +20,7 @@ public:
 	UPROPERTY() int32 Day = 1;
 	UPROPERTY() TArray<FVector> Terminals; // drone terminals placed by the player
 	UPROPERTY() TArray<int32> TerminalDrones; // drones assigned to each of them
+	UPROPERTY() TArray<FIntVector> Factory;   // belts/presses/sell pads: cell X, Y and type * 4 + direction
+	UPROPERTY() TArray<float> FactoryZ;
 	UPROPERTY() TArray<FString> UnlockedZones; // by ZoneName; dust stock of a zone is not saved, it refills on load
 };
