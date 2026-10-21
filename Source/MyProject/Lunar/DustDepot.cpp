@@ -12,6 +12,7 @@ ADustDepot::ADustDepot()
 	// Placeholder visual: engine cube until the Blender container exists.
 	UStaticMeshComponent* Box = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Box"));
 	RootComponent = Box;
+	Box->SetMobility(EComponentMobility::Movable); // the mesh and its place change when the rocket is upgraded
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cube(TEXT("/Engine/BasicShapes/Cube.Cube"));
 	if (Cube.Succeeded()) { Box->SetStaticMesh(Cube.Object); }
 	Box->SetRelativeScale3D(FVector(2.0, 2.0, 1.0));
@@ -27,6 +28,7 @@ void ADustDepot::SetLevel(int32 NewLevel)
 	UStaticMesh* M = LoadObject<UStaticMesh>(nullptr, Paths[NewLevel - 1]);
 	if (!Box || !M) { return; } // no model yet: keep the placeholder block
 	Level = NewLevel;
+	UE_LOG(LogTemp, Display, TEXT("Lunar: depot level %d at %s"), Level, *GetActorLocation().ToString());
 	static const float PadR[3] = { 260.f, 420.f, 600.f };
 	Box->SetStaticMesh(M);
 	Box->SetRelativeScale3D(FVector(1.0));

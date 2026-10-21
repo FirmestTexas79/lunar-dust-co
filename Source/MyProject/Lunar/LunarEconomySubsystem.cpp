@@ -145,7 +145,7 @@ void ULunarEconomySubsystem::OnWorldBeginPlay(UWorld& InWorld)
 		const FProp Props[] = {
 			{ TEXT("SM_Base_Module"), FVector(-1200, 0, 0), 0, 1 },
 			{ TEXT("SM_Base_Corridor"), FVector(-592.5, 0, 0), 90, 1 },
-			{ TEXT("SM_Prop_Antenna"), FVector(-1200, 0, 462), 0, 0.5 }, // the dish on the module roof (4.62 m)
+			{ TEXT("SM_Prop_Antenna"), FVector(-1200, 0, 452), 0, 0.6 }, // the dish on the module roof (4.62 m)
 			{ TEXT("SM_Prop_Container"), FVector(-1200, -800, 0), 0, 1 },
 			{ TEXT("SM_Prop_SolarPanel"), FVector(-1800, 500, 0), 90, 1 },
 			{ TEXT("SM_Prop_SolarPanel"), FVector(-1800, 1000, 0), 90, 1 },
@@ -347,10 +347,24 @@ double ULunarEconomySubsystem::GetInventoryCapacity() const
 	return Cap;
 }
 
+void ULunarEconomySubsystem::RecordIncome(double Amount)
+{
+	if (Amount > 0.0 && GetWorld()) { IncomeLog.Add({ GetWorld()->GetTimeSeconds(), static_cast<float>(Amount) }); }
+}
+
+double ULunarEconomySubsystem::GetAverageIncome() const
+{
+	const double Now = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
+	double Sum = 0.0;
+	for (const TPair<double, float>& E : IncomeLog) { if (Now - E.Key <= 60.0) { Sum += E.Value; } }
+	return Sum / FMath::Clamp(Now, 10.0, 60.0); // ponytail: the first minute is divided by the elapsed time
+}
+
 double ULunarEconomySubsystem::SellInventory()
 {
 	const double Sold = Inventory;
 	Credits += Sold;
+	RecordIncome(Sold);
 	DeliveredDust += Sold;
 	Inventory = 0.0;
 	if (Sold >= 1.0) { LunarAudio::Play2D(GetWorld(), TEXT("SFX_Sell")); ShowMessage(FText::FromString(FString::Printf(TEXT("Odesl\u00e1no dom\u016f na Zemi: +%.0f kr"), Sold)), 2.5f); }
@@ -498,6 +512,7 @@ void ULunarEconomySubsystem::Tick(float DeltaTime)
 			}
 		}
 	}
+	for (int32 I = IncomeLog.Num() - 1; I >= 0; --I) { if (GetWorld()->GetTimeSeconds() - IncomeLog[I].Key > 60.0) { IncomeLog.RemoveAt(0, I + 1); break; } }
 	SaveTimer += DeltaTime;
 	if (SaveTimer > 30.f) { SaveTimer = 0.f; SaveToSlot(); }
 	SyncUnits();
@@ -583,7 +598,8 @@ void ULunarEconomySubsystem::LoadFromSlot()
 	TArray<ADroneTerminal*> Spawned;
 	for (int32 I = 0; I < Save->Terminals.Num(); ++I)
 	{
-		ADroneTerminal* DT = GetWorld()->SpawnActor<ADroneTerminal>(Save->Terminals[I], FRotator::ZeroRotator);
+		// saves from before the world moved to Z = 50 000 hold terminals deep underground; drones flew to them and vanished
+		ADroneTerminal* DT = FMath::Abs(Save->Terminals[I].Z - LunarArena::Floor.Z) > 2000.0 ? nullptr : GetWorld()->SpawnActor<ADroneTerminal>(Save->Terminals[I], FRotator::ZeroRotator);
 		if (DT) { DT->AssignedDrones = Save->TerminalDrones.IsValidIndex(I) ? Save->TerminalDrones[I] : 0; }
 		Spawned.Add(DT);
 	}

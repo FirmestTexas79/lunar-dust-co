@@ -171,6 +171,7 @@ void ALunarFactory::Sold(double Credits, double Dust)
 	{
 		Eco->SellDirect(Dust);                // credits = dust, counts as delivered dust
 		Eco->AddCredits(Credits - Dust);      // bricks are worth more
+		Eco->RecordIncome(Credits - Dust);
 	}
 }
 

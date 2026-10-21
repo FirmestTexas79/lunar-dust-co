@@ -71,7 +71,11 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Lunar")
 	double SellInventory();
 	/** Dust sold straight away (drone terminals): 1 dust = 1 credit. */
-	void SellDirect(double Dust) { Credits += Dust; DeliveredDust += Dust; }
+	void SellDirect(double Dust) { Credits += Dust; DeliveredDust += Dust; RecordIncome(Dust); }
+	/** Earned credits (deliveries and sales) go in a log; the HUD shows the average of the last minute instead of the momentary formula. */
+	void RecordIncome(double Amount);
+	double GetAverageIncome() const;
+	TArray<TPair<double, float>> IncomeLog;
 
 	UFUNCTION(BlueprintPure, Category = "Lunar")
 	double GetCredits() const { return Credits; }
@@ -84,6 +88,7 @@ public:
 	{
 		const double Pay = AutoRate / FMath::Max(1, Units.Num()) * Seconds;
 		Credits += Pay;
+		RecordIncome(Pay);
 		DeliveredDust += Pay; // ponytail: 1 credit of drone income counts as 1 delivered dust
 	}
 

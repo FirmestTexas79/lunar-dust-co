@@ -113,9 +113,9 @@ void ALunarHUD::DrawHUD()
 	Text(FString::Printf(TEXT("%.0f"), Eco->GetCredits()), 52, 62, Light, 1.6f);
 	// smoothed: the limit counts only zones that still hold dust, so it jumps whenever a zone empties or refills (ponytail: display only)
 	const float Dt = GetWorld()->GetDeltaSeconds();
-	ShownIncome = FMath::FInterpTo(ShownIncome, static_cast<float>(Eco->GetIncomePerSecond()), Dt, 3.f);
+	ShownIncome = static_cast<float>(Eco->GetAverageIncome()); // measured: what was delivered and sold in the last minute
 	ShownLimit = FMath::FInterpTo(ShownLimit, static_cast<float>(Eco->GetZoneCapacity()), Dt, 3.f);
-	Text(FString::Printf(TEXT("+%.1f / s"), ShownIncome), 52, 112, FLinearColor(0.95f, 0.72f, 0.29f), 0.7f);
+	Text(FString::Printf(TEXT("\u00d8 %.1f / s"), ShownIncome), 52, 112, FLinearColor(0.95f, 0.72f, 0.29f), 0.7f);
 	Text(FString::Printf(TEXT("limit %.0f / s"), ShownLimit), 160, 112, Dim, 0.7f);
 	const double InvCap = Eco->GetInventoryCapacity();
 	const float InvFill = InvCap > 0.0 ? FMath::Clamp(Eco->GetInventory() / InvCap, 0.0, 1.0) : 0.f;
@@ -191,7 +191,7 @@ void ALunarHUD::DrawHUD()
 		// resources
 		Text(TEXT("SUROVINY"), PX + 20, PY + 158, Dim, 0.55f);
 		Text(FString::Printf(TEXT("Prach v kapse: %.0f / %.0f   (F prodat u dep\u00e1 nebo termin\u00e1lu)"), Eco->GetInventory(), Eco->GetInventoryCapacity()), PX + 20, PY + 180, Light, 0.55f);
-		Text(FString::Printf(TEXT("Kredity: %.0f      P\u0159\u00edjem: %.1f / s      Dod\u00e1no prachu: %.0f"), Eco->GetCredits(), Eco->GetIncomePerSecond(), Eco->GetDeliveredDust()), PX + 20, PY + 204, Light, 0.55f);
+		Text(FString::Printf(TEXT("Kredity: %.0f      P\u0159\u00edjem: %.1f / s      Dod\u00e1no prachu: %.0f"), Eco->GetCredits(), Eco->GetAverageIncome(), Eco->GetDeliveredDust()), PX + 20, PY + 204, Light, 0.55f);
 		// buyable items
 		Text(TEXT("P\u0158EDM\u011aTY (kup kl\u00e1vesou B s p\u0159edm\u011btem v ruce)"), PX + 20, PY + 244, Dim, 0.55f);
 		int32 Built[4] = { 0, 0, 0, 0 };
