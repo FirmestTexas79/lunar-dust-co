@@ -214,7 +214,7 @@ void ALunarBelts::Tick(float Dt)
 			{
 				for (const FSink& K : Sinks)
 				{
-					if (K.S.IsValid() && FVector::Dist(Front(S), K.P) < 100.f) { K.S->Receive(S.Items[0].Kg * (S.Items[0].bBrick ? BrickMult : 1.0)); if (S.Items[0].M) { S.Items[0].M->DestroyComponent(); } S.Items.RemoveAt(0); break; }
+					if (K.S.IsValid() && FVector::Dist(Front(S), K.P) < 100.f) { UE_LOG(LogTemp, Display, TEXT("Lunar: belt delivered %.1f kg brick=%d press=%d"), S.Items[0].Kg, S.Items[0].bBrick, IsPress(S)); K.S->Receive(S.Items[0].Kg * (S.Items[0].bBrick ? BrickMult : 1.0)); if (S.Items[0].M) { S.Items[0].M->DestroyComponent(); } S.Items.RemoveAt(0); break; }
 				}
 			}
 		}
