@@ -340,7 +340,18 @@ bool ALunarPlanet::AimAt(const FVector& ViewLoc, const FVector& ViewDir, double 
 	for (double S = 0.0; S <= Reach; S += 10.0)
 	{
 		const FVector Rel = ViewLoc + D * S - Center();
-		if (Rel.Size() <= SurfaceRadius(Rel.GetSafeNormal()) + DustThickness) { Point = ViewLoc + D * S; return true; }
+		if (Rel.Size() <= SurfaceRadius(Rel.GetSafeNormal()) + DustThickness)
+		{
+			double Lo = FMath::Max(0.0, S - 10.0), Hi = S; // zpřesnění na horní plochu prachu (na 10 cm krok by bod ležel uvnitř vrstvy)
+			for (int32 K = 0; K < 8; ++K)
+			{
+				const double M = (Lo + Hi) * 0.5;
+				const FVector Rm = ViewLoc + D * M - Center();
+				if (Rm.Size() <= SurfaceRadius(Rm.GetSafeNormal()) + DustThickness) { Hi = M; } else { Lo = M; }
+			}
+			Point = ViewLoc + D * Hi;
+			return true;
+		}
 	}
 	return false;
 }
