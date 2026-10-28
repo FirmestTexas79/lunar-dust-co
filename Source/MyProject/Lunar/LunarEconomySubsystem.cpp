@@ -591,11 +591,15 @@ void ULunarEconomySubsystem::Tick(float DeltaTime)
 				C->EnterPlanet(Pl, FVector(0, 0, 1), FVector(1, 0, 0));
 				bPlanetTools = true;
 				if (ALunarBelts* Bl = GetWorld()->SpawnActor<ALunarBelts>(FVector::ZeroVector, FRotator::ZeroRotator)) { Bl->Planet = Pl; }
-				{ // základna: nákup a vylepšení uvnitř, přijímač prachu na okraji plošiny se vstupem pásu směrem ven; čelem ke středu (-X)
-					const FVector Spots[3] = { FVector(1800, -600, 0), FVector(1800, 600, 0), FVector(2450, 0, 0) };
+				{
+					// budova základny na -Y straně plošiny (rampa k rakétě je na druhé straně); stanice uvnitř, přijímač se vstupem pásu venku
+					const FVector Hp = Pl->PoleTop() + FVector(300, -1600, 0);
+					if (ALunarStation* H = GetWorld()->SpawnActor<ALunarStation>(Hp, FRotator::ZeroRotator)) { H->Build(3); }
+					const FVector Spots[3] = { FVector(-480, -1600, 0), FVector(1080, -1600, 0), FVector(300, -1980, 0) };
+					const double Yaws[3] = { 0, 180, 90 };
 					for (int32 K = 0; K < 3; ++K)
 					{
-						if (ALunarStation* St = GetWorld()->SpawnActor<ALunarStation>(Pl->PoleTop() + Spots[K], FRotator(0, 180, 0))) { St->Build(K); }
+						if (ALunarStation* St = GetWorld()->SpawnActor<ALunarStation>(Pl->PoleTop() + Spots[K], FRotator(0, Yaws[K], 0))) { St->Build(K); }
 					}
 				}
 				bTeleported = true;

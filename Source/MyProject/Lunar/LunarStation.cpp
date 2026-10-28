@@ -6,6 +6,7 @@
 #include "EngineUtils.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/TextRenderComponent.h"
+#include "Components/PointLightComponent.h"
 #include "Engine/StaticMesh.h"
 #include "GameFramework/PlayerController.h"
 
@@ -86,6 +87,31 @@ void ALunarStation::Build(int32 InKind)
 		Text(FVector(16, 0, 215), 26.f, Light, TEXT("VYLEPŠENÍ"));
 		Text(FVector(52, 0, 112), 14.f, Blue, TEXT("[E] Vylepšit"));
 	}
+	else if (Kind == 3) // budova základny 18 x 10 m, výška 4 m, dveře na +Y; uvnitř svítí světla
+	{
+		const FLinearColor Wall(0.82f, 0.84f, 0.88f), Floor(0.45f, 0.47f, 0.52f);
+		Part(TEXT("Cube"), FVector(0, 0, 3), FVector(18, 10, 0.06f), Floor);
+		Part(TEXT("Cube"), FVector(0, -500, 200), FVector(18.4f, 0.2f, 4), Wall);
+		Part(TEXT("Cube"), FVector(-900, 0, 200), FVector(0.2f, 10, 4), Wall);
+		Part(TEXT("Cube"), FVector(900, 0, 200), FVector(0.2f, 10, 4), Wall);
+		Part(TEXT("Cube"), FVector(-500, 500, 200), FVector(8, 0.2f, 4), Wall);   // přední stěna s dveřmi 2 m x 3 m
+		Part(TEXT("Cube"), FVector(500, 500, 200), FVector(8, 0.2f, 4), Wall);
+		Part(TEXT("Cube"), FVector(0, 500, 350), FVector(2, 0.2f, 1), Wall);
+		Part(TEXT("Cube"), FVector(0, 0, 410), FVector(18.4f, 10.4f, 0.2f), Steel); // strop
+		Part(TEXT("Cube"), FVector(0, 508, 300), FVector(18.4f, 0.05f, 0.12f), Orange);   // oranžový pruh kolem budovy
+		Part(TEXT("Cube"), FVector(0, -508, 300), FVector(18.4f, 0.05f, 0.12f), Orange);
+		Part(TEXT("Cube"), FVector(-908, 0, 300), FVector(0.05f, 10.4f, 0.12f), Orange);
+		Part(TEXT("Cube"), FVector(908, 0, 300), FVector(0.05f, 10.4f, 0.12f), Orange);
+		for (const float X : { -600.f, 0.f, 600.f }) { Part(TEXT("Cube"), FVector(X, 0, 398), FVector(2.f, 6.f, 0.04f), Light)->SetCollisionEnabled(ECollisionEnabled::NoCollision); } // světelné panely
+		Text(FVector(0, 512, 350), 40.f, Orange, TEXT("Z\u00c1KLADNA"))->SetRelativeRotation(FRotator(0, 90, 0));
+		for (const FVector2D L : { FVector2D(-600, -200), FVector2D(0, -200), FVector2D(600, -200), FVector2D(-600, 250), FVector2D(0, 250), FVector2D(600, 250) })
+		{
+			UPointLightComponent* Pl = NewObject<UPointLightComponent>(this);
+			Pl->SetupAttachment(RootComponent); Pl->SetRelativeLocation(FVector(L.X, L.Y, 350));
+			Pl->SetIntensity(300.f); Pl->SetAttenuationRadius(900.f); Pl->SetCastShadows(false); Pl->SetLightColor(FLinearColor(1.f, 0.97f, 0.92f));
+			Pl->RegisterComponent();
+		}
+	}
 	else // přijímač prachu: lůžko s kupkou, trychtýř, displej a tlačítko
 	{
 		Part(TEXT("Cube"), FVector(0, 0, 50), FVector(1.8f, 1.8f, 1.0f), Steel);                           // skříň
@@ -101,7 +127,7 @@ void ALunarStation::Build(int32 InKind)
 		Part(TEXT("Cube"), FVector(-120, 0, 38), FVector(0.6f, 0.8f, 0.4f), Steel);                         // vstup pásu vzadu
 		Part(TEXT("Cube"), FVector(-152, 0, 38), FVector(0.1f, 0.6f, 0.25f), Dark);
 		Text(FVector(-158, 0, 82), 9.f, Orange, TEXT("VSTUP PÁSU"))->SetRelativeRotation(FRotator(0, 180, 0));
-		for (ALunarBelts* B : TActorRange<ALunarBelts>(GetWorld())) { B->AddSink(GetActorLocation() + FVector(140, 0, 0), this); break; } // pás zezadu (svět +X) sem doveze prach
+		for (ALunarBelts* B : TActorRange<ALunarBelts>(GetWorld())) { B->AddSink(GetActorLocation() - GetActorForwardVector() * 140.0, this); break; } // pás zezadu sem doveze prach
 		Text(FVector(0, 0, 330), 22.f, Orange, TEXT("PŘIJÍMAČ PRACHU"));
 		Text(FVector(0, 0, 300), 12.f, Light, TEXT("E: vysypat prach  |  E na tlačítko: prodat"));
 	}
@@ -109,6 +135,7 @@ void ALunarStation::Build(int32 InKind)
 
 void ALunarStation::Use(ULunarEconomySubsystem* Eco, APlayerController* PC, UPrimitiveComponent* Hit)
 {
+	if (Kind == 3) { return; }
 	if (Kind < 2) { LunarStationUi::Open(Eco, PC, Kind + 1); return; }
 	if (Hit == Button)
 	{
