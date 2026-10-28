@@ -467,13 +467,13 @@ static FAutoConsoleCommandWithWorldAndArgs GPShot(TEXT("lunar.pshot"), TEXT("Tak
 					if (ALunarBelts* B = TActorIterator<ALunarBelts>(W) ? *TActorIterator<ALunarBelts>(W) : nullptr)
 					{
 						const FVector O = P->PoleTop();
-						B->AddSeg(O + FVector(1250, -70, 0), FVector(1, 0, 0));
-						B->AddSeg(O + FVector(1250, 70, 0), FVector(0, 1, 0));
-						B->AddSeg(O + FVector(1100, -300, 0), FVector(1, 0, 0));
-						B->AddSeg(O + FVector(1200, -300, 0), FVector(1, 0, 0), 1);
-						B->AddSeg(O + FVector(1200, -200, 0), FVector(0, 1, 0));
+						B->AddSeg(O + FVector(2900, -70, 0), FVector(1, 0, 0));
+						B->AddSeg(O + FVector(2900, 70, 0), FVector(0, 1, 0));
+						B->AddSeg(O + FVector(2750, -300, 0), FVector(1, 0, 0));
+						B->AddSeg(O + FVector(2850, -300, 0), FVector(1, 0, 0), 1);
+						B->AddSeg(O + FVector(2850, -200, 0), FVector(0, 1, 0));
 					}
-					C->SetActorLocationAndRotation(P->PoleTop() + FVector(950, -100, 100), FRotator(0, 0, 0));
+					C->SetActorLocationAndRotation(P->PoleTop() + FVector(2600, -100, 100), FRotator(0, 0, 0));
 					C->PlanetLookDown(52.f);
 				}
 				if (Step == 90) { Shot(); }
