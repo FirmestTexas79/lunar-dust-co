@@ -392,7 +392,9 @@ static FAutoConsoleCommandWithWorld GCanTest(TEXT("lunar.canistertest"), TEXT("H
 			{
 				ULunarEconomySubsystem* E = W->GetSubsystem<ULunarEconomySubsystem>();
 				F->PutCanister(Sink + FIntPoint(3, 0));
-				UE_LOG(LogTemp, Display, TEXT("Lunar: canistertest t=%d credits=%.1f machine=%.1f"), N * 2, E->GetCredits(), E->MachineKg);
+				FString Dump;
+				for (const TPair<FIntPoint, FFabCell>& P : F->GetCells()) { Dump += FString::Printf(TEXT("[%d,%d t%d d%d i%d p%.2f] "), P.Key.X, P.Key.Y, (int32)P.Value.Type, P.Value.Dir, P.Value.Item, P.Value.Prog); }
+				UE_LOG(LogTemp, Display, TEXT("Lunar: canistertest t=%d credits=%.1f machine=%.1f %s"), N * 2, E->GetCredits(), E->MachineKg, *Dump);
 				if (++N > 8) { FPlatformMisc::RequestExit(false); }
 			}), 2.f, true);
 		}), 6.f, false);
