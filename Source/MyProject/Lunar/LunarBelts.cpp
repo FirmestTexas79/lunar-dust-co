@@ -361,7 +361,7 @@ void ALunarBelts::BuildTick(APlayerController* PC, AMyProjectCharacter* Ch, ULun
 }
 
 // lunar.belttest: hlavní pás od vstupu stanice (6 kusů), boční větev (3 kusy) do třetího kusu a řetěz s ZATÁČKOU na zadním konci;
-// po jednom tankeru (5 kg) na konec všech tří a jeden na druhý vstup. Tanker z druhého vstupu projde lisem (cihla se vykupuje 2x): kredity celkem +125.
+// po jednom tankeru (5 kg) na konec všech tří a jeden na druhý vstup. Tanker z druhého vstupu projde lisem (cihla se vykupuje 2x): kredity celkem +125, 13 kusů.
 static FAutoConsoleCommandWithWorld GBeltTest(TEXT("lunar.belttest"), TEXT("Headless check of gridless belts, side merge, curve and save"),
 	FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* W)
 	{
@@ -373,6 +373,7 @@ static FAutoConsoleCommandWithWorld GBeltTest(TEXT("lunar.belttest"), TEXT("Head
 			for (ALunarStation* S : TActorRange<ALunarStation>(W)) { if (S->Kind == 2) { St = S; } }
 			ULunarEconomySubsystem* Eco = W->GetSubsystem<ULunarEconomySubsystem>();
 			if (!B || !St || !Eco) { UE_LOG(LogTemp, Display, TEXT("Lunar: belttest missing belts/station")); return; }
+			B->Clear(); // test běží nad čistým stavem
 			const FVector Out = -St->GetActorForwardVector(), Side = FVector::CrossProduct(FVector::UpVector, Out); // osy: X = ven ze vstupu, Y = bok
 			const FVector Mouth = St->GetActorLocation() + Out * 230.0;
 			auto L = [&](double X, double Y) { return Mouth + Out * X + Side * Y; };

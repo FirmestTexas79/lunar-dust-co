@@ -41,6 +41,8 @@ public:
 	/** Postaví kus pásu (přichytí na povrch, propojí se sousedy). Curve: 0 rovně, +1 zahýbá doprava, -1 doleva, 2 lis. */
 	int32 AddSeg(const FVector& WorldPos, const FVector& Dir, int32 Curve = 0);
 
+	/** Zboří všechny kusy (pro testy). */
+	void Clear() { for (int32 I = 0; I < Segs.Num(); ++I) { if (Segs[I].bAlive) { Remove(I); } } }
 	void Export(TArray<FVector>& OutPos, TArray<FVector>& OutDirs, TArray<int32>& OutCurve) const;
 	void Import(const TArray<FVector>& InPos, const TArray<FVector>& InDir, const TArray<int32>& InCurve);
 	int32 Count() const { int32 N = 0; for (const FSeg& S : Segs) { N += S.bAlive ? 1 : 0; } return N; }
