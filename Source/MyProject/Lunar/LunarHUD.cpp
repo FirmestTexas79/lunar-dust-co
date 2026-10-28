@@ -430,34 +430,58 @@ void ALunarHUD::DrawHUD()
 		if (PC->WasInputKeyJustPressed(EKeys::Left) || PC->WasInputKeyJustPressed(EKeys::A)) { StSel -= 1; }
 		if (PC->WasInputKeyJustPressed(EKeys::Down) || PC->WasInputKeyJustPressed(EKeys::S)) { StSel += Cols; }
 		if (PC->WasInputKeyJustPressed(EKeys::Up) || PC->WasInputKeyJustPressed(EKeys::W)) { StSel -= Cols; }
-		StSel = FMath::Clamp(StSel, 0, bBuildMenu ? 0 : bBuyMenu ? LunarTools::Count - 1 : LunarTools::Count); // v menu vylepšení je poslední řádek celková kapacita
+		StSel = FMath::Clamp(StSel, 0, bBuildMenu ? 1 : bBuyMenu ? LunarTools::Count - 1 : LunarTools::Count); // v menu vylepšení je poslední řádek celková kapacita
 		const bool bEnter = PC->WasInputKeyJustPressed(EKeys::Enter);
 		float LX = SX + 24;
-		if (bBuildMenu) // složka Stavět: po kliknutí se menu zavře a ve světě se objeví zelený náhled
+		if (bBuildMenu) // složka Stavět: pás a lis; po kliknutí se menu zavře a ve světě se objeví zelený náhled
 		{
-			const float TX = SX + 24, TY = 100;
-			if (StHit(TX, TY, 196, 176)) { StSel = 0; }
-			Rect(Orange, TX - 3, TY - 3, 202, 182);
-			Rect(Row, TX, TY, 196, 176);
-			Rect(Border, TX + 14, TY + 8, 168, 4);
-			Rect(FLinearColor(0.35f, 0.38f, 0.45f), TX + 18, TY + 52, 160, 26);   // pás
-			Rect(FLinearColor(0.1f, 0.1f, 0.12f), TX + 18, TY + 60, 160, 10);
-			Text(TEXT("P\u00e1s"), TX + 14, TY + 98, Light, 0.65f);
-			Rect(Eco->GetCredits() >= BeltPrice ? Coin : FLinearColor(0.45f, 0.45f, 0.48f), TX + 14, TY + 134, 168, 30);
-			Text(FString::Printf(TEXT("%.0f kr / kus"), BeltPrice), TX + 26, TY + 139, Dark, 0.6f);
+			const float Prices[2] = { static_cast<float>(BeltPrice), static_cast<float>(PressPrice) };
+			bool bBuild = false;
+			for (int32 I = 0; I < 2; ++I)
+			{
+				const float TX = SX + 24 + I * 208, TY = 100;
+				if (StHit(TX, TY, 196, 176)) { StSel = I; bBuild = true; }
+				if (StSel == I) { Rect(Orange, TX - 3, TY - 3, 202, 182); }
+				Rect(Row, TX, TY, 196, 176);
+				Rect(Border, TX + 14, TY + 8, 168, 4);
+				if (I == 0)
+				{
+					Rect(FLinearColor(0.35f, 0.38f, 0.45f), TX + 18, TY + 52, 160, 26);   // pás
+					Rect(FLinearColor(0.1f, 0.1f, 0.12f), TX + 18, TY + 60, 160, 10);
+				}
+				else
+				{
+					Rect(FLinearColor(0.2f, 0.35f, 0.8f), TX + 48, TY + 36, 100, 56);     // lis: modrý blok s komínem
+					Rect(FLinearColor(0.35f, 0.38f, 0.45f), TX + 120, TY + 20, 14, 22);
+				}
+				Text(I == 0 ? TEXT("P\u00e1s") : TEXT("Lis"), TX + 14, TY + 98, Light, 0.65f);
+				Rect(Eco->GetCredits() >= Prices[I] ? Coin : FLinearColor(0.45f, 0.45f, 0.48f), TX + 14, TY + 134, 168, 30);
+				Text(I == 0 ? FString::Printf(TEXT("%.0f kr / kus"), Prices[I]) : FString::Printf(TEXT("%.0f kr"), Prices[I]), TX + 26, TY + 139, Dark, 0.6f);
+			}
 			const float DX = SX + 664;
 			Rect(Row, DX, 100, 240, 520);
-			Text(TEXT("P\u00e1s"), DX + 16, 112, Light, 0.85f);
-			Wrap(TEXT("Doprava tanker\u016f do stanice. Kliknut\u00edm polo\u017e\u00ed\u0161 jeden kus, t\u00e1hnut\u00edm cel\u00fd pr\u016fb\u011bh se zat\u00e1\u010dkami. Bo\u010dn\u00ed p\u00e1s se zasune do hlavn\u00edho."), DX + 16, 150, 22);
-			Text(FString::Printf(TEXT("Cena     %.0f kr / kus"), BeltPrice), DX + 16, 300, Light, 0.55f);
-			Text(TEXT("D\u00e9lka   1 m"), DX + 16, 330, Light, 0.55f);
-			if (Button(DX + 16, 560, 208, 44, TEXT("STAV\u011aT"), true, Orange) || StHit(TX, TY, 196, 176) || bEnter)
+			if (StSel == 0)
 			{
-				Eco->BuildItem = 1;
+				Text(TEXT("P\u00e1s"), DX + 16, 112, Light, 0.85f);
+				Wrap(TEXT("Doprava tanker\u016f do stanice. Kliknut\u00edm polo\u017e\u00ed\u0161 jeden kus, t\u00e1hnut\u00edm cel\u00fd pr\u016fb\u011bh se zat\u00e1\u010dkami. Bo\u010dn\u00ed p\u00e1s se zasune do hlavn\u00edho."), DX + 16, 150, 22);
+				Text(FString::Printf(TEXT("Cena     %.0f kr / kus"), BeltPrice), DX + 16, 300, Light, 0.55f);
+				Text(TEXT("D\u00e9lka   1 m"), DX + 16, 330, Light, 0.55f);
+			}
+			else
+			{
+				Text(TEXT("Lis na cihly"), DX + 16, 112, Light, 0.85f);
+				Wrap(TEXT("Vlo\u017e\u00ed\u0161 ho do p\u00e1su: tanker v n\u011bm str\u00e1v\u00ed p\u00e1r vte\u0159in a vyjede jako cihla. Stanice cihlu vykoup\u00ed za dvojn\u00e1sobek."), DX + 16, 150, 22);
+				Text(FString::Printf(TEXT("Cena     %.0f kr"), PressPrice), DX + 16, 300, Light, 0.55f);
+				Text(FString::Printf(TEXT("Tempo    %.0f s / tanker"), PressTimeS), DX + 16, 330, Light, 0.55f);
+				Text(FString::Printf(TEXT("V\u00fdkup   x%.0f"), BrickMult), DX + 16, 360, Light, 0.55f);
+			}
+			if (Button(DX + 16, 560, 208, 44, TEXT("STAV\u011aT"), true, Orange) || bBuild || bEnter)
+			{
+				Eco->BuildItem = StSel + 1;
 				LunarStationUi::Close(Eco, PC);
 				return;
 			}
-			Text(TEXT("Klik = vybrat    Enter = stav\u011bt    Tab = zav\u0159\u00edt"), SX + 24, 640, Dim, 0.5f);
+			Text(TEXT("Klik = stav\u011bt    \u0160ipky = vybrat    Enter = stav\u011bt    Tab = zav\u0159\u00edt"), SX + 24, 640, Dim, 0.5f);
 		}
 		else 		if (bBuyMenu) // nástěnka: 3 x 2 dlaždice s cenovkami
 		{

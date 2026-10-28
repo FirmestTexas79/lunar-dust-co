@@ -16,6 +16,9 @@ class AMyProjectCharacter;
 
 constexpr float BeltLen = 100.f, BeltTimeS = 0.5f, BeltGap = 0.6f; // kus 1 m, sekund na kus, rozestup kanystrů (50 cm široké)
 constexpr double BeltPrice = 20.0;                                    // kreditů za kus
+constexpr double PressPrice = 500.0;                                  // lis na cihly (Curve == 2)
+constexpr float PressTimeS = 3.f;                                     // sekund na jeden tanker
+constexpr double BrickMult = 2.0;                                     // cihla se vykupuje za dvojnásobek prachu v ní
 
 UCLASS()
 class MYPROJECT_API ALunarBelts : public AActor
@@ -35,7 +38,7 @@ public:
 	/** Pás, jehož konec je u bodu P, doveze zboží do stanice. */
 	/** Out = směr ven ze stanice (pás jede opačně); na vstup se při stavbě přichytí. */
 	void AddSink(const FVector& P, ALunarStation* S, const FVector& Out) { Sinks.Add({ P, S, Out }); }
-	/** Postaví kus pásu (přichytí na povrch, propojí se sousedy). Curve: 0 rovně, +1 zahýbá doprava, -1 doleva. */
+	/** Postaví kus pásu (přichytí na povrch, propojí se sousedy). Curve: 0 rovně, +1 zahýbá doprava, -1 doleva, 2 lis. */
 	int32 AddSeg(const FVector& WorldPos, const FVector& Dir, int32 Curve = 0);
 
 	void Export(TArray<FVector>& OutPos, TArray<FVector>& OutDirs, TArray<int32>& OutCurve) const;
@@ -43,11 +46,12 @@ public:
 	int32 Count() const { int32 N = 0; for (const FSeg& S : Segs) { N += S.bAlive ? 1 : 0; } return N; }
 
 private:
-	struct FItem { float P; UStaticMeshComponent* M; double Kg; };
+	struct FItem { float P; UStaticMeshComponent* M; double Kg; bool bBrick = false; };
 	struct FSeg
 	{
 		FVector Pos = FVector::ZeroVector, Dir = FVector::ForwardVector, Up = FVector::UpVector;
-		int32 Curve = 0;      // 0 rovně; +-1 zatáčka (vstup po Dir, výstup bokem)
+		int32 Curve = 0;      // 0 rovně; +-1 zatáčka (vstup po Dir, výstup bokem); 2 = lis (vstup vzadu, výstup vpředu, přepracuje tanker na cihlu)
+		float Work = 0.f;     // lis: sekundy práce na aktuálním tankeru
 		int32 Next = -1; float T = 0.f;
 		TArray<FItem> Items; UStaticMeshComponent* Mesh = nullptr; bool bAlive = true; bool bOk = true;
 	};
@@ -62,7 +66,9 @@ private:
 	FVector RevBack = FVector::ZeroVector, RevDir = FVector::ForwardVector;
 	FSeg Anchor;
 
-	static FVector OutDir(const FSeg& S) { return S.Curve == 0 ? S.Dir : (FVector::CrossProduct(S.Up, S.Dir).GetSafeNormal() * S.Curve); }
+	static bool IsCurved(const FSeg& S) { return S.Curve == 1 || S.Curve == -1; }
+	static bool IsPress(const FSeg& S) { return S.Curve == 2; }
+	static FVector OutDir(const FSeg& S) { return IsCurved(S) ? (FVector::CrossProduct(S.Up, S.Dir).GetSafeNormal() * S.Curve) : S.Dir; }
 	static FVector Front(const FSeg& S) { return S.Pos + OutDir(S) * (BeltLen * 0.5f); }
 	static FVector Back(const FSeg& S) { return S.Pos - S.Dir * (BeltLen * 0.5f); }
 	void Snap(const FVector& P, FVector& OutPos, FVector& OutUp) const;
