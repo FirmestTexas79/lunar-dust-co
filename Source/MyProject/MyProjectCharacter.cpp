@@ -198,6 +198,7 @@ void AMyProjectCharacter::UpdateBrush(bool bShow, int32 ToolIdx, bool bScrub, fl
 		BrushRoot->RegisterComponent();
 	}
 	BrushRoot->SetVisibility(bShow, true);
+	ArmR->SetVisibility(!bShow && MapView == 0); ArmL->SetVisibility(!bShow && MapView == 0); // s kartáčem jen nástroj, bez rukávů (jako Moon Sweepers)
 	if (!bShow) { return; }
 	if (BrushFor != ToolIdx) // postav model pro tento nástroj: násada podél X, hlava na konci, štětiny dolů (oranžové)
 	{
