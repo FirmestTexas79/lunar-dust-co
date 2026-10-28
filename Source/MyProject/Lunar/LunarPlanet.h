@@ -37,7 +37,7 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Planet")
 	float GetCleanedFraction() const { return Total > 0 ? 1.f - static_cast<float>(Remaining) / static_cast<float>(Total) : 0.f; }
 	/** Sektory: každá stěna 4 x 4, dohromady 96. Číslo sektoru pod světovým bodem (-1 mimo). */
-	static constexpr int32 SectorsPerSide = 4, NumSectors = 6 * SectorsPerSide * SectorsPerSide;
+	enum { SectorsPerSide = 4, NumSectors = 6 * 4 * 4 };
 	int32 SectorAt(const FVector& WorldPos) const
 	{
 		int32 F, I, J;
