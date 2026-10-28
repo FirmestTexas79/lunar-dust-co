@@ -160,6 +160,7 @@ void ALunarPlanet::BuildDust()
 		for (int32 I = 0; I < N; ++I)
 		{
 			const uint16 S = SecId[F][J * N + I];
+			if (Pix[F][J * N + I].A == 0) { continue; } // na plošině základny čáry nejsou
 			if ((I + 1 < N && SecId[F][J * N + I + 1] != S) || (J + 1 < N && SecId[F][(J + 1) * N + I] != S)) { Line[F][J * N + I] = 255; }
 		}
 	});

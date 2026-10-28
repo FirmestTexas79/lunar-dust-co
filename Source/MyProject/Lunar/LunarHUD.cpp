@@ -361,7 +361,7 @@ void ALunarHUD::DrawHUD()
 				const FVector P = Project(Wp);
 				if (P.Z <= 0.f) { continue; }
 				FHitResult Hit;
-				FCollisionQueryParams Q(SCENE_QUERY_STAT(LabelSight), false, St);
+				FCollisionQueryParams Q(SCENE_QUERY_STAT(LabelSight), false, St->Kind == 3 ? nullptr : St); // budova svým zdem nápis zakryje
 				Q.AddIgnoredActor(PC->GetPawn());
 				if (GetWorld()->LineTraceSingleByChannel(Hit, Cam, Wp, ECC_Visibility, Q) && Hit.Distance < Dist - 25.f) { continue; }
 				const float Sc = FMath::Min(Scale, 3.f);

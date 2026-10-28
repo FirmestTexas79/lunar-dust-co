@@ -67,8 +67,9 @@ void ALunarStation::Poly(const TArray<FVector2D>& Pts, float Z, const FLinearCol
 	for (int32 Side = 0; Side < 2; ++Side) // obě strany: nahoru i dolů
 	{
 		const int32 Base = V.Num();
-		V.Add(FVector(C, Z)); Nr.Add(FVector(0, 0, Side ? -1 : 1)); Uv.Add(FVector2D(0, 0));
-		for (const FVector2D& P : Pts) { V.Add(FVector(P, Z)); Nr.Add(FVector(0, 0, Side ? -1 : 1)); Uv.Add(FVector2D(0, 0)); }
+		const float Zs = Side ? Z - 1.5f : Z; // spodní strana o kousek níž, ať se strany nepřekrývají (černá podlaha)
+		V.Add(FVector(C, Zs)); Nr.Add(FVector(0, 0, Side ? -1 : 1)); Uv.Add(FVector2D(0, 0));
+		for (const FVector2D& P : Pts) { V.Add(FVector(P, Zs)); Nr.Add(FVector(0, 0, Side ? -1 : 1)); Uv.Add(FVector2D(0, 0)); }
 		for (int32 K = 0; K < Pts.Num(); ++K)
 		{
 			const int32 I0 = Base + 1 + K, I1 = Base + 1 + (K + 1) % Pts.Num();
@@ -120,10 +121,10 @@ void ALunarStation::BuildHouse()
 		Poly(P, 3, ScFloor);
 		Poly(P, 380, ScWhite);
 		Part(TEXT("Cylinder"), FVector(Cx, 0, 395), FVector(3.6f, 3.6f, 0.3f), ScSteel);                       // kopule na střeše
-		Part(TEXT("Cylinder"), FVector(Cx, 0, 372), FVector(1.8f, 1.8f, 0.03f), ScWhite, FRotator::ZeroRotator, 5.f); // světelný kruh na stropě
+		Part(TEXT("Cylinder"), FVector(Cx, 0, 372), FVector(1.8f, 1.8f, 0.03f), ScWhite, FRotator::ZeroRotator, 2.5f); // světelný kruh na stropě
 		UPointLightComponent* L = NewObject<UPointLightComponent>(this);
 		L->SetupAttachment(RootComponent); L->SetRelativeLocation(FVector(Cx, 0, 320));
-		L->SetIntensityUnits(ELightUnits::Candelas); L->SetIntensity(120.f); L->SetAttenuationRadius(1100.f); L->SetCastShadows(false);
+		L->SetIntensityUnits(ELightUnits::Candelas); L->SetIntensity(25.f); L->SetAttenuationRadius(1100.f); L->SetCastShadows(false);
 		L->RegisterComponent();
 	}
 	// hala: zadní zeď (vstup pásu přijímače prochází ven), přední zeď s dveřmi uprostřed
@@ -141,10 +142,10 @@ void ALunarStation::BuildHouse()
 	Part(TEXT("Cube"), FVector(0, 0, 330), FVector(2 * HallX / 100.f + 0.2f, 2 * HallY / 100.f + 0.4f, 0.2f), ScWhite); // střecha haly
 	for (const float X : { -200.f, 200.f })
 	{
-		Part(TEXT("Cube"), FVector(X, 0, 317), FVector(1.6f, 0.5f, 0.03f), ScWhite, FRotator::ZeroRotator, 5.f); // stropní světlo
+		Part(TEXT("Cube"), FVector(X, 0, 317), FVector(1.6f, 0.5f, 0.03f), ScWhite, FRotator::ZeroRotator, 2.5f); // stropní světlo
 		UPointLightComponent* L = NewObject<UPointLightComponent>(this);
 		L->SetupAttachment(RootComponent); L->SetRelativeLocation(FVector(X, 0, 280));
-		L->SetIntensityUnits(ELightUnits::Candelas); L->SetIntensity(80.f); L->SetAttenuationRadius(800.f); L->SetCastShadows(false);
+		L->SetIntensityUnits(ELightUnits::Candelas); L->SetIntensity(18.f); L->SetAttenuationRadius(800.f); L->SetCastShadows(false);
 		L->RegisterComponent();
 		Part(TEXT("Cube"), FVector(X, 0, 365), FVector(3.0f, 1.8f, 0.05f), FLinearColor(0.05f, 0.1f, 0.3f), FRotator(0, 0, 18)); // solární panel
 		Part(TEXT("Cube"), FVector(X, 0, 348), FVector(0.1f, 0.1f, 0.3f), ScSteel);
