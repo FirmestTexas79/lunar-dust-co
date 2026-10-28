@@ -324,10 +324,6 @@ void ULunarEconomySubsystem::GetGross(double& Manual, double& Auto) const
 
 double ULunarEconomySubsystem::GetIncomePerSecond() const
 {
-	if (PendBeltPos.Num() > 0) // uložené pásy: jakmile existuje svět pásů, postaví se zpět (zboží na nich se neukládá)
-	{
-		for (ALunarBelts* Bl : TActorRange<ALunarBelts>(GetWorld())) { Bl->Import(PendBeltPos, PendBeltDir, PendBeltCurve); PendBeltPos.Reset(); PendBeltDir.Reset(); PendBeltCurve.Reset(); break; }
-	}
 	double Manual = 0.0, Auto = 0.0;
 	GetGross(Manual, Auto);
 	return LunarEconomy::CapIncome(Manual + Auto, GetZoneCapacity());
@@ -603,6 +599,10 @@ void ULunarEconomySubsystem::Tick(float DeltaTime)
 			}
 		}
 		if (!bTeleported) if (APawn* P = UGameplayStatics::GetPlayerPawn(GetWorld(), 0)) { P->SetActorLocation(FVector(LunarArena::S1.X + 450.0, LunarArena::S1.Y, LunarArena::Base.Z + 120.0)); bTeleported = true; }
+	}
+	if (PendBeltPos.Num() > 0) // uložené pásy: jakmile existuje svět pásů, postaví se zpět (zboží na nich se neukládá)
+	{
+		for (ALunarBelts* Bl : TActorRange<ALunarBelts>(GetWorld())) { Bl->Import(PendBeltPos, PendBeltDir, PendBeltCurve); PendBeltPos.Reset(); PendBeltDir.Reset(); PendBeltCurve.Reset(); break; }
 	}
 	double Manual = 0.0, Auto = 0.0;
 	GetGross(Manual, Auto);
