@@ -418,7 +418,7 @@ static FAutoConsoleCommandWithWorld GPlanet(TEXT("lunar.planet"), TEXT("Spawn th
 
 // lunar.shot [trench|base]: snímky obrazovky pro kontrolu vzhledu (potřebuje grafiku, ne -nullrhi). trench: vysaje cestičku kartáčkem a vyfotí ji;
 // base: obejde základnu a vyfotí ji ze čtyř stran. Soubory: Saved/Screenshots/.../HighresScreenshot0000N.png.
-static FAutoConsoleCommandWithWorldAndArgs GShot(TEXT("lunar.shot"), TEXT("Take screenshots: trench or base"),
+static FAutoConsoleCommandWithWorldAndArgs GPShot(TEXT("lunar.pshot"), TEXT("Take screenshots: trench or base"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* W)
 	{
 		static FTimerHandle H;

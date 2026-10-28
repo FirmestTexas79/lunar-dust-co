@@ -23,7 +23,7 @@ public:
 	double Radius = 15000.0;
 	/** Kolik kg prachu je v jednom políčku textury. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Planet")
-	double KgPerCell = 0.05;
+	double KgPerCell = 0.0025; // 11,5cm políčko; 1 kg = 400 políček (~5 m2), jako v Moon Sweepers
 	/** Počet políček na hranu stěny (2048 = asi 11 cm). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Planet")
 	int32 TexSize = 2048;

@@ -96,7 +96,7 @@ void ALunarStation::Build(int32 InKind)
 		Part(TEXT("Cone"), FVector(0, 0, 255), FVector(1.3f, 1.3f, 0.9f), Orange, FRotator(180, 0, 0));    // trychtýř (nasává shora)
 		Part(TEXT("Cube"), FVector(91, 0, 70), FVector(0.05f, 1.2f, 0.45f), Dark);                         // displej
 		Screen = Text(FVector(95, 0, 70), 12.f, FLinearColor(0.4f, 1.f, 0.5f), TEXT("0.0 kg\n0 kr"));
-		Button = Part(TEXT("Cylinder"), FVector(93, 0, 25), FVector(0.3f, 0.3f, 0.06f), FLinearColor(0.9f, 0.05f, 0.05f), FRotator(0, 0, 90)); // tlačítko PRODAT
+		Button = Part(TEXT("Cylinder"), FVector(93, 0, 25), FVector(0.3f, 0.3f, 0.06f), FLinearColor(0.9f, 0.05f, 0.05f), FRotator(90, 0, 0)); // tlačítko PRODAT
 		Text(FVector(95, 0, 38), 8.f, Light, TEXT("PRODAT"));
 		Part(TEXT("Cube"), FVector(-120, 0, 38), FVector(0.6f, 0.8f, 0.4f), Steel);                         // vstup pásu vzadu
 		Part(TEXT("Cube"), FVector(-152, 0, 38), FVector(0.1f, 0.6f, 0.25f), Dark);

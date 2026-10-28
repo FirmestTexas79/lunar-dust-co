@@ -283,18 +283,24 @@ void ALunarBelts::BuildTick(APlayerController* PC, AMyProjectCharacter* Ch, ULun
 	// platnost: volné místo (pásy, objekty) a hráč má na to kredity
 	FCollisionQueryParams OQ(SCENE_QUERY_STAT(BeltFit), false, Ch);
 	OQ.AddIgnoredActor(Planet.Get());
-	bool bAllOk = true;
+	bool bAllOk = true, bBase = false;
 	for (FSeg& P : Plan)
 	{
 		P.bOk = true;
 		for (const FSeg& S : Segs) { if (S.bAlive && FVector::Dist(S.Pos, P.Pos) < 40.f) { P.bOk = false; break; } }
+		if (P.bOk && Planet.IsValid() && Planet->IsOnPlatform(P.Pos)) // v základně se nestaví, jen těsně u vstupu přijímače
+		{
+			bool bNearSink = false;
+			for (const FSink& K : Sinks) { bNearSink = bNearSink || FVector::Dist(K.P, P.Pos) < 400.f; }
+			if (!bNearSink) { P.bOk = false; bBase = true; }
+		}
 		if (P.bOk && GetWorld()->OverlapBlockingTestByChannel(P.Pos + P.Up * 60.f, FRotationMatrix::MakeFromXZ(P.Dir, P.Up).ToQuat(), ECC_Visibility, FCollisionShape::MakeBox(FVector(40.f, 40.f, 25.f)), OQ)) { P.bOk = false; }
 		bAllOk = bAllOk && P.bOk;
 	}
 	const double Cost = Plan.Num() * BeltPrice;
 	const bool bAfford = Cost <= Eco->GetCredits();
 	Eco->BuildCount = Plan.Num(); Eco->BuildCost = Cost; Eco->bBuildOk = bAllOk && bAfford;
-	Eco->BuildNote = !bAfford ? TEXT("Nemáš dost kreditů") : !bAllOk ? TEXT("Tady stavět nejde") : TEXT("");
+	Eco->BuildNote = !bAfford ? TEXT("Nemáš dost kreditů") : !bAllOk ? (bBase ? TEXT("V základně se nestaví") : TEXT("Tady stavět nejde")) : TEXT("");
 	ShowPlan(Plan, bAllOk && bAfford);
 	if (bDragging && bReleased)
 	{

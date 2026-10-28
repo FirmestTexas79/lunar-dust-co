@@ -591,15 +591,19 @@ void ULunarEconomySubsystem::Tick(float DeltaTime)
 				C->EnterPlanet(Pl, FVector(0, 0, 1), FVector(1, 0, 0));
 				bPlanetTools = true;
 				if (ALunarBelts* Bl = GetWorld()->SpawnActor<ALunarBelts>(FVector::ZeroVector, FRotator::ZeroRotator)) { Bl->Planet = Pl; }
-				for (int32 K = 0; K < 3; ++K) // nákup, vylepšení, výkup prachu; čelem k hráči (-X)
-				{
-					if (ALunarStation* St = GetWorld()->SpawnActor<ALunarStation>(Pl->PoleTop() + FVector(1050, (K - 1) * 600.0 + 50.0, 0), FRotator(0, 180, 0))) { St->Build(K == 2 ? 2 : K); }
+				{ // základna: nákup a vylepšení uvnitř, přijímač prachu na okraji plošiny se vstupem pásu směrem ven; čelem ke středu (-X)
+					const FVector Spots[3] = { FVector(1800, -600, 0), FVector(1800, 600, 0), FVector(2450, 0, 0) };
+					for (int32 K = 0; K < 3; ++K)
+					{
+						if (ALunarStation* St = GetWorld()->SpawnActor<ALunarStation>(Pl->PoleTop() + Spots[K], FRotator(0, 180, 0))) { St->Build(K); }
+					}
 				}
 				bTeleported = true;
 			}
 		}
 		if (!bTeleported) if (APawn* P = UGameplayStatics::GetPlayerPawn(GetWorld(), 0)) { P->SetActorLocation(FVector(LunarArena::S1.X + 450.0, LunarArena::S1.Y, LunarArena::Base.Z + 120.0)); bTeleported = true; }
 	}
+	if (bPlanetTools) { Inventory = FMath::Min(Inventory, ToolCapacity(ActiveTool)); } // starý save: dřívější batoh nesmí přetékat nástroj
 	if (PendBeltPos.Num() > 0) // uložené pásy: jakmile existuje svět pásů, postaví se zpět (zboží na nich se neukládá)
 	{
 		for (ALunarBelts* Bl : TActorRange<ALunarBelts>(GetWorld())) { Bl->Import(PendBeltPos, PendBeltDir, PendBeltCurve); PendBeltPos.Reset(); PendBeltDir.Reset(); PendBeltCurve.Reset(); break; }

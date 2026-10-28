@@ -118,7 +118,7 @@ void ALunarHUD::DrawHUD()
 	// Income (top left): measured average and what is being sucked right now
 	Rect(Panel, 32, 32, 220, 70);
 	Rect(Orange, 32, 32, 5, 70);
-	Text(FString::Printf(TEXT("VYSAV\u00c1\u0160 %.1f kg/s"), Eco->GetVacFlow()), 50, 40, Eco->GetVacFlow() > 0.05 ? Gold : Dim, 0.7f);
+	Text(FString::Printf(TEXT("VYSAV\u00c1\u0160 %.2f kg/s"), Eco->GetVacFlow()), 50, 40, Eco->GetVacFlow() > 0.05 ? Gold : Dim, 0.7f);
 	Text(FString::Printf(TEXT("\u00d8 p\u0159\u00edjem %.1f / s"), ShownIncome), 50, 70, Dim, 0.6f);
 	FText EventMsg;
 	if (Eco->GetActiveMessage(EventMsg)) { Text(EventMsg.ToString().Left(Eco->GetShownChars()), 52, 116, Orange, 0.8f); }
@@ -178,7 +178,7 @@ void ALunarHUD::DrawHUD()
 		Rect(Dark, TX + 4, TY + 4, TW - 8, TH - 8);
 		Rect(InvFill >= 1.f ? Orange : FLinearColor(0.79f, 0.72f, 0.61f), TX + 4, TY + 4 + (TH - 8) * (1.f - InvFill), TW - 8, (TH - 8) * InvFill);
 		for (int32 I = 1; I < 5; ++I) { Rect(Border, TX + TW - 18, TY + TH * I / 5.f, 14, 2); }
-		Text(FString::Printf(TEXT("%.1f / %.0f kg"), Eco->GetInventory(), InvCap), TX + TW + 12, TY + TH - 26, InvFill >= 1.f ? Orange : Light, 0.8f);
+		Text(FString::Printf(TEXT("%.2f / %.0f kg"), Eco->GetInventory(), InvCap), TX + TW + 12, TY + TH - 26, InvFill >= 1.f ? Orange : Light, 0.8f);
 		Text(InvFill >= 1.f ? TEXT("PLN\u00c1 - vysyp ve stanici") : TEXT("PRACH"), TX + TW + 12, TY + TH - 48, InvFill >= 1.f ? Orange : Dim, 0.55f);
 	}
 
@@ -343,7 +343,7 @@ void ALunarHUD::DrawHUD()
 	for (ADustDepot* D : TActorRange<ADustDepot>(GetWorld()))
 	{
 		const FVector P = Project(D->GetActorLocation() + FVector(0, 0, 160));
-		if (P.Z > 0.f) { DrawText(FString::Printf(TEXT("Dep\u00f3 [F] prodat prach - dod\u00e1no %d"), D->Delivered), Light, P.X, P.Y, Font, 0.7f * S); }
+		if (P.Z > 0.f && !Eco->bPlanetTools) { DrawText(FString::Printf(TEXT("Dep\u00f3 [F] prodat prach - dod\u00e1no %d"), D->Delivered), Light, P.X, P.Y, Font, 0.7f * S); }
 	}
 
 	for (ADroneTerminal* DT : TActorRange<ADroneTerminal>(GetWorld()))
