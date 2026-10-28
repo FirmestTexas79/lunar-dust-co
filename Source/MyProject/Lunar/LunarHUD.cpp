@@ -116,7 +116,7 @@ void ALunarHUD::DrawHUD()
 	// Income (top left): measured average and what is being sucked right now
 	Rect(Panel, 32, 32, 220, 70);
 	Rect(Orange, 32, 32, 5, 70);
-	Text(FString::Printf(TEXT("VYSAV\u00c1\u0160 %.1f / s"), Eco->GetVacFlow()), 50, 40, Eco->GetVacFlow() > 0.05 ? Gold : Dim, 0.7f);
+	Text(FString::Printf(TEXT("VYSAV\u00c1\u0160 %.1f kg/s"), Eco->GetVacFlow()), 50, 40, Eco->GetVacFlow() > 0.05 ? Gold : Dim, 0.7f);
 	Text(FString::Printf(TEXT("\u00d8 p\u0159\u00edjem %.1f / s"), ShownIncome), 50, 70, Dim, 0.6f);
 	FText EventMsg;
 	if (Eco->GetActiveMessage(EventMsg)) { Text(EventMsg.ToString().Left(Eco->GetShownChars()), 52, 116, Orange, 0.8f); }
@@ -172,7 +172,7 @@ void ALunarHUD::DrawHUD()
 		Rect(Dark, TX + 4, TY + 4, TW - 8, TH - 8);
 		Rect(InvFill >= 1.f ? Orange : FLinearColor(0.79f, 0.72f, 0.61f), TX + 4, TY + 4 + (TH - 8) * (1.f - InvFill), TW - 8, (TH - 8) * InvFill);
 		for (int32 I = 1; I < 5; ++I) { Rect(Border, TX + TW - 18, TY + TH * I / 5.f, 14, 2); }
-		Text(FString::Printf(TEXT("%.0f / %.0f"), Eco->GetInventory(), InvCap), TX + TW + 12, TY + TH - 26, InvFill >= 1.f ? Orange : Light, 0.8f);
+		Text(FString::Printf(TEXT("%.1f / %.0f kg"), Eco->GetInventory(), InvCap), TX + TW + 12, TY + TH - 26, InvFill >= 1.f ? Orange : Light, 0.8f);
 		Text(InvFill >= 1.f ? TEXT("PL\u00c1 - prodej [F]") : TEXT("PRACH"), TX + TW + 12, TY + TH - 48, InvFill >= 1.f ? Orange : Dim, 0.55f);
 	}
 
@@ -189,8 +189,7 @@ void ALunarHUD::DrawHUD()
 	// Controls (right side)
 	{
 		struct FKeyHint { const TCHAR* Key; const TCHAR* Label; };
-		static const FKeyHint Hints[] = { { TEXT("LMB"), TEXT("Vysav\u00e1n\u00ed") }, { TEXT("PMB"), TEXT("St\u0159elba") }, { TEXT("F"), TEXT("Prodat prach") }, { TEXT("1-6"), TEXT("N\u00e1stroje") },
-			{ TEXT("B"), TEXT("Koupit kus") }, { TEXT("I"), TEXT("Invent\u00e1\u0159") }, { TEXT("Tab"), TEXT("Obchod") }, { TEXT("T"), TEXT("Termin\u00e1l") }, { TEXT("M"), TEXT("Mapa") }, { TEXT("N"), TEXT("Menu") } };
+		static const FKeyHint Hints[] = { { TEXT("LMB"), TEXT("Vysav\u00e1n\u00ed") }, { TEXT("F"), TEXT("Prodat prach") }, { TEXT("Tab"), TEXT("Obchod") }, { TEXT("M"), TEXT("Mapa") }, { TEXT("I"), TEXT("Invent\u00e1\u0159") } };
 		float Y = 190.f;
 		for (const FKeyHint& H : Hints)
 		{

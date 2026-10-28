@@ -21,7 +21,7 @@ public:
 	double Radius = 15000.0;
 	/** Kolik prachu (kreditů) odpovídá jedné jednotce ze 255 v políčku. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Planet")
-	double DustPerUnit = 0.02;
+	double DustPerUnit = 0.005;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Planet")
 	int32 Seed = 1337;
 

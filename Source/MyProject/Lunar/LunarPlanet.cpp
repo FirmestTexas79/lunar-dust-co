@@ -73,7 +73,7 @@ bool ALunarPlanet::DirToCell(const FVector& Dir, int32& Face, int32& I, int32& J
 void ALunarPlanet::BeginPlay()
 {
 	Super::BeginPlay();
-	N = FMath::Max(TilesPerFace * 8, FMath::RoundToInt(UE_DOUBLE_PI * Radius * 0.5 / 100.0)); // políčko ~ 1 m
+	N = FMath::Max(TilesPerFace * 8, FMath::RoundToInt(UE_DOUBLE_PI * Radius * 0.5 / 50.0)); // políčko ~ 50 cm, aby byly vidět stopy po vysavači
 	N = (N / TilesPerFace) * TilesPerFace;
 	TileCells = N / TilesPerFace;
 	Mat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_MoonDust.M_MoonDust"));
@@ -237,17 +237,16 @@ bool ALunarPlanet::VacuumAtView(const FVector& ViewLoc, const FVector& ViewDir, 
 	}
 	if (T < 0.0) { return false; }
 	Point = ViewLoc + D * T;
-	// střed + 8 sousedů (vzorky ±100 cm po tečné rovině)
+	// kruhový štětec ~ 90 cm: střed, kruh 40 cm a kruh 80 cm (nejbližší políčka se vyprázdní první)
 	const FVector Nrm = (Point - Center()).GetSafeNormal();
 	FVector T1 = FVector::CrossProduct(Nrm, FVector::UpVector); if (T1.IsNearlyZero()) { T1 = FVector::ForwardVector; }
 	T1.Normalize();
 	const FVector T2 = FVector::CrossProduct(Nrm, T1);
-	TArray<int32, TInlineAllocator<9>> Hit;
-	for (int32 K = 0; K < 9; ++K)
+	TArray<int32, TInlineAllocator<24>> Hit;
+	for (int32 K = 0; K < 17; ++K)
 	{
-		const int32 Ox = (K == 0) ? 0 : (K - 1) % 3 - 1, Oy = (K == 0) ? 0 : ((K - 1) / 3) - 1;
-		if (K > 0 && Ox == 0 && Oy == 0) { continue; }
-		const FVector P = (Point - Center() + (T1 * Ox + T2 * Oy) * 100.0);
+		const double Rad = K == 0 ? 0.0 : (K <= 8 ? 40.0 : 80.0), Ang = (K - 1) * UE_DOUBLE_PI / 4.0 + (K > 8 ? UE_DOUBLE_PI / 8.0 : 0.0);
+		const FVector P = (Point - Center()) + (T1 * FMath::Cos(Ang) + T2 * FMath::Sin(Ang)) * Rad;
 		int32 F, I, J;
 		if (DirToCell(P.GetSafeNormal(), F, I, J)) { Hit.AddUnique((F * N + J) * N + I); }
 	}
