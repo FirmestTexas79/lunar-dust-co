@@ -458,18 +458,21 @@ static FAutoConsoleCommandWithWorldAndArgs GPShot(TEXT("lunar.pshot"), TEXT("Tak
 				if (T == 20) { Shot(); }
 				return;
 			}
-			if (Step == 80) { C->EnterPlanet(P, FVector(FMath::Sin(0.3), 0, FMath::Cos(0.3)), FVector(FMath::Cos(0.3), 0, -FMath::Sin(0.3))); C->GetCharacterMovement()->MaxWalkSpeed = 150.f; C->PlanetLookDown(35.f); }
-			if (Step == 95) { Shot(); } // nedotčený prach
-			if (Step > 100 && Step <= 160) // jde vpřed a vysává (kartáček 15 x 10 cm)
+			// trench: za plošinou (y = -21 m) jde po přímce k -Y a vysává pruh 30 x 12 cm; pak pohled zpět na stopu
+			if (Step == 60) { C->EnterPlanet(P, FVector(0, 0, 1), FVector(1, 0, 0)); }
+			if (Step == 62 || (Step > 80 && Step <= 160)) { C->SetActorLocationAndRotation(P->PoleTop() + FVector(0, -2100 - 4.0 * FMath::Max(0, Step - 80), 100), FRotator(0, -90, 0)); C->PlanetLookDown(40.f); }
+			if (Step == 75) { Shot(); } // nedotčený prach
+			if (Step > 80 && Step <= 160)
 			{
-				C->PlanetWalk(1.f);
 				FVector Loc; FRotator Rot; PC->GetPlayerViewPoint(Loc, Rot);
 				double Got = 0.0; FVector Pt;
 				P->VacuumAtView(Loc, Rot.Vector(), FRotationMatrix(Rot).GetScaledAxis(EAxis::Y), 30.0, 12.0, 450.0, 100.0, Got, Pt);
 			}
-			if (Step == 170) { C->TestTurn(180.f); C->PlanetLookDown(40.f); }
-			if (Step == 200 || Step == 260) { Shot(); }
-			if (Step == 230) { C->PlanetLookDown(12.f); }
+			if (Step == 170) { C->SetActorLocationAndRotation(P->PoleTop() + FVector(40, -2850, 100), FRotator(0, 90, 0)); C->PlanetLookDown(30.f); }
+			if (Step == 190) { Shot(); }
+			if (Step == 200) { C->SetActorLocationAndRotation(P->PoleTop() + FVector(-60, -2420, 100), FRotator(0, 0, 0)); C->PlanetLookDown(55.f); }
+			if (Step == 220) { Shot(); }
+			if (Step >= 240) { FPlatformMisc::RequestExit(false); }
 			if (Step >= 320) { FPlatformMisc::RequestExit(false); }
 		}), 0.1f, true);
 	}));
