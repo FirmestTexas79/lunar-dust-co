@@ -102,6 +102,7 @@ public:
 	void PlanetLookDown(float Deg) { PlanetPitch = -Deg; }
 	void PlanetWalk(float Forward) { PlanetAuto = Forward; }
 	bool IsOnPlanet() const { return Planet.IsValid(); }
+	class ALunarPlanet* GetPlanet() const { return Planet.Get(); }
 
 protected:
 	TWeakObjectPtr<class ALunarPlanet> Planet;

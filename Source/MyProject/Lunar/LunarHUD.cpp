@@ -9,6 +9,7 @@
 #include "MyProjectCharacter.h"
 #include "Lunar/QuestGiver.h"
 #include "Lunar/LunarTerrain.h"
+#include "Lunar/LunarPlanet.h"
 #include "Lunar/LunarTypes.h"
 #include "Lunar/DayNightDirector.h"
 #include "Engine/Canvas.h"
@@ -106,40 +107,116 @@ void ALunarHUD::DrawHUD()
 		return;
 	}
 
-	// Credits and income (always visible)
-	Rect(Panel, 32, 32, 260, 150);
-	Rect(Orange, 32, 32, 6, 150);
-	Text(TEXT("KREDITY"), 52, 42, Dim, 0.6f);
-	if (Eco->GetVacFlow() > 0.05) { Text(FString::Printf(TEXT("VYSAV\u00c1Š %.1f / s"), Eco->GetVacFlow()), 150, 42, FLinearColor(0.95f, 0.72f, 0.29f), 0.6f); }
-	Text(FString::Printf(TEXT("%.0f"), Eco->GetCredits()), 52, 62, Light, 1.6f);
-	// smoothed: the limit counts only zones that still hold dust, so it jumps whenever a zone empties or refills (ponytail: display only)
-	const float Dt = GetWorld()->GetDeltaSeconds();
+	const float W = Canvas->SizeX / S, BX = W * 0.5f;
+	const FLinearColor Gold(0.95f, 0.72f, 0.29f);
+	const AMyProjectCharacter* Me0 = Cast<AMyProjectCharacter>(PC->GetPawn());
 	ShownIncome = static_cast<float>(Eco->GetAverageIncome()); // measured: what was delivered and sold in the last minute
-	ShownLimit = FMath::FInterpTo(ShownLimit, static_cast<float>(Eco->GetZoneCapacity()), Dt, 3.f);
-	Text(FString::Printf(TEXT("\u00d8 %.1f / s"), ShownIncome), 52, 112, FLinearColor(0.95f, 0.72f, 0.29f), 0.7f);
-	Text(FString::Printf(TEXT("limit %.0f / s"), ShownLimit), 160, 112, Dim, 0.7f);
+	auto TextW = [&](const FString& T, float Scale) { float TW = 0.f, TH = 0.f; GetTextSize(T, TW, TH, Font, Scale * S); return TW / S; };
+
+	// Income (top left): measured average and what is being sucked right now
+	Rect(Panel, 32, 32, 220, 70);
+	Rect(Orange, 32, 32, 5, 70);
+	Text(FString::Printf(TEXT("VYSAV\u00c1\u0160 %.1f / s"), Eco->GetVacFlow()), 50, 40, Eco->GetVacFlow() > 0.05 ? Gold : Dim, 0.7f);
+	Text(FString::Printf(TEXT("\u00d8 p\u0159\u00edjem %.1f / s"), ShownIncome), 50, 70, Dim, 0.6f);
+	FText EventMsg;
+	if (Eco->GetActiveMessage(EventMsg)) { Text(EventMsg.ToString().Left(Eco->GetShownChars()), 52, 116, Orange, 0.8f); }
+
+	// Compass (top centre): heading around the local up axis, north = world +X projected on the ground; marker for the base
+	if (Me0 && Me0->GetPlanet())
+	{
+		const ALunarPlanet* Pl = Me0->GetPlanet();
+		const FVector Pos = Me0->GetActorLocation(), Up = (Pos - Pl->Center()).GetSafeNormal();
+		FVector North = FVector::ForwardVector - Up * FVector::DotProduct(FVector::ForwardVector, Up);
+		if (North.SizeSquared() < 0.01) { North = FVector::RightVector - Up * FVector::DotProduct(FVector::RightVector, Up); }
+		North.Normalize();
+		const FVector East = FVector::CrossProduct(Up, North);
+		auto Bearing = [&](const FVector& Dir) { return FMath::RadiansToDegrees(FMath::Atan2(FVector::DotProduct(Dir, East), FVector::DotProduct(Dir, North))); };
+		const float Head = Bearing(Me0->GetActorForwardVector());
+		const float CW = 520.f, CX = BX, CY = 28.f;
+		Rect(FLinearColor(0.11f, 0.11f, 0.13f, 0.85f), CX - CW * 0.5f, CY, CW, 34);
+		for (int32 Deg = 0; Deg < 360; Deg += 5)
+		{
+			float D = FMath::UnwindDegrees(Deg - Head);
+			if (FMath::Abs(D) > 90.f) { continue; }
+			const float X = CX + D / 90.f * (CW * 0.5f - 10.f);
+			const bool bMajor = Deg % 45 == 0, bMid = Deg % 15 == 0;
+			Rect(bMajor ? Light : Dim, X - 1, CY + 34 - (bMajor ? 16 : bMid ? 11 : 6), 2, bMajor ? 16 : bMid ? 11 : 6);
+			if (bMajor)
+			{
+				static const TCHAR* Card[8] = { TEXT("S"), TEXT("SV"), TEXT("V"), TEXT("JV"), TEXT("J"), TEXT("JZ"), TEXT("Z"), TEXT("SZ") }; // 0 = sever
+				const FString L = Card[Deg / 45];
+				Text(L, X - TextW(L, 0.55f) * 0.5f, CY + 2, Deg % 90 == 0 ? Light : Dim, 0.55f);
+			}
+		}
+		const FVector ToBase = Pl->PoleTop() - Pos;
+		if (ToBase.Size() > 3000.0)
+		{
+			const float D = FMath::UnwindDegrees(Bearing(ToBase.GetSafeNormal()) - Head);
+			if (FMath::Abs(D) <= 90.f) { const float X = CX + D / 90.f * (CW * 0.5f - 10.f); Rect(Orange, X - 5, CY - 8, 10, 10); Text(TEXT("Z\u00c1KLADNA"), X - 30, CY - 26, Orange, 0.45f); }
+		}
+		Rect(Gold, CX - 2, CY - 4, 4, 10);
+		// cleaned part of the Moon (top right)
+		Rect(Panel, W - 220, 32, 188, 70);
+		Rect(Orange, W - 220, 32, 5, 70);
+		Text(TEXT("UKLIZENO"), W - 200, 40, Dim, 0.55f);
+		Text(FString::Printf(TEXT("%.1f %%"), Pl->GetCleanedFraction() * 100.f), W - 200, 58, Light, 1.1f);
+	}
+
+	// Tank (bottom left): the dust capacity fills as you vacuum
 	const double InvCap = Eco->GetInventoryCapacity();
 	const float InvFill = InvCap > 0.0 ? FMath::Clamp(Eco->GetInventory() / InvCap, 0.0, 1.0) : 0.f;
-	FText EventMsg;
-	if (Eco->GetActiveMessage(EventMsg)) { Text(EventMsg.ToString().Left(Eco->GetShownChars()), 52, 190, Orange, 0.8f); }
-	Text(FString::Printf(TEXT("PRACH %.0f / %.0f%s"), Eco->GetInventory(), InvCap, InvFill >= 1.f ? TEXT("  PL\u00c9 - prodej [F]") : TEXT("")), 52, 136, InvFill >= 1.f ? Orange : Dim, 0.6f);
-	Rect(Border, 52, 158, 220, 8);
-	Rect(FLinearColor(0.79f, 0.72f, 0.61f), 52, 158, 220 * InvFill, 8);
+	{
+		const float TX = 40.f, TY = 470.f, TW = 70.f, TH = 190.f;
+		Rect(Border, TX + 10, TY - 10, TW - 20, 10);               // neck
+		Rect(Border, TX, TY, TW, TH);                              // body
+		Rect(Dark, TX + 4, TY + 4, TW - 8, TH - 8);
+		Rect(InvFill >= 1.f ? Orange : FLinearColor(0.79f, 0.72f, 0.61f), TX + 4, TY + 4 + (TH - 8) * (1.f - InvFill), TW - 8, (TH - 8) * InvFill);
+		for (int32 I = 1; I < 5; ++I) { Rect(Border, TX + TW - 18, TY + TH * I / 5.f, 14, 2); }
+		Text(FString::Printf(TEXT("%.0f / %.0f"), Eco->GetInventory(), InvCap), TX + TW + 12, TY + TH - 26, InvFill >= 1.f ? Orange : Light, 0.8f);
+		Text(InvFill >= 1.f ? TEXT("PL\u00c1 - prodej [F]") : TEXT("PRACH"), TX + TW + 12, TY + TH - 48, InvFill >= 1.f ? Orange : Dim, 0.55f);
+	}
 
-	// Day / night banner with base integrity (top centre)
+	// Money (bottom right)
+	{
+		const FString M = FString::Printf(TEXT("%.0f"), Eco->GetCredits());
+		const float MW = TextW(M, 1.5f);
+		Rect(Gold, W - 70, 640, 40, 40);
+		Rect(FLinearColor(0.75f, 0.52f, 0.12f), W - 64, 646, 28, 28);
+		Text(TEXT("$"), W - 57, 650, Dark, 0.9f);
+		Text(M, W - 80 - MW, 644, Gold, 1.5f);
+	}
+
+	// Controls (right side)
+	{
+		struct FKeyHint { const TCHAR* Key; const TCHAR* Label; };
+		static const FKeyHint Hints[] = { { TEXT("LMB"), TEXT("Vysav\u00e1n\u00ed") }, { TEXT("PMB"), TEXT("St\u0159elba") }, { TEXT("F"), TEXT("Prodat prach") }, { TEXT("1-6"), TEXT("N\u00e1stroje") },
+			{ TEXT("B"), TEXT("Koupit kus") }, { TEXT("I"), TEXT("Invent\u00e1\u0159") }, { TEXT("Tab"), TEXT("Obchod") }, { TEXT("T"), TEXT("Termin\u00e1l") }, { TEXT("M"), TEXT("Mapa") }, { TEXT("N"), TEXT("Menu") } };
+		float Y = 190.f;
+		for (const FKeyHint& H : Hints)
+		{
+			const float KW = FMath::Max(34.f, TextW(H.Key, 0.6f) + 16.f);
+			Text(H.Label, W - 40 - 50 - TextW(H.Label, 0.55f), Y + 6, Dim, 0.55f);
+			Rect(Light, W - 40 - KW, Y, KW, 30);
+			Text(H.Key, W - 40 - KW * 0.5f - TextW(H.Key, 0.6f) * 0.5f, Y + 4, Dark, 0.6f);
+			Y += 38.f;
+		}
+	}
+
+	// Day / night banner with base integrity (top centre, under the compass)
 	for (ADayNightDirector* DN : TActorRange<ADayNightDirector>(GetWorld()))
 	{
 		const bool bNight = DN->IsNight();
 		const int32 Sec = FMath::CeilToInt(DN->GetTimeLeft());
 		const float HP = DN->GetMaxBaseHealth() > 0.f ? FMath::Clamp(DN->GetBaseHealth() / DN->GetMaxBaseHealth(), 0.f, 1.f) : 0.f;
-		Rect(Panel, 520, 32, 240, 100);
-		Rect(bNight ? Red : Orange, 520, 32, 240, 5);
-		Text(FString::Printf(TEXT("%s %d"), bNight ? TEXT("NOC") : TEXT("DEN"), DN->GetDay()), 536, 42, bNight ? Red : Orange, 0.8f);
-		Text(FString::Printf(TEXT("%d:%02d"), Sec / 60, Sec % 60), 676, 44, Light, 0.7f);
-		Text(FString::Printf(TEXT("Z\u00c1KLADNA %.0f / %.0f"), DN->GetBaseHealth(), DN->GetMaxBaseHealth()), 536, 74, Dim, 0.55f);
-		Rect(Border, 536, 98, 208, 8);
-		Rect(HP > 0.5f ? Green : Red, 536, 98, 208 * HP, 8);
-		if (bNight) { Text(FString::Printf(TEXT("nep\u0159\u00e1tel\u00e9: %d"), DN->GetEnemiesAlive()), 536, 112, Light, 0.5f); }
+		const float DX = BX - 120.f, DY = 76.f;
+		Rect(Panel, DX, DY, 240, 100);
+		Rect(bNight ? Red : Orange, DX, DY, 240, 5);
+		Text(FString::Printf(TEXT("%s %d"), bNight ? TEXT("NOC") : TEXT("DEN"), DN->GetDay()), DX + 16, DY + 10, bNight ? Red : Orange, 0.8f);
+		Text(FString::Printf(TEXT("%d:%02d"), Sec / 60, Sec % 60), DX + 156, DY + 12, Light, 0.7f);
+		Text(FString::Printf(TEXT("Z\u00c1KLADNA %.0f / %.0f"), DN->GetBaseHealth(), DN->GetMaxBaseHealth()), DX + 16, DY + 42, Dim, 0.55f);
+		Rect(Border, DX + 16, DY + 66, 208, 8);
+		Rect(HP > 0.5f ? Green : Red, DX + 16, DY + 66, 208 * HP, 8);
+		if (bNight) { Text(FString::Printf(TEXT("nep\u0159\u00e1tel\u00e9: %d"), DN->GetEnemiesAlive()), DX + 16, DY + 80, Light, 0.5f); }
 	}
 
 	// Tool bar / build mode (bottom centre)

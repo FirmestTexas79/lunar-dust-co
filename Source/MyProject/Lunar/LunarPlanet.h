@@ -61,7 +61,7 @@ private:
 	TArray<int32> Dirty;         // dlaždice čekající na přebarvení
 	UPROPERTY() UProceduralMeshComponent* Mesh = nullptr;
 	UPROPERTY() UMaterialInterface* Mat = nullptr;
-	struct FTile { TArray<FVector> V; TArray<FVector> Nrm; TArray<FColor> Col; TArray<int32> Tri; int32 Face = 0, I0 = 0, J0 = 0; };
+	struct FTile { TArray<FVector> V; TArray<FVector> Dir; TArray<FVector> Nrm; TArray<FColor> Col; TArray<int32> Tri; int32 Face = 0, I0 = 0, J0 = 0; };
 	TArray<FTile> Tiles;
 	int32 CollisionSection = 0;
 

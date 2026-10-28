@@ -110,8 +110,9 @@ void ALunarPlanet::BuildDust()
 FColor ALunarPlanet::ColorOf(int32 Face, int32 I, int32 J) const
 {
 	const float U = Cells[(Face * N + J) * N + I] / 255.f; // 0 čistý regolit .. 1 hodně prachu
-	const FLinearColor Clean(0.16f, 0.16f, 0.18f), Dusty(0.46f, 0.37f, 0.21f);
-	return FLinearColor::LerpUsingHSV(Clean, Dusty, FMath::Clamp(U * 1.4f - 0.2f, 0.f, 1.f)).ToFColor(false); // lineárně: materiál čte barvu vrcholu přímo
+	const FLinearColor Clean(0.22f, 0.22f, 0.25f), Dusty(0.72f, 0.70f, 0.67f);
+	const float Var = 0.94f + 0.06f * static_cast<float>(HashCombine(GetTypeHash(Face), HashCombine(GetTypeHash(I), GetTypeHash(J))) & 255) / 255.f; // drobná proměnlivost, ať to není plechové
+	return (Var * FLinearColor::LerpUsingHSV(Clean, Dusty, FMath::Clamp(U * 1.4f - 0.2f, 0.f, 1.f))).ToFColor(false); // lineárně: materiál čte barvu vrcholu přímo
 }
 
 void ALunarPlanet::Recolor(FTile& T)
@@ -123,8 +124,19 @@ void ALunarPlanet::Recolor(FTile& T)
 		{
 			const int32 Ci = FMath::Min(T.I0 + X, N - 1), Cj = FMath::Min(T.J0 + Y, N - 1);
 			T.Col[Y * V + X] = ColorOf(T.Face, Ci, Cj);
-			const FVector& D = T.Nrm[Y * V + X];
+			const FVector& D = T.Dir[Y * V + X];
 			T.V[Y * V + X] = D * (SurfaceRadius(D) + DustDepth * Cells[(T.Face * N + Cj) * N + Ci] / 255.0);
+		}
+	}
+	// normály z výšky povrchu, aby byly vidět hrany vrstvy prachu
+	for (int32 Y = 0; Y < V; ++Y)
+	{
+		for (int32 X = 0; X < V; ++X)
+		{
+			const int32 Xm = FMath::Max(X - 1, 0), Xp = FMath::Min(X + 1, V - 1), Ym = FMath::Max(Y - 1, 0), Yp = FMath::Min(Y + 1, V - 1);
+			FVector Nn = FVector::CrossProduct(T.V[Y * V + Xp] - T.V[Y * V + Xm], T.V[Yp * V + X] - T.V[Ym * V + X]).GetSafeNormal();
+			if (FVector::DotProduct(Nn, T.Dir[Y * V + X]) < 0.0) { Nn = -Nn; }
+			T.Nrm[Y * V + X] = Nn.IsNearlyZero() ? T.Dir[Y * V + X] : Nn;
 		}
 	}
 }
@@ -149,6 +161,7 @@ void ALunarPlanet::BuildMesh()
 					{
 						const FVector D = DirOf(F, (T.I0 + X) / double(N) * 2.0 - 1.0, (T.J0 + Y) / double(N) * 2.0 - 1.0);
 						T.V.Add(D * SurfaceRadius(D));
+						T.Dir.Add(D);
 						T.Nrm.Add(D);
 					}
 				}
