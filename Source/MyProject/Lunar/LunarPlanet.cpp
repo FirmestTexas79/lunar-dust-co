@@ -90,12 +90,11 @@ void ALunarPlanet::BuildDust()
 {
 	const double Th0 = 25.0 * 100.0 / Radius, Edge = Th0 * 1.1, RingIn = 150.0 / Radius, RingOut = 100.0 / Radius;
 	const FVector Off(Seed * 0.37, Seed * 0.11, Seed * 0.73);
-	TArray<int64> Count; Count.Init(0, 6 * N);
+	TArray<int32> RowSec; RowSec.Init(0, 6 * N * SectorsPerSide); // počty políček s prachem v řádku podle sloupce sektoru
 	for (int32 F = 0; F < 6; ++F) { Pix[F].SetNumUninitialized(N * N); }
 	ParallelFor(6 * N, [&](int32 Row)
 	{
 		const int32 F = Row / N, J = Row % N;
-		int64 Cnt = 0;
 		for (int32 I = 0; I < N; ++I)
 		{
 			const FVector D = CellDir(F, I, J);
@@ -107,12 +106,17 @@ void ALunarPlanet::BuildDust()
 			P.G = Th < Edge ? 255 : 0;                                                                // dlažba pod základnou
 			P.B = (Th < Edge && Th > Edge - RingIn) || (Th >= Edge && Th < Edge + RingOut) ? 255 : 0; // oranžový okraj
 			P.A = Th < Edge ? 0 : 255;                                                                // na plošině není prach
-			Cnt += P.A > 0;
+			if (P.A > 0) { ++RowSec[Row * SectorsPerSide + I * SectorsPerSide / N]; }
 		}
-		Count[Row] = Cnt;
 	});
-	Total = 0; for (const int64 C : Count) { Total += C; }
+	SectorTotal.Init(0, NumSectors); Total = 0;
+	for (int32 Row = 0; Row < 6 * N; ++Row)
+	{
+		const int32 F = Row / N, J = Row % N;
+		for (int32 Sx = 0; Sx < SectorsPerSide; ++Sx) { const int32 C = RowSec[Row * SectorsPerSide + Sx]; SectorTotal[(F * SectorsPerSide + J * SectorsPerSide / N) * SectorsPerSide + Sx] += C; Total += C; }
+	}
 	Remaining = Total;
+	SectorRemain = SectorTotal;
 }
 
 void ALunarPlanet::BuildMesh()
@@ -202,6 +206,7 @@ void ALunarPlanet::ClearCell(int32 F, int32 I, int32 J)
 	Pix[F][J * N + I].A = 0;
 	Pix[F][J * N + I].R = 0;
 	--Remaining;
+	--SectorRemain[(F * SectorsPerSide + J * SectorsPerSide / N) * SectorsPerSide + I * SectorsPerSide / N];
 	// okraj vrstvy: sousední políčka s prachem ztmavnou, aby byla vidět tloušťka
 	for (int32 Dj = -1; Dj <= 1; ++Dj)
 	{

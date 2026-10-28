@@ -33,7 +33,45 @@ def lerp(m, a, b, alpha, aout, bout, alphaout, x, y):
     ok(L.connect_material_expressions(alpha, alphaout, n, "Alpha"), "lerp Alpha")
     return n
 
+def un(m, cls, src, x, y, pin="Input"):
+    n = L.create_material_expression(m, cls, x, y)
+    ok(L.connect_material_expressions(src, "", n, pin), "unary " + str(cls))
+    return n
+
+def bin_(m, cls, a, b, x, y):
+    n = L.create_material_expression(m, cls, x, y)
+    ok(L.connect_material_expressions(a, "", n, "A"), "bin A")
+    ok(L.connect_material_expressions(b, "", n, "B"), "bin B")
+    return n
+
+def scalar(m, v, x, y):
+    c = L.create_material_expression(m, unreal.MaterialExpressionConstant, x, y)
+    c.set_editor_property("r", v)
+    return c
+
+def lines(m, base):
+    # žlutá mřížka sektorů: 4 x 4 na stěnu krychle, čára ~15 cm (UV stěny 0..1)
+    tc = L.create_material_expression(m, unreal.MaterialExpressionTextureCoordinate, -1500, 800)
+    fr = un(m, unreal.MaterialExpressionFrac, bin_(m, unreal.MaterialExpressionMultiply, tc, scalar(m, 4.0, -1500, 900), -1350, 800), -1200, 800)
+    ab = un(m, unreal.MaterialExpressionAbs, bin_(m, unreal.MaterialExpressionSubtract, fr, scalar(m, 0.5, -1200, 900), -1050, 800), -900, 800)
+    cu = L.create_material_expression(m, unreal.MaterialExpressionComponentMask, -750, 750)
+    cu.set_editor_property("r", True); cu.set_editor_property("g", False); cu.set_editor_property("b", False); cu.set_editor_property("a", False)
+    ok(L.connect_material_expressions(ab, "", cu, "Input"), "mask u")
+    cv = L.create_material_expression(m, unreal.MaterialExpressionComponentMask, -750, 850)
+    cv.set_editor_property("r", False); cv.set_editor_property("g", True); cv.set_editor_property("b", False); cv.set_editor_property("a", False)
+    ok(L.connect_material_expressions(ab, "", cv, "Input"), "mask v")
+    mx = bin_(m, unreal.MaterialExpressionMax, cu, cv, -600, 800)
+    d = bin_(m, unreal.MaterialExpressionSubtract, mx, scalar(m, 0.4987, -600, 900), -450, 800)
+    line = un(m, unreal.MaterialExpressionSaturate, bin_(m, unreal.MaterialExpressionMultiply, d, scalar(m, 800.0, -450, 900), -300, 800), -150, 800)
+    yellow = col(m, 0.95, 0.72, 0.05, -300, 700)
+    n = L.create_material_expression(m, unreal.MaterialExpressionLinearInterpolate, 0, 700)
+    ok(L.connect_material_expressions(base, "", n, "A"), "lines A")
+    ok(L.connect_material_expressions(yellow, "", n, "B"), "lines B")
+    ok(L.connect_material_expressions(line, "", n, "Alpha"), "lines alpha")
+    return n
+
 def finish(m, base, name):
+    base = lines(m, base)
     ok(L.connect_material_property(base, "", unreal.MaterialProperty.MP_BASE_COLOR), "base")
     k = L.create_material_expression(m, unreal.MaterialExpressionConstant, -300, 500)
     k.set_editor_property("r", 0.08)

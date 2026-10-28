@@ -36,6 +36,19 @@ public:
 	/** Podíl uklizeného prachu 0..1. */
 	UFUNCTION(BlueprintPure, Category = "Planet")
 	float GetCleanedFraction() const { return Total > 0 ? 1.f - static_cast<float>(Remaining) / static_cast<float>(Total) : 0.f; }
+	/** Sektory: každá stěna 4 x 4, dohromady 96. Číslo sektoru pod světovým bodem (-1 mimo). */
+	static constexpr int32 SectorsPerSide = 4, NumSectors = 6 * SectorsPerSide * SectorsPerSide;
+	int32 SectorAt(const FVector& WorldPos) const
+	{
+		int32 F, I, J;
+		return N > 0 && DirToCell((WorldPos - GetActorLocation()).GetSafeNormal(), F, I, J) ? (F * SectorsPerSide + J * SectorsPerSide / N) * SectorsPerSide + I * SectorsPerSide / N : -1;
+	}
+	/** Uklizený podíl sektoru 0..1 (sektor je hotový, když zbývá méně než 1 % prachu). */
+	float GetSectorFraction(int32 Sector) const
+	{
+		if (!SectorTotal.IsValidIndex(Sector) || SectorTotal[Sector] <= 0) { return 0.f; }
+		return FMath::Clamp((1.f - static_cast<float>(SectorRemain[Sector]) / SectorTotal[Sector]) / 0.99f, 0.f, 1.f);
+	}
 	/** Zbývající prach v kg. */
 	UFUNCTION(BlueprintPure, Category = "Planet")
 	double GetRemainingDust() const { return Remaining * KgPerCell; }
@@ -62,6 +75,7 @@ private:
 	int32 N = 0;                  // políček na hranu stěny
 	TArray<FColor> Pix[6];        // B,G,R,A na políčko; A > 0 = prach je
 	int64 Total = 0, Remaining = 0;
+	TArray<int32> SectorTotal, SectorRemain;
 	double Carry = 0.0;           // zlomek políčka, který se nedal odebrat
 	FIntRect Dirty[6];            // změněná oblast textury každé stěny
 	UPROPERTY() UProceduralMeshComponent* Mesh = nullptr;

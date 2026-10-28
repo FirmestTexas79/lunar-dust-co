@@ -155,11 +155,15 @@ void ALunarHUD::DrawHUD()
 			if (FMath::Abs(D) <= 90.f) { const float X = CX + D / 90.f * (CW * 0.5f - 10.f); Rect(Orange, X - 5, CY - 8, 10, 10); Text(TEXT("Z\u00c1KLADNA"), X - 30, CY - 26, Orange, 0.45f); }
 		}
 		Rect(Gold, CX - 2, CY - 4, 4, 10);
-		// cleaned part of the Moon (top right)
-		Rect(Panel, W - 220, 32, 188, 70);
-		Rect(Orange, W - 220, 32, 5, 70);
-		Text(TEXT("UKLIZENO"), W - 200, 40, Dim, 0.55f);
-		Text(FString::Printf(TEXT("%.2f %%"), Pl->GetCleanedFraction() * 100.f), W - 200, 58, Light, 1.1f);
+		// sector completion (top right): share of the sector you stand in, like the yellow-lined grid on the ground
+		const int32 Sec = Pl->SectorAt(Pos);
+		const float Frac = Pl->GetSectorFraction(Sec);
+		Rect(Panel, W - 250, 32, 218, 84);
+		Rect(Frac >= 1.f ? Green : Gold, W - 250, 32, 5, 84);
+		Text(FString::Printf(TEXT("SEKTOR %d / %d"), Sec + 1, ALunarPlanet::NumSectors), W - 232, 40, Dim, 0.55f);
+		Text(FString::Printf(TEXT("%.1f %%"), Frac * 100.f), W - 232, 58, Frac >= 1.f ? Green : Light, 1.2f);
+		Text(Frac >= 1.f ? TEXT("HOTOVO") : TEXT("uklizeno"), W - 232, 92, Frac >= 1.f ? Green : Dim, 0.5f);
+		Text(FString::Printf(TEXT("cel\u00fd M\u011bs\u00edc %.2f %%"), Pl->GetCleanedFraction() * 100.f), W - 140, 92, Dim, 0.45f);
 	}
 
 	// Tank (bottom left): the dust capacity fills as you vacuum
