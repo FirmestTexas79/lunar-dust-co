@@ -51,13 +51,13 @@ bool ALunarBelts::CanAccept(const FSeg& S, float T) const
 void ALunarBelts::Place(FItem& It, const FSeg& S)
 {
 	if (!It.M) { return; }
-	FVector Pos = S.Pos + S.Dir * ((It.P - 0.5f) * BeltLen) + S.Up * 34.f;
+	FVector Pos = S.Pos + S.Dir * ((It.P - 0.5f) * BeltLen) + S.Up * 69.f; // střed kanystru 70 cm nad pásem (34 cm)
 	FVector Fwd = S.Dir;
 	if (S.Curve != 0) // čtvrtkruh: vstup po Dir z hrany, výstup bokem (jako SM_BeltCurve)
 	{
 		const float A = FMath::DegreesToRadians(-90.f + 90.f * It.P);
 		const FVector Right = FVector::CrossProduct(S.Up, S.Dir).GetSafeNormal();
-		Pos = S.Pos + (S.Dir * (-0.5f + 0.5f * FMath::Cos(A)) + Right * (S.Curve * (0.5f + 0.5f * FMath::Sin(A)))) * BeltLen + S.Up * 34.f;
+		Pos = S.Pos + (S.Dir * (-0.5f + 0.5f * FMath::Cos(A)) + Right * (S.Curve * (0.5f + 0.5f * FMath::Sin(A)))) * BeltLen + S.Up * 69.f;
 		Fwd = S.Dir.RotateAngleAxis(S.Curve * 90.f * It.P, S.Up);
 	}
 	It.M->SetWorldLocationAndRotation(Pos, FRotationMatrix::MakeFromXZ(Fwd, S.Up).Rotator());
@@ -155,7 +155,7 @@ bool ALunarBelts::PutCanister(const FVector& Aim, double Kg)
 	M->SetupAttachment(RootComponent);
 	M->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	M->SetCastShadow(false);
-	M->SetWorldScale3D(FVector(0.25f, 0.25f, 0.4f)); // kanystr 40 cm
+	M->SetWorldScale3D(FVector(0.5f, 0.5f, 0.7f)); // kanystr 50 x 70 cm
 	M->RegisterComponent();
 	LunarVisual::Tint(M, FLinearColor(1.f, 0.38f, 0.04f));
 	AddItem(Segs[Id], T, M, Kg);
@@ -203,32 +203,35 @@ void ALunarBelts::ShowPlan(const TArray<FSeg>& Plan, bool bOk)
 {
 	if (!GhostMat[0])
 	{
-		UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+		UMaterialInterface* Base = LunarVisual::Solid();
+		if (!Base) { Base = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"))->GetMaterial(0); }
 		for (int32 K = 0; K < 2; ++K)
 		{
-			GhostMat[K] = UMaterialInstanceDynamic::Create(Cube->GetMaterial(0), this);
-			GhostMat[K]->SetVectorParameterValue(TEXT("Color"), K == 0 ? FLinearColor(0.1f, 0.9f, 0.3f) : FLinearColor(0.9f, 0.1f, 0.1f));
+			GhostMat[K] = UMaterialInstanceDynamic::Create(Base, this);
+			GhostMat[K]->SetVectorParameterValue(TEXT("Color"), K == 0 ? FLinearColor(0.1f, 0.9f, 0.3f) : FLinearColor(0.95f, 0.1f, 0.1f));
+			GhostMat[K]->SetScalarParameterValue(TEXT("Glow"), 0.8f);
 		}
 	}
+	static const TCHAR* Paths[3] = { TEXT("/Game/Art/Meshes/SM_BeltCurveL.SM_BeltCurveL"), TEXT("/Game/Art/Meshes/SM_Belt.SM_Belt"), TEXT("/Game/Art/Meshes/SM_BeltCurveR.SM_BeltCurveR") };
 	while (GhostPool.Num() < Plan.Num())
 	{
 		UStaticMeshComponent* G = NewObject<UStaticMeshComponent>(this);
-		G->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
 		G->SetupAttachment(RootComponent);
 		G->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		G->SetCastShadow(false);
 		G->RegisterComponent();
 		GhostPool.Add(G);
 	}
-	for (int32 K = 0; K < GhostPool.Num(); ++K)
+	for (int32 K = 0; K < GhostPool.Num(); ++K) // náhled = skutečný model pásu (rovný kus / zatáčka), zelený nebo červený
 	{
 		UStaticMeshComponent* G = GhostPool[K];
 		if (K >= Plan.Num()) { G->SetVisibility(false); continue; }
 		const FSeg& P = Plan[K];
+		UStaticMesh* Want = LoadObject<UStaticMesh>(nullptr, Paths[FMath::Clamp(P.Curve, -1, 1) + 1]);
+		if (G->GetStaticMesh() != Want) { G->SetStaticMesh(Want); }
 		G->SetVisibility(true);
 		G->SetMaterial(0, GhostMat[bOk && P.bOk ? 0 : 1]);
-		G->SetWorldLocationAndRotation(P.Pos + P.Up * 3.f, FRotationMatrix::MakeFromXZ(P.Dir, P.Up).Rotator());
-		G->SetWorldScale3D(FVector(P.Curve ? 0.9f : 1.f, 0.9f, 0.04f));
+		G->SetWorldLocationAndRotation(P.Pos + P.Up * 2.f, FRotationMatrix::MakeFromXZ(P.Dir, P.Up).Rotator());
 	}
 }
 

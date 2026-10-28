@@ -48,7 +48,7 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Planet")
 	float GetCleanedFraction() const { return Total > 0 ? 1.f - static_cast<float>(Remaining) / static_cast<float>(Total) : 0.f; }
 	/** Sektory: Voronoiho dlaždice kolem NumSectors semínek. Číslo sektoru pod světovým bodem. */
-	enum { NumSectors = 200 };
+	enum { NumSectors = 2000 };
 	int32 SectorOfDir(const FVector& Dir) const;
 	int32 SectorAt(const FVector& WorldPos) const { return SectorSeeds.Num() ? SectorOfDir((WorldPos - GetActorLocation()).GetSafeNormal()) : -1; }
 	/** Uklizený podíl sektoru 0..1 (sektor je hotový, když zbývá méně než 1 % prachu). */
@@ -77,6 +77,8 @@ public:
 	bool DirToCell(const FVector& Dir, int32& Face, int32& I, int32& J) const;
 	int32 GetCells() const { return N; }
 
+	/** Bod na horní ploše prachu, kam míří pohled (do Reach cm). */
+	bool AimAt(const FVector& ViewLoc, const FVector& ViewDir, double Reach, FVector& Point) const;
 	/** Vysaje celou vrstvu prachu obdélníkem Width x Depth (cm) v místě, kam míří pohled (dosah Reach cm), nejvýš MaxKg. Got = skutečně odebráno v kg. */
 	bool VacuumAtView(const FVector& ViewLoc, const FVector& ViewDir, const FVector& ViewRight, double Width, double Depth, double Reach, double MaxKg, double& Got, FVector& Point);
 
@@ -92,6 +94,7 @@ private:
 	int64 Total = 0, Remaining = 0;
 	TArray<int32> SectorTotal, SectorRemain;
 	double Carry = 0.0;           // zlomek políčka, který se nedal odebrat
+	FVector LastSweep = FVector::ZeroVector; uint64 LastSweepFrame = 0; // bod otisku z minulého snímku (souvislá stopa)
 	FIntRect Dirty[6];            // změněná oblast textury každé stěny
 	UPROPERTY() UProceduralMeshComponent* Mesh = nullptr;
 	UPROPERTY() TArray<TObjectPtr<UTexture2D>> Textures;

@@ -83,7 +83,8 @@ void ADayNightDirector::Tick(float DeltaSeconds)
 	}
 	else if (TimeLeft <= 0.f)
 	{
-		StartNight();
+		if (Eco->bPlanetTools) { TimeLeft = DayLength; } // na Měsíci (planetě) noční útoky nejsou: jen se uklízí
+		else { StartNight(); }
 	}
 }
 

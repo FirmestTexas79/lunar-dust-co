@@ -113,23 +113,18 @@ void ALunarPlanet::BuildDust()
 	}
 	// hrubá mřížka kandidátů: pro buňku 64 x 64 na stěnu jen semínka, která tam mohou být nejbližší
 	constexpr int32 G = 64;
-	TArray<TArray<uint8>> Cand; Cand.SetNum(6 * G * G);
+	TArray<TArray<uint16>> Cand; Cand.SetNum(6 * G * G);
 	{
 		const double Slack = 2.0 * 1.6 * (UE_DOUBLE_PI * 0.5 / G);
-		for (int32 F = 0; F < 6; ++F)
+		ParallelFor(6 * G * G, [&](int32 Idx)
 		{
-			for (int32 J = 0; J < G; ++J)
-			{
-				for (int32 I = 0; I < G; ++I)
-				{
-					const FVector C = DirOf(F, (I + 0.5) / G * 2.0 - 1.0, (J + 0.5) / G * 2.0 - 1.0);
-					double Best = 0.0;
-					for (const FVector& S : SectorSeeds) { Best = FMath::Max(Best, FVector::DotProduct(C, S)); }
-					const double Lim = FMath::Acos(FMath::Clamp(Best, -1.0, 1.0)) + Slack;
-					for (int32 K = 0; K < SectorSeeds.Num(); ++K) { if (FMath::Acos(FMath::Clamp(FVector::DotProduct(C, SectorSeeds[K]), -1.0, 1.0)) <= Lim) { Cand[(F * G + J) * G + I].Add(static_cast<uint8>(K)); } }
-				}
-			}
-		}
+			const int32 F = Idx / (G * G), J = (Idx / G) % G, I = Idx % G;
+			const FVector C = DirOf(F, (I + 0.5) / G * 2.0 - 1.0, (J + 0.5) / G * 2.0 - 1.0);
+			double Best = -1.0;
+			for (const FVector& S : SectorSeeds) { Best = FMath::Max(Best, FVector::DotProduct(C, S)); }
+			const double CosLim = FMath::Cos(FMath::Min(FMath::Acos(FMath::Clamp(Best, -1.0, 1.0)) + Slack, UE_DOUBLE_PI)); // úhel <= Lim  <=>  cos >= cos(Lim)
+			for (int32 K = 0; K < SectorSeeds.Num(); ++K) { if (FVector::DotProduct(C, SectorSeeds[K]) >= CosLim) { Cand[Idx].Add(static_cast<uint16>(K)); } }
+		});
 	}
 	for (int32 F = 0; F < 6; ++F) { Pix[F].SetNumUninitialized(N * N); SecId[F].SetNumUninitialized(N * N); Line[F].Init(0, N * N); }
 	SectorTotal.Init(0, NumSectors);
@@ -149,7 +144,7 @@ void ALunarPlanet::BuildDust()
 			P.A = Pd < 0.0 ? 0 : 255;                    // na šestiúhelníku není prach
 			// sektor = nejbližší semínko
 			int32 Best = 0; double BestDot = -2.0;
-			for (const uint8 K : Cand[(F * G + J * G / N) * G + I * G / N]) { const double Dt = FVector::DotProduct(D, SectorSeeds[K]); if (Dt > BestDot) { BestDot = Dt; Best = K; } }
+			for (const uint16 K : Cand[(F * G + J * G / N) * G + I * G / N]) { const double Dt = FVector::DotProduct(D, SectorSeeds[K]); if (Dt > BestDot) { BestDot = Dt; Best = K; } }
 			SecId[F][J * N + I] = static_cast<uint16>(Best);
 			if (P.A > 0) { FPlatformAtomics::InterlockedIncrement(&Cnt[Best]); }
 		}
@@ -337,44 +332,55 @@ void ALunarPlanet::ClearCell(int32 F, int32 I, int32 J)
 	R.Max.X = FMath::Max(R.Max.X, FMath::Min(I + 1, N - 1)); R.Max.Y = FMath::Max(R.Max.Y, FMath::Min(J + 1, N - 1));
 }
 
-bool ALunarPlanet::VacuumAtView(const FVector& ViewLoc, const FVector& ViewDir, const FVector& ViewRight, double Width, double Depth, double Reach, double MaxKg, double& Got, FVector& Point)
+bool ALunarPlanet::AimAt(const FVector& ViewLoc, const FVector& ViewDir, double Reach, FVector& Point) const
 {
-	Got = 0.0;
-	if (N <= 0 || Remaining <= 0 || MaxKg <= 0.0) { return false; }
-	// paprsek: krokování po 10 cm do dosahu, první bod pod vrstvou prachu (vč. ploché plošiny)
+	// paprsek: krokování po 10 cm do dosahu, první bod pod horní plochou prachu (vč. ploché plošiny)
 	const FVector D = ViewDir.GetSafeNormal();
-	double T = -1.0;
 	for (double S = 0.0; S <= Reach; S += 10.0)
 	{
 		const FVector Rel = ViewLoc + D * S - Center();
-		if (Rel.Size() <= SurfaceRadius(Rel.GetSafeNormal()) + DustThickness) { T = S; break; }
+		if (Rel.Size() <= SurfaceRadius(Rel.GetSafeNormal()) + DustThickness) { Point = ViewLoc + D * S; return true; }
 	}
-	if (T < 0.0) { return false; }
-	Point = ViewLoc + D * T;
-	// obdélníkový otisk Width x Depth (cm) napříč pohledem, políčka se berou celá (celá vrstva po výšce)
+	return false;
+}
+
+bool ALunarPlanet::VacuumAtView(const FVector& ViewLoc, const FVector& ViewDir, const FVector& ViewRight, double Width, double Depth, double Reach, double MaxKg, double& Got, FVector& Point)
+{
+	Got = 0.0;
+	if (N <= 0 || Remaining <= 0 || MaxKg <= 0.0 || !AimAt(ViewLoc, ViewDir, Reach, Point)) { LastSweepFrame = 0; return false; }
+	// obdélníkový otisk Width x Depth (cm), Width podél ViewRight; políčka se berou celá (celá vrstva po výšce)
 	const FVector Nrm = (Point - Center()).GetSafeNormal();
 	FVector T1 = ViewRight - Nrm * FVector::DotProduct(ViewRight, Nrm);
 	if (T1.IsNearlyZero()) { T1 = FVector::CrossProduct(Nrm, FVector::UpVector); }
 	T1.Normalize();
 	const FVector T2 = FVector::CrossProduct(Nrm, T1);
 	const double Cell = Radius * UE_DOUBLE_PI * 0.5 / N, Step = Cell * 0.4;
-	double Budget = MaxKg / KgPerCell + Carry; // kolik políček smí nástroj tento snímek vzít (pomalé nástroje berou zlomky a střádají je)
+	// otisk se táhne od bodu z minulého snímku k dnešnímu, takže i úzký kartáček při chůzi nechá souvislou stopu
+	const bool bSweep = LastSweepFrame + 1 == GFrameCounter && FVector::Dist(LastSweep, Point) < 200.0;
+	const FVector From = bSweep ? LastSweep : Point;
+	const int32 Sub = FMath::Clamp(FMath::CeilToInt(FVector::Dist(From, Point) / FMath::Max(Cell * 0.5, FMath::Min(Width, Depth) * 0.5)), 1, 64);
+	LastSweep = Point; LastSweepFrame = GFrameCounter;
+	double Budget = MaxKg / KgPerCell + Carry;
 	bool bDust = false;
-	for (double A = -Width * 0.5; A <= Width * 0.5; A += Step)
+	for (int32 K = 1; K <= Sub; ++K)
 	{
-		for (double B = -Depth * 0.5; B <= Depth * 0.5; B += Step)
+		const FVector C = FMath::Lerp(From, Point, static_cast<double>(K) / Sub) - Center();
+		for (double A = -Width * 0.5; A <= Width * 0.5; A += Step)
 		{
-			const FVector P = (Point - Center()) + T1 * A + T2 * B;
-			int32 F, I, J;
-			if (!DirToCell(P.GetSafeNormal(), F, I, J) || Pix[F][J * N + I].A == 0) { continue; }
-			bDust = true;
-			if (Budget < 1.0) { continue; }
-			ClearCell(F, I, J);
-			Budget -= 1.0; Got += KgPerCell;
+			for (double B = -Depth * 0.5; B <= Depth * 0.5; B += Step)
+			{
+				const FVector P = C + T1 * A + T2 * B;
+				int32 F, I, J;
+				if (!DirToCell(P.GetSafeNormal(), F, I, J) || Pix[F][J * N + I].A == 0) { continue; }
+				bDust = true;
+				if (Budget < 1.0) { continue; }
+				ClearCell(F, I, J);
+				Budget -= 1.0; Got += KgPerCell;
+			}
 		}
 	}
 	Carry = bDust ? FMath::Min(Budget, 1.0) : 0.0;
-	return bDust; // pod nástrojem je prach = vysává se, i když tento snímek ještě nic neubral
+	return bDust;
 }
 
 // lunar.planettest: prototyp brány 1. Vytvoří planetu, postaví hráče na rovník čelem k severnímu pólu, vysaje kousek země a pak jde 40 s rychlostí 30 m/s

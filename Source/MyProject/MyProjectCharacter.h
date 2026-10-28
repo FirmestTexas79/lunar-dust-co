@@ -51,6 +51,10 @@ class AMyProjectCharacter : public ACharacter
 	float BrushT = 0.f;
 	bool bBrushOn = false;
 	void UpdateBrush(bool bShow, int32 ToolIdx, bool bScrub, float Dt);
+	/** Tenký rámeček na zemi: kde a jak natočený nástroj zametá; R otáčí (SweepYaw). */
+	USceneComponent* SweepFrame = nullptr;
+	UStaticMeshComponent* SweepBars[4] = { nullptr, nullptr, nullptr, nullptr };
+	float SweepYaw = 0.f;
 
 	/** Pool of small dust motes that fly from the piles to the nozzle while vacuuming (few and short-lived on purpose). */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components", meta = (AllowPrivateAccess = "true"))

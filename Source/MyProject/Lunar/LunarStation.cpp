@@ -96,11 +96,12 @@ void ALunarStation::BuildHouse()
 	{
 		Beam(A, B, 0, H, 20, ScWhite);
 		Beam(A + N * 12, B + N * 12, H - 130, 18, 4, ScOrange, 0.3f);
+		Beam(A + N * 12, B + N * 12, 330, 14, 4, ScOrange, 0.3f); // pás mezi patry
 		Beam(A + N * 12, B + N * 12, 0, 28, 4, ScDark);
 		if (bWindow)
 		{
 			const FVector2D M = (A + B) * 0.5, D = (B - A).GetSafeNormal();
-			Part(TEXT("Cube"), FVector(M, 175), FVector(FMath::Min(2.8, (B - A).Size() * 0.5 / 100.0), 0.26f, 0.95f), ScGlass, FRotator(0, FMath::RadiansToDegrees(FMath::Atan2(D.Y, D.X)), 0), 1.2f);
+			for (const float Z : { 175.f, 500.f }) { Part(TEXT("Cube"), FVector(M, Z), FVector(FMath::Min(2.8, (B - A).Size() * 0.5 / 100.0), 0.26f, 0.95f), ScGlass, FRotator(0, FMath::RadiansToDegrees(FMath::Atan2(D.Y, D.X)), 0), 1.2f); } // okna ve dvou patrech
 		}
 	};
 	for (const double Cx : { -HexX, HexX })
@@ -110,45 +111,46 @@ void ALunarStation::BuildHouse()
 		for (int32 K = 0; K < 6; ++K)
 		{
 			const FVector2D A = P[K], B = P[(K + 1) % 6];
-			Part(TEXT("Cylinder"), FVector(A, 195), FVector(0.36f, 0.36f, 3.9f), ScWhite); // sloupek v rohu
+			Part(TEXT("Cylinder"), FVector(A, 355), FVector(0.36f, 0.36f, 7.1f), ScWhite); // sloupek v rohu
 			if (K == Skip) { continue; }
-			Wall(A, B, 380, ((A + B) * 0.5 - FVector2D(Cx, 0)).GetSafeNormal(), true);
+			Wall(A, B, 700, ((A + B) * 0.5 - FVector2D(Cx, 0)).GetSafeNormal(), true);
 		}
 		const double Jx = Cx > 0 ? HallX : -HallX;
-		Beam(FVector2D(Jx, HallY), FVector2D(Jx, HexR * 0.5), 0, 380, 20, ScWhite);      // doplnění mezi halou a hranou šestiúhelníku
-		Beam(FVector2D(Jx, -HallY), FVector2D(Jx, -HexR * 0.5), 0, 380, 20, ScWhite);
-		Beam(FVector2D(Jx, -HexR * 0.5), FVector2D(Jx, HexR * 0.5), 320, 60, 20, ScWhite); // nad střechou haly
+		Beam(FVector2D(Jx, HallY), FVector2D(Jx, HexR * 0.5), 0, 700, 20, ScWhite);      // doplnění mezi halou a hranou šestiúhelníku
+		Beam(FVector2D(Jx, -HallY), FVector2D(Jx, -HexR * 0.5), 0, 700, 20, ScWhite);
+		Beam(FVector2D(Jx, -HexR * 0.5), FVector2D(Jx, HexR * 0.5), 640, 60, 20, ScWhite); // nad střechou haly
 		Poly(P, 3, ScFloor);
-		Poly(P, 380, ScWhite);
-		Part(TEXT("Cylinder"), FVector(Cx, 0, 395), FVector(3.6f, 3.6f, 0.3f), ScSteel);                       // kopule na střeše
-		Part(TEXT("Cylinder"), FVector(Cx, 0, 372), FVector(1.8f, 1.8f, 0.03f), ScWhite, FRotator::ZeroRotator, 2.5f); // světelný kruh na stropě
+		Poly(P, 700, ScWhite);
+		Part(TEXT("Cylinder"), FVector(Cx, 0, 715), FVector(3.6f, 3.6f, 0.3f), ScSteel);                       // kopule na střeše
+		Part(TEXT("Cylinder"), FVector(Cx, 0, 692), FVector(1.8f, 1.8f, 0.03f), ScWhite, FRotator::ZeroRotator, 2.5f); // světelný kruh na stropě
 		UPointLightComponent* L = NewObject<UPointLightComponent>(this);
-		L->SetupAttachment(RootComponent); L->SetRelativeLocation(FVector(Cx, 0, 320));
-		L->SetIntensityUnits(ELightUnits::Candelas); L->SetIntensity(25.f); L->SetAttenuationRadius(1100.f); L->SetCastShadows(false);
+		L->SetupAttachment(RootComponent); L->SetRelativeLocation(FVector(Cx, 0, 560));
+		L->SetIntensityUnits(ELightUnits::Candelas); L->SetIntensity(40.f); L->SetAttenuationRadius(1400.f); L->SetCastShadows(false);
 		L->RegisterComponent();
 	}
 	// hala: zadní zeď (vstup pásu přijímače prochází ven), přední zeď s dveřmi uprostřed
-	Wall(FVector2D(-HallX, -HallY), FVector2D(HallX, -HallY), 320, FVector2D(0, -1), false);
-	Wall(FVector2D(-HallX, HallY), FVector2D(-100, HallY), 320, FVector2D(0, 1), false);
-	Wall(FVector2D(100, HallY), FVector2D(HallX, HallY), 320, FVector2D(0, 1), false);
-	Beam(FVector2D(-100, HallY), FVector2D(100, HallY), 260, 60, 20, ScWhite);
+	Wall(FVector2D(-HallX, -HallY), FVector2D(HallX, -HallY), 640, FVector2D(0, -1), false);
+	Wall(FVector2D(-HallX, HallY), FVector2D(-100, HallY), 640, FVector2D(0, 1), false);
+	Wall(FVector2D(100, HallY), FVector2D(HallX, HallY), 640, FVector2D(0, 1), false);
+	Beam(FVector2D(-100, HallY), FVector2D(100, HallY), 260, 380, 20, ScWhite);
+	for (const FVector2D Wn : { FVector2D(-260, 500), FVector2D(260, 500), FVector2D(0, 500) }) { Part(TEXT("Cube"), FVector(Wn.X, HallY, Wn.Y), FVector(1.5f, 0.26f, 0.9f), ScGlass, FRotator::ZeroRotator, 1.2f); } // okna 2. patra
 	for (const float X : { -260.f, 260.f }) { Part(TEXT("Cube"), FVector(X, HallY, 175), FVector(1.5f, 0.26f, 0.9f), ScGlass, FRotator::ZeroRotator, 1.2f); } // okna u dveří
 	Part(TEXT("Cube"), FVector(-108, HallY + 12, 130), FVector(0.12f, 0.1f, 2.6f), ScOrange, FRotator::ZeroRotator, 0.3f); // rám dveří
 	Part(TEXT("Cube"), FVector(108, HallY + 12, 130), FVector(0.12f, 0.1f, 2.6f), ScOrange, FRotator::ZeroRotator, 0.3f);
 	Part(TEXT("Cube"), FVector(0, HallY + 12, 264), FVector(2.3f, 0.1f, 0.1f), ScOrange, FRotator::ZeroRotator, 0.3f);
 	for (const float X : { -150.f, 150.f }) { Part(TEXT("Cube"), FVector(X, HallY + 14, 245), FVector(0.25f, 0.06f, 0.12f), ScWhite, FRotator::ZeroRotator, 8.f); } // světla u vchodu
-	Text(FVector(0, HallY + 25, 300), 34.f, ScOrange, TEXT("ZÁKLADNA"));
+	Text(FVector(0, HallY + 25, 340), 34.f, ScOrange, TEXT("ZÁKLADNA"));
 	Part(TEXT("Cube"), FVector(0, 0, 2), FVector(2 * HallX / 100.f, 2 * HallY / 100.f, 0.04f), ScFloor);
-	Part(TEXT("Cube"), FVector(0, 0, 330), FVector(2 * HallX / 100.f + 0.2f, 2 * HallY / 100.f + 0.4f, 0.2f), ScWhite); // střecha haly
+	Part(TEXT("Cube"), FVector(0, 0, 650), FVector(2 * HallX / 100.f + 0.2f, 2 * HallY / 100.f + 0.4f, 0.2f), ScWhite); // střecha haly
 	for (const float X : { -200.f, 200.f })
 	{
-		Part(TEXT("Cube"), FVector(X, 0, 317), FVector(1.6f, 0.5f, 0.03f), ScWhite, FRotator::ZeroRotator, 2.5f); // stropní světlo
+		Part(TEXT("Cube"), FVector(X, 0, 637), FVector(1.6f, 0.5f, 0.03f), ScWhite, FRotator::ZeroRotator, 2.5f); // stropní světlo
 		UPointLightComponent* L = NewObject<UPointLightComponent>(this);
-		L->SetupAttachment(RootComponent); L->SetRelativeLocation(FVector(X, 0, 280));
-		L->SetIntensityUnits(ELightUnits::Candelas); L->SetIntensity(18.f); L->SetAttenuationRadius(800.f); L->SetCastShadows(false);
+		L->SetupAttachment(RootComponent); L->SetRelativeLocation(FVector(X, 0, 520));
+		L->SetIntensityUnits(ELightUnits::Candelas); L->SetIntensity(30.f); L->SetAttenuationRadius(1100.f); L->SetCastShadows(false);
 		L->RegisterComponent();
-		Part(TEXT("Cube"), FVector(X, 0, 365), FVector(3.0f, 1.8f, 0.05f), FLinearColor(0.05f, 0.1f, 0.3f), FRotator(0, 0, 18)); // solární panel
-		Part(TEXT("Cube"), FVector(X, 0, 348), FVector(0.1f, 0.1f, 0.3f), ScSteel);
+		Part(TEXT("Cube"), FVector(X, 0, 685), FVector(3.0f, 1.8f, 0.05f), FLinearColor(0.05f, 0.1f, 0.3f), FRotator(0, 0, 18)); // solární panel
+		Part(TEXT("Cube"), FVector(X, 0, 668), FVector(0.1f, 0.1f, 0.3f), ScSteel);
 	}
 	{
 		UPointLightComponent* L = NewObject<UPointLightComponent>(this); // světlo před vchodem
@@ -176,16 +178,16 @@ void ALunarStation::BuildHouse()
 		Part(TEXT("Cube"), FVector(1260, Y, 100), FVector(0.6f, 0.6f, 0.4f), ScWhite);
 	}
 	// střecha: parabolická anténa vlevo, stožár s majákem a menší anténa vpravo
-	Part(TEXT("Cylinder"), FVector(-HexX, -200, 450), FVector(0.2f, 0.2f, 1.1f), ScSteel);
-	Part(TEXT("Cone"), FVector(-HexX, -200, 530), FVector(1.9f, 1.9f, 0.45f), ScWhite, FRotator(150, 30, 0));
-	Part(TEXT("Cylinder"), FVector(-HexX, -200, 530), FVector(0.06f, 0.06f, 1.0f), ScSteel, FRotator(-30, 30, 0));
-	Part(TEXT("Sphere"), FVector(-HexX + 20, -188, 575), FVector(0.14f, 0.14f, 0.14f), ScOrange, FRotator::ZeroRotator, 1.f);
-	Part(TEXT("Cylinder"), FVector(HexX, 220, 610), FVector(0.14f, 0.14f, 4.4f), ScWhite);
-	Part(TEXT("Cube"), FVector(HexX, 220, 720), FVector(1.2f, 0.06f, 0.06f), ScSteel);
-	Part(TEXT("Cube"), FVector(HexX, 220, 640), FVector(0.8f, 0.06f, 0.06f), ScSteel);
-	Part(TEXT("Sphere"), FVector(HexX, 220, 835), FVector(0.24f, 0.24f, 0.24f), ScRed, FRotator::ZeroRotator, 6.f);
-	Part(TEXT("Cylinder"), FVector(HexX, -230, 430), FVector(0.12f, 0.12f, 0.6f), ScSteel);
-	Part(TEXT("Cone"), FVector(HexX, -230, 470), FVector(1.1f, 1.1f, 0.3f), ScWhite, FRotator(140, 200, 0));
+	Part(TEXT("Cylinder"), FVector(-HexX, -200, 770), FVector(0.2f, 0.2f, 1.1f), ScSteel);
+	Part(TEXT("Cone"), FVector(-HexX, -200, 850), FVector(1.9f, 1.9f, 0.45f), ScWhite, FRotator(150, 30, 0));
+	Part(TEXT("Cylinder"), FVector(-HexX, -200, 850), FVector(0.06f, 0.06f, 1.0f), ScSteel, FRotator(-30, 30, 0));
+	Part(TEXT("Sphere"), FVector(-HexX + 20, -188, 895), FVector(0.14f, 0.14f, 0.14f), ScOrange, FRotator::ZeroRotator, 1.f);
+	Part(TEXT("Cylinder"), FVector(HexX, 220, 930), FVector(0.14f, 0.14f, 4.4f), ScWhite);
+	Part(TEXT("Cube"), FVector(HexX, 220, 1040), FVector(1.2f, 0.06f, 0.06f), ScSteel);
+	Part(TEXT("Cube"), FVector(HexX, 220, 960), FVector(0.8f, 0.06f, 0.06f), ScSteel);
+	Part(TEXT("Sphere"), FVector(HexX, 220, 1155), FVector(0.24f, 0.24f, 0.24f), ScRed, FRotator::ZeroRotator, 6.f);
+	Part(TEXT("Cylinder"), FVector(HexX, -230, 750), FVector(0.12f, 0.12f, 0.6f), ScSteel);
+	Part(TEXT("Cone"), FVector(HexX, -230, 790), FVector(1.1f, 1.1f, 0.3f), ScWhite, FRotator(140, 200, 0));
 }
 
 void ALunarStation::Build(int32 InKind)

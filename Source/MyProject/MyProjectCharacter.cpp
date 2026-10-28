@@ -74,8 +74,8 @@ AMyProjectCharacter::AMyProjectCharacter()
 
 	CanisterMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Canister"));
 	CanisterMesh->SetupAttachment(FirstPersonCameraComponent);
-	CanisterMesh->SetRelativeLocation(FVector(55.f, 0.f, -35.f));
-	CanisterMesh->SetRelativeScale3D(FVector(0.25f, 0.25f, 0.4f));
+	CanisterMesh->SetRelativeLocation(FVector(85.f, 0.f, -62.f));
+	CanisterMesh->SetRelativeScale3D(FVector(0.5f, 0.5f, 0.7f)); // kanystr 50 x 70 cm
 	CanisterMesh->SetCollisionProfileName(FName("NoCollision"));
 	CanisterMesh->SetCastShadow(false);
 	CanisterMesh->SetVisibility(false);
@@ -411,7 +411,8 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 			{
 				double Got = 0.0;
 				const FVector Loc = FirstPersonCameraComponent->GetComponentLocation(), Dr = FirstPersonCameraComponent->GetForwardVector();
-				if (Room > 0.0 && Pl->VacuumAtView(Loc, Dr, FirstPersonCameraComponent->GetRightVector(), TD.Width, TD.Depth, TD.Reach, FMath::Min(Room, TD.Rate * DeltaSeconds), Got, SuckPoint)) { bSuck = true; Sucked += Got; Eco->AddDust(Got); }
+				const FVector Right = FirstPersonCameraComponent->GetRightVector().RotateAngleAxis(SweepYaw, (GetActorLocation() - Pl->Center()).GetSafeNormal()); // natočení rámečku (R)
+				if (Room > 0.0 && Pl->VacuumAtView(Loc, Dr, Right, TD.Width, TD.Depth, TD.Reach, Room, Got, SuckPoint)) { bSuck = true; Sucked += Got; Eco->AddDust(Got); }
 				break;
 			}
 			for (ALunarPlanet* Pl : TActorRange<ALunarPlanet>(GetWorld())) { if (!bSuck && Pl->IsOnPad(GetActorLocation())) { LockedMsg(TEXT("Na plo\u0161e z\u00e1kladny prach nen\u00ed. Vys\u00e1vej za oran\u017eov\u00fdm okrajem.")); } break; }
@@ -422,6 +423,45 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 				if (Room > 0.0 && T->VacuumAtView(ViewLoc, ViewRot.Vector(), FMath::Min(Eco->GetManualRate() * DeltaSeconds, Room), Got, SuckPoint)) { bSuck = true; Eco->AddDust(Got); }
 				else if (T->bLastLocked) { LockedMsg(TEXT("Tahle lokace je zam\u010dena. Odemkni ji v obchod\u011b (z\u00e1lo\u017eka Z\u00f3ny).")); }
 				break;
+			}
+		}
+		// rámeček záběru na zemi: šířka x hloubka nástroje, natočený podle pohledu + SweepYaw (drž R)
+		if (Eco->bPlanetTools)
+		{
+			if (!SweepFrame)
+			{
+				SweepFrame = NewObject<USceneComponent>(this);
+				SweepFrame->SetUsingAbsoluteLocation(true); SweepFrame->SetUsingAbsoluteRotation(true);
+				SweepFrame->SetupAttachment(RootComponent);
+				SweepFrame->RegisterComponent();
+				for (UStaticMeshComponent*& Bar : SweepBars)
+				{
+					Bar = NewObject<UStaticMeshComponent>(this);
+					Bar->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
+					Bar->SetupAttachment(SweepFrame);
+					Bar->SetCollisionEnabled(ECollisionEnabled::NoCollision); Bar->SetCastShadow(false);
+					Bar->RegisterComponent();
+					LunarVisual::Tint(Bar, FLinearColor(1.f, 0.85f, 0.4f), 3.f);
+				}
+			}
+			if (bFree && !bBuild && Tool == 0 && PC->IsInputKeyDown(EKeys::R)) { SweepYaw = FMath::Fmod(SweepYaw + 120.f * DeltaSeconds, 360.f); }
+			FVector Aim = FVector::ZeroVector;
+			ALunarPlanet* Pl = Planet.Get();
+			const bool bShowFrame = Pl && bFree && !bBuild && !bCarry && Tool == 0 && MapView == 0
+				&& Pl->AimAt(FirstPersonCameraComponent->GetComponentLocation(), FirstPersonCameraComponent->GetForwardVector(), LunarTools::Defs[Eco->ActiveTool].Reach, Aim);
+			SweepFrame->SetVisibility(bShowFrame, true);
+			if (bShowFrame)
+			{
+				const FLunarToolDef& TD = LunarTools::Defs[Eco->ActiveTool];
+				const FVector Nrm = Pl->IsOnPlatform(Aim) ? FVector::UpVector : (Aim - Pl->Center()).GetSafeNormal();
+				FVector R = FirstPersonCameraComponent->GetRightVector().RotateAngleAxis(SweepYaw, (GetActorLocation() - Pl->Center()).GetSafeNormal());
+				R = (R - Nrm * FVector::DotProduct(R, Nrm)).GetSafeNormal();
+				SweepFrame->SetWorldLocationAndRotation(Aim + Nrm * 1.5f, FRotationMatrix::MakeFromYZ(R, Nrm).Rotator());
+				const float W = TD.Width, D = TD.Depth, T = 1.2f;
+				SweepBars[0]->SetRelativeLocation(FVector(D * 0.5f, 0, 0)); SweepBars[0]->SetRelativeScale3D(FVector(T, W + T, 0.5f) / 100.f);
+				SweepBars[1]->SetRelativeLocation(FVector(-D * 0.5f, 0, 0)); SweepBars[1]->SetRelativeScale3D(FVector(T, W + T, 0.5f) / 100.f);
+				SweepBars[2]->SetRelativeLocation(FVector(0, W * 0.5f, 0)); SweepBars[2]->SetRelativeScale3D(FVector(D, T, 0.5f) / 100.f);
+				SweepBars[3]->SetRelativeLocation(FVector(0, -W * 0.5f, 0)); SweepBars[3]->SetRelativeScale3D(FVector(D, T, 0.5f) / 100.f);
 			}
 		}
 		{

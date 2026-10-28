@@ -14,7 +14,7 @@ class ALunarStation;
 class ULunarEconomySubsystem;
 class AMyProjectCharacter;
 
-constexpr float BeltLen = 100.f, BeltTimeS = 0.5f, BeltGap = 0.45f; // kus 1 m, sekund na kus, mezera mezi kanystry
+constexpr float BeltLen = 100.f, BeltTimeS = 0.5f, BeltGap = 0.6f; // kus 1 m, sekund na kus, rozestup kanystrů (50 cm široké)
 constexpr double BeltPrice = 20.0;                                    // kreditů za kus
 
 UCLASS()
