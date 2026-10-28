@@ -439,22 +439,32 @@ static FAutoConsoleCommandWithWorldAndArgs GPShot(TEXT("lunar.pshot"), TEXT("Tak
 			ALunarPlanet* P = TActorIterator<ALunarPlanet>(W) ? *TActorIterator<ALunarPlanet>(W) : nullptr;
 			APlayerController* PC = UGameplayStatics::GetPlayerController(W, 0);
 			if (!C || !P || !PC) { return; }
-			auto Shot = [W]() { GEngine->Exec(W, TEXT("HighResShot 1600x900")); };
-			if (bBase)
+			auto Shot = [PC]() { PC->ConsoleCommand(TEXT("HighResShot 1600x900")); }; // přes viewport, jinak se snímek neuloží
+			if (bBase) // pózy kolem základny (cm od PoleTop, otočení, sklon pohledu); každá 3 s, snímek po 2 s
 			{
-				if (Step == 80) { C->EnterPlanet(P, FVector(0, 0, 1), FVector(1, 0, 0)); C->PlanetLookDown(5.f); }
-				if (Step == 120 || Step == 160 || Step == 200 || Step == 240) { Shot(); }
-				if (Step == 140 || Step == 180 || Step == 220) { C->TestTurn(90.f); }
-				if (Step >= 280) { FPlatformMisc::RequestExit(false); }
+				struct FPose { double X, Y, Yaw; float Pitch; };
+				static const FPose Poses[] = { { 0, 50, 0, 3 }, { 0, 50, 180, 3 }, { 0, 120, -90, 8 }, { 0, 1500, -90, 6 }, { 1700, 1300, -140, 8 }, { -300, -1450, 75, 6 }, { -1800, 300, -10, 8 } };
+				const int32 K = (Step - 60) / 30, T = (Step - 60) % 30;
+				if (Step < 60) { return; }
+				if (K >= static_cast<int32>(UE_ARRAY_COUNT(Poses))) { FPlatformMisc::RequestExit(false); return; }
+				if (T == 0)
+				{
+					if (K == 0) { C->EnterPlanet(P, FVector(0, 0, 1), FVector(1, 0, 0)); }
+					C->SetActorLocationAndRotation(P->PoleTop() + FVector(Poses[K].X, Poses[K].Y, 100), FRotator(0, Poses[K].Yaw, 0));
+					C->GetCharacterMovement()->Velocity = FVector::ZeroVector;
+					C->PlanetLookDown(Poses[K].Pitch);
+				}
+				if (T == 20) { Shot(); }
 				return;
 			}
 			if (Step == 80) { C->EnterPlanet(P, FVector(FMath::Sin(0.3), 0, FMath::Cos(0.3)), FVector(FMath::Cos(0.3), 0, -FMath::Sin(0.3))); C->GetCharacterMovement()->MaxWalkSpeed = 150.f; C->PlanetLookDown(35.f); }
+			if (Step == 95) { Shot(); } // nedotčený prach
 			if (Step > 100 && Step <= 160) // jde vpřed a vysává (kartáček 15 x 10 cm)
 			{
 				C->PlanetWalk(1.f);
 				FVector Loc; FRotator Rot; PC->GetPlayerViewPoint(Loc, Rot);
 				double Got = 0.0; FVector Pt;
-				P->VacuumAtView(Loc, Rot.Vector(), FRotationMatrix(Rot).GetScaledAxis(EAxis::Y), 15.0, 10.0, 450.0, 100.0, Got, Pt);
+				P->VacuumAtView(Loc, Rot.Vector(), FRotationMatrix(Rot).GetScaledAxis(EAxis::Y), 30.0, 12.0, 450.0, 100.0, Got, Pt);
 			}
 			if (Step == 170) { C->TestTurn(180.f); C->PlanetLookDown(40.f); }
 			if (Step == 200 || Step == 260) { Shot(); }
