@@ -139,7 +139,7 @@ void ALunarPlanet::BuildMesh()
 				T.Col.SetNum(V * V);
 				Recolor(T);
 				// pořadí vrcholů: standardní vektorový součin musí mířit ven
-				const bool bFlip = FVector::DotProduct(FVector::CrossProduct(T.V[1] - T.V[0], T.V[V] - T.V[0]), T.V[0]) < 0.0;
+				const bool bFlip = FVector::DotProduct(FVector::CrossProduct(T.V[1] - T.V[0], T.V[V] - T.V[0]), T.V[0]) > 0.0;
 				for (int32 Y = 0; Y < TileCells; ++Y)
 				{
 					for (int32 X = 0; X < TileCells; ++X)
@@ -161,7 +161,7 @@ void ALunarPlanet::BuildMesh()
 	{
 		const int32 Base = CV.Num();
 		for (int32 Y = 0; Y < W; ++Y) { for (int32 X = 0; X < W; ++X) { const FVector D = DirOf(F, X / double(C) * 2.0 - 1.0, Y / double(C) * 2.0 - 1.0); CV.Add(D * Radius); CN.Add(D); } }
-		const bool bFlip = FVector::DotProduct(FVector::CrossProduct(CV[Base + 1] - CV[Base], CV[Base + W] - CV[Base]), CV[Base]) < 0.0;
+		const bool bFlip = FVector::DotProduct(FVector::CrossProduct(CV[Base + 1] - CV[Base], CV[Base + W] - CV[Base]), CV[Base]) > 0.0;
 		for (int32 Y = 0; Y < C; ++Y)
 		{
 			for (int32 X = 0; X < C; ++X)
