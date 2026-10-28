@@ -29,20 +29,17 @@ public:
 	int32 TexSize = 2048;
 	/** Tloušťka vrstvy prachu v cm. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Planet")
-	double DustThickness = 6.0;
+	double DustThickness = 14.0;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Planet")
 	int32 Seed = 1337;
 
 	/** Podíl uklizeného prachu 0..1. */
 	UFUNCTION(BlueprintPure, Category = "Planet")
 	float GetCleanedFraction() const { return Total > 0 ? 1.f - static_cast<float>(Remaining) / static_cast<float>(Total) : 0.f; }
-	/** Sektory: každá stěna 4 x 4, dohromady 96. Číslo sektoru pod světovým bodem (-1 mimo). */
-	enum { SectorsPerSide = 4, NumSectors = 6 * 4 * 4 };
-	int32 SectorAt(const FVector& WorldPos) const
-	{
-		int32 F, I, J;
-		return N > 0 && DirToCell((WorldPos - GetActorLocation()).GetSafeNormal(), F, I, J) ? (F * SectorsPerSide + J * SectorsPerSide / N) * SectorsPerSide + I * SectorsPerSide / N : -1;
-	}
+	/** Sektory: Voronoiho dlaždice kolem NumSectors semínek. Číslo sektoru pod světovým bodem. */
+	enum { NumSectors = 200 };
+	int32 SectorOfDir(const FVector& Dir) const;
+	int32 SectorAt(const FVector& WorldPos) const { return SectorSeeds.Num() ? SectorOfDir((WorldPos - GetActorLocation()).GetSafeNormal()) : -1; }
 	/** Uklizený podíl sektoru 0..1 (sektor je hotový, když zbývá méně než 1 % prachu). */
 	float GetSectorFraction(int32 Sector) const
 	{
@@ -65,8 +62,8 @@ public:
 	bool DirToCell(const FVector& Dir, int32& Face, int32& I, int32& J) const;
 	int32 GetCells() const { return N; }
 
-	/** Vysaje celou vrstvu prachu štětcem (r 45 cm) v místě, kam míří pohled (dosah 450 cm). Amount v kg, Got = skutečně odebráno. */
-	bool VacuumAtView(const FVector& ViewLoc, const FVector& ViewDir, double Amount, double& Got, FVector& Point);
+	/** Vysaje celou vrstvu prachu obdélníkem Width x Depth (cm) v místě, kam míří pohled (dosah Reach cm), nejvýš MaxKg. Got = skutečně odebráno v kg. */
+	bool VacuumAtView(const FVector& ViewLoc, const FVector& ViewDir, const FVector& ViewRight, double Width, double Depth, double Reach, double MaxKg, double& Got, FVector& Point);
 
 protected:
 	virtual void BeginPlay() override;
@@ -74,6 +71,9 @@ protected:
 private:
 	int32 N = 0;                  // políček na hranu stěny
 	TArray<FColor> Pix[6];        // B,G,R,A na políčko; A > 0 = prach je
+	TArray<uint16> SecId[6];      // sektor políčka
+	TArray<uint8> Line[6];        // čára sektoru (statické)
+	TArray<FVector> SectorSeeds;
 	int64 Total = 0, Remaining = 0;
 	TArray<int32> SectorTotal, SectorRemain;
 	double Carry = 0.0;           // zlomek políčka, který se nedal odebrat

@@ -49,21 +49,32 @@ def scalar(m, v, x, y):
     c.set_editor_property("r", v)
     return c
 
+def tex_param(m, name, x, y, uv=None):
+    t = L.create_material_expression(m, unreal.MaterialExpressionTextureSampleParameter2D, x, y)
+    t.set_editor_property("parameter_name", name)
+    t.set_editor_property("texture", tex)
+    if uv is not None:
+        ok(L.connect_material_expressions(uv, "", t, "UVs"), "uv " + name)
+    return t
+
+def param(m, name, v, x, y):
+    c = L.create_material_expression(m, unreal.MaterialExpressionScalarParameter, x, y)
+    c.set_editor_property("parameter_name", name)
+    c.set_editor_property("default_value", v)
+    return c
+
 def lines(m, base):
-    # žlutá mřížka sektorů: 4 x 4 na stěnu krychle, čára ~15 cm (UV stěny 0..1)
-    tc = L.create_material_expression(m, unreal.MaterialExpressionTextureCoordinate, -1500, 800)
-    fr = un(m, unreal.MaterialExpressionFrac, bin_(m, unreal.MaterialExpressionMultiply, tc, scalar(m, 4.0, -1500, 900), -1350, 800), -1200, 800)
-    ab = un(m, unreal.MaterialExpressionAbs, bin_(m, unreal.MaterialExpressionSubtract, fr, scalar(m, 0.5, -1200, 900), -1050, 800), -900, 800)
-    cu = L.create_material_expression(m, unreal.MaterialExpressionComponentMask, -750, 750)
-    cu.set_editor_property("r", True); cu.set_editor_property("g", False); cu.set_editor_property("b", False); cu.set_editor_property("a", False)
-    ok(L.connect_material_expressions(ab, "", cu, ""), "mask u")
-    cv = L.create_material_expression(m, unreal.MaterialExpressionComponentMask, -750, 850)
-    cv.set_editor_property("r", False); cv.set_editor_property("g", True); cv.set_editor_property("b", False); cv.set_editor_property("a", False)
-    ok(L.connect_material_expressions(ab, "", cv, ""), "mask v")
-    mx = bin_(m, unreal.MaterialExpressionMax, cu, cv, -600, 800)
-    d = bin_(m, unreal.MaterialExpressionSubtract, mx, scalar(m, 0.4987, -600, 900), -450, 800)
-    line = un(m, unreal.MaterialExpressionSaturate, bin_(m, unreal.MaterialExpressionMultiply, d, scalar(m, 800.0, -450, 900), -300, 800), -150, 800)
-    yellow = col(m, 0.95, 0.72, 0.05, -300, 700)
+    # detail povrchu (dlaždice 1 m, předpečené stínování v R) a odstín vrstvy "Shade"; pak žluté hranice sektorů z textury "Lines"
+    tc = L.create_material_expression(m, unreal.MaterialExpressionTextureCoordinate, -1500, 1000)
+    tc.set_editor_property("u_tiling", 236.0); tc.set_editor_property("v_tiling", 236.0)
+    det = tex_param(m, "Detail", -1300, 1000, tc)
+    base = bin_(m, unreal.MaterialExpressionMultiply, base, bin_(m, unreal.MaterialExpressionMultiply, un(m, unreal.MaterialExpressionComponentMask, det, -1000, 1000), param(m, "Shade", 1.0, -1000, 1100), -800, 1000), -600, 1000)
+    ln = tex_param(m, "Lines", -900, 700)
+    cm = L.create_material_expression(m, unreal.MaterialExpressionComponentMask, -650, 700)
+    cm.set_editor_property("r", True); cm.set_editor_property("g", False); cm.set_editor_property("b", False); cm.set_editor_property("a", False)
+    ok(L.connect_material_expressions(ln, "", cm, ""), "lines mask")
+    line = un(m, unreal.MaterialExpressionSaturate, bin_(m, unreal.MaterialExpressionMultiply, cm, scalar(m, 3.0, -650, 800), -500, 700), -350, 700)
+    yellow = col(m, 0.95, 0.72, 0.05, -300, 600)
     n = L.create_material_expression(m, unreal.MaterialExpressionLinearInterpolate, 0, 700)
     ok(L.connect_material_expressions(base, "", n, "A"), "lines A")
     ok(L.connect_material_expressions(yellow, "", n, "B"), "lines B")

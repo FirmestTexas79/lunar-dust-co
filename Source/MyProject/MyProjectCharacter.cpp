@@ -298,7 +298,7 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 			{
 				double Got = 0.0;
 				const FVector Loc = FirstPersonCameraComponent->GetComponentLocation(), Dr = FirstPersonCameraComponent->GetForwardVector();
-				if (Room > 0.0 && Pl->VacuumAtView(Loc, Dr, FMath::Min(Eco->GetManualRate() * DeltaSeconds, Room), Got, SuckPoint)) { bSuck = true; Sucked += Got; Eco->AddDust(Got); }
+				if (Room > 0.0 && Pl->VacuumAtView(Loc, Dr, FirstPersonCameraComponent->GetRightVector(), 44.0, 14.0, 450.0, Room, Got, SuckPoint)) { bSuck = true; Sucked += Got; Eco->AddDust(Got); }
 				break;
 			}
 			for (ALunarPlanet* Pl : TActorRange<ALunarPlanet>(GetWorld())) { if (!bSuck && Pl->IsOnPlatform(GetActorLocation())) { LockedMsg(TEXT("Na plo\u0161in\u011b z\u00e1kladny se nevys\u00e1v\u00e1. Vys\u00e1vej mimo oran\u017eov\u00fd kruh.")); } break; }
