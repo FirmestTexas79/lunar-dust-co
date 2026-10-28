@@ -21,7 +21,7 @@ public:
 	double Radius = 15000.0;
 	/** Kolik prachu (kreditů) odpovídá jedné jednotce ze 255 v políčku. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Planet")
-	double DustPerUnit = 0.1;
+	double DustPerUnit = 0.02;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Planet")
 	int32 Seed = 1337;
 
@@ -37,6 +37,8 @@ public:
 	FVector PoleTop() const { return GetActorLocation() + FVector(0, 0, Radius); }
 	/** Hloubka vrstvy prachu v cm při plném políčku. */
 	static constexpr double DustDepth = 20.0;
+	/** Je bod (světový) nad plošinou základny, kde se nevysává? */
+	bool IsOnPlatform(const FVector& WorldPos) const { const FVector R = (WorldPos - GetActorLocation()).GetSafeNormal(); return R.Z > FMath::Cos(25.0 * 100.0 / Radius * 1.1); }
 	FVector Center() const { return GetActorLocation(); }
 	/** Směr (jednotkový) středu políčka. */
 	FVector CellDir(int32 Face, int32 I, int32 J) const;

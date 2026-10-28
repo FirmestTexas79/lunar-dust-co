@@ -301,6 +301,7 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 				if (Room > 0.0 && Pl->VacuumAtView(Loc, Dr, FMath::Min(Eco->GetManualRate() * DeltaSeconds, Room), Got, SuckPoint)) { bSuck = true; Sucked += Got; Eco->AddDust(Got); }
 				break;
 			}
+			for (ALunarPlanet* Pl : TActorRange<ALunarPlanet>(GetWorld())) { if (!bSuck && Pl->IsOnPlatform(GetActorLocation())) { LockedMsg(TEXT("Na plo\u0161in\u011b z\u00e1kladny se nevys\u00e1v\u00e1. Vys\u00e1vej mimo oran\u017eov\u00fd kruh.")); } break; }
 			VacRate = FMath::FInterpTo(VacRate, static_cast<float>(Sucked / FMath::Max(DeltaSeconds, 0.001f)), DeltaSeconds, 5.f);
 			for (ALunarTerrain* T : TActorRange<ALunarTerrain>(GetWorld()))
 			{

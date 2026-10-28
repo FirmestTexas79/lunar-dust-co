@@ -7,14 +7,14 @@ if unreal.EditorAssetLibrary.does_asset_exist(path):
 m = at.create_asset("M_MoonDust", "/Game/Materials", unreal.Material, unreal.MaterialFactoryNew())
 L = unreal.MaterialEditingLibrary
 vc = L.create_material_expression(m, unreal.MaterialExpressionVertexColor, -400, 0)
-L.connect_material_property(vc, "RGB", unreal.MaterialProperty.MP_BASE_COLOR)
+L.connect_material_property(vc, "", unreal.MaterialProperty.MP_BASE_COLOR)
 r = L.create_material_expression(m, unreal.MaterialExpressionConstant, -400, 200)
 r.set_editor_property("r", 1.0)
 L.connect_material_property(r, "", unreal.MaterialProperty.MP_ROUGHNESS)
 em = L.create_material_expression(m, unreal.MaterialExpressionMultiply, -200, 400)
 k = L.create_material_expression(m, unreal.MaterialExpressionConstant, -400, 400)
 k.set_editor_property("r", 0.10)
-L.connect_material_expressions(vc, "RGB", em, "A")
+L.connect_material_expressions(vc, "", em, "A")
 L.connect_material_expressions(k, "", em, "B")
 L.connect_material_property(em, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)  # slabé ambient, ať stín není úplně černý
 L.recompile_material(m)

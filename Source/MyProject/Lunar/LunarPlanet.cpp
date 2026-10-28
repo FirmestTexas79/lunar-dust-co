@@ -109,6 +109,12 @@ void ALunarPlanet::BuildDust()
 
 FColor ALunarPlanet::ColorOf(int32 Face, int32 I, int32 J) const
 {
+	{
+		// plošina základny: modrošedá dlažba a oranžový okraj, aby bylo jasné, kde se nevysává
+		const double Th = FMath::Acos(FMath::Clamp(CellDir(Face, I, J).Z, -1.0, 1.0)), Edge = 25.0 * 100.0 / Radius * 1.1;
+		if (Th < Edge) { return (Th > Edge - 150.0 / Radius ? FLinearColor(0.95f, 0.45f, 0.05f) : FLinearColor(0.30f, 0.36f, 0.44f)).ToFColor(false); }
+		if (Th < Edge + 100.0 / Radius) { return FLinearColor(0.95f, 0.45f, 0.05f).ToFColor(false); }
+	}
 	const float U = Cells[(Face * N + J) * N + I] / 255.f; // 0 čistý regolit .. 1 hodně prachu
 	const FLinearColor Clean(0.22f, 0.22f, 0.25f), Dusty(0.72f, 0.70f, 0.67f);
 	const float Var = 0.94f + 0.06f * static_cast<float>(HashCombine(GetTypeHash(Face), HashCombine(GetTypeHash(I), GetTypeHash(J))) & 255) / 255.f; // drobná proměnlivost, ať to není plechové

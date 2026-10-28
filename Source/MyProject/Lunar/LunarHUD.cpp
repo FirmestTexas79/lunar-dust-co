@@ -159,7 +159,7 @@ void ALunarHUD::DrawHUD()
 		Rect(Panel, W - 220, 32, 188, 70);
 		Rect(Orange, W - 220, 32, 5, 70);
 		Text(TEXT("UKLIZENO"), W - 200, 40, Dim, 0.55f);
-		Text(FString::Printf(TEXT("%.1f %%"), Pl->GetCleanedFraction() * 100.f), W - 200, 58, Light, 1.1f);
+		Text(FString::Printf(TEXT("%.2f %%"), Pl->GetCleanedFraction() * 100.f), W - 200, 58, Light, 1.1f);
 	}
 
 	// Tank (bottom left): the dust capacity fills as you vacuum

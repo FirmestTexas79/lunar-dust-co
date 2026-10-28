@@ -141,6 +141,7 @@ void ULunarEconomySubsystem::OnWorldBeginPlay(UWorld& InWorld)
 
 	// Decoration from the Blender models in /Game/Art/Meshes. The old line-shaped layout is moved into the three locations by X:
 	// base group -> location 1, middle -> location 2, far -> location 3. ponytail: hardcoded spots, move to a data table when the level is designed.
+	double RoofZ = 462.0, CorridorZ = 330.0; // measured from the real meshes below, so nothing floats
 	{
 		struct FProp { const TCHAR* Mesh; FVector Pos; double Yaw; double Scale; };
 		const FProp Props[] = {
@@ -187,6 +188,9 @@ void ULunarEconomySubsystem::OnWorldBeginPlay(UWorld& InWorld)
 				}
 				A->GetStaticMeshComponent()->SetStaticMesh(M);
 				A->SetActorScale3D(FVector(P.Scale));
+				if (FString(P.Mesh) == TEXT("SM_Base_Module")) { RoofZ = M->GetBoundingBox().Max.Z; }
+				if (FString(P.Mesh) == TEXT("SM_Base_Corridor")) { CorridorZ = M->GetBoundingBox().Max.Z; }
+				if (P.Pos.Z >= 400.0) { A->SetActorLocation(Floor + Shift + FVector(P.Pos.X, P.Pos.Y, RoofZ)); } // antenna and panels stand on the module roof
 			}
 		}
 	}
@@ -207,7 +211,7 @@ void ULunarEconomySubsystem::OnWorldBeginPlay(UWorld& InWorld)
 		// Starlink-style dish on the corridor roof by the entrance (Pavel's link)
 		if (UStaticMesh* Dish = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Art/Meshes/SM_Starlink.SM_Starlink")))
 		{
-			if (AStaticMeshActor* A = InWorld.SpawnActor<AStaticMeshActor>(Floor + LunarArena::S1 + FVector(-592.5, -100, 330), FRotator(0, 20, 0)))
+			if (AStaticMeshActor* A = InWorld.SpawnActor<AStaticMeshActor>(Floor + LunarArena::S1 + FVector(-592.5, -100, CorridorZ), FRotator(0, 20, 0)))
 			{
 				A->GetStaticMeshComponent()->SetMobility(EComponentMobility::Movable);
 				A->GetStaticMeshComponent()->SetStaticMesh(Dish);
@@ -337,6 +341,7 @@ double ULunarEconomySubsystem::GetManualRate() const
 
 bool ULunarEconomySubsystem::HasVacuumTarget() const
 {
+	if (TActorIterator<ALunarPlanet>(GetWorld())) { return false; } // on the planet the dust comes from the surface grid, not from zones
 	return VacuumZone.IsValid() && VacuumZone->Dust > 0.0;
 }
 
