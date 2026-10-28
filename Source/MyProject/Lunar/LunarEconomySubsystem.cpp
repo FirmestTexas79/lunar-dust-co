@@ -12,6 +12,8 @@
 #include "Lunar/LunarTerrain.h"
 #include "Lunar/QuestGiver.h"
 #include "Lunar/LunarSaveGame.h"
+#include "Lunar/LunarPlanet.h"
+#include "MyProjectCharacter.h"
 #include "Lunar/LunarAudio.h"
 #include "Lunar/EventDirector.h"
 #include "Lunar/DayNightDirector.h"
@@ -519,7 +521,18 @@ void ULunarEconomySubsystem::Tick(float DeltaTime)
 	SyncUnits();
 	if (!bTeleported)
 	{
-		if (APawn* P = UGameplayStatics::GetPlayerPawn(GetWorld(), 0)) { P->SetActorLocation(FVector(LunarArena::S1.X + 450.0, LunarArena::S1.Y, LunarArena::Base.Z + 120.0)); bTeleported = true; }
+		if (AMyProjectCharacter* C = Cast<AMyProjectCharacter>(UGameplayStatics::GetPlayerPawn(GetWorld(), 0)); C && !C->IsOnPlanet())
+		{
+			// ponytail: the planet is the default start while the round Moon is being built (lunar.flat 1 = old flat arena)
+			static TAutoConsoleVariable<int32> CFlat(TEXT("lunar.flat"), 0, TEXT("1 = start in the old flat arena"));
+			if (CFlat.GetValueOnGameThread() == 0)
+			{
+				ALunarPlanet* Pl = GetWorld()->SpawnActor<ALunarPlanet>(FVector(0, 0, 200000), FRotator::ZeroRotator);
+				C->EnterPlanet(Pl, FVector(0, 0, 1), FVector(1, 0, 0));
+				bTeleported = true;
+			}
+		}
+		if (!bTeleported) if (APawn* P = UGameplayStatics::GetPlayerPawn(GetWorld(), 0)) { P->SetActorLocation(FVector(LunarArena::S1.X + 450.0, LunarArena::S1.Y, LunarArena::Base.Z + 120.0)); bTeleported = true; }
 	}
 	double Manual = 0.0, Auto = 0.0;
 	GetGross(Manual, Auto);

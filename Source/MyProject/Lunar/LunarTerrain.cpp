@@ -58,6 +58,7 @@ void ALunarTerrain::BuildBarriers()
 {
 	for (const TWeakObjectPtr<AActor>& A : Barriers) { if (A.IsValid()) { A->Destroy(); } }
 	Barriers.Reset();
+	return; // barriers off for testing (the planet has none)
 	UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
 	UMaterialInterface* Glass = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/EngineDebugMaterials/M_SimpleUnlitTranslucent.M_SimpleUnlitTranslucent"));
 	if (!Cube) { return; }
