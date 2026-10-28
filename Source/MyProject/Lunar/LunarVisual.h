@@ -17,11 +17,20 @@ namespace LunarVisual
 	inline const FLinearColor Enemy(0.85f, 0.10f, 0.15f);      // night enemy (red)
 	inline const FLinearColor Turret(0.35f, 0.38f, 0.45f);     // defense turret (steel)
 
-	inline void Tint(UPrimitiveComponent* C, const FLinearColor& Color)
+	/** Jednobarevný materiál projektu (Color, Glow = svícení); bez něj záložně BasicShapeMaterial. */
+	inline UMaterialInterface* Solid()
 	{
-		if (C)
-		{
-			if (UMaterialInstanceDynamic* M = C->CreateAndSetMaterialInstanceDynamic(0)) { M->SetVectorParameterValue(TEXT("Color"), Color); }
-		}
+		static TWeakObjectPtr<UMaterialInterface> M;
+		if (!M.IsValid()) { M = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_LunarSolid.M_LunarSolid")); }
+		return M.Get();
+	}
+
+	inline void Tint(UPrimitiveComponent* C, const FLinearColor& Color, float Glow = 0.f)
+	{
+		if (!C) { return; }
+		UMaterialInstanceDynamic* M = nullptr;
+		if (UMaterialInterface* S = Solid()) { M = UMaterialInstanceDynamic::Create(S, C); C->SetMaterial(0, M); }
+		else { M = C->CreateAndSetMaterialInstanceDynamic(0); }
+		if (M) { M->SetVectorParameterValue(TEXT("Color"), Color); M->SetScalarParameterValue(TEXT("Glow"), Glow); }
 	}
 }

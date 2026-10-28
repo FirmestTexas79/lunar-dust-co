@@ -584,18 +584,20 @@ void ULunarEconomySubsystem::Tick(float DeltaTime)
 			if (CFlat.GetValueOnGameThread() == 0)
 			{
 				ALunarPlanet* Pl = GetWorld()->SpawnActor<ALunarPlanet>(FVector(0, 0, 200000), FRotator::ZeroRotator);
-				for (AActor* B : TActorRange<AActor>(GetWorld())) // base on the flat pole platform: same layout relative to the old base origin
+				TArray<AActor*> Old; // stará provizorní základna z ploché arény: na planetě ji nahrazuje nová budova; mimozemšťan s úkoly jde do haly
+				for (AActor* B : TActorRange<AActor>(GetWorld())) { if (B->ActorHasTag(TEXT("PlanetBase"))) { Old.Add(B); } }
+				for (AActor* B : Old)
 				{
-					if (B->ActorHasTag(TEXT("PlanetBase"))) { B->SetActorLocation(Pl->PoleTop() + (B->GetActorLocation() - (LunarArena::Floor + LunarArena::S1))); }
+					if (Cast<AQuestGiver>(B)) { B->SetActorLocation(Pl->PoleTop() + FVector(-250, -110, B->GetActorLocation().Z - LunarArena::Floor.Z)); }
+					else { B->Destroy(); }
 				}
 				C->EnterPlanet(Pl, FVector(0, 0, 1), FVector(1, 0, 0));
 				bPlanetTools = true;
 				if (ALunarBelts* Bl = GetWorld()->SpawnActor<ALunarBelts>(FVector::ZeroVector, FRotator::ZeroRotator)) { Bl->Planet = Pl; }
 				{
-					// budova základny na -Y straně plošiny (rampa k rakétě je na druhé straně); stanice uvnitř, přijímač se vstupem pásu venku
-					const FVector Hp = Pl->PoleTop() + FVector(300, -1600, 0);
-					if (ALunarStation* H = GetWorld()->SpawnActor<ALunarStation>(Hp, FRotator::ZeroRotator)) { H->Build(3); }
-					const FVector Spots[3] = { FVector(-480, -1600, 0), FVector(1080, -1600, 0), FVector(300, -1980, 0) };
+					// budova základny uprostřed plošiny (hráč začíná v hale): vlevo NÁSTROJE, vpravo VYLEPŠENÍ, vzadu PŘIJÍMAČ se vstupem pásu venku
+					if (ALunarStation* H = GetWorld()->SpawnActor<ALunarStation>(Pl->PoleTop(), FRotator::ZeroRotator)) { H->Build(3); }
+					const FVector Spots[3] = { FVector(-LunarBase::HexX - 150.0, 0, 0), FVector(LunarBase::HexX + 150.0, 0, 0), FVector(0, -180, 0) };
 					const double Yaws[3] = { 0, 180, 90 };
 					for (int32 K = 0; K < 3; ++K)
 					{
@@ -648,7 +650,7 @@ void ULunarEconomySubsystem::RefreshSlots()
 
 void ULunarEconomySubsystem::PlaySlot(int32 InSlot)
 {
-	Slot = FMath::Clamp(InSlot, 1, 3);
+	Slot = FMath::Clamp(InSlot, 1, 9); // 1-3 hráč, 9 = testy
 	bMenu = false;
 	LoadFromSlot();
 }

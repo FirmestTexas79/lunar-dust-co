@@ -61,6 +61,9 @@ void ALunarHUD::DrawHUD()
 	// Main menu: 3 save slots. The world is paused until a slot is chosen.
 	if (Eco->IsMenuOpen())
 	{
+		static int32 AutoSlot = -1; // testy a snímky: -lunarslot=9 přeskočí menu (vlastní pozice, hráčovy 1-3 nechá být)
+		if (AutoSlot < 0) { AutoSlot = 0; FParse::Value(FCommandLine::Get(), TEXT("lunarslot="), AutoSlot); }
+		if (AutoSlot > 0) { Eco->PlaySlot(AutoSlot); AutoSlot = 0; UGameplayStatics::SetGamePaused(GetWorld(), false); PC->SetInputMode(FInputModeGameOnly()); return; }
 		if (!UGameplayStatics::IsGamePaused(GetWorld()))
 		{
 			UGameplayStatics::SetGamePaused(GetWorld(), true);
@@ -242,7 +245,7 @@ void ALunarHUD::DrawHUD()
 					Text(Info, PX + 12, 567, Eco->bBuildOk ? Green : Red, 0.7f);
 				}
 			}
-			else if (PMe->IsCarrying()) { Rect(Panel, PX, 600, 6 * 118 + 12 + 236, 30); Text(TEXT("Kanystr 1 kg v n\u00e1ru\u010di: LMB polo\u017e\u00ed na p\u00e1s, X schov\u00e1"), PX + 12, 607, Light, 0.5f); }
+			else if (PMe->IsCarrying()) { Rect(Panel, PX, 600, 6 * 118 + 12 + 236, 30); Text(TEXT("Kanystr (a\u017e 10 kg) v n\u00e1ru\u010di: LMB polo\u017e\u00ed na p\u00e1s, X schov\u00e1"), PX + 12, 607, Light, 0.5f); }
 		}
 		for (int32 I = 0; I < LunarTools::Count; ++I)
 		{
@@ -338,6 +341,36 @@ void ALunarHUD::DrawHUD()
 		DrawRect(Cross, CX + 4, CY - 1, 8, 2);
 		DrawRect(Cross, CX - 1, CY - 12, 2, 8);
 		DrawRect(Cross, CX - 1, CY + 4, 2, 8);
+	}
+
+	// Popisky stanic a základny ve světě (místo TextRender, který neumí české znaky): velikost podle vzdálenosti, schované za zdí
+	if (Eco->StationMenu == 0 && PC->PlayerCameraManager)
+	{
+		const FVector Cam = PC->PlayerCameraManager->GetCameraLocation();
+		const float Focal = Canvas->SizeX * 0.5f / FMath::Tan(FMath::DegreesToRadians(PC->PlayerCameraManager->GetFOVAngle() * 0.5f));
+		float W0 = 0.f, H0 = 1.f;
+		GetTextSize(TEXT("ÁŘy"), W0, H0, Font, 1.f);
+		for (ALunarStation* St : TActorRange<ALunarStation>(GetWorld()))
+		{
+			for (const ALunarStation::FLabel& L : St->Labels)
+			{
+				const FVector W = St->GetActorTransform().TransformPosition(L.Local);
+				const float Dist = FVector::Dist(Cam, W);
+				const float Scale = L.Size / FMath::Max(Dist, 1.f) * Focal / H0;
+				if (Dist > 3000.f || Scale < 0.3f) { continue; }
+				const FVector P = Project(W);
+				if (P.Z <= 0.f) { continue; }
+				FHitResult Hit;
+				FCollisionQueryParams Q(SCENE_QUERY_STAT(LabelSight), false, St);
+				Q.AddIgnoredActor(PC->GetPawn());
+				if (GetWorld()->LineTraceSingleByChannel(Hit, Cam, W, ECC_Visibility, Q) && Hit.Distance < Dist - 25.f) { continue; }
+				const float Sc = FMath::Min(Scale, 3.f);
+				float TW = 0.f, TH = 0.f;
+				GetTextSize(L.S, TW, TH, Font, Sc);
+				DrawText(L.S, FLinearColor(0.f, 0.f, 0.f, 0.85f), P.X - TW * 0.5f + 2.f, P.Y - TH * 0.5f + 2.f, Font, Sc);
+				DrawText(L.S, L.C, P.X - TW * 0.5f, P.Y - TH * 0.5f, Font, Sc);
+			}
+		}
 	}
 
 	for (ADustDepot* D : TActorRange<ADustDepot>(GetWorld()))

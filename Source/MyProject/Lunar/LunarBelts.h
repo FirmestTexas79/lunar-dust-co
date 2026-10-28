@@ -1,5 +1,5 @@
 // Lunar Dust Co. - dopravní pásy na planetě. Bez mřížky: kus pásu měří 1 m a má vlastní směr; stavba tažením (zelená "žížala" s cenou),
-// zatáčka je samostatný kus (SM_BeltCurveL/R), pás napojený z boku se zasune do hlavního (Factorio). Po pásech jedou kanystry (1 kg)
+// zatáčka je samostatný kus (SM_BeltCurveL/R), pás napojený z boku se zasune do hlavního (Factorio). Po pásech jedou kanystry (až 10 kg)
 // a na vstupu stanice se prodají. Kusy pásů se ukládají (zboží na pásech ne).
 #pragma once
 
@@ -31,7 +31,7 @@ public:
 	void BuildTick(APlayerController* PC, AMyProjectCharacter* Ch, ULunarEconomySubsystem* Eco, bool bPressed, bool bHeld, bool bReleased, bool bRemove, bool bRotate);
 	void HideGhost();
 	/** Položí kanystr na pás nejblíž k bodu (do 70 cm). */
-	bool PutCanister(const FVector& Aim);
+	bool PutCanister(const FVector& Aim, double Kg = 10.0);
 	/** Pás, jehož konec je u bodu P, doveze zboží do stanice. */
 	void AddSink(const FVector& P, ALunarStation* S) { Sinks.Add({ P, S }); }
 	/** Postaví kus pásu (přichytí na povrch, propojí se sousedy). Curve: 0 rovně, +1 zahýbá doprava, -1 doleva. */
@@ -42,7 +42,7 @@ public:
 	int32 Count() const { int32 N = 0; for (const FSeg& S : Segs) { N += S.bAlive ? 1 : 0; } return N; }
 
 private:
-	struct FItem { float P; UStaticMeshComponent* M; };
+	struct FItem { float P; UStaticMeshComponent* M; double Kg; };
 	struct FSeg
 	{
 		FVector Pos = FVector::ZeroVector, Dir = FVector::ForwardVector, Up = FVector::UpVector;
@@ -67,7 +67,7 @@ private:
 	FSeg NextSeg(const FSeg& From, int32 Curve) const; // kus za "From" (rovně nebo zatáčka)
 	void MakePlan(const FSeg& Start, const FVector& Aim, int32 MaxN, TArray<FSeg>& Out) const;
 	bool CanAccept(const FSeg& S, float T) const;
-	void AddItem(FSeg& S, float T, UStaticMeshComponent* M);
+	void AddItem(FSeg& S, float T, UStaticMeshComponent* M, double Kg);
 	void Place(FItem& It, const FSeg& S);
 	void Remove(int32 Id);
 	void Link(int32 Id);

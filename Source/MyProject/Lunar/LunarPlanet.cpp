@@ -97,7 +97,6 @@ void ALunarPlanet::BeginPlay()
 // Sektory = Voronoiho dlaždice kolem NumSectors semínek na kouli (většinou 5-6úhelníky, v rozích se stýkají tři); čáry jsou statická textura.
 void ALunarPlanet::BuildDust()
 {
-	const double Th0 = 25.0 * 100.0 / Radius, Edge = Th0 * 1.1, RingIn = 150.0 / Radius, RingOut = 100.0 / Radius;
 	const FVector Off(Seed * 0.37, Seed * 0.11, Seed * 0.73);
 	// semínka sektorů: Fibonacciho kulová mřížka s jitterem, jedno přesně na pólu (pod základnou)
 	{
@@ -108,7 +107,7 @@ void ALunarPlanet::BuildDust()
 		{
 			const double Z = 1.0 - (2.0 * K + 1.0) / NumSectors, Rr = FMath::Sqrt(FMath::Max(0.0, 1.0 - Z * Z)), Ph = K * Golden;
 			FVector P(Rr * FMath::Cos(Ph), Rr * FMath::Sin(Ph), Z);
-			P += FVector(Rnd.FRandRange(-1.f, 1.f), Rnd.FRandRange(-1.f, 1.f), Rnd.FRandRange(-1.f, 1.f)) * (0.32 * Spacing);
+			P += FVector(Rnd.FRandRange(-1.f, 1.f), Rnd.FRandRange(-1.f, 1.f), Rnd.FRandRange(-1.f, 1.f)) * (0.07 * Spacing); // malý posun = skoro pravidelné šesti/pětiúhelníky
 			SectorSeeds.Add(K == 0 ? FVector(0, 0, 1) : P.GetSafeNormal());
 		}
 	}
@@ -141,13 +140,13 @@ void ALunarPlanet::BuildDust()
 		for (int32 I = 0; I < N; ++I)
 		{
 			const FVector D = CellDir(F, I, J);
-			const double Th = FMath::Acos(FMath::Clamp(D.Z, -1.0, 1.0));
+			const double Pd = D.Z > 0.9 ? LunarBase::PadDist(D.X / D.Z * Radius, D.Y / D.Z * Radius) : 1e9; // plošina je rovina z = R
 			FColor& P = Pix[F][J * N + I];
 			const float Nz = FMath::PerlinNoise3D(D * 60.f + Off) * 0.5f + 0.5f;                      // 0..1, hrubé skvrny
 			P.R = static_cast<uint8>(FMath::Clamp(185.f + 45.f * Nz, 0.f, 255.f)); // jen hladké skvrny, žádné čtvercové zrnění
-			P.G = Th < Edge ? 255 : 0;                                                                // dlažba pod základnou
-			P.B = (Th < Edge && Th > Edge - RingIn) || (Th >= Edge && Th < Edge + RingOut) ? 255 : 0; // oranžový okraj
-			P.A = Th < Edge ? 0 : 255;                                                                // na plošině není prach
+			P.G = Pd < 0.0 ? 255 : 0;                    // dlažba pod základnou
+			P.B = Pd > -70.0 && Pd < 25.0 ? 255 : 0;     // oranžový okraj šestiúhelníku
+			P.A = Pd < 0.0 ? 0 : 255;                    // na šestiúhelníku není prach
 			// sektor = nejbližší semínko
 			int32 Best = 0; double BestDot = -2.0;
 			for (const uint8 K : Cand[(F * G + J * G / N) * G + I * G / N]) { const double Dt = FVector::DotProduct(D, SectorSeeds[K]); if (Dt > BestDot) { BestDot = Dt; Best = K; } }
@@ -164,11 +163,11 @@ void ALunarPlanet::BuildDust()
 			if ((I + 1 < N && SecId[F][J * N + I + 1] != S) || (J + 1 < N && SecId[F][(J + 1) * N + I] != S)) { Line[F][J * N + I] = 255; }
 		}
 	});
-	ParallelFor(6, [&](int32 F) // zesílení čar na ~5 políček (≈55 cm), ať jsou vidět z dálky: max přes okolí ±2, vodorovně a svisle
+	ParallelFor(6, [&](int32 F) // zesílení čar na 3 políčka (≈35 cm), ať jsou vidět z dálky: max přes okolí ±2, vodorovně a svisle
 	{
 		TArray<uint8> T; T.SetNumUninitialized(N * N);
-		for (int32 J = 0; J < N; ++J) { for (int32 I = 0; I < N; ++I) { uint8 M = 0; for (int32 D = -2; D <= 2; ++D) { const int32 X = I + D; if (X >= 0 && X < N) { M = FMath::Max(M, Line[F][J * N + X]); } } T[J * N + I] = M; } }
-		for (int32 J = 0; J < N; ++J) { for (int32 I = 0; I < N; ++I) { uint8 M = 0; for (int32 D = -2; D <= 2; ++D) { const int32 Y = J + D; if (Y >= 0 && Y < N) { M = FMath::Max(M, T[Y * N + I]); } } Line[F][J * N + I] = M; } }
+		for (int32 J = 0; J < N; ++J) { for (int32 I = 0; I < N; ++I) { uint8 M = 0; for (int32 D = -1; D <= 1; ++D) { const int32 X = I + D; if (X >= 0 && X < N) { M = FMath::Max(M, Line[F][J * N + X]); } } T[J * N + I] = M; } }
+		for (int32 J = 0; J < N; ++J) { for (int32 I = 0; I < N; ++I) { uint8 M = 0; for (int32 D = -1; D <= 1; ++D) { const int32 Y = J + D; if (Y >= 0 && Y < N) { M = FMath::Max(M, T[Y * N + I]); } } Line[F][J * N + I] = M; } }
 	});
 	Total = 0;
 	for (int32 K = 0; K < NumSectors; ++K) { SectorTotal[K] = Cnt[K]; Total += Cnt[K]; }
@@ -358,21 +357,23 @@ bool ALunarPlanet::VacuumAtView(const FVector& ViewLoc, const FVector& ViewDir, 
 	T1.Normalize();
 	const FVector T2 = FVector::CrossProduct(Nrm, T1);
 	const double Cell = Radius * UE_DOUBLE_PI * 0.5 / N, Step = Cell * 0.4;
-	double Budget = MaxKg / KgPerCell + Carry; // kolik políček ještě unese zásobník
-	for (double A = -Width * 0.5; A <= Width * 0.5 && Budget >= 1.0; A += Step)
+	double Budget = MaxKg / KgPerCell + Carry; // kolik políček smí nástroj tento snímek vzít (pomalé nástroje berou zlomky a střádají je)
+	bool bDust = false;
+	for (double A = -Width * 0.5; A <= Width * 0.5; A += Step)
 	{
-		for (double B = -Depth * 0.5; B <= Depth * 0.5 && Budget >= 1.0; B += Step)
+		for (double B = -Depth * 0.5; B <= Depth * 0.5; B += Step)
 		{
 			const FVector P = (Point - Center()) + T1 * A + T2 * B;
 			int32 F, I, J;
 			if (!DirToCell(P.GetSafeNormal(), F, I, J) || Pix[F][J * N + I].A == 0) { continue; }
+			bDust = true;
+			if (Budget < 1.0) { continue; }
 			ClearCell(F, I, J);
 			Budget -= 1.0; Got += KgPerCell;
 		}
 	}
-	Carry = FMath::Min(Budget, 1.0);
-	return Got > 0.0;
-}
+	Carry = bDust ? FMath::Min(Budget, 1.0) : 0.0;
+	return bDust; // pod nástrojem je prach = vysává se, i když tento snímek ještě nic neubral
 
 // lunar.planettest: prototyp brány 1. Vytvoří planetu, postaví hráče na rovník čelem k severnímu pólu, vysaje kousek země a pak jde 40 s rychlostí 30 m/s
 // přes pól a dál, každé 2 s zapíše výšku nad povrchem, zarovnání "nahoru" a zda stojí na zemi. Pak skončí.

@@ -44,6 +44,13 @@ class AMyProjectCharacter : public ACharacter
 	UStaticMeshComponent* CanisterMesh = nullptr;
 	bool bCarry = false;
 	bool bCanisterTinted = false;
+	/** Model kartáčku/smetáku/koštěte v ruce z primitiv (nástroje 0-4 na planetě; vysavač 5 je VacuumMesh). */
+	USceneComponent* BrushRoot = nullptr;
+	TArray<UStaticMeshComponent*> BrushParts;
+	int32 BrushFor = -1;
+	float BrushT = 0.f;
+	bool bBrushOn = false;
+	void UpdateBrush(bool bShow, int32 ToolIdx, bool bScrub, float Dt);
 
 	/** Pool of small dust motes that fly from the piles to the nozzle while vacuuming (few and short-lived on purpose). */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components", meta = (AllowPrivateAccess = "true"))

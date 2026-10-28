@@ -63,11 +63,11 @@ void ALunarBelts::Place(FItem& It, const FSeg& S)
 	It.M->SetWorldLocationAndRotation(Pos, FRotationMatrix::MakeFromXZ(Fwd, S.Up).Rotator());
 }
 
-void ALunarBelts::AddItem(FSeg& S, float T, UStaticMeshComponent* M)
+void ALunarBelts::AddItem(FSeg& S, float T, UStaticMeshComponent* M, double Kg)
 {
 	int32 At = 0;
 	while (At < S.Items.Num() && S.Items[At].P > T) { ++At; } // seřazeno od předního
-	S.Items.Insert({ T, M }, At);
+	S.Items.Insert({ T, M, Kg }, At);
 	Place(S.Items[At], S);
 }
 
@@ -145,7 +145,7 @@ void ALunarBelts::Import(const TArray<FVector>& InPos, const TArray<FVector>& In
 	for (int32 I = 0; I < InPos.Num() && InDir.IsValidIndex(I) && InCurve.IsValidIndex(I); ++I) { AddSeg(InPos[I], InDir[I], InCurve[I]); }
 }
 
-bool ALunarBelts::PutCanister(const FVector& Aim)
+bool ALunarBelts::PutCanister(const FVector& Aim, double Kg)
 {
 	float T = 0.f;
 	const int32 Id = Nearest(Aim, 70.f, T);
@@ -158,7 +158,7 @@ bool ALunarBelts::PutCanister(const FVector& Aim)
 	M->SetWorldScale3D(FVector(0.25f, 0.25f, 0.4f)); // kanystr 40 cm
 	M->RegisterComponent();
 	LunarVisual::Tint(M, FLinearColor(1.f, 0.38f, 0.04f));
-	AddItem(Segs[Id], T, M);
+	AddItem(Segs[Id], T, M, Kg);
 	return true;
 }
 
@@ -179,13 +179,13 @@ void ALunarBelts::Tick(float Dt)
 			if (S.Next >= 0 && Segs[S.Next].bAlive)
 			{
 				FSeg& N = Segs[S.Next];
-				if (CanAccept(N, S.T)) { UStaticMeshComponent* M = S.Items[0].M; S.Items.RemoveAt(0); AddItem(N, S.T, M); }
+				if (CanAccept(N, S.T)) { const FItem It = S.Items[0]; S.Items.RemoveAt(0); AddItem(N, S.T, It.M, It.Kg); }
 			}
 			else
 			{
 				for (const FSink& K : Sinks)
 				{
-					if (K.S.IsValid() && FVector::Dist(Front(S), K.P) < 100.f) { K.S->Receive(1.0); if (S.Items[0].M) { S.Items[0].M->DestroyComponent(); } S.Items.RemoveAt(0); break; }
+					if (K.S.IsValid() && FVector::Dist(Front(S), K.P) < 100.f) { K.S->Receive(S.Items[0].Kg); if (S.Items[0].M) { S.Items[0].M->DestroyComponent(); } S.Items.RemoveAt(0); break; }
 				}
 			}
 		}
@@ -288,12 +288,7 @@ void ALunarBelts::BuildTick(APlayerController* PC, AMyProjectCharacter* Ch, ULun
 	{
 		P.bOk = true;
 		for (const FSeg& S : Segs) { if (S.bAlive && FVector::Dist(S.Pos, P.Pos) < 40.f) { P.bOk = false; break; } }
-		if (P.bOk && Planet.IsValid() && Planet->IsOnPlatform(P.Pos)) // v základně se nestaví, jen těsně u vstupu přijímače
-		{
-			bool bNearSink = false;
-			for (const FSink& K : Sinks) { bNearSink = bNearSink || FVector::Dist(K.P, P.Pos) < 400.f; }
-			if (!bNearSink) { P.bOk = false; bBase = true; }
-		}
+		if (P.bOk && Planet.IsValid() && Planet->IsInBase(P.Pos)) { P.bOk = false; bBase = true; } // v budově základny se nestaví
 		if (P.bOk && GetWorld()->OverlapBlockingTestByChannel(P.Pos + P.Up * 60.f, FRotationMatrix::MakeFromXZ(P.Dir, P.Up).ToQuat(), ECC_Visibility, FCollisionShape::MakeBox(FVector(40.f, 40.f, 25.f)), OQ)) { P.bOk = false; }
 		bAllOk = bAllOk && P.bOk;
 	}
@@ -312,7 +307,7 @@ void ALunarBelts::BuildTick(APlayerController* PC, AMyProjectCharacter* Ch, ULun
 }
 
 // lunar.belttest: hlavní pás od vstupu stanice (6 kusů), boční větev (3 kusy) do třetího kusu a řetěz s ZATÁČKOU na zadním konci;
-// po jednom kanystru na konec všech tří. Musí se prodat všechny (kredity +15). Pak export/import: 11 kusů dojde zpět.
+// po jednom kanystru (10 kg) na konec všech tří. Musí se prodat všechny (kredity +150). Pak export/import: 11 kusů dojde zpět.
 static FAutoConsoleCommandWithWorld GBeltTest(TEXT("lunar.belttest"), TEXT("Headless check of gridless belts, side merge, curve and save"),
 	FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* W)
 	{
@@ -324,12 +319,14 @@ static FAutoConsoleCommandWithWorld GBeltTest(TEXT("lunar.belttest"), TEXT("Head
 			for (ALunarStation* S : TActorRange<ALunarStation>(W)) { if (S->Kind == 2) { St = S; } }
 			ULunarEconomySubsystem* Eco = W->GetSubsystem<ULunarEconomySubsystem>();
 			if (!B || !St || !Eco) { UE_LOG(LogTemp, Display, TEXT("Lunar: belttest missing belts/station")); return; }
-			const FVector Mouth = St->GetActorLocation() + FVector(140, 0, 0), Dn(-1, 0, 0);
-			for (int32 K = 5; K >= 0; --K) { B->AddSeg(Mouth + FVector(50 + 100 * K, 0, 0), Dn); }
-			for (int32 K = 2; K >= 0; --K) { B->AddSeg(Mouth + FVector(250, 100 + 100 * K, 0), FVector(0, -1, 0)); }
-			B->AddSeg(Mouth + FVector(650, 100, 0), FVector(0, -1, 0), 0);  // rovný kus před zatáčkou
-			B->AddSeg(Mouth + FVector(650, 0, 0), FVector(0, -1, 0), -1);   // zatáčka -Y -> -X, výstup přesně na zadní konec hlavního pásu
-			const bool b1 = B->PutCanister(Mouth + FVector(600, 0, 0)), b2 = B->PutCanister(Mouth + FVector(250, 300, 0)), b3 = B->PutCanister(Mouth + FVector(650, 100, 0));
+			const FVector Out = -St->GetActorForwardVector(), Side = FVector::CrossProduct(FVector::UpVector, Out); // osy: X = ven ze vstupu, Y = bok
+			const FVector Mouth = St->GetActorLocation() + Out * 230.0;
+			auto L = [&](double X, double Y) { return Mouth + Out * X + Side * Y; };
+			for (int32 K = 5; K >= 0; --K) { B->AddSeg(L(50 + 100 * K, 0), -Out); }
+			for (int32 K = 2; K >= 0; --K) { B->AddSeg(L(250, 100 + 100 * K), -Side); }
+			B->AddSeg(L(650, 100), -Side, 0);  // rovný kus před zatáčkou
+			B->AddSeg(L(650, 0), -Side, -1);   // zatáčka -Y -> -X, výstup přesně na zadní konec hlavního pásu
+			const bool b1 = B->PutCanister(L(600, 0)), b2 = B->PutCanister(L(250, 300)), b3 = B->PutCanister(L(650, 100));
 			TArray<FVector> P, D; TArray<int32> C;
 			B->Export(P, D, C);
 			UE_LOG(LogTemp, Display, TEXT("Lunar: belttest placed segs=%d put=%d,%d,%d credits=%.1f exported=%d"), B->Count(), b1, b2, b3, Eco->GetCredits(), P.Num());

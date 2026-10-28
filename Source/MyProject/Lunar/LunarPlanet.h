@@ -7,6 +7,17 @@
 #include "LunarPlanet.generated.h"
 
 class UProceduralMeshComponent;
+
+// Půdorys základny na plošině (cm, osy jako svět, počátek = PoleTop): dva šestiúhelníky (hrot k ±Y) spojené halou, kolem šestiúhelník bez prachu.
+namespace LunarBase
+{
+	constexpr double HexR = 600.0, HexAp = 519.6, HexX = 919.6, HallX = 400.0, HallY = 280.0, PadR = 1800.0;
+	inline bool InHex(double X, double Y, double R) { X = FMath::Abs(X); Y = FMath::Abs(Y); return X <= 0.866 * R && 0.5 * X + 0.866 * Y <= 0.866 * R; }
+	/** Uvnitř budovy (M = okraj navíc). */
+	inline bool Inside(double X, double Y, double M) { return (FMath::Abs(X) <= HallX + M && FMath::Abs(Y) <= HallY + M) || InHex(X - HexX, Y, HexR + M) || InHex(X + HexX, Y, HexR + M); }
+	/** Vzdálenost od okraje plochy bez prachu (šestiúhelník s hroty k ±X); záporná = uvnitř. */
+	inline double PadDist(double X, double Y) { X = FMath::Abs(X); Y = FMath::Abs(Y); return FMath::Max(Y - 0.866 * PadR, 0.866 * X + 0.5 * Y - 0.866 * PadR); }
+}
 class UTexture2D;
 class UMaterialInstanceDynamic;
 
@@ -56,6 +67,10 @@ public:
 	FVector PoleTop() const { return GetActorLocation() + FVector(0, 0, Radius); }
 	/** Je bod (světový) nad plošinou základny, kde se nevysává? */
 	bool IsOnPlatform(const FVector& WorldPos) const { const FVector R = (WorldPos - GetActorLocation()).GetSafeNormal(); return R.Z > FMath::Cos(25.0 * 100.0 / Radius * 1.1); }
+	/** Je bod na šestiúhelníku kolem základny (tam prach není)? */
+	bool IsOnPad(const FVector& WorldPos) const { const FVector L = WorldPos - PoleTop(); return FMath::Abs(L.Z) < 2000.0 && LunarBase::PadDist(L.X, L.Y) < 0.0; }
+	/** Je bod uvnitř budovy základny (tam se nestaví)? */
+	bool IsInBase(const FVector& WorldPos) const { const FVector L = WorldPos - PoleTop(); return FMath::Abs(L.Z) < 2000.0 && LunarBase::Inside(L.X, L.Y, 30.0); }
 	FVector Center() const { return GetActorLocation(); }
 	/** Směr (jednotkový) středu políčka. */
 	FVector CellDir(int32 Face, int32 I, int32 J) const;

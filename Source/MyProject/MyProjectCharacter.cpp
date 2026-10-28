@@ -172,7 +172,7 @@ void AMyProjectCharacter::PoseArms()
 		Arm->SetRelativeScale3D(FVector(FMath::Max(0.2, D.Size() / 50.0), 0.5, 0.5)); // slimmer: at 1.0 the sleeve filled a quarter of the screen
 	};
 	// right hand on the tool (follows its shake and swing), left hand resting forward; with an item in hand (slots 4-6) both rest
-	const FVector Grip = Tool < 3 ? FVector(VacuumMesh->GetRelativeLocation()) + FVector(0.f, 0.f, 4.f) : FVector(48.f, 16.f, -5.f);
+	const FVector Grip = bBrushOn ? FVector(BrushRoot->GetRelativeLocation()) + FVector(4.f, 0.f, 2.f) : Tool < 3 ? FVector(VacuumMesh->GetRelativeLocation()) + FVector(0.f, 0.f, 4.f) : FVector(48.f, 16.f, -5.f);
 	Reach(ArmR, FVector(-12.f, 30.f, -46.f), Grip);
 	Reach(ArmL, FVector(-12.f, -30.f, -46.f), Tool < 3 ? FVector(48.f, -16.f, -5.f) : FVector(48.f, -16.f, -5.f));
 }
@@ -186,6 +186,56 @@ void AMyProjectCharacter::ApplyTool()
 	static const FRotator Rots[3] = { FRotator(0.f, 90.f, 0.f), FRotator::ZeroRotator, FRotator(55.f, 0.f, 0.f) }; // the vacuum nozzle is on -Y, drill and bat point +X
 	if (UStaticMesh* M = LoadObject<UStaticMesh>(nullptr, Paths[Tool])) { VacuumMesh->SetStaticMesh(M); }
 	VacuumMesh->SetRelativeLocationAndRotation(Locs[Tool], Rots[Tool]);
+}
+
+void AMyProjectCharacter::UpdateBrush(bool bShow, int32 ToolIdx, bool bScrub, float Dt)
+{
+	bBrushOn = bShow;
+	if (!BrushRoot)
+	{
+		BrushRoot = NewObject<USceneComponent>(this);
+		BrushRoot->SetupAttachment(FirstPersonCameraComponent);
+		BrushRoot->RegisterComponent();
+	}
+	BrushRoot->SetVisibility(bShow, true);
+	if (!bShow) { return; }
+	if (BrushFor != ToolIdx) // postav model pro tento nástroj: násada podél X, hlava na konci, štětiny dolů (oranžové)
+	{
+		for (UStaticMeshComponent* C : BrushParts) { C->DestroyComponent(); }
+		BrushParts.Reset();
+		BrushFor = ToolIdx;
+		struct FShape { float Len, Thick, HeadL, HeadW, HeadH, Bristle, Pitch; FLinearColor Handle, Head; };
+		static const FShape Shapes[5] = {
+			{ 38.f, 2.0f,  7.f,  2.6f, 1.8f, 1.8f, -18.f, FLinearColor(0.92f, 0.93f, 0.95f), FLinearColor(0.92f, 0.93f, 0.95f) }, // kartáček (zubní)
+			{ 14.f, 3.0f, 20.f,  8.0f, 3.5f, 3.0f, -22.f, FLinearColor(0.92f, 0.93f, 0.95f), FLinearColor(1.f, 0.38f, 0.04f) },   // kartáč
+			{ 26.f, 2.6f,  9.f, 30.0f, 3.0f, 5.0f, -25.f, FLinearColor(0.92f, 0.93f, 0.95f), FLinearColor(0.25f, 0.27f, 0.3f) },  // smetáček
+			{ 95.f, 3.0f,  8.f, 42.0f, 4.0f, 8.0f, -42.f, FLinearColor(0.92f, 0.93f, 0.95f), FLinearColor(1.f, 0.38f, 0.04f) },   // koště
+			{ 95.f, 3.4f,  8.f, 88.0f, 4.0f, 8.0f, -42.f, FLinearColor(0.92f, 0.93f, 0.95f), FLinearColor(0.25f, 0.27f, 0.3f) },  // široké koště
+		};
+		const FShape& Sh = Shapes[FMath::Clamp(ToolIdx, 0, 4)];
+		auto Add = [&](const FVector& Loc, const FVector& SizeCm, const FLinearColor& Col)
+		{
+			UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(this);
+			C->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
+			C->SetupAttachment(BrushRoot);
+			C->SetRelativeLocation(Loc); C->SetRelativeScale3D(SizeCm / 100.f);
+			C->SetCollisionEnabled(ECollisionEnabled::NoCollision); C->SetCastShadow(false); C->SetOnlyOwnerSee(true);
+			C->FirstPersonPrimitiveType = EFirstPersonPrimitiveType::FirstPerson;
+			C->RegisterComponent();
+			LunarVisual::Tint(C, Col);
+			BrushParts.Add(C);
+		};
+		const FLinearColor Grip(0.12f, 0.13f, 0.15f), Orange(1.f, 0.38f, 0.04f);
+		Add(FVector(Sh.Len * 0.5f, 0, 0), FVector(Sh.Len, Sh.Thick, Sh.Thick * 0.8f), Sh.Handle);           // násada
+		Add(FVector(5.f, 0, 0), FVector(11.f, Sh.Thick * 1.35f, Sh.Thick * 1.2f), Grip);                     // gumový úchop
+		Add(FVector(Sh.Len + Sh.HeadL * 0.5f - 1.f, 0, 0), FVector(Sh.HeadL, Sh.HeadW, Sh.HeadH), Sh.Head);  // hlava
+		Add(FVector(Sh.Len + Sh.HeadL * 0.5f - 1.f, 0, -(Sh.HeadH + Sh.Bristle) * 0.5f), FVector(Sh.HeadL * 0.9f, Sh.HeadW * 0.92f, Sh.Bristle), Orange); // štětiny
+		if (ToolIdx == 0) { Add(FVector(Sh.Len * 0.6f, 0, Sh.Thick * 0.45f), FVector(9.f, Sh.Thick * 0.7f, 0.5f), Orange); } // oranžový proužek na násadě
+		BrushRoot->SetRelativeRotation(FRotator(Sh.Pitch, -14.f, 0.f));
+	}
+	// drhnutí: kartáček kmitá do stran, když bere prach
+	BrushT = bScrub ? BrushT + Dt * 16.f : 0.f;
+	BrushRoot->SetRelativeLocation(FVector(26.f, 17.f, -22.f) + (bScrub ? FVector(FMath::Cos(BrushT) * 1.2f, FMath::Sin(BrushT) * 2.5f, 0.f) : FVector::ZeroVector));
 }
 
 void AMyProjectCharacter::EnterPlanet(ALunarPlanet* P, const FVector& Dir, const FVector& Fwd)
@@ -326,7 +376,7 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 			else { Fab->ShowGhost(EFab::None, FIntPoint(), 0, 0.f, false); }
 		}
 
-		// Kanystr (X): 1 kg prachu z kontejneru v náručí; LMB ho položí na pás, na který míříš (do 4,5 m).
+		// Kanystr (X): až 10 kg prachu z kontejneru v náručí; LMB ho položí na pás, na který míříš (do 4,5 m).
 		if (!(Eco->bPlanetTools && bFree && Tool == 0)) { bCarry = false; }
 		else if (PC->WasInputKeyJustPressed(EKeys::X)) { bCarry = !bCarry; }
 		CanisterMesh->SetVisibility(bCarry && MapView == 0);
@@ -337,9 +387,10 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 			PC->GetPlayerViewPoint(CL, CR);
 			FHitResult CH;
 			FCollisionQueryParams CQ(SCENE_QUERY_STAT(Canister), false, this);
-			if (Eco->GetInventory() < 1.0) { LockedMsg(TEXT("V kontejneru nástroje máš míň než 1 kg prachu.")); }
-			else if (GetWorld()->LineTraceSingleByChannel(CH, CL, CL + CR.Vector() * 450.f, ECC_Visibility, CQ) && TActorIterator<ALunarBelts>(GetWorld()) && (*TActorIterator<ALunarBelts>(GetWorld()))->PutCanister(CH.ImpactPoint)) { Eco->TakeDust(1.0); }
-			else { LockedMsg(TEXT("Zamiř na volný pás (nejdřív ho postav: klávesa 7, B koupí).")); }
+			const double Kg = FMath::Min(Eco->GetInventory(), 10.0); // kanystr pojme až 10 kg
+			if (Kg < 0.05) { LockedMsg(TEXT("V kontejneru nástroje nemáš žádný prach.")); }
+			else if (GetWorld()->LineTraceSingleByChannel(CH, CL, CL + CR.Vector() * 450.f, ECC_Visibility, CQ) && TActorIterator<ALunarBelts>(GetWorld()) && (*TActorIterator<ALunarBelts>(GetWorld()))->PutCanister(CH.ImpactPoint, Kg)) { Eco->TakeDust(Kg); }
+			else { LockedMsg(TEXT("Zamiř na volný pás (postavíš ho v menu Tab - Stavět).")); }
 		}
 		// Vacuum: LMB sucks the top dust layers of the ground where the crosshair points, in any unlocked location.
 		FVector SuckPoint = FVector::ZeroVector;
@@ -359,10 +410,10 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 			{
 				double Got = 0.0;
 				const FVector Loc = FirstPersonCameraComponent->GetComponentLocation(), Dr = FirstPersonCameraComponent->GetForwardVector();
-				if (Room > 0.0 && Pl->VacuumAtView(Loc, Dr, FirstPersonCameraComponent->GetRightVector(), TD.Width, TD.Depth, TD.Reach, Room, Got, SuckPoint)) { bSuck = true; Sucked += Got; Eco->AddDust(Got); }
+				if (Room > 0.0 && Pl->VacuumAtView(Loc, Dr, FirstPersonCameraComponent->GetRightVector(), TD.Width, TD.Depth, TD.Reach, FMath::Min(Room, TD.Rate * DeltaSeconds), Got, SuckPoint)) { bSuck = true; Sucked += Got; Eco->AddDust(Got); }
 				break;
 			}
-			for (ALunarPlanet* Pl : TActorRange<ALunarPlanet>(GetWorld())) { if (!bSuck && Pl->IsOnPlatform(GetActorLocation())) { LockedMsg(TEXT("Na plo\u0161in\u011b z\u00e1kladny se nevys\u00e1v\u00e1. Vys\u00e1vej mimo oran\u017eov\u00fd kruh.")); } break; }
+			for (ALunarPlanet* Pl : TActorRange<ALunarPlanet>(GetWorld())) { if (!bSuck && Pl->IsOnPad(GetActorLocation())) { LockedMsg(TEXT("Na plo\u0161e z\u00e1kladny prach nen\u00ed. Vys\u00e1vej za oran\u017eov\u00fdm okrajem.")); } break; }
 			VacRate = FMath::FInterpTo(VacRate, static_cast<float>(Sucked / FMath::Max(DeltaSeconds, 0.001f)), DeltaSeconds, 5.f);
 			for (ALunarTerrain* T : TActorRange<ALunarTerrain>(GetWorld()))
 			{
@@ -371,7 +422,12 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 				else if (T->bLastLocked) { LockedMsg(TEXT("Tahle lokace je zam\u010dena. Odemkni ji v obchod\u011b (z\u00e1lo\u017eka Z\u00f3ny).")); }
 				break;
 			}
-		}		if (Tool == 0 && Eco->bPlanetTools) { VacuumMesh->SetRelativeScale3D(FVector(0.45f + 0.11f * Eco->ActiveTool)); } // placeholder: větší nástroj = větší model
+		}
+		{
+			const bool bBrush = Tool == 0 && Eco->bPlanetTools && Eco->ActiveTool < 5 && MapView == 0;
+			UpdateBrush(bBrush, Eco->ActiveTool, bSuck, DeltaSeconds);
+			if (Tool == 0 && Eco->bPlanetTools) { VacuumMesh->SetVisibility(!bBrush && MapView == 0); VacuumMesh->SetRelativeScale3D(FVector(1.f)); } // vysavač = nástroj 6
+		}
 		if (Tool == 0) { VacuumMesh->SetRelativeLocation(FVector(48.f, 22.f, -9.f) + (bSuck ? FVector(3.f, 0.f, 0.f) + FMath::VRand() * 0.8f : FVector::ZeroVector)); }
 
 		// Dust motes: ~12 per second from random piles to the nozzle (the Blender nozzle tip is at about -48 cm on local Y).
