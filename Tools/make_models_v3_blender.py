@@ -114,7 +114,7 @@ for x in (-0.38, 0.38):
     for y in (-0.36, 0.36):
         box((x, y, 0.06), (0.07, 0.07, 0.12), "dark")
 for x in (-0.2, 0.18):
-    t = cyl((x, 0, 0.335), 0.13, 0.012, "white", 3, (0, 0, math.pi))  # hrot trojúhelníku po směru pohybu (+X v Unrealu)
+    t = cyl((x, 0, 0.335), 0.13, 0.012, "white", 3, (0, 0, math.pi / 2))  # hrot trojúhelníku po směru pohybu (+X); Blender dává první vrchol do -Y, proto +90°
 for x in (-0.46, 0.46):
     box((x, 0.0, 0.17), (0.06, 0.8, 0.04), "grey")
 export("SM_Belt")

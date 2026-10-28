@@ -388,6 +388,16 @@ bool ULunarEconomySubsystem::BuyTool(int32 I)
 	return true;
 }
 
+bool ULunarEconomySubsystem::UpgradeCap()
+{
+	if (CapLevel >= LunarTools::CapMax) { return false; }
+	const int32 Cost = LunarTools::CapCost(CapLevel);
+	if (Credits < Cost) { return false; }
+	Credits -= Cost;
+	++CapLevel;
+	return true;
+}
+
 bool ULunarEconomySubsystem::UpgradeTool(int32 I)
 {
 	if (I < 0 || I >= LunarTools::Count || !ToolOwned[I] || ToolLevel[I] >= LunarTools::MaxLevel) { return false; }
@@ -684,6 +694,7 @@ void ULunarEconomySubsystem::LoadFromSlot()
 	bLoading = false;
 	Credits = Save->Credits;
 	Inventory = Save->Inventory;
+	CapLevel = Save->CapLevel;
 	if (Save->ToolLevel.Num() == LunarTools::Count) { for (int32 I = 0; I < LunarTools::Count; ++I) { ToolLevel[I] = Save->ToolLevel[I]; ToolOwned[I] = Save->ToolOwned[I] != 0; ToolKg[I] = Save->ToolKg[I]; } ActiveTool = FMath::Clamp(Save->ActiveTool, 0, LunarTools::Count - 1); MachineKg = Save->MachineKg; }
 	PendBeltPos = Save->BeltPos; PendBeltDir = Save->BeltDir; PendBeltCurve = Save->BeltCurve;
 	Levels = Save->Levels;
@@ -734,6 +745,7 @@ void ULunarEconomySubsystem::SaveToSlot()
 	ULunarSaveGame* Save = Cast<ULunarSaveGame>(UGameplayStatics::CreateSaveGameObject(ULunarSaveGame::StaticClass()));
 	Save->Credits = Credits;
 	Save->Inventory = Inventory;
+	Save->CapLevel = CapLevel;
 	Save->ActiveTool = ActiveTool; Save->MachineKg = MachineKg;
 	for (const ALunarBelts* Bl : TActorRange<ALunarBelts>(GetWorld())) { Bl->Export(Save->BeltPos, Save->BeltDir, Save->BeltCurve); break; }
 	for (int32 I = 0; I < LunarTools::Count; ++I) { Save->ToolLevel.Add(ToolLevel[I]); Save->ToolOwned.Add(ToolOwned[I] ? 1 : 0); Save->ToolKg.Add(ToolKg[I]); }

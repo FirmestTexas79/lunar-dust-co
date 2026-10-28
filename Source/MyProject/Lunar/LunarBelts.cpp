@@ -42,6 +42,17 @@ ALunarBelts::FSeg ALunarBelts::NextSeg(const FSeg& From, int32 Curve) const
 	return MakeSeg(Front(From) + D * (BeltLen * 0.5f), D, Curve);
 }
 
+// dva kusy se kříží, když se jejich půdorysy (cca 85 x 75 cm kolem středu) překrývají; navazující a bokem zasunuté kusy ne
+bool ALunarBelts::Overlaps(const FSeg& A, const FSeg& B)
+{
+	auto In = [](const FSeg& P, const FSeg& Q)
+	{
+		const FVector D = Q.Pos - P.Pos, R = FVector::CrossProduct(P.Up, P.Dir);
+		return FMath::Abs(FVector::DotProduct(D, P.Dir)) < 85.f && FMath::Abs(FVector::DotProduct(D, R)) < 75.f && FMath::Abs(FVector::DotProduct(D, P.Up)) < 80.f;
+	};
+	return In(A, B) || In(B, A);
+}
+
 bool ALunarBelts::CanAccept(const FSeg& S, float T) const
 {
 	for (const FItem& It : S.Items) { if (FMath::Abs(It.P - T) < BeltGap) { return false; } }
@@ -266,23 +277,42 @@ void ALunarBelts::BuildTick(APlayerController* PC, AMyProjectCharacter* Ch, ULun
 		if (Id >= 0) { Remove(Id); Eco->AddCredits(BeltPrice); } // zbourání vrací celou cenu
 		return;
 	}
-	// začátek: volný konec pásu poblíž míření naváže, jinak nový kus ve směru pohledu (R otáčí o 90°)
+	// začátek: nejbližší přichytávací místo k míření: volný konec pásu (naváže), vstup stanice nebo volný začátek pásu (staví se proti
+	// směru jízdy rovně); jinak nový kus ve směru pohledu (R otáčí o 90°)
 	FSeg Start;
-	bool bFound = false;
-	for (const FSeg& S : Segs)
+	int32 Type = 0;
+	FVector CBack = FVector::ZeroVector, CDir = FVector::ForwardVector;
 	{
-		if (S.bAlive && S.Next < 0 && FVector::Dist(Front(S), A) < 150.f) { Start = NextSeg(S, 0); bFound = true; break; }
+		float BestD = 1e9f;
+		TSet<int32> HasIn;
+		for (const FSeg& S : Segs) { if (S.bAlive && S.Next >= 0) { HasIn.Add(S.Next); } }
+		for (int32 I = 0; I < Segs.Num(); ++I)
+		{
+			const FSeg& S = Segs[I];
+			if (!S.bAlive) { continue; }
+			if (S.Next < 0 && !AtSink(Front(S))) { const float D = static_cast<float>(FVector::Dist(Front(S), A)); if (D < 200.f && D < BestD) { BestD = D; Type = 1; Start = NextSeg(S, 0); } }
+			if (S.Curve == 0 && !HasIn.Contains(I)) { const float D = static_cast<float>(FVector::Dist(Back(S), A)); if (D < 120.f && D < BestD) { BestD = D; Type = 2; CBack = Back(S); CDir = S.Dir; } }
+		}
+		for (const FSink& K : Sinks) { const float D = static_cast<float>(FVector::Dist(K.P, A)); if (K.S.IsValid() && D < 300.f && D < BestD) { BestD = D; Type = 2; CBack = K.P; CDir = -K.Out; } }
 	}
-	if (!bFound)
+	auto RevPiece = [&](const FVector& B, const FVector& D, int32 K) { return MakeSeg(B - D * (BeltLen * (0.5f + K)), D, 0); };
+	if (Type == 2) { Start = RevPiece(CBack, CDir, 0); }
+	if (Type == 0)
 	{
 		FSeg Tmp = MakeSeg(A, VR.Vector(), 0);
 		Start = MakeSeg(A, Tmp.Dir.RotateAngleAxis(90.f * BuildRot, Tmp.Up), 0);
 	}
-	if (bPressed && !bDragging) { bDragging = true; Anchor = Start; }
+	if (bPressed && !bDragging) { bDragging = true; Anchor = Start; bRev = Type == 2; RevBack = CBack; RevDir = CDir; }
 	if (bDragging && !bHeld && !bReleased) { bDragging = false; }
 	const int32 MaxN = FMath::Clamp(FMath::FloorToInt(Eco->GetCredits() / BeltPrice), 0, 300);
 	TArray<FSeg> Plan;
-	if (bDragging) { MakePlan(Anchor, A, FMath::Max(MaxN, 1), Plan); } else { Plan.Add(Start); }
+	if (bDragging && bRev)
+	{
+		const int32 N = FMath::Clamp(FMath::RoundToInt(static_cast<float>(FVector::DotProduct(A - RevBack, -RevDir)) / BeltLen), 1, FMath::Max(MaxN, 1));
+		for (int32 K = 0; K < N; ++K) { Plan.Add(RevPiece(RevBack, RevDir, K)); }
+	}
+	else if (bDragging) { MakePlan(Anchor, A, FMath::Max(MaxN, 1), Plan); }
+	else { Plan.Add(Start); }
 	// platnost: volné místo (pásy, objekty) a hráč má na to kredity
 	FCollisionQueryParams OQ(SCENE_QUERY_STAT(BeltFit), false, Ch);
 	OQ.AddIgnoredActor(Planet.Get());
@@ -290,7 +320,7 @@ void ALunarBelts::BuildTick(APlayerController* PC, AMyProjectCharacter* Ch, ULun
 	for (FSeg& P : Plan)
 	{
 		P.bOk = true;
-		for (const FSeg& S : Segs) { if (S.bAlive && FVector::Dist(S.Pos, P.Pos) < 40.f) { P.bOk = false; break; } }
+		for (const FSeg& S : Segs) { if (S.bAlive && Overlaps(P, S)) { P.bOk = false; break; } } // pás přes pás se stavět nesmí
 		if (P.bOk && Planet.IsValid() && Planet->IsInBase(P.Pos)) { P.bOk = false; bBase = true; } // v budově základny se nestaví
 		if (P.bOk && GetWorld()->OverlapBlockingTestByChannel(P.Pos + P.Up * 60.f, FRotationMatrix::MakeFromXZ(P.Dir, P.Up).ToQuat(), ECC_Visibility, FCollisionShape::MakeBox(FVector(40.f, 40.f, 25.f)), OQ)) { P.bOk = false; }
 		bAllOk = bAllOk && P.bOk;

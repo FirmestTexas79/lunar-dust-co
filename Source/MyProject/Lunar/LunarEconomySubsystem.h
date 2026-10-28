@@ -81,7 +81,10 @@ public:
 	int32 BuildCount = 0; double BuildCost = 0.0; bool bBuildOk = true; FString BuildNote; // náhled stavění pro HUD
 	TArray<FVector> PendBeltPos, PendBeltDir; TArray<int32> PendBeltCurve; // uložené pásy čekající na vytvoření světa
 	double MachineKg = 0.0;                          // prach vysypaný do přijímače
-	double ToolCapacity(int32 I) const { return LunarTools::Capacity(I, ToolLevel[I]); }
+	int32 CapLevel = 0;                              // celkový upgrade kapacity (všechny nástroje)
+	double CapMult() const { return FMath::Pow(1.5, CapLevel); }
+	double ToolCapacity(int32 I) const { return LunarTools::Capacity(I, ToolLevel[I]) * CapMult(); }
+	bool UpgradeCap();
 	double TakeDust(double Amount) { const double Ok = FMath::Min(Amount, Inventory); Inventory -= Ok; return Ok; }
 	void SelectTool(int32 I);
 	bool BuyTool(int32 I);

@@ -377,7 +377,7 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 			else { Fab->ShowGhost(EFab::None, FIntPoint(), 0, 0.f, false); }
 		}
 
-		// Kanystr (X): až 10 kg prachu z kontejneru v náručí; LMB ho položí na pás, na který míříš (do 4,5 m).
+		// Tanker (X): až 5 kg prachu z kontejneru v náručí; LMB ho položí na pás, na který míříš (do 4,5 m).
 		if (!(Eco->bPlanetTools && bFree && Tool == 0)) { bCarry = false; }
 		else if (PC->WasInputKeyJustPressed(EKeys::X)) { bCarry = !bCarry; }
 		CanisterMesh->SetVisibility(bCarry && MapView == 0);
@@ -388,7 +388,7 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 			PC->GetPlayerViewPoint(CL, CR);
 			FHitResult CH;
 			FCollisionQueryParams CQ(SCENE_QUERY_STAT(Canister), false, this);
-			const double Kg = FMath::Min(Eco->GetInventory(), 10.0); // kanystr pojme až 10 kg
+			const double Kg = FMath::Min(Eco->GetInventory(), 5.0); // tanker pojme až 5 kg
 			if (Kg < 0.05) { LockedMsg(TEXT("V kontejneru nástroje nemáš žádný prach.")); }
 			else if (GetWorld()->LineTraceSingleByChannel(CH, CL, CL + CR.Vector() * 450.f, ECC_Visibility, CQ) && TActorIterator<ALunarBelts>(GetWorld()) && (*TActorIterator<ALunarBelts>(GetWorld()))->PutCanister(CH.ImpactPoint, Kg)) { Eco->TakeDust(Kg); }
 			else { LockedMsg(TEXT("Zamiř na volný pás (postavíš ho v menu Tab - Stavět).")); }

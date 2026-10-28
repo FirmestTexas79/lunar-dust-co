@@ -161,14 +161,14 @@ void ALunarStation::BuildHouse()
 	// interiér haly: lavičky, obrazovky na zadní stěně, květiny
 	for (const float X : { -270.f, 270.f })
 	{
-		Part(TEXT("Cube"), FVector(X, 215, 22), FVector(1.4f, 0.45f, 0.44f), ScOrange);
+		Part(TEXT("Cube"), FVector(X * 1.12f, 215, 22), FVector(1.0f, 0.45f, 0.44f), ScOrange);
 		Part(TEXT("Cube"), FVector(X, -266, 175), FVector(1.3f, 0.04f, 0.75f), ScDark);
 		Part(TEXT("Cube"), FVector(X, -262, 175), FVector(1.2f, 0.02f, 0.65f), ScBlue, FRotator::ZeroRotator, 2.f);
 	}
-	Part(TEXT("Cylinder"), FVector(-360, 230, 25), FVector(0.4f, 0.4f, 0.5f), ScWhite);
-	Part(TEXT("Sphere"), FVector(-360, 230, 78), FVector(0.6f, 0.6f, 0.7f), FLinearColor(0.15f, 0.5f, 0.2f));
-	Part(TEXT("Cylinder"), FVector(360, 230, 25), FVector(0.4f, 0.4f, 0.5f), ScWhite);
-	Part(TEXT("Sphere"), FVector(360, 230, 78), FVector(0.6f, 0.6f, 0.7f), FLinearColor(0.15f, 0.5f, 0.2f));
+	Part(TEXT("Cylinder"), FVector(-385, 230, 25), FVector(0.4f, 0.4f, 0.5f), ScWhite);
+	Part(TEXT("Sphere"), FVector(-385, 230, 78), FVector(0.6f, 0.6f, 0.7f), FLinearColor(0.15f, 0.5f, 0.2f));
+	Part(TEXT("Cylinder"), FVector(385, 230, 25), FVector(0.4f, 0.4f, 0.5f), ScWhite);
+	Part(TEXT("Sphere"), FVector(385, 230, 78), FVector(0.6f, 0.6f, 0.7f), FLinearColor(0.15f, 0.5f, 0.2f));
 	// obchod (vlevo): skříňky; dílna (vpravo): bedny a regál
 	for (const float Y : { -330.f, 330.f })
 	{
@@ -249,12 +249,27 @@ void ALunarStation::Build(int32 InKind)
 		Button = Part(TEXT("Cylinder"), FVector(94, 0, 27), FVector(0.28f, 0.28f, 0.06f), ScRed, FRotator(90, 0, 0)); // tlačítko PRODAT (musí blokovat kvůli E)
 		LunarVisual::Tint(Button, ScRed, 1.2f);
 		Text(FVector(98, 0, 44), 7.f, ScWhite, TEXT("PRODAT"));
-		Part(TEXT("Cube"), FVector(-175, 0, 40), FVector(1.7f, 0.7f, 0.45f), ScWhite);                       // žlab skrz zeď ven
-		Part(TEXT("Cube"), FVector(-175, 0, 64), FVector(1.7f, 0.72f, 0.04f), ScOrange);
-		Part(TEXT("Cube"), FVector(-248, 0, 45), FVector(0.3f, 1.1f, 0.9f), ScOrange);                        // vstup pásu venku
-		Part(TEXT("Cube"), FVector(-264, 0, 40), FVector(0.04f, 0.8f, 0.5f), ScDark);
-		Text(FVector(-275, 0, 112), 12.f, ScOrange, TEXT("VSTUP PÁSU"));
-		for (ALunarBelts* B : TActorRange<ALunarBelts>(GetWorld())) { B->AddSink(GetActorLocation() - GetActorForwardVector() * 230.0, this); break; } // sem pás doveze kanystry
+		Part(TEXT("Cube"), FVector(-140, 0, 40), FVector(1.0f, 0.7f, 0.45f), ScWhite);                       // žlab skrz zadní zeď ven
+		Part(TEXT("Cube"), FVector(-140, 0, 64), FVector(1.0f, 0.72f, 0.04f), ScOrange);
+		Part(TEXT("Cube"), FVector(-205, 0, 45), FVector(0.3f, 1.1f, 0.9f), ScOrange);                        // vstup pásu venku
+		Part(TEXT("Cube"), FVector(-221, 0, 40), FVector(0.04f, 0.8f, 0.5f), ScDark);
+		Text(FVector(-250, 0, 112), 12.f, ScOrange, TEXT("VSTUP PÁSU"));
+		// druhý vstup vedle hlavních dveří (přední zeď): osy stanice jsou otočené o 90°, takže lx = y domu + 180, ly = -x domu
+		Part(TEXT("Cube"), FVector(500, -190, 40), FVector(1.0f, 0.7f, 0.45f), ScWhite);
+		Part(TEXT("Cube"), FVector(500, -190, 64), FVector(1.0f, 0.72f, 0.04f), ScOrange);
+		Part(TEXT("Cube"), FVector(565, -190, 45), FVector(0.3f, 1.1f, 0.9f), ScOrange);
+		Part(TEXT("Cube"), FVector(581, -190, 40), FVector(0.04f, 0.8f, 0.5f), ScDark);
+		Text(FVector(610, -190, 112), 12.f, ScOrange, TEXT("VSTUP PÁSU"));
+		Part(TEXT("Cube"), FVector(225, -190, 15), FVector(4.5f, 0.6f, 0.3f), ScWhite, FRotator::ZeroRotator, 0.02f);   // žlab uvnitř haly až k přijímači
+		Part(TEXT("Cube"), FVector(225, -190, 31), FVector(4.5f, 0.64f, 0.04f), ScOrange, FRotator::ZeroRotator, 0.02f);
+		Part(TEXT("Cube"), FVector(0, -140, 15), FVector(0.6f, 1.0f, 0.3f), ScWhite, FRotator::ZeroRotator, 0.02f);
+		Part(TEXT("Cube"), FVector(0, -140, 31), FVector(0.64f, 1.0f, 0.04f), ScOrange, FRotator::ZeroRotator, 0.02f);
+		for (ALunarBelts* B : TActorRange<ALunarBelts>(GetWorld()))
+		{
+			B->AddSink(GetActorLocation() - GetActorForwardVector() * 230.0, this, -GetActorForwardVector());      // sem pás doveze tankery (zadní vstup)
+			B->AddSink(GetActorLocation() + FVector(190, 590, 0), this, FVector(0, 1, 0));                          // a sem druhý, vedle hlavních dveří
+			break;
+		}
 		Text(FVector(0, 0, 345), 22.f, ScOrange, TEXT("PŘIJÍMAČ PRACHU"));
 		Text(FVector(0, 0, 322), 10.f, ScWhite, TEXT("E: vysypat prach   |   E na tlačítko: prodat"));
 	}

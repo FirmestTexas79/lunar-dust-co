@@ -469,7 +469,7 @@ static FAutoConsoleCommandWithWorldAndArgs GPShot(TEXT("lunar.pshot"), TEXT("Tak
 				if (T == 0)
 				{
 					if (K == 0) { C->EnterPlanet(P, FVector(0, 0, 1), FVector(1, 0, 0)); }
-					if (K == 7) { for (ALunarBelts* B : TActorRange<ALunarBelts>(W)) { B->PutCanister(P->PoleTop() + FVector(0, -1000, 0), 10.0); B->PutCanister(P->PoleTop() + FVector(0, -1080, 0), 10.0); } }
+					if (K == 7) { for (ALunarBelts* B : TActorRange<ALunarBelts>(W)) { B->PutCanister(P->PoleTop() + FVector(0, -1000, 0), 5.0); B->PutCanister(P->PoleTop() + FVector(0, -1080, 0), 5.0); } }
 					if (K == 0) // pás od vstupu přijímače ven se dvěma kanystry (kontrola šipek a velikosti)
 					{
 						if (ALunarBelts* B = TActorIterator<ALunarBelts>(W) ? *TActorIterator<ALunarBelts>(W) : nullptr)

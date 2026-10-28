@@ -1,5 +1,5 @@
 // Lunar Dust Co. - dopravní pásy na planetě. Bez mřížky: kus pásu měří 1 m a má vlastní směr; stavba tažením (zelená "žížala" s cenou),
-// zatáčka je samostatný kus (SM_BeltCurveL/R), pás napojený z boku se zasune do hlavního (Factorio). Po pásech jedou kanystry (až 10 kg)
+// zatáčka je samostatný kus (SM_BeltCurveL/R), pás napojený z boku se zasune do hlavního (Factorio). Po pásech jedou tankery (až 5 kg)
 // a na vstupu stanice se prodají. Kusy pásů se ukládají (zboží na pásech ne).
 #pragma once
 
@@ -31,9 +31,10 @@ public:
 	void BuildTick(APlayerController* PC, AMyProjectCharacter* Ch, ULunarEconomySubsystem* Eco, bool bPressed, bool bHeld, bool bReleased, bool bRemove, bool bRotate);
 	void HideGhost();
 	/** Položí kanystr na pás nejblíž k bodu (do 70 cm). */
-	bool PutCanister(const FVector& Aim, double Kg = 10.0);
+	bool PutCanister(const FVector& Aim, double Kg = 5.0);
 	/** Pás, jehož konec je u bodu P, doveze zboží do stanice. */
-	void AddSink(const FVector& P, ALunarStation* S) { Sinks.Add({ P, S }); }
+	/** Out = směr ven ze stanice (pás jede opačně); na vstup se při stavbě přichytí. */
+	void AddSink(const FVector& P, ALunarStation* S, const FVector& Out) { Sinks.Add({ P, S, Out }); }
 	/** Postaví kus pásu (přichytí na povrch, propojí se sousedy). Curve: 0 rovně, +1 zahýbá doprava, -1 doleva. */
 	int32 AddSeg(const FVector& WorldPos, const FVector& Dir, int32 Curve = 0);
 
@@ -50,13 +51,15 @@ private:
 		int32 Next = -1; float T = 0.f;
 		TArray<FItem> Items; UStaticMeshComponent* Mesh = nullptr; bool bAlive = true; bool bOk = true;
 	};
-	struct FSink { FVector P; TWeakObjectPtr<ALunarStation> S; };
+	struct FSink { FVector P; TWeakObjectPtr<ALunarStation> S; FVector Out; };
 	TArray<FSeg> Segs;
 	TArray<FSink> Sinks;
 	TArray<UStaticMeshComponent*> GhostPool;
 	UPROPERTY() UMaterialInstanceDynamic* GhostMat[2] = { nullptr, nullptr };
 	int32 BuildRot = 0;
 	bool bDragging = false;
+	bool bRev = false;             // stavba proti směru jízdy (od vstupu stanice / od začátku pásu)
+	FVector RevBack = FVector::ZeroVector, RevDir = FVector::ForwardVector;
 	FSeg Anchor;
 
 	static FVector OutDir(const FSeg& S) { return S.Curve == 0 ? S.Dir : (FVector::CrossProduct(S.Up, S.Dir).GetSafeNormal() * S.Curve); }
@@ -66,6 +69,8 @@ private:
 	FSeg MakeSeg(const FVector& P, const FVector& D, int32 Curve) const;
 	FSeg NextSeg(const FSeg& From, int32 Curve) const; // kus za "From" (rovně nebo zatáčka)
 	void MakePlan(const FSeg& Start, const FVector& Aim, int32 MaxN, TArray<FSeg>& Out) const;
+	bool AtSink(const FVector& P) const { for (const FSink& K : Sinks) { if (FVector::Dist(P, K.P) < 60.f) { return true; } } return false; }
+	static bool Overlaps(const FSeg& A, const FSeg& B);
 	bool CanAccept(const FSeg& S, float T) const;
 	void AddItem(FSeg& S, float T, UStaticMeshComponent* M, double Kg);
 	void Place(FItem& It, const FSeg& S);

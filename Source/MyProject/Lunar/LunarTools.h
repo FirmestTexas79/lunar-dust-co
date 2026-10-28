@@ -26,5 +26,7 @@ namespace LunarTools
 		{ TEXT("Vysavač"),       TEXT("Průmyslový vysavač. Největší záběr i zásobník, nejdražší vybavení."),        150.f,  20.f, 450.f, 20.0, 60000, 40000 },
 	};
 	inline double Capacity(int32 Tool, int32 Level) { return Defs[Tool].BaseKg * FMath::Pow(5.0, Level); } // 1x, 5x, 25x, 125x
+	constexpr int32 CapMax = 10; // celkový upgrade kapacity: každý nákup zvětší kontejnery všech nástrojů o 50 % (x1,5 složeně)
+	inline int32 CapCost(int32 Level) { return FMath::RoundToInt(2000.0 * FMath::Pow(2.5, Level)); } // 2000, 5000, 12500, ...
 	inline int32 UpgradeCost(int32 Tool, int32 Level) { return Defs[Tool].UpBase << Level; } // Level = aktuální (0..2)
 }

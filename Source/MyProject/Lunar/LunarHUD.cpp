@@ -198,7 +198,7 @@ void ALunarHUD::DrawHUD()
 	// Controls (right side)
 	{
 		struct FKeyHint { const TCHAR* Key; const TCHAR* Label; };
-		static const FKeyHint Hints[] = { { TEXT("LMB"), TEXT("Vysav\u00e1n\u00ed") }, { TEXT("E"), TEXT("Stanice") }, { TEXT("Tab"), TEXT("St\u00e1vat") }, { TEXT("X"), TEXT("Kanystr") }, { TEXT("M"), TEXT("Mapa") } };
+		static const FKeyHint Hints[] = { { TEXT("LMB"), TEXT("Vysav\u00e1n\u00ed") }, { TEXT("E"), TEXT("Stanice") }, { TEXT("Tab"), TEXT("St\u00e1vat") }, { TEXT("X"), TEXT("Tanker") }, { TEXT("M"), TEXT("Mapa") } };
 		float Y = 190.f;
 		for (const FKeyHint& H : Hints)
 		{
@@ -245,7 +245,7 @@ void ALunarHUD::DrawHUD()
 					Text(Info, PX + 12, 567, Eco->bBuildOk ? Green : Red, 0.7f);
 				}
 			}
-			else if (PMe->IsCarrying()) { Rect(Panel, PX, 600, 6 * 118 + 12 + 236, 30); Text(TEXT("Kanystr (a\u017e 10 kg) v n\u00e1ru\u010di: LMB polo\u017e\u00ed na p\u00e1s, X schov\u00e1"), PX + 12, 607, Light, 0.5f); }
+			else if (PMe->IsCarrying()) { Rect(Panel, PX, 600, 6 * 118 + 12 + 236, 30); Text(TEXT("Tanker (a\u017e 5 kg) v n\u00e1ru\u010di: LMB polo\u017e\u00ed na p\u00e1s, X schov\u00e1"), PX + 12, 607, Light, 0.5f); }
 		}
 		for (int32 I = 0; I < LunarTools::Count; ++I)
 		{
@@ -430,7 +430,7 @@ void ALunarHUD::DrawHUD()
 		if (PC->WasInputKeyJustPressed(EKeys::Left) || PC->WasInputKeyJustPressed(EKeys::A)) { StSel -= 1; }
 		if (PC->WasInputKeyJustPressed(EKeys::Down) || PC->WasInputKeyJustPressed(EKeys::S)) { StSel += Cols; }
 		if (PC->WasInputKeyJustPressed(EKeys::Up) || PC->WasInputKeyJustPressed(EKeys::W)) { StSel -= Cols; }
-		StSel = FMath::Clamp(StSel, 0, bBuildMenu ? 0 : LunarTools::Count - 1);
+		StSel = FMath::Clamp(StSel, 0, bBuildMenu ? 0 : bBuyMenu ? LunarTools::Count - 1 : LunarTools::Count); // v menu vylepšení je poslední řádek celková kapacita
 		const bool bEnter = PC->WasInputKeyJustPressed(EKeys::Enter);
 		float LX = SX + 24;
 		if (bBuildMenu) // složka Stavět: po kliknutí se menu zavře a ve světě se objeví zelený náhled
@@ -448,7 +448,7 @@ void ALunarHUD::DrawHUD()
 			const float DX = SX + 664;
 			Rect(Row, DX, 100, 240, 520);
 			Text(TEXT("P\u00e1s"), DX + 16, 112, Light, 0.85f);
-			Wrap(TEXT("Doprava kanystr\u016f do stanice. Kliknut\u00edm polo\u017e\u00ed\u0161 jeden kus, t\u00e1hnut\u00edm cel\u00fd pr\u016fb\u011bh se zat\u00e1\u010dkami. Bo\u010dn\u00ed p\u00e1s se zasune do hlavn\u00edho."), DX + 16, 150, 22);
+			Wrap(TEXT("Doprava tanker\u016f do stanice. Kliknut\u00edm polo\u017e\u00ed\u0161 jeden kus, t\u00e1hnut\u00edm cel\u00fd pr\u016fb\u011bh se zat\u00e1\u010dkami. Bo\u010dn\u00ed p\u00e1s se zasune do hlavn\u00edho."), DX + 16, 150, 22);
 			Text(FString::Printf(TEXT("Cena     %.0f kr / kus"), BeltPrice), DX + 16, 300, Light, 0.55f);
 			Text(TEXT("D\u00e9lka   1 m"), DX + 16, 330, Light, 0.55f);
 			if (Button(DX + 16, 560, 208, 44, TEXT("STAV\u011aT"), true, Orange) || StHit(TX, TY, 196, 176) || bEnter)
@@ -493,17 +493,46 @@ void ALunarHUD::DrawHUD()
 		}
 		else // vylepšování: seznam se třemi puntíky a detail
 		{
-			for (int32 I = 0; I < LunarTools::Count; ++I)
+			for (int32 I = 0; I <= LunarTools::Count; ++I) // posledním řádkem je celkový upgrade kapacity
 			{
-				const float RY = 100 + I * 84.f;
-				if (StHit(LX, RY, 620, 76)) { StSel = I; }
-				if (StSel == I) { Rect(Orange, LX - 3, RY - 3, 626, 82); }
-				Rect(Row, LX, RY, 620, 76);
-				Text(LunarTools::Defs[I].Name, LX + 16, RY + 22, Eco->ToolOwned[I] ? Light : Dim, 0.75f);
-				for (int32 K = 0; K < LunarTools::MaxLevel; ++K) { Rect(Eco->ToolLevel[I] > K ? Green : Border, LX + 300 + K * 34, RY + 26, 26, 26); }
+				const float RY = 100 + I * 72.f;
+				const bool bCap = I == LunarTools::Count;
+				if (StHit(LX, RY, 620, 64)) { StSel = I; }
+				if (StSel == I) { Rect(Orange, LX - 3, RY - 3, 626, 70); }
+				Rect(Row, LX, RY, 620, 64);
+				if (bCap)
+				{
+					const bool bMaxC = Eco->CapLevel >= LunarTools::CapMax;
+					Text(TEXT("Celkov\u00e1 kapacita"), LX + 16, RY + 16, Light, 0.75f);
+					Text(FString::Printf(TEXT("\u00farove\u0148 %d / %d"), Eco->CapLevel, LunarTools::CapMax), LX + 300, RY + 18, Light, 0.6f);
+					Text(bMaxC ? FString(TEXT("MAX")) : FString::Printf(TEXT("%d kr"), LunarTools::CapCost(Eco->CapLevel)), LX + 440, RY + 17, bMaxC ? Dim : Coin, 0.7f);
+					continue;
+				}
+				Text(LunarTools::Defs[I].Name, LX + 16, RY + 16, Eco->ToolOwned[I] ? Light : Dim, 0.75f);
+				for (int32 K = 0; K < LunarTools::MaxLevel; ++K) { Rect(Eco->ToolLevel[I] > K ? Green : Border, LX + 300 + K * 34, RY + 19, 26, 26); }
 				const FString Pr = !Eco->ToolOwned[I] ? FString(TEXT("NEM\u00c1\u0160")) : Eco->ToolLevel[I] >= LunarTools::MaxLevel ? FString(TEXT("MAX")) : FString::Printf(TEXT("%d kr"), LunarTools::UpgradeCost(I, Eco->ToolLevel[I]));
-				Text(Pr, LX + 440, RY + 24, Eco->ToolOwned[I] && Eco->ToolLevel[I] < LunarTools::MaxLevel ? Coin : Dim, 0.7f);
+				Text(Pr, LX + 440, RY + 17, Eco->ToolOwned[I] && Eco->ToolLevel[I] < LunarTools::MaxLevel ? Coin : Dim, 0.7f);
 			}
+			if (StSel == LunarTools::Count)
+			{
+				const bool bMaxC = Eco->CapLevel >= LunarTools::CapMax;
+				const int32 CCost = bMaxC ? 0 : LunarTools::CapCost(Eco->CapLevel);
+				const bool bCanC = !bMaxC && Eco->GetCredits() >= CCost;
+				const float DX = SX + 664;
+				Rect(Row, DX, 100, 240, 520);
+				Text(TEXT("Celkov\u00e1 kapacita"), DX + 16, 112, Light, 0.75f);
+				Wrap(TEXT("Zv\u011bt\u0161\u00ed kontejner v\u0161ech n\u00e1stroj\u016f o 50 % za ka\u017ed\u00fd n\u00e1kup."), DX + 16, 150, 22);
+				Text(FString::Printf(TEXT("\u00darove\u0148   %d / %d"), Eco->CapLevel, LunarTools::CapMax), DX + 16, 250, Light, 0.6f);
+				Text(FString::Printf(TEXT("Te\u010f      x%.2f"), Eco->CapMult()), DX + 16, 285, Light, 0.6f);
+				Text(bMaxC ? FString(TEXT("Dal\u0161\u00ed    -")) : FString::Printf(TEXT("Dal\u0161\u00ed    x%.2f"), Eco->CapMult() * 1.5), DX + 16, 320, Green, 0.6f);
+				Text(bMaxC ? FString(TEXT("Cena     -")) : FString::Printf(TEXT("Cena     %d kr"), CCost), DX + 16, 355, Coin, 0.6f);
+				if (Button(DX + 16, 560, 208, 44, TEXT("NAINSTALOVAT"), bCanC, Orange) || (bCanC && bEnter))
+				{
+					if (Eco->UpgradeCap()) { Eco->ShowMessage(FText::FromString(FString::Printf(TEXT("Celkov\u00e1 kapacita: \u00farove\u0148 %d (x%.2f)"), Eco->CapLevel, Eco->CapMult())), 3.f); }
+				}
+				Text(TEXT("Klik = vybrat    Enter = vylep\u0161it    Backspace = zav\u0159\u00edt"), SX + 24, 640, Dim, 0.5f);
+			}
+			else {
 			const int32 L = Eco->ToolLevel[StSel];
 			const bool bOwn = Eco->ToolOwned[StSel], bMax = L >= LunarTools::MaxLevel;
 			const int32 Cost = bMax ? 0 : LunarTools::UpgradeCost(StSel, L);
@@ -513,7 +542,7 @@ void ALunarHUD::DrawHUD()
 			Text(LunarTools::Defs[StSel].Name, DX + 16, 112, Light, 0.85f);
 			Text(FString::Printf(TEXT("\u00darove\u0148   %d / %d"), L, LunarTools::MaxLevel), DX + 16, 170, Light, 0.6f);
 			Text(FString::Printf(TEXT("Te\u010f      %.0f kg"), Eco->ToolCapacity(StSel)), DX + 16, 205, Light, 0.6f);
-			Text(bMax ? FString(TEXT("Dal\u0161\u00ed    -")) : FString::Printf(TEXT("Dal\u0161\u00ed    %.0f kg"), LunarTools::Capacity(StSel, L + 1)), DX + 16, 240, Green, 0.6f);
+			Text(bMax ? FString(TEXT("Dal\u0161\u00ed    -")) : FString::Printf(TEXT("Dal\u0161\u00ed    %.0f kg"), LunarTools::Capacity(StSel, L + 1) * Eco->CapMult()), DX + 16, 240, Green, 0.6f);
 			Text(bMax ? FString(TEXT("Cena     -")) : FString::Printf(TEXT("Cena     %d kr"), Cost), DX + 16, 275, Coin, 0.6f);
 			Text(TEXT("Vyžaduje: mít nástroj"), DX + 16, 320, bOwn ? Green : Red, 0.5f);
 			if (Button(DX + 16, 560, 208, 44, TEXT("NAINSTALOVAT"), bCan, Orange) || (bCan && bEnter))
@@ -521,6 +550,7 @@ void ALunarHUD::DrawHUD()
 				if (Eco->UpgradeTool(StSel)) { Eco->ShowMessage(FText::FromString(FString::Printf(TEXT("%s: \u00farove\u0148 %d"), LunarTools::Defs[StSel].Name, Eco->ToolLevel[StSel])), 3.f); }
 			}
 			Text(TEXT("Klik = vybrat    Enter = vylep\u0161it    Backspace = zav\u0159\u00edt"), SX + 24, 640, Dim, 0.5f);
+			}
 		}
 	}
 
