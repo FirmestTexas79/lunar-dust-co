@@ -76,7 +76,10 @@ public:
 	bool ToolOwned[LunarTools::Count] = { true, false, false, false, false, false };
 	int32 ToolLevel[LunarTools::Count] = { 0, 0, 0, 0, 0, 0 };
 	double ToolKg[LunarTools::Count] = { 0, 0, 0, 0, 0, 0 }; // prach v neaktivních nástrojích
-	int32 StationMenu = 0;                           // 0 nic, 1 nákup, 2 vylepšení (kreslí HUD)
+	int32 StationMenu = 0;                           // 0 nic, 1 nákup, 2 vylepšení, 3 stavět (kreslí HUD)
+	int32 BuildItem = 0;                             // 0 nestavím, 1 = pás v ruce (z menu Stavět)
+	int32 BuildCount = 0; double BuildCost = 0.0; bool bBuildOk = true; FString BuildNote; // náhled stavění pro HUD
+	TArray<FVector> PendBeltPos, PendBeltDir; TArray<int32> PendBeltCurve; // uložené pásy čekající na vytvoření světa
 	double MachineKg = 0.0;                          // prach vysypaný do přijímače
 	double ToolCapacity(int32 I) const { return LunarTools::Capacity(I, ToolLevel[I]); }
 	double TakeDust(double Amount) { const double Ok = FMath::Min(Amount, Inventory); Inventory -= Ok; return Ok; }

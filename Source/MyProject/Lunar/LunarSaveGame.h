@@ -18,6 +18,9 @@ public:
 	UPROPERTY() TArray<int32> ToolLevel;
 	UPROPERTY() TArray<uint8> ToolOwned;
 	UPROPERTY() TArray<double> ToolKg;
+	UPROPERTY() TArray<FVector> BeltPos;   // kusy pásů na planetě
+	UPROPERTY() TArray<FVector> BeltDir;
+	UPROPERTY() TArray<int32> BeltCurve;
 	UPROPERTY() TMap<FName, int32> Levels;
 	UPROPERTY() FDateTime SavedAt; // for the income earned while the game was closed
 	UPROPERTY() int32 UnlockedTier = 0; // highest skill tree layer opened (0 = Layer I)

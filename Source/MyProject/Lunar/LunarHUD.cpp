@@ -195,7 +195,7 @@ void ALunarHUD::DrawHUD()
 	// Controls (right side)
 	{
 		struct FKeyHint { const TCHAR* Key; const TCHAR* Label; };
-		static const FKeyHint Hints[] = { { TEXT("LMB"), TEXT("Vysav\u00e1n\u00ed") }, { TEXT("E"), TEXT("Stanice") }, { TEXT("1-6"), TEXT("N\u00e1stroje") }, { TEXT("M"), TEXT("Mapa") }, { TEXT("X"), TEXT("Kanystr") } };
+		static const FKeyHint Hints[] = { { TEXT("LMB"), TEXT("Vysav\u00e1n\u00ed") }, { TEXT("E"), TEXT("Stanice") }, { TEXT("Tab"), TEXT("St\u00e1vat") }, { TEXT("X"), TEXT("Kanystr") }, { TEXT("M"), TEXT("Mapa") } };
 		float Y = 190.f;
 		for (const FKeyHint& H : Hints)
 		{
@@ -230,13 +230,18 @@ void ALunarHUD::DrawHUD()
 		const float PX = Canvas->SizeX / S * 0.5f - 4 * 118.f;
 		if (const AMyProjectCharacter* PMe = Cast<AMyProjectCharacter>(PC->GetPawn()))
 		{
-			for (int32 I = 0; I < 1; ++I)
+			if (PMe->IsBuilding())
 			{
-				const bool bOn = PMe->GetTool() == 3 + I;
-				Rect(bOn ? Blue : Panel, PX + 6 * 118 + 12 + I * 118, 646, 110, 34);
-				Text(FString::Printf(TEXT("%d %s x%d"), 7 + I, I == 0 ? TEXT("P\u00e1s") : TEXT("Lis"), Eco->GetStock(1 + I)), PX + 6 * 118 + 20 + I * 118, 654, bOn ? Dark : Light, 0.5f);
+				const float BW = 6 * 118 + 12;
+				Rect(Panel, PX, 600, BW, 30);
+				Text(TEXT("LMB polo\u017eit (dr\u017e a t\u00e1hni)   R oto\u010dit   PMB zbourat   Q konec"), PX + 12, 607, Light, 0.5f);
+				if (Eco->BuildCount > 0) // součet ceny nad ukazatelem
+				{
+					const FString Info = FString::Printf(TEXT("%d ks = %.0f kr%s"), Eco->BuildCount, Eco->BuildCost, Eco->BuildNote.IsEmpty() ? TEXT("") : *(FString(TEXT("  -  ")) + Eco->BuildNote));
+					Rect(Panel, PX, 560, BW, 34);
+					Text(Info, PX + 12, 567, Eco->bBuildOk ? Green : Red, 0.7f);
+				}
 			}
-			if (PMe->IsBuilding()) { Rect(Panel, PX, 600, 6 * 118 + 12 + 236, 30); Text(TEXT("LMB t\u00e1hni a stav   R oto\u010dit za\u010d\u00e1tek   PMB zbourat   B koupit (Shift = 10)   bo\u010dn\u00ed p\u00e1s se zasune do hlavn\u00edho"), PX + 12, 607, Light, 0.5f); }
 			else if (PMe->IsCarrying()) { Rect(Panel, PX, 600, 6 * 118 + 12 + 236, 30); Text(TEXT("Kanystr 1 kg v n\u00e1ru\u010di: LMB polo\u017e\u00ed na p\u00e1s, X schov\u00e1"), PX + 12, 607, Light, 0.5f); }
 		}
 		for (int32 I = 0; I < LunarTools::Count; ++I)
@@ -364,7 +369,7 @@ void ALunarHUD::DrawHUD()
 	if (Eco->StationMenu != 0)
 	{
 		const float SW = Canvas->SizeX / S, SX = FMath::Max(16.f, (SW - 928.f) * 0.5f);
-		const bool bBuyMenu = Eco->StationMenu == 1;
+		const bool bBuyMenu = Eco->StationMenu == 1, bBuildMenu = Eco->StationMenu == 3;
 		const FLinearColor Coin(0.95f, 0.75f, 0.2f);
 		auto StHit = [&](float X, float Y, float Wd, float H) { return bClick && MX >= X * S && MX <= (X + Wd) * S && MY >= Y * S && MY <= (Y + H) * S; };
 		auto Wrap = [&](const FString& T, float X, float Y, int32 Cols)
@@ -375,7 +380,7 @@ void ALunarHUD::DrawHUD()
 			Text(Ln, X, Yy, Dim, 0.5f);
 		};
 		Rect(Panel, SX, 32, 928, 656);
-		Text(bBuyMenu ? TEXT("N\u00c1STROJE - N\u00c1KUP") : TEXT("VYLEP\u0160EN\u00cd N\u00c1STROJ\u016e"), SX + 24, 42, Light, 0.9f);
+		Text(bBuildMenu ? TEXT("ST\u00c1VAT") : bBuyMenu ? TEXT("N\u00c1STROJE - N\u00c1KUP") : TEXT("VYLEP\u0160EN\u00cd N\u00c1STROJ\u016e"), SX + 24, 42, Light, 0.9f);
 		{
 			const FString Cs = FString::Printf(TEXT("%.0f"), Eco->GetCredits());
 			Rect(Coin, SX + 440, 46, 30, 30);
@@ -392,10 +397,36 @@ void ALunarHUD::DrawHUD()
 		if (PC->WasInputKeyJustPressed(EKeys::Left) || PC->WasInputKeyJustPressed(EKeys::A)) { StSel -= 1; }
 		if (PC->WasInputKeyJustPressed(EKeys::Down) || PC->WasInputKeyJustPressed(EKeys::S)) { StSel += Cols; }
 		if (PC->WasInputKeyJustPressed(EKeys::Up) || PC->WasInputKeyJustPressed(EKeys::W)) { StSel -= Cols; }
-		StSel = FMath::Clamp(StSel, 0, LunarTools::Count - 1);
+		StSel = FMath::Clamp(StSel, 0, bBuildMenu ? 0 : LunarTools::Count - 1);
 		const bool bEnter = PC->WasInputKeyJustPressed(EKeys::Enter);
 		float LX = SX + 24;
-		if (bBuyMenu) // nástěnka: 3 x 2 dlaždice s cenovkami
+		if (bBuildMenu) // složka Stavět: po kliknutí se menu zavře a ve světě se objeví zelený náhled
+		{
+			const float TX = SX + 24, TY = 100;
+			if (StHit(TX, TY, 196, 176)) { StSel = 0; }
+			Rect(Orange, TX - 3, TY - 3, 202, 182);
+			Rect(Row, TX, TY, 196, 176);
+			Rect(Border, TX + 14, TY + 8, 168, 4);
+			Rect(FLinearColor(0.35f, 0.38f, 0.45f), TX + 18, TY + 52, 160, 26);   // pás
+			Rect(FLinearColor(0.1f, 0.1f, 0.12f), TX + 18, TY + 60, 160, 10);
+			Text(TEXT("P\u00e1s"), TX + 14, TY + 98, Light, 0.65f);
+			Rect(Eco->GetCredits() >= BeltPrice ? Coin : FLinearColor(0.45f, 0.45f, 0.48f), TX + 14, TY + 134, 168, 30);
+			Text(FString::Printf(TEXT("%.0f kr / kus"), BeltPrice), TX + 26, TY + 139, Dark, 0.6f);
+			const float DX = SX + 664;
+			Rect(Row, DX, 100, 240, 520);
+			Text(TEXT("P\u00e1s"), DX + 16, 112, Light, 0.85f);
+			Wrap(TEXT("Doprava kanystr\u016f do stanice. Kliknut\u00edm polo\u017e\u00ed\u0161 jeden kus, t\u00e1hnut\u00edm cel\u00fd pr\u016fb\u011bh se zat\u00e1\u010dkami. Bo\u010dn\u00ed p\u00e1s se zasune do hlavn\u00edho."), DX + 16, 150, 22);
+			Text(FString::Printf(TEXT("Cena     %.0f kr / kus"), BeltPrice), DX + 16, 300, Light, 0.55f);
+			Text(TEXT("D\u00e9lka   1 m"), DX + 16, 330, Light, 0.55f);
+			if (Button(DX + 16, 560, 208, 44, TEXT("STAV\u011aT"), true, Orange) || StHit(TX, TY, 196, 176) || bEnter)
+			{
+				Eco->BuildItem = 1;
+				LunarStationUi::Close(Eco, PC);
+				return;
+			}
+			Text(TEXT("Klik = vybrat    Enter = stav\u011bt    Tab = zav\u0159\u00edt"), SX + 24, 640, Dim, 0.5f);
+		}
+		else 		if (bBuyMenu) // nástěnka: 3 x 2 dlaždice s cenovkami
 		{
 			for (int32 I = 0; I < LunarTools::Count; ++I)
 			{

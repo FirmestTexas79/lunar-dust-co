@@ -1,6 +1,6 @@
-// Lunar Dust Co. - dopravní pásy na planetě. Bez mřížky: pás je kus 1 m na povrchu s vlastním směrem; stavíš kdekoliv tažením myši
-// (zatáčí o 90°), konec pásu navazuje na začátek dalšího, a pás napojený z boku se zasune do hlavního (jako Factorio).
-// Po pásech jedou kanystry (1 kg) a na konci vstupu stanice se prodají. Nic se neukládá (zatím).
+// Lunar Dust Co. - dopravní pásy na planetě. Bez mřížky: kus pásu měří 1 m a má vlastní směr; stavba tažením (zelená "žížala" s cenou),
+// zatáčka je samostatný kus (SM_BeltCurveL/R), pás napojený z boku se zasune do hlavního (Factorio). Po pásech jedou kanystry (1 kg)
+// a na vstupu stanice se prodají. Kusy pásů se ukládají (zboží na pásech ne).
 #pragma once
 
 #include "CoreMinimal.h"
@@ -8,12 +8,14 @@
 #include "LunarBelts.generated.h"
 
 class UStaticMeshComponent;
+class UMaterialInstanceDynamic;
 class ALunarPlanet;
 class ALunarStation;
 class ULunarEconomySubsystem;
 class AMyProjectCharacter;
 
 constexpr float BeltLen = 100.f, BeltTimeS = 0.5f, BeltGap = 0.45f; // kus 1 m, sekund na kus, mezera mezi kanystry
+constexpr double BeltPrice = 20.0;                                    // kreditů za kus
 
 UCLASS()
 class MYPROJECT_API ALunarBelts : public AActor
@@ -25,33 +27,50 @@ public:
 
 	TWeakObjectPtr<ALunarPlanet> Planet;
 
-	/** Jednou za snímek, když hráč drží pás v ruce (klávesa 7). */
-	void BuildTick(APlayerController* PC, AMyProjectCharacter* Ch, ULunarEconomySubsystem* Eco, bool bHeld, bool bRemove, bool bRotate, int32 BuyN);
+	/** Jednou za snímek v režimu stavění pásu: náhled, tažení "žížaly", položení při puštění LMB, PMB bourá, R otáčí. */
+	void BuildTick(APlayerController* PC, AMyProjectCharacter* Ch, ULunarEconomySubsystem* Eco, bool bPressed, bool bHeld, bool bReleased, bool bRemove, bool bRotate);
 	void HideGhost();
 	/** Položí kanystr na pás nejblíž k bodu (do 70 cm). */
 	bool PutCanister(const FVector& Aim);
 	/** Pás, jehož konec je u bodu P, doveze zboží do stanice. */
 	void AddSink(const FVector& P, ALunarStation* S) { Sinks.Add({ P, S }); }
-	/** Postaví kus pásu (přichytí na povrch, propojí se sousedy). Vrací index. */
-	int32 AddSeg(const FVector& WorldPos, const FVector& Dir);
+	/** Postaví kus pásu (přichytí na povrch, propojí se sousedy). Curve: 0 rovně, +1 zahýbá doprava, -1 doleva. */
+	int32 AddSeg(const FVector& WorldPos, const FVector& Dir, int32 Curve = 0);
+
+	void Export(TArray<FVector>& OutPos, TArray<FVector>& OutDirs, TArray<int32>& OutCurve) const;
+	void Import(const TArray<FVector>& InPos, const TArray<FVector>& InDir, const TArray<int32>& InCurve);
+	int32 Count() const { int32 N = 0; for (const FSeg& S : Segs) { N += S.bAlive ? 1 : 0; } return N; }
 
 private:
 	struct FItem { float P; UStaticMeshComponent* M; };
-	struct FSeg { FVector Pos, Dir, Up; int32 Next = -1; float T = 0.f; TArray<FItem> Items; UStaticMeshComponent* Mesh = nullptr; bool bAlive = true; };
+	struct FSeg
+	{
+		FVector Pos = FVector::ZeroVector, Dir = FVector::ForwardVector, Up = FVector::UpVector;
+		int32 Curve = 0;      // 0 rovně; +-1 zatáčka (vstup po Dir, výstup bokem)
+		int32 Next = -1; float T = 0.f;
+		TArray<FItem> Items; UStaticMeshComponent* Mesh = nullptr; bool bAlive = true; bool bOk = true;
+	};
 	struct FSink { FVector P; TWeakObjectPtr<ALunarStation> S; };
 	TArray<FSeg> Segs;
 	TArray<FSink> Sinks;
-	int32 LastId = -1, BuildRot = 0;
-	UPROPERTY() UStaticMeshComponent* Ghost = nullptr;
-	bool bGhostTinted = false;
+	TArray<UStaticMeshComponent*> GhostPool;
+	UPROPERTY() UMaterialInstanceDynamic* GhostMat[2] = { nullptr, nullptr };
+	int32 BuildRot = 0;
+	bool bDragging = false;
+	FSeg Anchor;
 
-	FVector Front(const FSeg& S) const { return S.Pos + S.Dir * (BeltLen * 0.5f); }
-	FVector Back(const FSeg& S) const { return S.Pos - S.Dir * (BeltLen * 0.5f); }
+	static FVector OutDir(const FSeg& S) { return S.Curve == 0 ? S.Dir : (FVector::CrossProduct(S.Up, S.Dir).GetSafeNormal() * S.Curve); }
+	static FVector Front(const FSeg& S) { return S.Pos + OutDir(S) * (BeltLen * 0.5f); }
+	static FVector Back(const FSeg& S) { return S.Pos - S.Dir * (BeltLen * 0.5f); }
 	void Snap(const FVector& P, FVector& OutPos, FVector& OutUp) const;
+	FSeg MakeSeg(const FVector& P, const FVector& D, int32 Curve) const;
+	FSeg NextSeg(const FSeg& From, int32 Curve) const; // kus za "From" (rovně nebo zatáčka)
+	void MakePlan(const FSeg& Start, const FVector& Aim, int32 MaxN, TArray<FSeg>& Out) const;
 	bool CanAccept(const FSeg& S, float T) const;
 	void AddItem(FSeg& S, float T, UStaticMeshComponent* M);
 	void Place(FItem& It, const FSeg& S);
 	void Remove(int32 Id);
 	void Link(int32 Id);
 	int32 Nearest(const FVector& P, float MaxDist, float& OutT) const;
+	void ShowPlan(const TArray<FSeg>& Plan, bool bOk);
 };

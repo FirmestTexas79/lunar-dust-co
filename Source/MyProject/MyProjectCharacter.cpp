@@ -234,23 +234,27 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 			if (Now - Last > 4.0) { Last = Now; Eco->ShowMessage(FText::FromString(Text), 3.f); }
 		};
 		// Hotbar: 1 vacuum, 2 drill (once bought), 3 bat, 4 belt, 5 factory, 6 sell pad; the mouse wheel cycles. B buys the item in hand.
+		if (Eco->bPlanetTools && PC->WasInputKeyJustPressed(EKeys::Tab)) // Tab: menu Stavět
+		{
+			if (Eco->StationMenu == 0 && !Eco->IsShopOpen()) { Eco->BuildItem = 0; LunarStationUi::Open(Eco, PC, 3); }
+			else if (Eco->StationMenu == 3) { LunarStationUi::Close(Eco, PC); }
+		}
 		const bool bFree = !Eco->IsShopOpen() && Eco->StationMenu == 0;
 		const bool bHasDrill = Eco->GetLevel(FName(TEXT("drill"))) > 0;
 		ALunarFactory* Fab = TActorIterator<ALunarFactory>(GetWorld()) ? *TActorIterator<ALunarFactory>(GetWorld()) : nullptr;
 		if (bFree && Eco->bPlanetTools) // na planetě klávesy 1-6 a kolečko přepínají nástroje na vysávání
 		{
-			int32 NewTool = Tool;
+			int32 NewTool = Eco->BuildItem ? 3 : 0; // pás v ruce (z menu Stavět) = režim stavění
 			int32 Want = Eco->ActiveTool;
 			static const FKey Keys[6] = { EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five, EKeys::Six };
 			for (int32 I = 0; I < 6; ++I)
 			{
 				if (!PC->WasInputKeyJustPressed(Keys[I])) { continue; }
-				if (Eco->ToolOwned[I]) { Want = I; NewTool = 0; } else { LockedMsg(TEXT("Tenhle nástroj nemáš. Kup ho ve stanici NÁSTROJE.")); }
+				if (Eco->ToolOwned[I]) { Want = I; NewTool = 0; Eco->BuildItem = 0; } else { LockedMsg(TEXT("Tenhle nástroj nemáš. Kup ho ve stanici NÁSTROJE.")); }
 			}
 			const int32 Dir = PC->WasInputKeyJustPressed(EKeys::MouseScrollDown) ? 1 : PC->WasInputKeyJustPressed(EKeys::MouseScrollUp) ? 5 : 0;
 			for (int32 I = 0; Dir && I < 6; ++I) { Want = (Want + Dir) % 6; if (Eco->ToolOwned[Want]) { break; } }
-			if (Dir) { NewTool = 0; }
-			if (PC->WasInputKeyJustPressed(EKeys::Seven)) { NewTool = 3; } // 7 = pás
+			if (Dir || PC->WasInputKeyJustPressed(EKeys::Q)) { NewTool = 0; Eco->BuildItem = 0; } // kolečko / Q: konec stavění
 			Eco->SelectTool(Want);
 			if (NewTool != Tool)
 			{
@@ -280,7 +284,7 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 		// RMB demolishes and returns the item, B buys one more at a fixed price (Shift = 10).
 		if (ALunarBelts* Bl = Planet.IsValid() ? (TActorIterator<ALunarBelts>(GetWorld()) ? *TActorIterator<ALunarBelts>(GetWorld()) : nullptr) : nullptr)
 		{
-			if (bBuild && bFree) { Bl->BuildTick(PC, this, Eco, PC->IsInputKeyDown(EKeys::LeftMouseButton), PC->WasInputKeyJustPressed(EKeys::RightMouseButton), PC->WasInputKeyJustPressed(EKeys::R), PC->WasInputKeyJustPressed(EKeys::B) ? (PC->IsInputKeyDown(EKeys::LeftShift) ? 10 : 1) : 0); }
+			if (bBuild && bFree) { Bl->BuildTick(PC, this, Eco, PC->WasInputKeyJustPressed(EKeys::LeftMouseButton), PC->IsInputKeyDown(EKeys::LeftMouseButton), PC->WasInputKeyJustReleased(EKeys::LeftMouseButton), PC->WasInputKeyJustPressed(EKeys::RightMouseButton), PC->WasInputKeyJustPressed(EKeys::R)); }
 			else { Bl->HideGhost(); }
 		}
 		else if (bBuild && bFree && Fab)

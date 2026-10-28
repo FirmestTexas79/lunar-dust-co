@@ -324,6 +324,10 @@ void ULunarEconomySubsystem::GetGross(double& Manual, double& Auto) const
 
 double ULunarEconomySubsystem::GetIncomePerSecond() const
 {
+	if (PendBeltPos.Num() > 0) // uložené pásy: jakmile existuje svět pásů, postaví se zpět (zboží na nich se neukládá)
+	{
+		for (ALunarBelts* Bl : TActorRange<ALunarBelts>(GetWorld())) { Bl->Import(PendBeltPos, PendBeltDir, PendBeltCurve); PendBeltPos.Reset(); PendBeltDir.Reset(); PendBeltCurve.Reset(); break; }
+	}
 	double Manual = 0.0, Auto = 0.0;
 	GetGross(Manual, Auto);
 	return LunarEconomy::CapIncome(Manual + Auto, GetZoneCapacity());
@@ -671,6 +675,7 @@ void ULunarEconomySubsystem::LoadFromSlot()
 	Credits = Save->Credits;
 	Inventory = Save->Inventory;
 	if (Save->ToolLevel.Num() == LunarTools::Count) { for (int32 I = 0; I < LunarTools::Count; ++I) { ToolLevel[I] = Save->ToolLevel[I]; ToolOwned[I] = Save->ToolOwned[I] != 0; ToolKg[I] = Save->ToolKg[I]; } ActiveTool = FMath::Clamp(Save->ActiveTool, 0, LunarTools::Count - 1); MachineKg = Save->MachineKg; }
+	PendBeltPos = Save->BeltPos; PendBeltDir = Save->BeltDir; PendBeltCurve = Save->BeltCurve;
 	Levels = Save->Levels;
 	DeliveredDust = Save->DeliveredDust;
 	Day = FMath::Max(1, Save->Day);
@@ -720,6 +725,7 @@ void ULunarEconomySubsystem::SaveToSlot()
 	Save->Credits = Credits;
 	Save->Inventory = Inventory;
 	Save->ActiveTool = ActiveTool; Save->MachineKg = MachineKg;
+	for (const ALunarBelts* Bl : TActorRange<ALunarBelts>(GetWorld())) { Bl->Export(Save->BeltPos, Save->BeltDir, Save->BeltCurve); break; }
 	for (int32 I = 0; I < LunarTools::Count; ++I) { Save->ToolLevel.Add(ToolLevel[I]); Save->ToolOwned.Add(ToolOwned[I] ? 1 : 0); Save->ToolKg.Add(ToolKg[I]); }
 	Save->SavedAt = FDateTime::UtcNow();
 	Save->Levels = Levels;
