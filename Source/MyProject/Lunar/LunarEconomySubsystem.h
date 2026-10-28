@@ -4,6 +4,7 @@
 #include "CoreMinimal.h"
 #include "Subsystems/WorldSubsystem.h"
 #include "Lunar/LunarTypes.h"
+#include "Lunar/LunarTools.h"
 #include "LunarEconomySubsystem.generated.h"
 
 UCLASS()
@@ -68,6 +69,21 @@ public:
 
 	/** Free-form counters and quest states (saved with the upgrade levels; e.g. q_net, stat_dug). */
 	void SetLevel(FName Id, int32 Level) { Levels.FindOrAdd(Id) = Level; }
+
+	// --- Nástroje a stanice na planetě ---
+	bool bPlanetTools = false;                       // nástroje místo starého batohu (zapne se při startu na planetě)
+	int32 ActiveTool = 0;                            // kontejner ve hře (Inventory) patří tomuto nástroji
+	bool ToolOwned[LunarTools::Count] = { true, false, false, false, false, false };
+	int32 ToolLevel[LunarTools::Count] = { 0, 0, 0, 0, 0, 0 };
+	double ToolKg[LunarTools::Count] = { 0, 0, 0, 0, 0, 0 }; // prach v neaktivních nástrojích
+	int32 StationMenu = 0;                           // 0 nic, 1 nákup, 2 vylepšení (kreslí HUD)
+	double MachineKg = 0.0;                          // prach vysypaný do přijímače
+	double ToolCapacity(int32 I) const { return LunarTools::Capacity(I, ToolLevel[I]); }
+	void SelectTool(int32 I);
+	bool BuyTool(int32 I);
+	bool UpgradeTool(int32 I);
+	double Pour();        // všechen prach z nástrojů do přijímače
+	double SellMachine(); // přijímač vysaje prach a připíše kredity
 
 	/** Sells the whole inventory (1 dust = 1 credit). Returns the amount sold. */
 	UFUNCTION(BlueprintCallable, Category = "Lunar")

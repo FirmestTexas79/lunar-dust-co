@@ -2,6 +2,8 @@
 
 #include "MyProjectCharacter.h"
 #include "Lunar/LunarPlanet.h"
+#include "Lunar/LunarStation.h"
+#include "Lunar/LunarTools.h"
 #include "Animation/AnimInstance.h"
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
@@ -221,10 +223,24 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 			if (Now - Last > 4.0) { Last = Now; Eco->ShowMessage(FText::FromString(Text), 3.f); }
 		};
 		// Hotbar: 1 vacuum, 2 drill (once bought), 3 bat, 4 belt, 5 factory, 6 sell pad; the mouse wheel cycles. B buys the item in hand.
-		const bool bFree = !Eco->IsShopOpen();
+		const bool bFree = !Eco->IsShopOpen() && Eco->StationMenu == 0;
 		const bool bHasDrill = Eco->GetLevel(FName(TEXT("drill"))) > 0;
 		ALunarFactory* Fab = TActorIterator<ALunarFactory>(GetWorld()) ? *TActorIterator<ALunarFactory>(GetWorld()) : nullptr;
-		if (bFree)
+		if (bFree && Eco->bPlanetTools) // na planetě klávesy 1-6 a kolečko přepínají nástroje na vysávání
+		{
+			Tool = 0;
+			int32 Want = Eco->ActiveTool;
+			static const FKey Keys[6] = { EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five, EKeys::Six };
+			for (int32 I = 0; I < 6; ++I)
+			{
+				if (!PC->WasInputKeyJustPressed(Keys[I])) { continue; }
+				if (Eco->ToolOwned[I]) { Want = I; } else { LockedMsg(TEXT("Tenhle nástroj nemáš. Kup ho ve stanici NÁSTROJE.")); }
+			}
+			const int32 Dir = PC->WasInputKeyJustPressed(EKeys::MouseScrollDown) ? 1 : PC->WasInputKeyJustPressed(EKeys::MouseScrollUp) ? 5 : 0;
+			for (int32 I = 0; Dir && I < 6; ++I) { Want = (Want + Dir) % 6; if (Eco->ToolOwned[Want]) { break; } }
+			Eco->SelectTool(Want);
+		}
+		else if (bFree)
 		{
 			int32 Want = Tool;
 			static const FKey Keys[6] = { EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five, EKeys::Six };
@@ -294,11 +310,12 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 			PC->GetPlayerViewPoint(ViewLoc, ViewRot);
 			const double Room = Eco->GetInventoryCapacity() - Eco->GetInventory();
 			double Sucked = 0.0;
+			const FLunarToolDef& TD = LunarTools::Defs[Eco->ActiveTool];
 			for (ALunarPlanet* Pl : TActorRange<ALunarPlanet>(GetWorld()))
 			{
 				double Got = 0.0;
 				const FVector Loc = FirstPersonCameraComponent->GetComponentLocation(), Dr = FirstPersonCameraComponent->GetForwardVector();
-				if (Room > 0.0 && Pl->VacuumAtView(Loc, Dr, FirstPersonCameraComponent->GetRightVector(), 44.0, 14.0, 450.0, Room, Got, SuckPoint)) { bSuck = true; Sucked += Got; Eco->AddDust(Got); }
+				if (Room > 0.0 && Pl->VacuumAtView(Loc, Dr, FirstPersonCameraComponent->GetRightVector(), TD.Width, TD.Depth, TD.Reach, Room, Got, SuckPoint)) { bSuck = true; Sucked += Got; Eco->AddDust(Got); }
 				break;
 			}
 			for (ALunarPlanet* Pl : TActorRange<ALunarPlanet>(GetWorld())) { if (!bSuck && Pl->IsOnPlatform(GetActorLocation())) { LockedMsg(TEXT("Na plo\u0161in\u011b z\u00e1kladny se nevys\u00e1v\u00e1. Vys\u00e1vej mimo oran\u017eov\u00fd kruh.")); } break; }
@@ -310,7 +327,8 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 				else if (T->bLastLocked) { LockedMsg(TEXT("Tahle lokace je zam\u010dena. Odemkni ji v obchod\u011b (z\u00e1lo\u017eka Z\u00f3ny).")); }
 				break;
 			}
-		}		if (Tool == 0) { VacuumMesh->SetRelativeLocation(FVector(48.f, 22.f, -9.f) + (bSuck ? FVector(3.f, 0.f, 0.f) + FMath::VRand() * 0.8f : FVector::ZeroVector)); }
+		}		if (Tool == 0 && Eco->bPlanetTools) { VacuumMesh->SetRelativeScale3D(FVector(0.45f + 0.11f * Eco->ActiveTool)); } // placeholder: větší nástroj = větší model
+		if (Tool == 0) { VacuumMesh->SetRelativeLocation(FVector(48.f, 22.f, -9.f) + (bSuck ? FVector(3.f, 0.f, 0.f) + FMath::VRand() * 0.8f : FVector::ZeroVector)); }
 
 		// Dust motes: ~12 per second from random piles to the nozzle (the Blender nozzle tip is at about -48 cm on local Y).
 		FxSpawn = bSuck ? FxSpawn + 12.f * DeltaSeconds : 0.f;
@@ -362,7 +380,7 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 			if (AEnemyUnit* Enemy = bHit ? Cast<AEnemyUnit>(Hit.GetActor()) : nullptr) { Enemy->TakeHit(20.f); }
 		}
 		ShopToggleCooldown -= DeltaSeconds;
-		if (ShopToggleCooldown <= 0.f && (PC->WasInputKeyJustPressed(EKeys::Tab) || (Eco->IsShopOpen() && PC->WasInputKeyJustPressed(EKeys::BackSpace))))
+		if (!Eco->bPlanetTools && ShopToggleCooldown <= 0.f && (PC->WasInputKeyJustPressed(EKeys::Tab) || (Eco->IsShopOpen() && PC->WasInputKeyJustPressed(EKeys::BackSpace))))
 		{
 			ShopToggleCooldown = 0.3f; // debounce
 			const bool bOpen = !Eco->IsShopOpen();
@@ -425,6 +443,17 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 			}
 			const float A = SwingLeft > 0.f ? FMath::Sin((1.f - SwingLeft / 0.35f) * PI) : 0.f;
 			VacuumMesh->SetRelativeRotation(FRotator(55.f - 100.f * A, -20.f * A, 0.f));
+		}
+		if (Eco->StationMenu == 0 && Eco->bPlanetTools && PC->WasInputKeyJustPressed(EKeys::E)) // stanice: pohled na ni do 5 m
+		{
+			FVector VL; FRotator VR;
+			PC->GetPlayerViewPoint(VL, VR);
+			FHitResult SH;
+			FCollisionQueryParams SQ(SCENE_QUERY_STAT(Station), false, this);
+			if (GetWorld()->LineTraceSingleByChannel(SH, VL, VL + VR.Vector() * 500.f, ECC_Visibility, SQ))
+			{
+				if (ALunarStation* St = Cast<ALunarStation>(SH.GetActor())) { St->Use(Eco, PC, SH.GetComponent()); }
+			}
 		}
 		bool bTalked = false;
 		if (PC->WasInputKeyJustPressed(EKeys::E))
@@ -547,6 +576,7 @@ void AMyProjectCharacter::LookInput(const FInputActionValue& Value)
 
 void AMyProjectCharacter::DoAim(float Yaw, float Pitch)
 {
+	if (const APlayerController* Pc = Cast<APlayerController>(GetController()); Pc && Pc->IsLookInputIgnored()) { return; }
 	if (ALunarPlanet* Pl = Planet.Get())
 	{
 		AddActorWorldRotation(FQuat((GetActorLocation() - Pl->Center()).GetSafeNormal(), FMath::DegreesToRadians(Yaw)));

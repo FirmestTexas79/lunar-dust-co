@@ -13,6 +13,7 @@
 #include "Lunar/QuestGiver.h"
 #include "Lunar/LunarSaveGame.h"
 #include "Lunar/LunarPlanet.h"
+#include "Lunar/LunarStation.h"
 #include "MyProjectCharacter.h"
 #include "Lunar/LunarAudio.h"
 #include "Lunar/EventDirector.h"
@@ -347,6 +348,7 @@ bool ULunarEconomySubsystem::HasVacuumTarget() const
 
 double ULunarEconomySubsystem::GetInventoryCapacity() const
 {
+	if (bPlanetTools) { return ToolCapacity(ActiveTool); }
 	const ULunarEconomySettings* S = GetDefault<ULunarEconomySettings>();
 	double Cap = S->BackpackCapacity;
 	for (const FLunarUpgradeDef& U : S->Upgrades)
@@ -369,8 +371,55 @@ double ULunarEconomySubsystem::GetAverageIncome() const
 	return Sum / FMath::Clamp(Now, 10.0, 60.0); // ponytail: the first minute is divided by the elapsed time
 }
 
+void ULunarEconomySubsystem::SelectTool(int32 I)
+{
+	if (I < 0 || I >= LunarTools::Count || !ToolOwned[I] || I == ActiveTool) { return; }
+	ToolKg[ActiveTool] = Inventory;
+	ActiveTool = I;
+	Inventory = ToolKg[I];
+}
+
+bool ULunarEconomySubsystem::BuyTool(int32 I)
+{
+	if (I < 0 || I >= LunarTools::Count || ToolOwned[I] || Credits < LunarTools::Defs[I].Price) { return false; }
+	Credits -= LunarTools::Defs[I].Price;
+	ToolOwned[I] = true;
+	return true;
+}
+
+bool ULunarEconomySubsystem::UpgradeTool(int32 I)
+{
+	if (I < 0 || I >= LunarTools::Count || !ToolOwned[I] || ToolLevel[I] >= LunarTools::MaxLevel) { return false; }
+	const int32 Cost = LunarTools::UpgradeCost(I, ToolLevel[I]);
+	if (Credits < Cost) { return false; }
+	Credits -= Cost;
+	++ToolLevel[I];
+	return true;
+}
+
+double ULunarEconomySubsystem::Pour()
+{
+	double Sum = Inventory;
+	for (int32 I = 0; I < LunarTools::Count; ++I) { if (I != ActiveTool) { Sum += ToolKg[I]; ToolKg[I] = 0.0; } }
+	Inventory = 0.0;
+	MachineKg += Sum;
+	return Sum;
+}
+
+double ULunarEconomySubsystem::SellMachine()
+{
+	const double Kg = MachineKg, Pay = Kg * LunarTools::KrPerKg;
+	MachineKg = 0.0;
+	Credits += Pay;
+	RecordIncome(Pay);
+	DeliveredDust += Kg;
+	if (Kg >= 0.01) { LunarAudio::Play2D(GetWorld(), TEXT("SFX_Sell")); ShowMessage(FText::FromString(FString::Printf(TEXT("Prodáno %.1f kg prachu: +%.0f kr"), Kg, Pay)), 3.f); }
+	return Pay;
+}
+
 double ULunarEconomySubsystem::SellInventory()
 {
+	if (bPlanetTools) { return 0.0; } // na planetě se prodává ve stanici
 	const double Sold = Inventory;
 	Credits += Sold;
 	RecordIncome(Sold);
@@ -539,6 +588,11 @@ void ULunarEconomySubsystem::Tick(float DeltaTime)
 					if (B->ActorHasTag(TEXT("PlanetBase"))) { B->SetActorLocation(Pl->PoleTop() + (B->GetActorLocation() - (LunarArena::Floor + LunarArena::S1))); }
 				}
 				C->EnterPlanet(Pl, FVector(0, 0, 1), FVector(1, 0, 0));
+				bPlanetTools = true;
+				for (int32 K = 0; K < 3; ++K) // nákup, vylepšení, výkup prachu; čelem k hráči (-X)
+				{
+					if (ALunarStation* St = GetWorld()->SpawnActor<ALunarStation>(Pl->PoleTop() + FVector(1000, (K - 1) * 600.0, 0), FRotator(0, 180, 0))) { St->Build(K == 2 ? 2 : K); }
+				}
 				bTeleported = true;
 			}
 		}
@@ -614,6 +668,7 @@ void ULunarEconomySubsystem::LoadFromSlot()
 	bLoading = false;
 	Credits = Save->Credits;
 	Inventory = Save->Inventory;
+	if (Save->ToolLevel.Num() == LunarTools::Count) { for (int32 I = 0; I < LunarTools::Count; ++I) { ToolLevel[I] = Save->ToolLevel[I]; ToolOwned[I] = Save->ToolOwned[I] != 0; ToolKg[I] = Save->ToolKg[I]; } ActiveTool = FMath::Clamp(Save->ActiveTool, 0, LunarTools::Count - 1); MachineKg = Save->MachineKg; }
 	Levels = Save->Levels;
 	DeliveredDust = Save->DeliveredDust;
 	Day = FMath::Max(1, Save->Day);
@@ -662,6 +717,8 @@ void ULunarEconomySubsystem::SaveToSlot()
 	ULunarSaveGame* Save = Cast<ULunarSaveGame>(UGameplayStatics::CreateSaveGameObject(ULunarSaveGame::StaticClass()));
 	Save->Credits = Credits;
 	Save->Inventory = Inventory;
+	Save->ActiveTool = ActiveTool; Save->MachineKg = MachineKg;
+	for (int32 I = 0; I < LunarTools::Count; ++I) { Save->ToolLevel.Add(ToolLevel[I]); Save->ToolOwned.Add(ToolOwned[I] ? 1 : 0); Save->ToolKg.Add(ToolKg[I]); }
 	Save->SavedAt = FDateTime::UtcNow();
 	Save->Levels = Levels;
 	Save->DeliveredDust = DeliveredDust;

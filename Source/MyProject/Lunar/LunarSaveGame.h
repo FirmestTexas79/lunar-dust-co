@@ -13,6 +13,11 @@ class MYPROJECT_API ULunarSaveGame : public USaveGame
 public:
 	UPROPERTY() double Credits = 0.0;
 	UPROPERTY() double Inventory = 0.0;
+	UPROPERTY() int32 ActiveTool = 0;
+	UPROPERTY() double MachineKg = 0.0;
+	UPROPERTY() TArray<int32> ToolLevel;
+	UPROPERTY() TArray<uint8> ToolOwned;
+	UPROPERTY() TArray<double> ToolKg;
 	UPROPERTY() TMap<FName, int32> Levels;
 	UPROPERTY() FDateTime SavedAt; // for the income earned while the game was closed
 	UPROPERTY() int32 UnlockedTier = 0; // highest skill tree layer opened (0 = Layer I)
