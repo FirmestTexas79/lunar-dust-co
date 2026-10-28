@@ -79,6 +79,7 @@ public:
 	int32 StationMenu = 0;                           // 0 nic, 1 nákup, 2 vylepšení (kreslí HUD)
 	double MachineKg = 0.0;                          // prach vysypaný do přijímače
 	double ToolCapacity(int32 I) const { return LunarTools::Capacity(I, ToolLevel[I]); }
+	double TakeDust(double Amount) { const double Ok = FMath::Min(Amount, Inventory); Inventory -= Ok; return Ok; }
 	void SelectTool(int32 I);
 	bool BuyTool(int32 I);
 	bool UpgradeTool(int32 I);

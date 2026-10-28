@@ -1,4 +1,6 @@
 #include "Lunar/LunarFactory.h"
+#include "Lunar/LunarStation.h"
+#include "Lunar/LunarVisual.h"
 #include "Lunar/DroneTerminal.h"
 #include "Lunar/LunarVisual.h"
 #include "Lunar/LunarFx.h"
@@ -68,6 +70,7 @@ void ALunarFactory::RefreshCurve(const FIntPoint& C)
 
 UStaticMesh* ALunarFactory::ItemMeshOf(int8 Item) const
 {
+	if (Item == 2) { return LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder")); }
 	return LoadObject<UStaticMesh>(nullptr, Item == 1 ? TEXT("/Game/Art/Meshes/SM_Brick.SM_Brick") : TEXT("/Game/Art/Meshes/SM_DustBag.SM_DustBag"));
 }
 
@@ -244,7 +247,12 @@ void ALunarFactory::UpdateItem(const FIntPoint& C, FFabCell& Cell)
 		Cell.ItemMesh->RegisterComponent();
 	}
 	UStaticMesh* M = ItemMeshOf(Cell.Item);
-	if (Cell.ItemMesh->GetStaticMesh() != M) { Cell.ItemMesh->SetStaticMesh(M); }
+	if (Cell.ItemMesh->GetStaticMesh() != M)
+	{
+		Cell.ItemMesh->SetStaticMesh(M);
+		if (Cell.Item == 2) { Cell.ItemMesh->SetRelativeScale3D(FVector(0.25f, 0.25f, 0.4f)); LunarVisual::Tint(Cell.ItemMesh, FLinearColor(1.f, 0.38f, 0.04f)); } // kanystr 40 cm
+		else { Cell.ItemMesh->SetRelativeScale3D(FVector(1.f)); }
+	}
 	const FIntPoint D = DirVec(Cell.Dir);
 	FVector Pos = CenterOf(C, Cell.Z) + FVector(D.X, D.Y, 0) * (Cell.Prog - 0.5) * CellSize + FVector(0, 0, 34);
 	float Yaw = Cell.Dir * 90.f;
@@ -314,7 +322,8 @@ void ALunarFactory::Tick(float Dt)
 			FFabCell* Next = Cells.Find(N);
 			bool bGone = false;
 			if (Next && Next->Type == EFab::Belt && Next->Item < 0) { Next->Item = Cell.Item; Next->Prog = 0.f; UpdateItem(N, *Next); bGone = true; }
-			else if (Next && Next->Type == EFab::Press && Cell.Item == 0 && Next->Buffer < 2 * BrickDust) { Next->Buffer += BagDust; bGone = true; }
+			else if (Next && Next->Type == EFab::Press && Cell.Item != 1 && Next->Buffer < 2 * BrickDust) { Next->Buffer += Cell.Item == 2 ? 1.0 : BagDust; bGone = true; }
+			else if (!Next && Sinks.Contains(N) && Sinks[N].IsValid()) { Sinks[N]->Receive(Cell.Item == 1 ? BrickDust : Cell.Item == 2 ? 1.0 : BagDust); bGone = true; }
 			else if (Next && Next->Type == EFab::Seller) { if (Cell.Item == 1) { LunarFx::Burst(GetWorld(), CenterOf(N, Next->Z) + FVector(0, 0, 60), FLinearColor(1.f, 0.8f, 0.2f), 10); } Sold(Cell.Item == 1 ? BrickValue : BagDust, Cell.Item == 1 ? BrickDust : BagDust); bGone = true; }
 			if (bGone) { Cell.Item = -1; Cell.Prog = 0.f; }
 		}

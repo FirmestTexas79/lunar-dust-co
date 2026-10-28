@@ -23,6 +23,9 @@ public:
 	/** Hráč stiskl E na této stanici; Hit = část, na kterou míří. */
 	void Use(class ULunarEconomySubsystem* Eco, class APlayerController* PC, UPrimitiveComponent* Hit);
 
+	/** Pás přivezl kg prachu: přibude do přijímače a po chvíli se automaticky prodá. */
+	void Receive(double Kg);
+
 	int32 Kind = 0;
 
 private:
@@ -33,6 +36,7 @@ private:
 	UStaticMeshComponent* Button = nullptr;
 	UTextRenderComponent* Screen = nullptr;
 	float ShownKg = 0.f;
+	float AutoSell = 0.f; // sekundy do automatického prodeje po dodávce z pásu
 };
 
 namespace LunarStationUi

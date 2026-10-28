@@ -591,7 +591,7 @@ void ULunarEconomySubsystem::Tick(float DeltaTime)
 				bPlanetTools = true;
 				for (int32 K = 0; K < 3; ++K) // nákup, vylepšení, výkup prachu; čelem k hráči (-X)
 				{
-					if (ALunarStation* St = GetWorld()->SpawnActor<ALunarStation>(Pl->PoleTop() + FVector(1000, (K - 1) * 600.0, 0), FRotator(0, 180, 0))) { St->Build(K == 2 ? 2 : K); }
+					if (ALunarStation* St = GetWorld()->SpawnActor<ALunarStation>(Pl->PoleTop() + FVector(1050, (K - 1) * 600.0 + 50.0, 0), FRotator(0, 180, 0))) { St->Build(K == 2 ? 2 : K); }
 				}
 				bTeleported = true;
 			}

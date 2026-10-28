@@ -2,6 +2,8 @@
 #include "Lunar/LunarEconomySubsystem.h"
 #include "Lunar/LunarTools.h"
 #include "Lunar/LunarVisual.h"
+#include "Lunar/LunarFactory.h"
+#include "EngineUtils.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/TextRenderComponent.h"
 #include "Engine/StaticMesh.h"
@@ -96,6 +98,10 @@ void ALunarStation::Build(int32 InKind)
 		Screen = Text(FVector(95, 0, 70), 12.f, FLinearColor(0.4f, 1.f, 0.5f), TEXT("0.0 kg\n0 kr"));
 		Button = Part(TEXT("Cylinder"), FVector(93, 0, 25), FVector(0.3f, 0.3f, 0.06f), FLinearColor(0.9f, 0.05f, 0.05f), FRotator(0, 0, 90)); // tlačítko PRODAT
 		Text(FVector(95, 0, 38), 8.f, Light, TEXT("PRODAT"));
+		Part(TEXT("Cube"), FVector(-120, 0, 38), FVector(0.6f, 0.8f, 0.4f), Steel);                         // vstup pásu vzadu
+		Part(TEXT("Cube"), FVector(-152, 0, 38), FVector(0.1f, 0.6f, 0.25f), Dark);
+		Text(FVector(-158, 0, 82), 9.f, Orange, TEXT("VSTUP PÁSU"))->SetRelativeRotation(FRotator(0, 180, 0));
+		for (ALunarFactory* F : TActorRange<ALunarFactory>(GetWorld())) { F->AddSink(ALunarFactory::CellOf(GetActorLocation() + FVector(140, 0, 0)), this); break; } // pás zezadu (svět +X) sem doveze prach
 		Text(FVector(0, 0, 330), 22.f, Orange, TEXT("PŘIJÍMAČ PRACHU"));
 		Text(FVector(0, 0, 300), 12.f, Light, TEXT("E: vysypat prach  |  E na tlačítko: prodat"));
 	}
@@ -112,10 +118,16 @@ void ALunarStation::Use(ULunarEconomySubsystem* Eco, APlayerController* PC, UPri
 	else if (Eco->Pour() < 0.01) { Eco->ShowMessage(FText::FromString(TEXT("V nástrojích nemáš žádný prach.")), 3.f); }
 }
 
+void ALunarStation::Receive(double Kg)
+{
+	if (ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>()) { Eco->MachineKg += Kg; AutoSell = 1.5f; }
+}
+
 void ALunarStation::Tick(float Dt)
 {
 	Super::Tick(Dt);
 	ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>();
+	if (Kind == 2 && Eco && AutoSell > 0.f) { AutoSell -= Dt; if (AutoSell <= 0.f) { Eco->SellMachine(); } }
 	if (Kind != 2 || !Eco || !Pile) { return; }
 	const float Target = static_cast<float>(Eco->MachineKg);
 	ShownKg = FMath::FInterpTo(ShownKg, Target, Dt, Target < ShownKg ? 6.f : 3.f); // kupka roste pozvolna, při prodeji se rychle vysaje

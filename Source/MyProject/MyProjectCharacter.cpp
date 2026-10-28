@@ -71,6 +71,16 @@ AMyProjectCharacter::AMyProjectCharacter()
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> VacuumAsset(TEXT("/Game/Art/Meshes/SM_Vacuum.SM_Vacuum"));
 	if (VacuumAsset.Succeeded()) { VacuumMesh->SetStaticMesh(VacuumAsset.Object); }
 
+	CanisterMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Canister"));
+	CanisterMesh->SetupAttachment(FirstPersonCameraComponent);
+	CanisterMesh->SetRelativeLocation(FVector(55.f, 0.f, -35.f));
+	CanisterMesh->SetRelativeScale3D(FVector(0.25f, 0.25f, 0.4f));
+	CanisterMesh->SetCollisionProfileName(FName("NoCollision"));
+	CanisterMesh->SetCastShadow(false);
+	CanisterMesh->SetVisibility(false);
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> CanAsset(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+	if (CanAsset.Succeeded()) { CanisterMesh->SetStaticMesh(CanAsset.Object); }
+
 	// The player is the astronaut. ponytail: a static model, no animation; scaled so the helmet top is at the capsule top.
 	Body = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("AstronautBody"));
 	Body->SetupAttachment(GetCapsuleComponent());
@@ -228,17 +238,26 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 		ALunarFactory* Fab = TActorIterator<ALunarFactory>(GetWorld()) ? *TActorIterator<ALunarFactory>(GetWorld()) : nullptr;
 		if (bFree && Eco->bPlanetTools) // na planetě klávesy 1-6 a kolečko přepínají nástroje na vysávání
 		{
-			Tool = 0;
+			int32 NewTool = Tool;
 			int32 Want = Eco->ActiveTool;
 			static const FKey Keys[6] = { EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five, EKeys::Six };
 			for (int32 I = 0; I < 6; ++I)
 			{
 				if (!PC->WasInputKeyJustPressed(Keys[I])) { continue; }
-				if (Eco->ToolOwned[I]) { Want = I; } else { LockedMsg(TEXT("Tenhle nástroj nemáš. Kup ho ve stanici NÁSTROJE.")); }
+				if (Eco->ToolOwned[I]) { Want = I; NewTool = 0; } else { LockedMsg(TEXT("Tenhle nástroj nemáš. Kup ho ve stanici NÁSTROJE.")); }
 			}
 			const int32 Dir = PC->WasInputKeyJustPressed(EKeys::MouseScrollDown) ? 1 : PC->WasInputKeyJustPressed(EKeys::MouseScrollUp) ? 5 : 0;
 			for (int32 I = 0; Dir && I < 6; ++I) { Want = (Want + Dir) % 6; if (Eco->ToolOwned[Want]) { break; } }
+			if (Dir) { NewTool = 0; }
+			static const FKey BuildKeys[2] = { EKeys::Seven, EKeys::Eight }; // 7 pás, 8 lis
+			for (int32 I = 0; I < 2; ++I) { if (PC->WasInputKeyJustPressed(BuildKeys[I])) { NewTool = 3 + I; } }
 			Eco->SelectTool(Want);
+			if (NewTool != Tool)
+			{
+				Tool = NewTool; ApplyTool();
+				LastBuildCell = FIntPoint(MAX_int32, MAX_int32);
+				if (Tool < 3 && Fab) { Fab->ShowGhost(EFab::None, FIntPoint(), 0, 0.f, false); }
+			}
 		}
 		else if (bFree)
 		{
@@ -280,7 +299,8 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 				const FVector Ctr = Fab->CenterOf(C, 0.f);
 				const ALunarTerrain* Ter = TActorIterator<ALunarTerrain>(GetWorld()) ? *TActorIterator<ALunarTerrain>(GetWorld()) : nullptr;
 				const EFab Type = static_cast<EFab>(BuildType);
-				const bool bOk = Ter && Ter->IsOpenAt(Ctr.X, Ctr.Y) && Fab->IsFree(C) && Eco->GetStock(BuildType) > 0;
+				const ALunarPlanet* BPl = Planet.Get();
+				const bool bOk = (BPl ? BPl->IsOnPlatform(Ctr) : (Ter && Ter->IsOpenAt(Ctr.X, Ctr.Y))) && Fab->IsFree(C) && Eco->GetStock(BuildType) > 0;
 				Fab->ShowGhost(Type, C, BuildDir, Hit.ImpactPoint.Z, bOk);
 				if (PC->IsInputKeyDown(EKeys::LeftMouseButton))
 				{
@@ -297,10 +317,25 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 			else { Fab->ShowGhost(EFab::None, FIntPoint(), 0, 0.f, false); }
 		}
 
+		// Kanystr (X): 1 kg prachu z kontejneru v náručí; LMB ho položí na pás, na který míříš (do 4,5 m).
+		if (!(Eco->bPlanetTools && bFree && Tool == 0)) { bCarry = false; }
+		else if (PC->WasInputKeyJustPressed(EKeys::X)) { bCarry = !bCarry; }
+		CanisterMesh->SetVisibility(bCarry && MapView == 0);
+		if (bCarry && !bCanisterTinted) { LunarVisual::Tint(CanisterMesh, FLinearColor(1.f, 0.38f, 0.04f)); bCanisterTinted = true; }
+		if (bCarry && PC->WasInputKeyJustPressed(EKeys::LeftMouseButton))
+		{
+			FVector CL; FRotator CR;
+			PC->GetPlayerViewPoint(CL, CR);
+			FHitResult CH;
+			FCollisionQueryParams CQ(SCENE_QUERY_STAT(Canister), false, this);
+			if (Eco->GetInventory() < 1.0) { LockedMsg(TEXT("V kontejneru nástroje máš míň než 1 kg prachu.")); }
+			else if (Fab && GetWorld()->LineTraceSingleByChannel(CH, CL, CL + CR.Vector() * 450.f, ECC_Visibility, CQ) && Fab->PutCanister(ALunarFactory::CellOf(CH.ImpactPoint + CR.Vector() * 5.f))) { Eco->TakeDust(1.0); }
+			else { LockedMsg(TEXT("Zamiř na volný pás (nejdřív ho postav: klávesa 7, B koupí).")); }
+		}
 		// Vacuum: LMB sucks the top dust layers of the ground where the crosshair points, in any unlocked location.
 		FVector SuckPoint = FVector::ZeroVector;
 		bool bSuck = false;
-		const bool bHeld = bFree && !bBuild && Tool == 0 && PC->IsInputKeyDown(EKeys::LeftMouseButton);
+		const bool bHeld = bFree && !bBuild && !bCarry && Tool == 0 && PC->IsInputKeyDown(EKeys::LeftMouseButton);
 		Eco->SetVacuuming(bHeld);
 		if (!bHeld) { VacRate = 0.f; }
 		Eco->SetVacFlow(VacRate);

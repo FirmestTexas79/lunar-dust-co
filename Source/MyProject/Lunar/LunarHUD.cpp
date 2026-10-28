@@ -195,7 +195,7 @@ void ALunarHUD::DrawHUD()
 	// Controls (right side)
 	{
 		struct FKeyHint { const TCHAR* Key; const TCHAR* Label; };
-		static const FKeyHint Hints[] = { { TEXT("LMB"), TEXT("Vysav\u00e1n\u00ed") }, { TEXT("E"), TEXT("Stanice") }, { TEXT("1-6"), TEXT("N\u00e1stroje") }, { TEXT("M"), TEXT("Mapa") }, { TEXT("I"), TEXT("Invent\u00e1\u0159") } };
+		static const FKeyHint Hints[] = { { TEXT("LMB"), TEXT("Vysav\u00e1n\u00ed") }, { TEXT("E"), TEXT("Stanice") }, { TEXT("1-6"), TEXT("N\u00e1stroje") }, { TEXT("M"), TEXT("Mapa") }, { TEXT("X"), TEXT("Kanystr") } };
 		float Y = 190.f;
 		for (const FKeyHint& H : Hints)
 		{
@@ -227,10 +227,21 @@ void ALunarHUD::DrawHUD()
 	// Panel nástrojů na planetě (dole uprostřed)
 	if (Eco->bPlanetTools && Eco->StationMenu == 0)
 	{
-		const float PX = Canvas->SizeX / S * 0.5f - 3 * 118.f;
+		const float PX = Canvas->SizeX / S * 0.5f - 4 * 118.f;
+		if (const AMyProjectCharacter* PMe = Cast<AMyProjectCharacter>(PC->GetPawn()))
+		{
+			for (int32 I = 0; I < 2; ++I)
+			{
+				const bool bOn = PMe->GetTool() == 3 + I;
+				Rect(bOn ? Blue : Panel, PX + 6 * 118 + 12 + I * 118, 646, 110, 34);
+				Text(FString::Printf(TEXT("%d %s x%d"), 7 + I, I == 0 ? TEXT("P\u00e1s") : TEXT("Lis"), Eco->GetStock(1 + I)), PX + 6 * 118 + 20 + I * 118, 654, bOn ? Dark : Light, 0.5f);
+			}
+			if (PMe->IsBuilding()) { Rect(Panel, PX, 600, 6 * 118 + 12 + 236, 30); Text(TEXT("R oto\u010dit   LMB postavit   PMB zbourat   B koupit (Shift = 10)"), PX + 12, 607, Light, 0.5f); }
+			else if (PMe->IsCarrying()) { Rect(Panel, PX, 600, 6 * 118 + 12 + 236, 30); Text(TEXT("Kanystr 1 kg v n\u00e1ru\u010di: LMB polo\u017e\u00ed na p\u00e1s, X schov\u00e1"), PX + 12, 607, Light, 0.5f); }
+		}
 		for (int32 I = 0; I < LunarTools::Count; ++I)
 		{
-			const bool bOn = Eco->ActiveTool == I;
+			const bool bOn = Eco->ActiveTool == I && Cast<AMyProjectCharacter>(PC->GetPawn()) && Cast<AMyProjectCharacter>(PC->GetPawn())->GetTool() == 0;
 			Rect(bOn ? Orange : Panel, PX + I * 118, 646, 110, 34);
 			Text(FString::Printf(TEXT("%d %s"), I + 1, LunarTools::Defs[I].Name), PX + I * 118 + 8, 654, bOn ? Dark : (Eco->ToolOwned[I] ? Light : FLinearColor(0.4f, 0.4f, 0.43f)), 0.5f);
 		}

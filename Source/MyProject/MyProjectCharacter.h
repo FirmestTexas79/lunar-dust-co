@@ -39,6 +39,12 @@ class AMyProjectCharacter : public ACharacter
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components", meta = (AllowPrivateAccess = "true"))
 	UStaticMeshComponent* VacuumMesh;
 
+	/** Kanystr 1 kg v náručí (X): LMB ho položí na pás. */
+	UPROPERTY()
+	UStaticMeshComponent* CanisterMesh = nullptr;
+	bool bCarry = false;
+	bool bCanisterTinted = false;
+
 	/** Pool of small dust motes that fly from the piles to the nozzle while vacuuming (few and short-lived on purpose). */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components", meta = (AllowPrivateAccess = "true"))
 	UNiagaraComponent* VacuumFx;
@@ -147,6 +153,7 @@ public:
 
 public:
 	int32 GetTool() const { return Tool; }
+	bool IsCarrying() const { return bCarry; }
 	bool IsBuilding() const { return Tool >= 3; }
 	uint8 GetBuildType() const { return BuildType; }
 };

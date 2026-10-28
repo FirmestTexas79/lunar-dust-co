@@ -22,7 +22,7 @@ struct FFabCell
 	EFab Type = EFab::None;
 	uint8 Dir = 0;          // 0 +X, 1 +Y, 2 -X, 3 -Y
 	float Z = 0.f;          // ground height of the cell
-	int8 Item = -1;         // belt: -1 empty, 0 dust bag, 1 brick
+	int8 Item = -1;         // belt: -1 empty, 0 dust bag, 1 brick, 2 canister (1 kg)
 	float Prog = 0.f;       // belt: 0..1 along the cell
 	float Buffer = 0.f;     // press: dust inside
 	float Timer = 0.f;      // press: pressing time
@@ -71,6 +71,11 @@ public:
 	/** A drone brought dust to the terminal. True if the terminal has a belt leading away (the dust goes on it as bags). */
 	bool TerminalInput(ADroneTerminal* Terminal, double Dust);
 
+	/** Stanice přijímající prach z pásů: pás mířící do buňky C jí předá zboží (kg). */
+	void AddSink(const FIntPoint& C, class ALunarStation* S) { Sinks.Add(C, S); }
+	/** Hráč položil kanystr (1 kg) na pás v buňce C; false když tam pás není nebo je obsazený. */
+	bool PutCanister(const FIntPoint& C) { return Offer(C, 2); }
+
 	/** Build mode preview: Type None hides it. */
 	void ShowGhost(EFab Type, const FIntPoint& C, uint8 Dir, float Z, bool bValid);
 
@@ -78,6 +83,7 @@ private:
 	UPROPERTY()
 	TMap<FIntPoint, FFabCell> Cells;
 	TMap<TWeakObjectPtr<ADroneTerminal>, double> Stored; // dust waiting in terminals for a free belt
+	TMap<FIntPoint, TWeakObjectPtr<class ALunarStation>> Sinks;
 	TMap<TWeakObjectPtr<ADroneTerminal>, FIntPoint> Links; // terminal -> belt its drones deliver to
 	/** The belt a terminal puts bags on: its link, else a belt next to it pointing away. */
 	bool OutCell(ADroneTerminal* Terminal, FIntPoint& Out) const;
