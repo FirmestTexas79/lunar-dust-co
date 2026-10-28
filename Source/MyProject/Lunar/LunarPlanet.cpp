@@ -473,8 +473,8 @@ static FAutoConsoleCommandWithWorldAndArgs GPShot(TEXT("lunar.pshot"), TEXT("Tak
 						B->AddSeg(O + FVector(2850, -300, 0), FVector(1, 0, 0), 1);
 						B->AddSeg(O + FVector(2850, -200, 0), FVector(0, 1, 0));
 					}
-					C->SetActorLocationAndRotation(P->PoleTop() + FVector(2600, -100, 100), FRotator(0, 0, 0));
-					C->PlanetLookDown(52.f);
+					C->SetActorLocationAndRotation(P->PoleTop() + FVector(2680, -150, 100), FRotator(0, 0, 0));
+					C->PlanetLookDown(38.f);
 				}
 				if (Step == 90) { Shot(); }
 				if (Step == 120) { FPlatformMisc::RequestExit(false); }
