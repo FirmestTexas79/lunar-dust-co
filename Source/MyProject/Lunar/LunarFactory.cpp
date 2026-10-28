@@ -1,8 +1,10 @@
 #include "Lunar/LunarFactory.h"
 #include "Lunar/LunarStation.h"
 #include "Lunar/LunarVisual.h"
+#include "EngineUtils.h"
 #include "Lunar/DroneTerminal.h"
 #include "Lunar/LunarVisual.h"
+#include "EngineUtils.h"
 #include "Lunar/LunarFx.h"
 #include "Lunar/LunarEconomySubsystem.h"
 #include "Lunar/DustZone.h" // LunarEconomySubsystem.h needs the complete type
@@ -365,4 +367,32 @@ static FAutoConsoleCommandWithWorld GFabTest(TEXT("lunar.fabtest"), TEXT("Headle
 				if (++N > 12) { FPlatformMisc::RequestExit(false); }
 			}), 5.f, true);
 		}), 3.f, false);
+	}));
+
+// lunar.canistertest: pás od přijímače prachu, tři kanystry na něm; po ~10 s musí být prodané (kredity +15).
+static FAutoConsoleCommandWithWorld GCanTest(TEXT("lunar.canistertest"), TEXT("Headless check of canisters on a belt into the dust station"),
+	FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* W)
+	{
+		static FTimerHandle H1, H2;
+		W->GetTimerManager().SetTimer(H1, FTimerDelegate::CreateLambda([W]()
+		{
+			ALunarFactory* F = TActorIterator<ALunarFactory>(W) ? *TActorIterator<ALunarFactory>(W) : nullptr;
+			ALunarStation* St = nullptr;
+			for (ALunarStation* S : TActorRange<ALunarStation>(W)) { if (S->Kind == 2) { St = S; } }
+			ULunarEconomySubsystem* Eco = W->GetSubsystem<ULunarEconomySubsystem>();
+			if (!F || !St || !Eco) { UE_LOG(LogTemp, Display, TEXT("Lunar: canistertest missing factory/station")); return; }
+			const FIntPoint Sink = ALunarFactory::CellOf(St->GetActorLocation() + FVector(140, 0, 0));
+			for (int32 I = 1; I <= 3; ++I) { F->Place(EFab::Belt, Sink + FIntPoint(I, 0), 2, St->GetActorLocation().Z); }
+			int32 Put = 0;
+			for (int32 I = 0; I < 3; ++I) { Put += F->PutCanister(Sink + FIntPoint(3, 0)) ? 1 : 0; }
+			UE_LOG(LogTemp, Display, TEXT("Lunar: canistertest placed (first only fits per cell) put=%d credits=%.1f"), Put, Eco->GetCredits());
+			static int32 N = 0;
+			W->GetTimerManager().SetTimer(H2, FTimerDelegate::CreateLambda([W, F, Sink, St]()
+			{
+				ULunarEconomySubsystem* E = W->GetSubsystem<ULunarEconomySubsystem>();
+				F->PutCanister(Sink + FIntPoint(3, 0));
+				UE_LOG(LogTemp, Display, TEXT("Lunar: canistertest t=%d credits=%.1f machine=%.1f"), N * 2, E->GetCredits(), E->MachineKg);
+				if (++N > 8) { FPlatformMisc::RequestExit(false); }
+			}), 2.f, true);
+		}), 6.f, false);
 	}));
