@@ -381,7 +381,7 @@ static FAutoConsoleCommandWithWorld GBeltTest(TEXT("lunar.belttest"), TEXT("Head
 			B->AddSeg(L(650, 100), -Side, 0);  // rovný kus před zatáčkou
 			B->AddSeg(L(650, 0), -Side, -1);   // zatáčka -Y -> -X, výstup přesně na zadní konec hlavního pásu
 			const FVector M2 = St->GetActorLocation() + FVector(190, 590, 0); // druhý vstup (přední zeď): pás jede po -Y
-			for (int32 K = 1; K >= 0; --K) { B->AddSeg(M2 + FVector(0, 50 + 100 * K, 0), FVector(0, -1, 0), K == 0 ? 2 : 0); // poslední kus před vstupem je lis }
+			for (int32 K = 1; K >= 0; --K) { B->AddSeg(M2 + FVector(0, 50 + 100 * K, 0), FVector(0, -1, 0), K == 0 ? 2 : 0); } // poslední kus před vstupem je lis
 			const bool b4 = B->PutCanister(M2 + FVector(0, 150, 0));
 			const bool b1 = B->PutCanister(L(600, 0)), b2 = B->PutCanister(L(250, 300)), b3 = B->PutCanister(L(650, 100));
 			TArray<FVector> P, D; TArray<int32> C;
