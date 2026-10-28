@@ -83,8 +83,8 @@ void ALunarStation::Poly(const TArray<FVector2D>& Pts, float Z, const FLinearCol
 
 namespace
 {
-	const FLinearColor ScWhite(0.86f, 0.87f, 0.9f), ScOrange(1.f, 0.38f, 0.04f), ScDark(0.08f, 0.09f, 0.11f), ScSteel(0.45f, 0.48f, 0.55f),
-		ScBoard(0.2f, 0.22f, 0.26f), ScBlue(0.1f, 0.45f, 0.95f), ScGlass(0.45f, 0.75f, 1.f), ScRed(0.9f, 0.05f, 0.05f), ScFloor(0.33f, 0.35f, 0.4f);
+	const FLinearColor ScWhite(0.5f, 0.51f, 0.55f), ScOrange(1.f, 0.38f, 0.04f), ScDark(0.08f, 0.09f, 0.11f), ScSteel(0.45f, 0.48f, 0.55f),
+		ScBoard(0.2f, 0.22f, 0.26f), ScBlue(0.1f, 0.45f, 0.95f), ScGlass(0.45f, 0.75f, 1.f), ScRed(0.9f, 0.05f, 0.05f), ScFloor(0.14f, 0.15f, 0.18f);
 }
 
 void ALunarStation::BuildHouse()
@@ -101,7 +101,7 @@ void ALunarStation::BuildHouse()
 		if (bWindow)
 		{
 			const FVector2D M = (A + B) * 0.5, D = (B - A).GetSafeNormal();
-			for (const float Z : { 175.f, 500.f }) { Part(TEXT("Cube"), FVector(M, Z), FVector(FMath::Min(2.8, (B - A).Size() * 0.5 / 100.0), 0.26f, 0.95f), ScGlass, FRotator(0, FMath::RadiansToDegrees(FMath::Atan2(D.Y, D.X)), 0), 1.2f); } // okna ve dvou patrech
+			for (const float Z : { 175.f, 500.f }) { Part(TEXT("Cube"), FVector(M, Z), FVector(FMath::Min(2.8, (B - A).Size() * 0.5 / 100.0), 0.26f, 0.95f), ScGlass, FRotator(0, FMath::RadiansToDegrees(FMath::Atan2(D.Y, D.X)), 0), 0.5f); } // okna ve dvou patrech
 		}
 	};
 	for (const double Cx : { -HexX, HexX })
@@ -122,10 +122,10 @@ void ALunarStation::BuildHouse()
 		Poly(P, 3, ScFloor);
 		Poly(P, 700, ScWhite);
 		Part(TEXT("Cylinder"), FVector(Cx, 0, 715), FVector(3.6f, 3.6f, 0.3f), ScSteel);                       // kopule na střeše
-		Part(TEXT("Cylinder"), FVector(Cx, 0, 692), FVector(1.8f, 1.8f, 0.03f), ScWhite, FRotator::ZeroRotator, 2.5f); // světelný kruh na stropě
+		Part(TEXT("Cylinder"), FVector(Cx, 0, 692), FVector(1.8f, 1.8f, 0.03f), ScWhite, FRotator::ZeroRotator, 0.8f); // světelný kruh na stropě
 		UPointLightComponent* L = NewObject<UPointLightComponent>(this);
 		L->SetupAttachment(RootComponent); L->SetRelativeLocation(FVector(Cx, 0, 560));
-		L->SetIntensityUnits(ELightUnits::Candelas); L->SetIntensity(40.f); L->SetAttenuationRadius(1400.f); L->SetCastShadows(false);
+		L->SetIntensityUnits(ELightUnits::Candelas); L->SetIntensity(14.f); L->SetAttenuationRadius(1400.f); L->SetCastShadows(false);
 		L->RegisterComponent();
 	}
 	// hala: zadní zeď (vstup pásu přijímače prochází ven), přední zeď s dveřmi uprostřed
@@ -133,21 +133,21 @@ void ALunarStation::BuildHouse()
 	Wall(FVector2D(-HallX, HallY), FVector2D(-100, HallY), 640, FVector2D(0, 1), false);
 	Wall(FVector2D(100, HallY), FVector2D(HallX, HallY), 640, FVector2D(0, 1), false);
 	Beam(FVector2D(-100, HallY), FVector2D(100, HallY), 260, 380, 20, ScWhite);
-	for (const FVector2D Wn : { FVector2D(-260, 500), FVector2D(260, 500), FVector2D(0, 500) }) { Part(TEXT("Cube"), FVector(Wn.X, HallY, Wn.Y), FVector(1.5f, 0.26f, 0.9f), ScGlass, FRotator::ZeroRotator, 1.2f); } // okna 2. patra
-	for (const float X : { -260.f, 260.f }) { Part(TEXT("Cube"), FVector(X, HallY, 175), FVector(1.5f, 0.26f, 0.9f), ScGlass, FRotator::ZeroRotator, 1.2f); } // okna u dveří
+	for (const FVector2D Wn : { FVector2D(-260, 500), FVector2D(260, 500), FVector2D(0, 500) }) { Part(TEXT("Cube"), FVector(Wn.X, HallY, Wn.Y), FVector(1.5f, 0.26f, 0.9f), ScGlass, FRotator::ZeroRotator, 0.5f); } // okna 2. patra
+	for (const float X : { -260.f, 260.f }) { Part(TEXT("Cube"), FVector(X, HallY, 175), FVector(1.5f, 0.26f, 0.9f), ScGlass, FRotator::ZeroRotator, 0.5f); } // okna u dveří
 	Part(TEXT("Cube"), FVector(-108, HallY + 12, 130), FVector(0.12f, 0.1f, 2.6f), ScOrange, FRotator::ZeroRotator, 0.3f); // rám dveří
 	Part(TEXT("Cube"), FVector(108, HallY + 12, 130), FVector(0.12f, 0.1f, 2.6f), ScOrange, FRotator::ZeroRotator, 0.3f);
 	Part(TEXT("Cube"), FVector(0, HallY + 12, 264), FVector(2.3f, 0.1f, 0.1f), ScOrange, FRotator::ZeroRotator, 0.3f);
-	for (const float X : { -150.f, 150.f }) { Part(TEXT("Cube"), FVector(X, HallY + 14, 245), FVector(0.25f, 0.06f, 0.12f), ScWhite, FRotator::ZeroRotator, 8.f); } // světla u vchodu
+	for (const float X : { -150.f, 150.f }) { Part(TEXT("Cube"), FVector(X, HallY + 14, 245), FVector(0.25f, 0.06f, 0.12f), ScWhite, FRotator::ZeroRotator, 3.f); } // světla u vchodu
 	Text(FVector(0, HallY + 25, 340), 34.f, ScOrange, TEXT("ZÁKLADNA"));
 	Part(TEXT("Cube"), FVector(0, 0, 2), FVector(2 * HallX / 100.f, 2 * HallY / 100.f, 0.04f), ScFloor);
 	Part(TEXT("Cube"), FVector(0, 0, 650), FVector(2 * HallX / 100.f + 0.2f, 2 * HallY / 100.f + 0.4f, 0.2f), ScWhite); // střecha haly
 	for (const float X : { -200.f, 200.f })
 	{
-		Part(TEXT("Cube"), FVector(X, 0, 637), FVector(1.6f, 0.5f, 0.03f), ScWhite, FRotator::ZeroRotator, 2.5f); // stropní světlo
+		Part(TEXT("Cube"), FVector(X, 0, 637), FVector(1.6f, 0.5f, 0.03f), ScWhite, FRotator::ZeroRotator, 0.8f); // stropní světlo
 		UPointLightComponent* L = NewObject<UPointLightComponent>(this);
 		L->SetupAttachment(RootComponent); L->SetRelativeLocation(FVector(X, 0, 520));
-		L->SetIntensityUnits(ELightUnits::Candelas); L->SetIntensity(30.f); L->SetAttenuationRadius(1100.f); L->SetCastShadows(false);
+		L->SetIntensityUnits(ELightUnits::Candelas); L->SetIntensity(10.f); L->SetAttenuationRadius(1100.f); L->SetCastShadows(false);
 		L->RegisterComponent();
 		Part(TEXT("Cube"), FVector(X, 0, 685), FVector(3.0f, 1.8f, 0.05f), FLinearColor(0.05f, 0.1f, 0.3f), FRotator(0, 0, 18)); // solární panel
 		Part(TEXT("Cube"), FVector(X, 0, 668), FVector(0.1f, 0.1f, 0.3f), ScSteel);
@@ -155,7 +155,7 @@ void ALunarStation::BuildHouse()
 	{
 		UPointLightComponent* L = NewObject<UPointLightComponent>(this); // světlo před vchodem
 		L->SetupAttachment(RootComponent); L->SetRelativeLocation(FVector(0, HallY + 120, 280));
-		L->SetIntensityUnits(ELightUnits::Candelas); L->SetIntensity(60.f); L->SetAttenuationRadius(700.f); L->SetCastShadows(false);
+		L->SetIntensityUnits(ELightUnits::Candelas); L->SetIntensity(20.f); L->SetAttenuationRadius(700.f); L->SetCastShadows(false);
 		L->RegisterComponent();
 	}
 	// interiér haly: lavičky, obrazovky na zadní stěně, květiny
