@@ -468,6 +468,7 @@ static FAutoConsoleCommandWithWorldAndArgs GPShot(TEXT("lunar.pshot"), TEXT("Tak
 					{
 						const FVector O = P->PoleTop();
 						B->AddSeg(O + FVector(2900, -70, 0), FVector(1, 0, 0));
+						B->AddSeg(O + FVector(2780, 20, 0), FVector(1, 0, 0), 2); // lis
 						B->AddSeg(O + FVector(2900, 70, 0), FVector(0, 1, 0));
 						B->AddSeg(O + FVector(2750, -300, 0), FVector(1, 0, 0));
 						B->AddSeg(O + FVector(2850, -300, 0), FVector(1, 0, 0), 1);
