@@ -1,4 +1,5 @@
 #include "Lunar/LunarPlanet.h"
+#include "Lunar/LunarBelts.h"
 #include "EngineUtils.h"
 #include "ProceduralMeshComponent.h"
 #include "Materials/MaterialInterface.h"
@@ -450,13 +451,21 @@ static FAutoConsoleCommandWithWorldAndArgs GPShot(TEXT("lunar.pshot"), TEXT("Tak
 			if (bBase) // pózy kolem základny (cm od PoleTop, otočení, sklon pohledu); každá 3 s, snímek po 2 s
 			{
 				struct FPose { double X, Y, Yaw; float Pitch; };
-				static const FPose Poses[] = { { 0, 50, 0, 3 }, { 0, 50, 180, 3 }, { 0, 120, -90, 8 }, { 0, 1500, -90, 6 }, { 1700, 1300, -140, 8 }, { -300, -1450, 75, 6 }, { -1800, 300, -10, 8 } };
+				static const FPose Poses[] = { { 0, 50, 0, 3 }, { 0, 50, 180, 3 }, { 0, 120, -90, 8 }, { 0, 1500, -90, 6 }, { 1700, 1300, -140, 8 }, { -300, -1450, 75, 6 }, { -1800, 300, -10, 8 }, { 160, -1250, 100, 18 } };
 				const int32 K = (Step - 60) / 30, T = (Step - 60) % 30;
 				if (Step < 60) { return; }
 				if (K >= static_cast<int32>(UE_ARRAY_COUNT(Poses))) { FPlatformMisc::RequestExit(false); return; }
 				if (T == 0)
 				{
 					if (K == 0) { C->EnterPlanet(P, FVector(0, 0, 1), FVector(1, 0, 0)); }
+					if (K == 0) // pás od vstupu přijímače ven se dvěma kanystry (kontrola šipek a velikosti)
+					{
+						if (ALunarBelts* B = TActorIterator<ALunarBelts>(W) ? *TActorIterator<ALunarBelts>(W) : nullptr)
+						{
+							for (int32 I = 0; I < 6; ++I) { B->AddSeg(P->PoleTop() + FVector(0, -510 - 100 * I, 0), FVector(0, 1, 0)); }
+							B->PutCanister(P->PoleTop() + FVector(0, -1000, 0), 10.0); B->PutCanister(P->PoleTop() + FVector(0, -800, 0), 10.0);
+						}
+					}
 					C->SetActorLocationAndRotation(P->PoleTop() + FVector(Poses[K].X, Poses[K].Y, 100), FRotator(0, Poses[K].Yaw, 0));
 					C->GetCharacterMovement()->Velocity = FVector::ZeroVector;
 					C->PlanetLookDown(Poses[K].Pitch);
