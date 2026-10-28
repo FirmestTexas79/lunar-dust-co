@@ -2,6 +2,10 @@
 #include "EngineUtils.h"
 #include "ProceduralMeshComponent.h"
 #include "Materials/MaterialInterface.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Engine/Texture2D.h"
+#include "Async/ParallelFor.h"
+#include "TextureResource.h"
 #include "Components/SceneComponent.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -40,6 +44,7 @@ ALunarPlanet::ALunarPlanet()
 	RootComponent = Mesh;
 	Mesh->bUseComplexAsSimpleCollision = true;
 	Mesh->SetCollisionProfileName(TEXT("BlockAll"));
+	Mesh->SetCastShadow(false); // obrovský povrch přetěžuje virtuální stínové mapy
 }
 
 double ALunarPlanet::SurfaceRadius(const FVector& Dir) const
@@ -73,194 +78,182 @@ bool ALunarPlanet::DirToCell(const FVector& Dir, int32& Face, int32& I, int32& J
 void ALunarPlanet::BeginPlay()
 {
 	Super::BeginPlay();
-	N = FMath::Max(TilesPerFace * 8, FMath::RoundToInt(UE_DOUBLE_PI * Radius * 0.5 / 50.0)); // políčko ~ 50 cm, aby byly vidět stopy po vysavači
-	N = (N / TilesPerFace) * TilesPerFace;
-	TileCells = N / TilesPerFace;
-	Mat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_MoonDust.M_MoonDust"));
-	if (!Mat) { Mat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/EngineDebugMaterials/VertexColorMaterial.VertexColorMaterial")); } // záloha, než se materiál vytvoří (Tools/make_moon_material.py)
-	Mesh->SetCastShadow(false); // obrovský povrch přetěžuje virtuální stínové mapy
+	N = FMath::Clamp(TexSize, 256, 4096);
 	BuildDust();
 	BuildMesh();
-	UE_LOG(LogTemp, Display, TEXT("Lunar: planet R=%.0f N=%d cells=%d total dust=%.0f"), Radius, N, 6 * N * N, TotalUnits * DustPerUnit);
+	for (int32 F = 0; F < 6; ++F) { Dirty[F] = FIntRect(N, N, -1, -1); }
+	UE_LOG(LogTemp, Display, TEXT("Lunar: planet R=%.0f texels/face=%d cell=%.1f cm total dust=%.0f kg"), Radius, N, Radius * UE_DOUBLE_PI * 0.5 / N, Total * KgPerCell);
 }
 
+// Prach = textura na každé stěně krychle: B,G,R,A = (pás/okraj plošiny, dlažba, odstín prachu, vrstva je/není). Skutečný stav hry je tahle pole.
 void ALunarPlanet::BuildDust()
 {
-	Cells.SetNumUninitialized(6 * N * N);
-	TotalUnits = 0;
+	const double Th0 = 25.0 * 100.0 / Radius, Edge = Th0 * 1.1, RingIn = 150.0 / Radius, RingOut = 100.0 / Radius;
 	const FVector Off(Seed * 0.37, Seed * 0.11, Seed * 0.73);
-	for (int32 F = 0; F < 6; ++F)
+	TArray<int64> Count; Count.Init(0, 6 * N);
+	for (int32 F = 0; F < 6; ++F) { Pix[F].SetNumUninitialized(N * N); }
+	ParallelFor(6 * N, [&](int32 Row)
 	{
-		for (int32 J = 0; J < N; ++J)
+		const int32 F = Row / N, J = Row % N;
+		int64 Cnt = 0;
+		for (int32 I = 0; I < N; ++I)
 		{
-			for (int32 I = 0; I < N; ++I)
-			{
-				const FVector D = CellDir(F, I, J);
-				const float Nz = 0.65f * FMath::PerlinNoise3D(D * 4.f + Off) + 0.35f * FMath::PerlinNoise3D(D * 13.f + Off); // -1..1
-				const bool bPlatform = D.Z > FMath::Cos(25.0 * 100.0 / Radius * 1.1);
-				const uint8 V = bPlatform ? 0 : static_cast<uint8>(FMath::Clamp(FMath::RoundToInt(170.f + 85.f * Nz), 40, 255));
-				Cells[(F * N + J) * N + I] = V;
-				TotalUnits += V;
-			}
+			const FVector D = CellDir(F, I, J);
+			const double Th = FMath::Acos(FMath::Clamp(D.Z, -1.0, 1.0));
+			FColor& P = Pix[F][J * N + I];
+			const float Nz = FMath::PerlinNoise3D(D * 60.f + Off) * 0.5f + 0.5f;                      // 0..1, hrubé skvrny
+			const float Hash = static_cast<float>(HashCombine(GetTypeHash(I), GetTypeHash(J * 7 + F)) & 255) / 255.f; // drobné zrnění
+			P.R = static_cast<uint8>(FMath::Clamp(175.f + 55.f * Nz + 20.f * Hash, 0.f, 255.f));
+			P.G = Th < Edge ? 255 : 0;                                                                // dlažba pod základnou
+			P.B = (Th < Edge && Th > Edge - RingIn) || (Th >= Edge && Th < Edge + RingOut) ? 255 : 0; // oranžový okraj
+			P.A = Th < Edge ? 0 : 255;                                                                // na plošině není prach
+			Cnt += P.A > 0;
 		}
-	}
-	RemainingUnits = TotalUnits;
-}
-
-FColor ALunarPlanet::ColorOf(int32 Face, int32 I, int32 J) const
-{
-	{
-		// plošina základny: modrošedá dlažba a oranžový okraj, aby bylo jasné, kde se nevysává
-		const double Th = FMath::Acos(FMath::Clamp(CellDir(Face, I, J).Z, -1.0, 1.0)), Edge = 25.0 * 100.0 / Radius * 1.1;
-		if (Th < Edge) { return (Th > Edge - 150.0 / Radius ? FLinearColor(0.95f, 0.45f, 0.05f) : FLinearColor(0.30f, 0.36f, 0.44f)).ToFColor(false); }
-		if (Th < Edge + 100.0 / Radius) { return FLinearColor(0.95f, 0.45f, 0.05f).ToFColor(false); }
-	}
-	const float U = Cells[(Face * N + J) * N + I] / 255.f; // 0 čistý regolit .. 1 hodně prachu
-	const FLinearColor Clean(0.22f, 0.22f, 0.25f), Dusty(0.72f, 0.70f, 0.67f);
-	const float Var = 0.94f + 0.06f * static_cast<float>(HashCombine(GetTypeHash(Face), HashCombine(GetTypeHash(I), GetTypeHash(J))) & 255) / 255.f; // drobná proměnlivost, ať to není plechové
-	return (Var * FLinearColor::LerpUsingHSV(Clean, Dusty, FMath::Clamp(U * 1.4f - 0.2f, 0.f, 1.f))).ToFColor(false); // lineárně: materiál čte barvu vrcholu přímo
-}
-
-void ALunarPlanet::Recolor(FTile& T)
-{
-	const int32 V = TileCells + 1;
-	for (int32 Y = 0; Y < V; ++Y)
-	{
-		for (int32 X = 0; X < V; ++X)
-		{
-			const int32 Ci = FMath::Min(T.I0 + X, N - 1), Cj = FMath::Min(T.J0 + Y, N - 1);
-			T.Col[Y * V + X] = ColorOf(T.Face, Ci, Cj);
-			const FVector& D = T.Dir[Y * V + X];
-			T.V[Y * V + X] = D * (SurfaceRadius(D) + DustDepth * Cells[(T.Face * N + Cj) * N + Ci] / 255.0);
-		}
-	}
-	// normály z výšky povrchu, aby byly vidět hrany vrstvy prachu
-	for (int32 Y = 0; Y < V; ++Y)
-	{
-		for (int32 X = 0; X < V; ++X)
-		{
-			const int32 Xm = FMath::Max(X - 1, 0), Xp = FMath::Min(X + 1, V - 1), Ym = FMath::Max(Y - 1, 0), Yp = FMath::Min(Y + 1, V - 1);
-			FVector Nn = FVector::CrossProduct(T.V[Y * V + Xp] - T.V[Y * V + Xm], T.V[Yp * V + X] - T.V[Ym * V + X]).GetSafeNormal();
-			if (FVector::DotProduct(Nn, T.Dir[Y * V + X]) < 0.0) { Nn = -Nn; }
-			T.Nrm[Y * V + X] = Nn.IsNearlyZero() ? T.Dir[Y * V + X] : Nn;
-		}
-	}
+		Count[Row] = Cnt;
+	});
+	Total = 0; for (const int64 C : Count) { Total += C; }
+	Remaining = Total;
 }
 
 void ALunarPlanet::BuildMesh()
 {
-	// vizuální dlaždice: vrchol v rozích políček, barva podle prachu
-	Tiles.Reset();
-	int32 Section = 0;
-	const int32 V = TileCells + 1;
+	// hrubá síť 96 x 96 na stěnu: spodní vrstva (kolize) a o DustThickness výš vrstva prachu; detail je v textuře
+	constexpr int32 Q = 96, W = Q + 1;
+	Textures.Reset(); Mids.Reset();
+	UMaterialInterface* Bedrock = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_MoonBedrock.M_MoonBedrock"));
+	UMaterialInterface* Dust = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_MoonDust.M_MoonDust"));
 	for (int32 F = 0; F < 6; ++F)
 	{
-		for (int32 TJ = 0; TJ < TilesPerFace; ++TJ)
+		TArray<FVector> V0, V1, Nrm; TArray<FVector2D> UV; TArray<int32> Tri;
+		for (int32 Y = 0; Y < W; ++Y)
 		{
-			for (int32 TI = 0; TI < TilesPerFace; ++TI)
+			for (int32 X = 0; X < W; ++X)
 			{
-				FTile& T = Tiles.AddDefaulted_GetRef();
-				T.Face = F; T.I0 = TI * TileCells; T.J0 = TJ * TileCells;
-				for (int32 Y = 0; Y < V; ++Y)
-				{
-					for (int32 X = 0; X < V; ++X)
-					{
-						const FVector D = DirOf(F, (T.I0 + X) / double(N) * 2.0 - 1.0, (T.J0 + Y) / double(N) * 2.0 - 1.0);
-						T.V.Add(D * SurfaceRadius(D));
-						T.Dir.Add(D);
-						T.Nrm.Add(D);
-					}
-				}
-				T.Col.SetNum(V * V);
-				Recolor(T);
-				// pořadí vrcholů: standardní vektorový součin musí mířit ven
-				const bool bFlip = FVector::DotProduct(FVector::CrossProduct(T.V[1] - T.V[0], T.V[V] - T.V[0]), T.V[0]) > 0.0;
-				for (int32 Y = 0; Y < TileCells; ++Y)
-				{
-					for (int32 X = 0; X < TileCells; ++X)
-					{
-						const int32 A = Y * V + X, B = A + 1, C = A + V, D = C + 1;
-						if (!bFlip) { T.Tri.Append({ A, B, C, B, D, C }); } else { T.Tri.Append({ A, C, B, B, C, D }); }
-					}
-				}
-				Mesh->CreateMeshSection(Section, T.V, T.Tri, T.Nrm, TArray<FVector2D>(), T.Col, TArray<FProcMeshTangent>(), false);
-				if (Mat) { Mesh->SetMaterial(Section, Mat); }
-				++Section;
+				const double S1 = X / double(Q) * 2.0 - 1.0, S2 = Y / double(Q) * 2.0 - 1.0;
+				const FVector D = DirOf(F, S1, S2);
+				V0.Add(D * SurfaceRadius(D)); V1.Add(D * (SurfaceRadius(D) + DustThickness));
+				UV.Add(FVector2D(X / double(Q), Y / double(Q)));
+				Nrm.Add(D);
+			}
+		}
+		for (int32 Y = 0; Y < W; ++Y) // normály z tvaru povrchu (plošina a přechod)
+		{
+			for (int32 X = 0; X < W; ++X)
+			{
+				const int32 Xm = FMath::Max(X - 1, 0), Xp = FMath::Min(X + 1, W - 1), Ym = FMath::Max(Y - 1, 0), Yp = FMath::Min(Y + 1, W - 1);
+				FVector Nn = FVector::CrossProduct(V0[Y * W + Xp] - V0[Y * W + Xm], V0[Yp * W + X] - V0[Ym * W + X]).GetSafeNormal();
+				if (FVector::DotProduct(Nn, Nrm[Y * W + X]) < 0.0) { Nn = -Nn; }
+				if (!Nn.IsNearlyZero()) { Nrm[Y * W + X] = Nn; }
+			}
+		}
+		const bool bFlip = FVector::DotProduct(FVector::CrossProduct(V0[1] - V0[0], V0[W] - V0[0]), V0[0]) > 0.0;
+		for (int32 Y = 0; Y < Q; ++Y)
+		{
+			for (int32 X = 0; X < Q; ++X)
+			{
+				const int32 A = Y * W + X, B = A + 1, C = A + W, D = C + 1;
+				if (!bFlip) { Tri.Append({ A, B, C, B, D, C }); } else { Tri.Append({ A, C, B, B, C, D }); }
+			}
+		}
+		Mesh->CreateMeshSection(2 * F, V0, Tri, Nrm, UV, TArray<FColor>(), TArray<FProcMeshTangent>(), true);
+		Mesh->CreateMeshSection(2 * F + 1, V1, Tri, Nrm, UV, TArray<FColor>(), TArray<FProcMeshTangent>(), false);
+		// textura stěny
+		UTexture2D* T = UTexture2D::CreateTransient(N, N, PF_B8G8R8A8);
+		T->SRGB = false; T->Filter = TF_Bilinear; T->AddressX = TA_Clamp; T->AddressY = TA_Clamp; T->NeverStream = true;
+		FTexture2DMipMap& Mip = T->GetPlatformData()->Mips[0];
+		void* Data = Mip.BulkData.Lock(LOCK_READ_WRITE);
+		FMemory::Memcpy(Data, Pix[F].GetData(), static_cast<SIZE_T>(N) * N * 4);
+		Mip.BulkData.Unlock();
+		T->UpdateResource();
+		Textures.Add(T);
+		for (int32 L = 0; L < 2; ++L)
+		{
+			if (UMaterialInterface* Base = L == 0 ? Bedrock : Dust)
+			{
+				UMaterialInstanceDynamic* M = UMaterialInstanceDynamic::Create(Base, this);
+				M->SetTextureParameterValue(TEXT("Mask"), T);
+				Mesh->SetMaterial(2 * F + L, M);
+				Mids.Add(M);
 			}
 		}
 	}
-	// hrubá kolizní síť (neviditelná): 6 stěn po 40 x 40 čtverců, ~1 cm chyba od koule
-	const int32 C = 40, W = C + 1;
-	TArray<FVector> CV, CN; TArray<int32> CT;
-	for (int32 F = 0; F < 6; ++F)
-	{
-		const int32 Base = CV.Num();
-		for (int32 Y = 0; Y < W; ++Y) { for (int32 X = 0; X < W; ++X) { const FVector D = DirOf(F, X / double(C) * 2.0 - 1.0, Y / double(C) * 2.0 - 1.0); CV.Add(D * SurfaceRadius(D)); CN.Add(D); } }
-		const bool bFlip = FVector::DotProduct(FVector::CrossProduct(CV[Base + 1] - CV[Base], CV[Base + W] - CV[Base]), CV[Base]) > 0.0;
-		for (int32 Y = 0; Y < C; ++Y)
-		{
-			for (int32 X = 0; X < C; ++X)
-			{
-				const int32 A = Base + Y * W + X, B = A + 1, Cc = A + W, D = Cc + 1;
-				if (!bFlip) { CT.Append({ A, B, Cc, B, D, Cc }); } else { CT.Append({ A, Cc, B, B, Cc, D }); }
-			}
-		}
-	}
-	CollisionSection = Section;
-	Mesh->CreateMeshSection(CollisionSection, CV, CT, CN, TArray<FVector2D>(), TArray<FColor>(), TArray<FProcMeshTangent>(), true);
-	Mesh->SetMeshSectionVisible(CollisionSection, false);
 }
 
 void ALunarPlanet::Tick(float Dt)
 {
 	Super::Tick(Dt);
-	for (int32 K = 0; K < 6 && Dirty.Num() > 0; ++K) // nejvýš 6 dlaždic za snímek
+	if (N <= 0 || Textures.Num() < 6) { return; }
+	for (int32 F = 0; F < 6; ++F)
 	{
-		const int32 Idx = Dirty.Pop(EAllowShrinking::No);
-		FTile& T = Tiles[Idx];
-		Recolor(T);
-		Mesh->UpdateMeshSection(Idx, T.V, T.Nrm, TArray<FVector2D>(), T.Col, TArray<FProcMeshTangent>());
+		FIntRect& R = Dirty[F];
+		if (R.Max.X < R.Min.X) { continue; }
+		const int32 W = R.Max.X - R.Min.X + 1, H = R.Max.Y - R.Min.Y + 1;
+		// bufer pro tento snímek zkopírujeme, ať s ním render vlákno může pracovat nezávisle
+		uint8* Copy = static_cast<uint8*>(FMemory::Malloc(static_cast<SIZE_T>(W) * H * 4));
+		for (int32 Y = 0; Y < H; ++Y) { FMemory::Memcpy(Copy + static_cast<SIZE_T>(Y) * W * 4, &Pix[F][(R.Min.Y + Y) * N + R.Min.X], W * 4); }
+		FUpdateTextureRegion2D* Reg = new FUpdateTextureRegion2D(R.Min.X, R.Min.Y, 0, 0, W, H);
+		Textures[F]->UpdateTextureRegions(0, 1, Reg, W * 4, 4, Copy, [](uint8* Src, const FUpdateTextureRegion2D* Regions) { FMemory::Free(Src); delete Regions; });
+		R = FIntRect(N, N, -1, -1);
 	}
+}
+
+void ALunarPlanet::ClearCell(int32 F, int32 I, int32 J)
+{
+	Pix[F][J * N + I].A = 0;
+	Pix[F][J * N + I].R = 0;
+	--Remaining;
+	// okraj vrstvy: sousední políčka s prachem ztmavnou, aby byla vidět tloušťka
+	for (int32 Dj = -1; Dj <= 1; ++Dj)
+	{
+		for (int32 Di = -1; Di <= 1; ++Di)
+		{
+			const int32 X = I + Di, Y = J + Dj;
+			if (X < 0 || Y < 0 || X >= N || Y >= N) { continue; }
+			FColor& P = Pix[F][Y * N + X];
+			if (P.A > 0) { P.R = FMath::Min<uint8>(P.R, 70); }
+		}
+	}
+	FIntRect& R = Dirty[F];
+	R.Min.X = FMath::Min(R.Min.X, FMath::Max(I - 1, 0)); R.Min.Y = FMath::Min(R.Min.Y, FMath::Max(J - 1, 0));
+	R.Max.X = FMath::Max(R.Max.X, FMath::Min(I + 1, N - 1)); R.Max.Y = FMath::Max(R.Max.Y, FMath::Min(J + 1, N - 1));
 }
 
 bool ALunarPlanet::VacuumAtView(const FVector& ViewLoc, const FVector& ViewDir, double Amount, double& Got, FVector& Point)
 {
 	Got = 0.0;
-	if (N <= 0 || RemainingUnits <= 0) { return false; }
-	// paprsek: krokování po 10 cm do 450 cm, první bod pod povrchem (vč. ploché plošiny)
+	if (N <= 0 || Remaining <= 0) { return false; }
+	// paprsek: krokování po 10 cm do 450 cm, první bod pod vrstvou prachu (vč. ploché plošiny)
 	const FVector D = ViewDir.GetSafeNormal();
 	double T = -1.0;
 	for (double S = 0.0; S <= 450.0; S += 10.0)
 	{
 		const FVector Rel = ViewLoc + D * S - Center();
-		if (Rel.Size() <= SurfaceRadius(Rel.GetSafeNormal()) + 2.0) { T = S; break; }
+		if (Rel.Size() <= SurfaceRadius(Rel.GetSafeNormal()) + DustThickness) { T = S; break; }
 	}
 	if (T < 0.0) { return false; }
 	Point = ViewLoc + D * T;
-	// kruhový štětec ~ 90 cm: střed, kruh 40 cm a kruh 80 cm (nejbližší políčka se vyprázdní první)
+	// kruhový štětec o poloměru 45 cm; políčka od středu ven, každé se vezme celé (celá vrstva po Y)
 	const FVector Nrm = (Point - Center()).GetSafeNormal();
 	FVector T1 = FVector::CrossProduct(Nrm, FVector::UpVector); if (T1.IsNearlyZero()) { T1 = FVector::ForwardVector; }
 	T1.Normalize();
 	const FVector T2 = FVector::CrossProduct(Nrm, T1);
-	TArray<int32, TInlineAllocator<24>> Hit;
-	for (int32 K = 0; K < 17; ++K)
+	const double Cell = Radius * UE_DOUBLE_PI * 0.5 / N, BrushR = 45.0;
+	const int32 Rings = FMath::CeilToInt(BrushR / Cell);
+	double Want = Amount / KgPerCell + Carry; // v políčkách
+	for (int32 Ring = 0; Ring <= Rings && Want >= 1.0; ++Ring)
 	{
-		const double Rad = K == 0 ? 0.0 : (K <= 8 ? 40.0 : 80.0), Ang = (K - 1) * UE_DOUBLE_PI / 4.0 + (K > 8 ? UE_DOUBLE_PI / 8.0 : 0.0);
-		const FVector P = (Point - Center()) + (T1 * FMath::Cos(Ang) + T2 * FMath::Sin(Ang)) * Rad;
-		int32 F, I, J;
-		if (DirToCell(P.GetSafeNormal(), F, I, J)) { Hit.AddUnique((F * N + J) * N + I); }
+		const int32 Steps = Ring == 0 ? 1 : FMath::Max(6, 6 * Ring);
+		for (int32 K = 0; K < Steps && Want >= 1.0; ++K)
+		{
+			const double Ang = 2.0 * UE_DOUBLE_PI * K / Steps, Rad = Ring * Cell;
+			const FVector P = (Point - Center()) + (T1 * FMath::Cos(Ang) + T2 * FMath::Sin(Ang)) * Rad;
+			int32 F, I, J;
+			if (!DirToCell(P.GetSafeNormal(), F, I, J) || Pix[F][J * N + I].A == 0) { continue; }
+			ClearCell(F, I, J);
+			Want -= 1.0; Got += KgPerCell;
+		}
 	}
-	double Want = Amount / DustPerUnit + Carry;
-	for (const int32 C : Hit)
-	{
-		if (Want < 1.0) { break; }
-		const int32 Take = FMath::Min(static_cast<int32>(Want), static_cast<int32>(Cells[C]));
-		if (Take <= 0) { continue; }
-		Cells[C] -= Take; RemainingUnits -= Take; Want -= Take; Got += Take * DustPerUnit;
-		const int32 F = C / (N * N), J = (C / N) % N, I = C % N;
-		for (int32 Di = 0; Di < 2; ++Di) { for (int32 Dj = 0; Dj < 2; ++Dj) { Dirty.AddUnique(TileIndex(F, FMath::Max(I - Di, 0), FMath::Max(J - Dj, 0))); } } // sdílené vrcholy leží i v sousedních dlaždicích
-	}
-	Carry = FMath::Min(Want, 1.0); // nevyužitý zlomek se přenese do příštího snímku
+	Carry = FMath::Min(Want, 1.0);
 	return Got > 0.0;
 }
 
@@ -270,7 +263,7 @@ static FAutoConsoleCommandWithWorld GPlanetTest(TEXT("lunar.planettest"), TEXT("
 	FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* W)
 	{
 		static FTimerHandle H1, H2;
-		ALunarPlanet* P = W->SpawnActor<ALunarPlanet>(FVector(0, 0, 200000), FRotator::ZeroRotator);
+		ALunarPlanet* P = TActorIterator<ALunarPlanet>(W) ? *TActorIterator<ALunarPlanet>(W) : W->SpawnActor<ALunarPlanet>(FVector(0, 0, 200000), FRotator::ZeroRotator);
 		W->GetTimerManager().SetTimer(H1, FTimerDelegate::CreateLambda([W, P]()
 		{
 			AMyProjectCharacter* C = Cast<AMyProjectCharacter>(UGameplayStatics::GetPlayerPawn(W, 0));
@@ -307,6 +300,6 @@ static FAutoConsoleCommandWithWorld GPlanetTest(TEXT("lunar.planettest"), TEXT("
 static FAutoConsoleCommandWithWorld GPlanet(TEXT("lunar.planet"), TEXT("Spawn the planet and teleport the player onto it"),
 	FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* W)
 	{
-		ALunarPlanet* P = W->SpawnActor<ALunarPlanet>(FVector(0, 0, 200000), FRotator::ZeroRotator);
+		ALunarPlanet* P = TActorIterator<ALunarPlanet>(W) ? *TActorIterator<ALunarPlanet>(W) : W->SpawnActor<ALunarPlanet>(FVector(0, 0, 200000), FRotator::ZeroRotator);
 		if (AMyProjectCharacter* C = Cast<AMyProjectCharacter>(UGameplayStatics::GetPlayerPawn(W, 0))) { C->EnterPlanet(P, FVector(0, 0, 1), FVector(1, 0, 0)); }
 	}));
