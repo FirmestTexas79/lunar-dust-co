@@ -87,7 +87,7 @@ bool ALunarFactory::Place(EFab Type, const FIntPoint& C, uint8 Dir, float Z, boo
 			const FIntPoint N = C + DirVec(D);
 			FFabCell* B = Cells.Find(N);
 			if (!B) { continue; }
-			if (B->Type == EFab::Belt && B->Dir != ((D + 2) & 3) && !Cells.Contains(N + DirVec(B->Dir)))
+			if (B->Type == EFab::Belt && B->Dir != ((D + 2) & 3) && !Cells.Contains(N + DirVec(B->Dir)) && !Sinks.Contains(N + DirVec(B->Dir)))
 			{
 				B->Dir = (D + 2) & 3; B->Prog = 0.f;
 				if (B->Mesh) { B->Mesh->SetWorldRotation(FRotator(0.f, B->Dir * 90.f, 0.f)); }
@@ -382,7 +382,7 @@ static FAutoConsoleCommandWithWorld GCanTest(TEXT("lunar.canistertest"), TEXT("H
 			ULunarEconomySubsystem* Eco = W->GetSubsystem<ULunarEconomySubsystem>();
 			if (!F || !St || !Eco) { UE_LOG(LogTemp, Display, TEXT("Lunar: canistertest missing factory/station")); return; }
 			const FIntPoint Sink = ALunarFactory::CellOf(St->GetActorLocation() + FVector(140, 0, 0));
-			for (int32 I = 1; I <= 3; ++I) { F->Place(EFab::Belt, Sink + FIntPoint(I, 0), 2, St->GetActorLocation().Z); }
+			for (int32 I = 3; I >= 1; --I) { F->Place(EFab::Belt, Sink + FIntPoint(I, 0), 2, St->GetActorLocation().Z); }
 			int32 Put = 0;
 			for (int32 I = 0; I < 3; ++I) { Put += F->PutCanister(Sink + FIntPoint(3, 0)) ? 1 : 0; }
 			UE_LOG(LogTemp, Display, TEXT("Lunar: canistertest sink=%d,%d"), Sink.X, Sink.Y);
