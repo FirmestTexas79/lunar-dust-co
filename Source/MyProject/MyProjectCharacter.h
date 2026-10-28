@@ -97,7 +97,15 @@ public:
 	/** Left mouse button = vacuum (feeds ULunarEconomySubsystem). */
 	virtual void Tick(float DeltaSeconds) override;
 
+	/** Planet mode (round Moon prototype): gravity toward the planet center, local yaw/pitch. */
+	void EnterPlanet(class ALunarPlanet* P, const FVector& Dir, const FVector& Fwd);
+	void PlanetLookDown(float Deg) { PlanetPitch = -Deg; }
+	void PlanetWalk(float Forward) { PlanetAuto = Forward; }
+	bool IsOnPlanet() const { return Planet.IsValid(); }
+
 protected:
+	TWeakObjectPtr<class ALunarPlanet> Planet;
+	float PlanetPitch = 0.f, PlanetAuto = 0.f;
 
 	/** Called from Input Actions for movement input */
 	void MoveInput(const FInputActionValue& Value);

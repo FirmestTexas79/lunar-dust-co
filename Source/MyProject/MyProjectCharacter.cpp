@@ -1,6 +1,7 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "MyProjectCharacter.h"
+#include "Lunar/LunarPlanet.h"
 #include "Animation/AnimInstance.h"
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
@@ -174,10 +175,30 @@ void AMyProjectCharacter::ApplyTool()
 	VacuumMesh->SetRelativeLocationAndRotation(Locs[Tool], Rots[Tool]);
 }
 
+void AMyProjectCharacter::EnterPlanet(ALunarPlanet* P, const FVector& Dir, const FVector& Fwd)
+{
+	Planet = P;
+	const FVector Up = Dir.GetSafeNormal();
+	bUseControllerRotationYaw = false;
+	FirstPersonCameraComponent->bUsePawnControlRotation = false;
+	GetCharacterMovement()->SetGravityDirection(-Up);
+	const FVector F = (Fwd - Up * FVector::DotProduct(Fwd, Up)).GetSafeNormal();
+	SetActorLocationAndRotation(P->Center() + Up * (P->Radius + 150.0), FRotationMatrix::MakeFromZX(Up, F).ToQuat());
+	GetCharacterMovement()->Velocity = FVector::ZeroVector;
+}
+
 void AMyProjectCharacter::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	PoseArms();
+	if (ALunarPlanet* Pl = Planet.Get())
+	{
+		const FVector Up = (GetActorLocation() - Pl->Center()).GetSafeNormal();
+		GetCharacterMovement()->SetGravityDirection(-Up);
+		SetActorRotation(FQuat::FindBetweenNormals(GetActorUpVector(), Up) * GetActorQuat()); // keep yaw, tilt the feet to the ground
+		FirstPersonCameraComponent->SetRelativeRotation(FRotator(PlanetPitch, 0.f, 0.f));
+		if (PlanetAuto != 0.f) { AddMovementInput(GetActorForwardVector(), PlanetAuto); }
+	}
 	APlayerController* PC = Cast<APlayerController>(GetController());
 	if (ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>(); Eco && PC)
 	{
@@ -258,6 +279,13 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 			FVector ViewLoc; FRotator ViewRot;
 			PC->GetPlayerViewPoint(ViewLoc, ViewRot);
 			const double Room = Eco->GetInventoryCapacity() - Eco->GetInventory();
+			for (ALunarPlanet* Pl : TActorRange<ALunarPlanet>(GetWorld()))
+			{
+				double Got = 0.0;
+				const FVector Loc = FirstPersonCameraComponent->GetComponentLocation(), Dr = FirstPersonCameraComponent->GetForwardVector();
+				if (Room > 0.0 && Pl->VacuumAtView(Loc, Dr, FMath::Min(Eco->GetManualRate() * DeltaSeconds, Room), Got, SuckPoint)) { bSuck = true; Eco->AddDust(Got); }
+				break;
+			}
 			for (ALunarTerrain* T : TActorRange<ALunarTerrain>(GetWorld()))
 			{
 				double Got = 0.0;
@@ -502,6 +530,12 @@ void AMyProjectCharacter::LookInput(const FInputActionValue& Value)
 
 void AMyProjectCharacter::DoAim(float Yaw, float Pitch)
 {
+	if (ALunarPlanet* Pl = Planet.Get())
+	{
+		AddActorWorldRotation(FQuat((GetActorLocation() - Pl->Center()).GetSafeNormal(), FMath::DegreesToRadians(Yaw)));
+		PlanetPitch = FMath::Clamp(PlanetPitch - Pitch, -89.f, 89.f);
+		return;
+	}
 	if (GetController())
 	{
 		// pass the rotation inputs
