@@ -340,7 +340,7 @@ void ALunarBelts::BuildTick(APlayerController* PC, AMyProjectCharacter* Ch, ULun
 }
 
 // lunar.belttest: hlavní pás od vstupu stanice (6 kusů), boční větev (3 kusy) do třetího kusu a řetěz s ZATÁČKOU na zadním konci;
-// po jednom kanystru (10 kg) na konec všech tří. Musí se prodat všechny (kredity +150). Pak export/import: 11 kusů dojde zpět.
+// po jednom tankeru (5 kg) na konec všech tří a jeden na druhý vstup. Musí se prodat všechny čtyři (kredity +100). Pak export/import: 13 kusů dojde zpět.
 static FAutoConsoleCommandWithWorld GBeltTest(TEXT("lunar.belttest"), TEXT("Headless check of gridless belts, side merge, curve and save"),
 	FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* W)
 	{
@@ -359,10 +359,13 @@ static FAutoConsoleCommandWithWorld GBeltTest(TEXT("lunar.belttest"), TEXT("Head
 			for (int32 K = 2; K >= 0; --K) { B->AddSeg(L(250, 100 + 100 * K), -Side); }
 			B->AddSeg(L(650, 100), -Side, 0);  // rovný kus před zatáčkou
 			B->AddSeg(L(650, 0), -Side, -1);   // zatáčka -Y -> -X, výstup přesně na zadní konec hlavního pásu
+			const FVector M2 = St->GetActorLocation() + FVector(190, 590, 0); // druhý vstup (přední zeď): pás jede po -Y
+			for (int32 K = 1; K >= 0; --K) { B->AddSeg(M2 + FVector(0, 50 + 100 * K, 0), FVector(0, -1, 0)); }
+			const bool b4 = B->PutCanister(M2 + FVector(0, 150, 0));
 			const bool b1 = B->PutCanister(L(600, 0)), b2 = B->PutCanister(L(250, 300)), b3 = B->PutCanister(L(650, 100));
 			TArray<FVector> P, D; TArray<int32> C;
 			B->Export(P, D, C);
-			UE_LOG(LogTemp, Display, TEXT("Lunar: belttest placed segs=%d put=%d,%d,%d credits=%.1f exported=%d"), B->Count(), b1, b2, b3, Eco->GetCredits(), P.Num());
+			UE_LOG(LogTemp, Display, TEXT("Lunar: belttest placed segs=%d put=%d,%d,%d,%d credits=%.1f exported=%d"), B->Count(), b1, b2, b3, b4, Eco->GetCredits(), P.Num());
 			static int32 N = 0;
 			W->GetTimerManager().SetTimer(H2, FTimerDelegate::CreateLambda([W]()
 			{
