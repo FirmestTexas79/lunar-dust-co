@@ -226,9 +226,9 @@ void AMyProjectCharacter::UpdateBrush(bool bShow, int32 ToolIdx, bool bScrub, fl
 			LunarVisual::Tint(C, Col);
 			BrushParts.Add(C);
 		};
-		const FLinearColor Grip(0.12f, 0.13f, 0.15f), Orange(1.f, 0.38f, 0.04f);
+		const FLinearColor Grip(0.35f, 0.37f, 0.42f), Orange(1.f, 0.38f, 0.04f);
 		Add(FVector(Sh.Len * 0.5f, 0, 0), FVector(Sh.Len, Sh.Thick, Sh.Thick * 0.8f), Sh.Handle);           // násada
-		Add(FVector(5.f, 0, 0), FVector(11.f, Sh.Thick * 1.35f, Sh.Thick * 1.2f), Grip);                     // gumový úchop
+		Add(FVector(4.f, 0, 0), FVector(8.f, Sh.Thick * 1.1f, Sh.Thick * 0.95f), Grip);                      // gumový úchop
 		Add(FVector(Sh.Len + Sh.HeadL * 0.5f - 1.f, 0, 0), FVector(Sh.HeadL, Sh.HeadW, Sh.HeadH), Sh.Head);  // hlava
 		Add(FVector(Sh.Len + Sh.HeadL * 0.5f - 1.f, 0, -(Sh.HeadH + Sh.Bristle) * 0.5f), FVector(Sh.HeadL * 0.9f, Sh.HeadW * 0.92f, Sh.Bristle), Orange); // štětiny
 		if (ToolIdx == 0) { Add(FVector(Sh.Len * 0.6f, 0, Sh.Thick * 0.45f), FVector(9.f, Sh.Thick * 0.7f, 0.5f), Orange); } // oranžový proužek na násadě

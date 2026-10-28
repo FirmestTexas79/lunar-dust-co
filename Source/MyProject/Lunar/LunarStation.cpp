@@ -73,7 +73,7 @@ void ALunarStation::Poly(const TArray<FVector2D>& Pts, float Z, const FLinearCol
 		for (int32 K = 0; K < Pts.Num(); ++K)
 		{
 			const int32 I0 = Base + 1 + K, I1 = Base + 1 + (K + 1) % Pts.Num();
-			if (Side) { Tr.Append({ Base, I0, I1 }); } else { Tr.Append({ Base, I1, I0 }); }
+			if (Side) { Tr.Append({ Base, I1, I0 }); } else { Tr.Append({ Base, I0, I1 }); } // UE: přední strana = po směru hodin při pohledu zvenku
 		}
 	}
 	M->CreateMeshSection(0, V, Tr, Nr, Uv, TArray<FColor>(), TArray<FProcMeshTangent>(), false);
