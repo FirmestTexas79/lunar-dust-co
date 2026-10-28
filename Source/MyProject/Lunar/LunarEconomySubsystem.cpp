@@ -14,6 +14,7 @@
 #include "Lunar/LunarSaveGame.h"
 #include "Lunar/LunarPlanet.h"
 #include "Lunar/LunarStation.h"
+#include "Lunar/LunarBelts.h"
 #include "MyProjectCharacter.h"
 #include "Lunar/LunarAudio.h"
 #include "Lunar/EventDirector.h"
@@ -589,6 +590,7 @@ void ULunarEconomySubsystem::Tick(float DeltaTime)
 				}
 				C->EnterPlanet(Pl, FVector(0, 0, 1), FVector(1, 0, 0));
 				bPlanetTools = true;
+				if (ALunarBelts* Bl = GetWorld()->SpawnActor<ALunarBelts>(FVector::ZeroVector, FRotator::ZeroRotator)) { Bl->Planet = Pl; }
 				for (int32 K = 0; K < 3; ++K) // nákup, vylepšení, výkup prachu; čelem k hráči (-X)
 				{
 					if (ALunarStation* St = GetWorld()->SpawnActor<ALunarStation>(Pl->PoleTop() + FVector(1050, (K - 1) * 600.0 + 50.0, 0), FRotator(0, 180, 0))) { St->Build(K == 2 ? 2 : K); }

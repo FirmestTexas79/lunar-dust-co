@@ -72,7 +72,7 @@ public:
 	bool TerminalInput(ADroneTerminal* Terminal, double Dust);
 
 	/** Stanice přijímající prach z pásů: pás mířící do buňky C jí předá zboží (kg). */
-	void AddSink(const FIntPoint& C, class ALunarStation* S) { Sinks.Add(C, S); UE_LOG(LogTemp, Display, TEXT("Lunar: sink at %d,%d"), C.X, C.Y); }
+	void AddSink(const FIntPoint& C, class ALunarStation* S) { Sinks.Add(C, S); }
 	/** Hráč položil kanystr (1 kg) na pás v buňce C; false když tam pás není nebo je obsazený. */
 	bool PutCanister(const FIntPoint& C) { return Offer(C, 2); }
 

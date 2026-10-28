@@ -2,7 +2,7 @@
 #include "Lunar/LunarEconomySubsystem.h"
 #include "Lunar/LunarTools.h"
 #include "Lunar/LunarVisual.h"
-#include "Lunar/LunarFactory.h"
+#include "Lunar/LunarBelts.h"
 #include "EngineUtils.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/TextRenderComponent.h"
@@ -101,7 +101,7 @@ void ALunarStation::Build(int32 InKind)
 		Part(TEXT("Cube"), FVector(-120, 0, 38), FVector(0.6f, 0.8f, 0.4f), Steel);                         // vstup pásu vzadu
 		Part(TEXT("Cube"), FVector(-152, 0, 38), FVector(0.1f, 0.6f, 0.25f), Dark);
 		Text(FVector(-158, 0, 82), 9.f, Orange, TEXT("VSTUP PÁSU"))->SetRelativeRotation(FRotator(0, 180, 0));
-		for (ALunarFactory* F : TActorRange<ALunarFactory>(GetWorld())) { F->AddSink(ALunarFactory::CellOf(GetActorLocation() + FVector(140, 0, 0)), this); break; } // pás zezadu (svět +X) sem doveze prach
+		for (ALunarBelts* B : TActorRange<ALunarBelts>(GetWorld())) { B->AddSink(GetActorLocation() + FVector(140, 0, 0), this); break; } // pás zezadu (svět +X) sem doveze prach
 		Text(FVector(0, 0, 330), 22.f, Orange, TEXT("PŘIJÍMAČ PRACHU"));
 		Text(FVector(0, 0, 300), 12.f, Light, TEXT("E: vysypat prach  |  E na tlačítko: prodat"));
 	}

@@ -3,6 +3,7 @@
 #include "MyProjectCharacter.h"
 #include "Lunar/LunarPlanet.h"
 #include "Lunar/LunarStation.h"
+#include "Lunar/LunarBelts.h"
 #include "Lunar/LunarTools.h"
 #include "Animation/AnimInstance.h"
 #include "Camera/CameraComponent.h"
@@ -249,8 +250,7 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 			const int32 Dir = PC->WasInputKeyJustPressed(EKeys::MouseScrollDown) ? 1 : PC->WasInputKeyJustPressed(EKeys::MouseScrollUp) ? 5 : 0;
 			for (int32 I = 0; Dir && I < 6; ++I) { Want = (Want + Dir) % 6; if (Eco->ToolOwned[Want]) { break; } }
 			if (Dir) { NewTool = 0; }
-			static const FKey BuildKeys[2] = { EKeys::Seven, EKeys::Eight }; // 7 pás, 8 lis
-			for (int32 I = 0; I < 2; ++I) { if (PC->WasInputKeyJustPressed(BuildKeys[I])) { NewTool = 3 + I; } }
+			if (PC->WasInputKeyJustPressed(EKeys::Seven)) { NewTool = 3; } // 7 = pás
 			Eco->SelectTool(Want);
 			if (NewTool != Tool)
 			{
@@ -278,7 +278,12 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 		BuildType = static_cast<uint8>(FMath::Max(0, Tool - 2));
 		// Item in hand (slots 4-6): green/red ghost with an arrow, R rotates, LMB builds one from the inventory (hold and drag for belts),
 		// RMB demolishes and returns the item, B buys one more at a fixed price (Shift = 10).
-		if (bBuild && bFree && Fab)
+		if (ALunarBelts* Bl = Planet.IsValid() ? (TActorIterator<ALunarBelts>(GetWorld()) ? *TActorIterator<ALunarBelts>(GetWorld()) : nullptr) : nullptr)
+		{
+			if (bBuild && bFree) { Bl->BuildTick(PC, this, Eco, PC->IsInputKeyDown(EKeys::LeftMouseButton), PC->WasInputKeyJustPressed(EKeys::RightMouseButton), PC->WasInputKeyJustPressed(EKeys::R), PC->WasInputKeyJustPressed(EKeys::B) ? (PC->IsInputKeyDown(EKeys::LeftShift) ? 10 : 1) : 0); }
+			else { Bl->HideGhost(); }
+		}
+		else if (bBuild && bFree && Fab)
 		{
 			if (PC->WasInputKeyJustPressed(EKeys::B))
 			{
@@ -329,7 +334,7 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 			FHitResult CH;
 			FCollisionQueryParams CQ(SCENE_QUERY_STAT(Canister), false, this);
 			if (Eco->GetInventory() < 1.0) { LockedMsg(TEXT("V kontejneru nástroje máš míň než 1 kg prachu.")); }
-			else if (Fab && GetWorld()->LineTraceSingleByChannel(CH, CL, CL + CR.Vector() * 450.f, ECC_Visibility, CQ) && Fab->PutCanister(ALunarFactory::CellOf(CH.ImpactPoint + CR.Vector() * 5.f))) { Eco->TakeDust(1.0); }
+			else if (GetWorld()->LineTraceSingleByChannel(CH, CL, CL + CR.Vector() * 450.f, ECC_Visibility, CQ) && TActorIterator<ALunarBelts>(GetWorld()) && (*TActorIterator<ALunarBelts>(GetWorld()))->PutCanister(CH.ImpactPoint)) { Eco->TakeDust(1.0); }
 			else { LockedMsg(TEXT("Zamiř na volný pás (nejdřív ho postav: klávesa 7, B koupí).")); }
 		}
 		// Vacuum: LMB sucks the top dust layers of the ground where the crosshair points, in any unlocked location.
