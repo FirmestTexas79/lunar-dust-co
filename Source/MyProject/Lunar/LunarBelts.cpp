@@ -35,14 +35,14 @@ void ALunarBelts::Snap(const FVector& P, FVector& OutPos, FVector& OutUp) const
 
 bool ALunarBelts::CanAccept(const FSeg& S, float T) const
 {
-	for (const FItem& It : S.Items) { if (FMath::Abs(It.P - T) < Gap) { return false; } }
+	for (const FItem& It : S.Items) { if (FMath::Abs(It.P - T) < BeltGap) { return false; } }
 	return true;
 }
 
 void ALunarBelts::Place(FItem& It, const FSeg& S)
 {
 	if (!It.M) { return; }
-	const FVector Pos = S.Pos + S.Dir * ((It.P - 0.5f) * Len) + S.Up * 34.f;
+	const FVector Pos = S.Pos + S.Dir * ((It.P - 0.5f) * BeltLen) + S.Up * 34.f;
 	It.M->SetWorldLocationAndRotation(Pos, FRotationMatrix::MakeFromXZ(S.Dir, S.Up).Rotator());
 }
 
@@ -61,8 +61,8 @@ int32 ALunarBelts::Nearest(const FVector& P, float MaxDist, float& OutT) const
 	{
 		const FSeg& S = Segs[I];
 		if (!S.bAlive) { continue; }
-		const float T = FMath::Clamp(static_cast<float>(FVector::DotProduct(P - Back(S), S.Dir)) / Len, 0.f, 1.f);
-		const float D = static_cast<float>(FVector::Dist(P, Back(S) + S.Dir * (T * Len)));
+		const float T = FMath::Clamp(static_cast<float>(FVector::DotProduct(P - Back(S), S.Dir)) / BeltLen, 0.f, 1.f);
+		const float D = static_cast<float>(FVector::Dist(P, Back(S) + S.Dir * (T * BeltLen)));
 		if (D < BestD) { BestD = D; Best = I; OutT = T; }
 	}
 	return Best;
@@ -83,13 +83,13 @@ void ALunarBelts::Link(int32 Id)
 		{
 			if (N.Next < 0) // nový pás se opírá čelem o bok X
 			{
-				const float T = static_cast<float>(FVector::DotProduct(Front(N) - Back(X), X.Dir)) / Len;
-				if (T > 0.1f && T < 0.9f && FVector::Dist(Front(N), Back(X) + X.Dir * (T * Len)) < 60.f) { N.Next = I; N.T = T; }
+				const float T = static_cast<float>(FVector::DotProduct(Front(N) - Back(X), X.Dir)) / BeltLen;
+				if (T > 0.1f && T < 0.9f && FVector::Dist(Front(N), Back(X) + X.Dir * (T * BeltLen)) < 60.f) { N.Next = I; N.T = T; }
 			}
 			if (X.Next < 0) // X se opírá čelem o bok nového pásu
 			{
-				const float T = static_cast<float>(FVector::DotProduct(Front(X) - Back(N), N.Dir)) / Len;
-				if (T > 0.1f && T < 0.9f && FVector::Dist(Front(X), Back(N) + N.Dir * (T * Len)) < 60.f) { X.Next = Id; X.T = T; }
+				const float T = static_cast<float>(FVector::DotProduct(Front(X) - Back(N), N.Dir)) / BeltLen;
+				if (T > 0.1f && T < 0.9f && FVector::Dist(Front(X), Back(N) + N.Dir * (T * BeltLen)) < 60.f) { X.Next = Id; X.T = T; }
 			}
 		}
 	}
@@ -150,8 +150,8 @@ void ALunarBelts::Tick(float Dt)
 		if (!S.bAlive || S.Items.Num() == 0) { continue; }
 		for (int32 K = 0; K < S.Items.Num(); ++K)
 		{
-			const float Limit = K == 0 ? 1.f : S.Items[K - 1].P - Gap;
-			S.Items[K].P = FMath::Max(S.Items[K].P, FMath::Min(S.Items[K].P + Dt / BeltTime, Limit));
+			const float Limit = K == 0 ? 1.f : S.Items[K - 1].P - BeltGap;
+			S.Items[K].P = FMath::Max(S.Items[K].P, FMath::Min(S.Items[K].P + Dt / BeltTimeS, Limit));
 		}
 		if (S.Items[0].P >= 1.f) // přední zboží na konci kusu: na další kus, nebo do stanice
 		{
@@ -212,7 +212,7 @@ void ALunarBelts::BuildTick(APlayerController* PC, AMyProjectCharacter* Ch, ULun
 			if (Dt > BestDot) { BestDot = Dt; Best = D; }
 		}
 		if (FVector::Dist(Fr, A) < 70.f) { HideGhost(); return; } // ještě jsi nedotáhl kurzor dál
-		Snap(Fr + Best * (Len * 0.5f), Pos, Up);
+		Snap(Fr + Best * (BeltLen * 0.5f), Pos, Up);
 		Dir = Best;
 	}
 	else

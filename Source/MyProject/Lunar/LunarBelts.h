@@ -13,6 +13,8 @@ class ALunarStation;
 class ULunarEconomySubsystem;
 class AMyProjectCharacter;
 
+constexpr float BeltLen = 100.f, BeltTimeS = 0.5f, BeltGap = 0.45f; // kus 1 m, sekund na kus, mezera mezi kanystry
+
 UCLASS()
 class MYPROJECT_API ALunarBelts : public AActor
 {
@@ -34,7 +36,6 @@ public:
 	int32 AddSeg(const FVector& WorldPos, const FVector& Dir);
 
 private:
-	static constexpr float Len = 100.f, BeltTime = 0.5f, Gap = 0.45f;
 	struct FItem { float P; UStaticMeshComponent* M; };
 	struct FSeg { FVector Pos, Dir, Up; int32 Next = -1; float T = 0.f; TArray<FItem> Items; UStaticMeshComponent* Mesh = nullptr; bool bAlive = true; };
 	struct FSink { FVector P; TWeakObjectPtr<ALunarStation> S; };
@@ -44,8 +45,8 @@ private:
 	UPROPERTY() UStaticMeshComponent* Ghost = nullptr;
 	bool bGhostTinted = false;
 
-	FVector Front(const FSeg& S) const { return S.Pos + S.Dir * (Len * 0.5f); }
-	FVector Back(const FSeg& S) const { return S.Pos - S.Dir * (Len * 0.5f); }
+	FVector Front(const FSeg& S) const { return S.Pos + S.Dir * (BeltLen * 0.5f); }
+	FVector Back(const FSeg& S) const { return S.Pos - S.Dir * (BeltLen * 0.5f); }
 	void Snap(const FVector& P, FVector& OutPos, FVector& OutUp) const;
 	bool CanAccept(const FSeg& S, float T) const;
 	void AddItem(FSeg& S, float T, UStaticMeshComponent* M);
