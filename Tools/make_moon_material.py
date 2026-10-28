@@ -33,7 +33,7 @@ def lerp(m, a, b, alpha, aout, bout, alphaout, x, y):
     ok(L.connect_material_expressions(alpha, alphaout, n, "Alpha"), "lerp Alpha")
     return n
 
-def un(m, cls, src, x, y, pin="Input"):
+def un(m, cls, src, x, y, pin=""):
     n = L.create_material_expression(m, cls, x, y)
     ok(L.connect_material_expressions(src, "", n, pin), "unary " + str(cls))
     return n
@@ -56,10 +56,10 @@ def lines(m, base):
     ab = un(m, unreal.MaterialExpressionAbs, bin_(m, unreal.MaterialExpressionSubtract, fr, scalar(m, 0.5, -1200, 900), -1050, 800), -900, 800)
     cu = L.create_material_expression(m, unreal.MaterialExpressionComponentMask, -750, 750)
     cu.set_editor_property("r", True); cu.set_editor_property("g", False); cu.set_editor_property("b", False); cu.set_editor_property("a", False)
-    ok(L.connect_material_expressions(ab, "", cu, "Input"), "mask u")
+    ok(L.connect_material_expressions(ab, "", cu, ""), "mask u")
     cv = L.create_material_expression(m, unreal.MaterialExpressionComponentMask, -750, 850)
     cv.set_editor_property("r", False); cv.set_editor_property("g", True); cv.set_editor_property("b", False); cv.set_editor_property("a", False)
-    ok(L.connect_material_expressions(ab, "", cv, "Input"), "mask v")
+    ok(L.connect_material_expressions(ab, "", cv, ""), "mask v")
     mx = bin_(m, unreal.MaterialExpressionMax, cu, cv, -600, 800)
     d = bin_(m, unreal.MaterialExpressionSubtract, mx, scalar(m, 0.4987, -600, 900), -450, 800)
     line = un(m, unreal.MaterialExpressionSaturate, bin_(m, unreal.MaterialExpressionMultiply, d, scalar(m, 800.0, -450, 900), -300, 800), -150, 800)
