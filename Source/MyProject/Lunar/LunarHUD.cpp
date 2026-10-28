@@ -107,7 +107,7 @@ void ALunarHUD::DrawHUD()
 		return;
 	}
 
-	const float W = Canvas->SizeX / S, BX = W * 0.5f;
+	const float W = Canvas->SizeX / S, MidX = W * 0.5f;
 	const FLinearColor Gold(0.95f, 0.72f, 0.29f);
 	const AMyProjectCharacter* Me0 = Cast<AMyProjectCharacter>(PC->GetPawn());
 	ShownIncome = static_cast<float>(Eco->GetAverageIncome()); // measured: what was delivered and sold in the last minute
@@ -132,7 +132,7 @@ void ALunarHUD::DrawHUD()
 		const FVector East = FVector::CrossProduct(Up, North);
 		auto Bearing = [&](const FVector& Dir) { return FMath::RadiansToDegrees(FMath::Atan2(FVector::DotProduct(Dir, East), FVector::DotProduct(Dir, North))); };
 		const float Head = Bearing(Me0->GetActorForwardVector());
-		const float CW = 520.f, CX = BX, CY = 28.f;
+		const float CW = 520.f, CX = MidX, CY = 28.f;
 		Rect(FLinearColor(0.11f, 0.11f, 0.13f, 0.85f), CX - CW * 0.5f, CY, CW, 34);
 		for (int32 Deg = 0; Deg < 360; Deg += 5)
 		{
@@ -208,7 +208,7 @@ void ALunarHUD::DrawHUD()
 		const bool bNight = DN->IsNight();
 		const int32 Sec = FMath::CeilToInt(DN->GetTimeLeft());
 		const float HP = DN->GetMaxBaseHealth() > 0.f ? FMath::Clamp(DN->GetBaseHealth() / DN->GetMaxBaseHealth(), 0.f, 1.f) : 0.f;
-		const float DX = BX - 120.f, DY = 76.f;
+		const float DX = MidX - 120.f, DY = 76.f;
 		Rect(Panel, DX, DY, 240, 100);
 		Rect(bNight ? Red : Orange, DX, DY, 240, 5);
 		Text(FString::Printf(TEXT("%s %d"), bNight ? TEXT("NOC") : TEXT("DEN"), DN->GetDay()), DX + 16, DY + 10, bNight ? Red : Orange, 0.8f);
