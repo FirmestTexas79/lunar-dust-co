@@ -5,6 +5,8 @@ import unreal, os
 
 NAMES = ["SM_HandDrill", "SM_DroneTerminal", "SM_Belt", "SM_Press", "SM_Arrow", "SM_Astronaut", "SM_ArmFP",
          "SM_Prop_Tank", "SM_Prop_BottleRack", "SM_Prop_Fan", "SM_Prop_Generator", "SM_Prop_Pipes", "SM_Prop_Vent", "SM_Depot_1", "SM_Depot_2", "SM_Depot_3", "SM_BeltCurveL", "SM_BeltCurveR"]
+_only = os.environ.get("LUNAR_ONLY")  # např. SM_Belt,SM_BeltCurveL,SM_BeltCurveR = importuj jen tyto
+if _only: NAMES = [n for n in NAMES if n in _only.split(",")]
 ART = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Art"))
 DEST = "/Game/Art/Meshes"
 

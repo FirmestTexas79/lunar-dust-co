@@ -27,7 +27,7 @@ def curve(name, s):
         cyl((x, y, 0.32), 0.05, 0.72, "grey", 8, (rad(90), 0, rad(a + 90) * (1 if s > 0 else -1)))
     for a in (-60, -30):
         x, y = arc_pt(0.5, rad(a), s)
-        cyl((x, y, 0.335), 0.13, 0.012, "white", 3, (0, 0, s * rad(a + 90)))
+        cyl((x, y, 0.335), 0.13, 0.012, "white", 3, (0, 0, s * rad(a + 90) + math.pi))  # šipka po směru pohybu
     for (x, y) in ((-0.38, -0.3 * s), (0.3, 0.38 * s), (-0.2, 0.2 * s)):
         box((x, y, 0.06), (0.07, 0.07, 0.12), "dark")
     export(name)
