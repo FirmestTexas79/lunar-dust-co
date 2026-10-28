@@ -233,7 +233,7 @@ static FAutoConsoleCommandWithWorld GPlanetTest(TEXT("lunar.planettest"), TEXT("
 	FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* W)
 	{
 		static FTimerHandle H1, H2;
-		ALunarPlanet* P = W->SpawnActor<ALunarPlanet>(FVector(0, 0, 200000));
+		ALunarPlanet* P = W->SpawnActor<ALunarPlanet>(FVector(0, 0, 200000), FRotator::ZeroRotator);
 		W->GetTimerManager().SetTimer(H1, FTimerDelegate::CreateLambda([W, P]()
 		{
 			AMyProjectCharacter* C = Cast<AMyProjectCharacter>(UGameplayStatics::GetPlayerPawn(W, 0));
@@ -270,6 +270,6 @@ static FAutoConsoleCommandWithWorld GPlanetTest(TEXT("lunar.planettest"), TEXT("
 static FAutoConsoleCommandWithWorld GPlanet(TEXT("lunar.planet"), TEXT("Spawn the planet and teleport the player onto it"),
 	FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* W)
 	{
-		ALunarPlanet* P = W->SpawnActor<ALunarPlanet>(FVector(0, 0, 200000));
+		ALunarPlanet* P = W->SpawnActor<ALunarPlanet>(FVector(0, 0, 200000), FRotator::ZeroRotator);
 		if (AMyProjectCharacter* C = Cast<AMyProjectCharacter>(UGameplayStatics::GetPlayerPawn(W, 0))) { C->EnterPlanet(P, FVector(0, 0, 1), FVector(1, 0, 0)); }
 	}));
