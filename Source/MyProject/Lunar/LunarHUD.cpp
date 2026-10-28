@@ -354,16 +354,16 @@ void ALunarHUD::DrawHUD()
 		{
 			for (const ALunarStation::FLabel& L : St->Labels)
 			{
-				const FVector W = St->GetActorTransform().TransformPosition(L.Local);
-				const float Dist = FVector::Dist(Cam, W);
+				const FVector Wp = St->GetActorTransform().TransformPosition(L.Local);
+				const float Dist = FVector::Dist(Cam, Wp);
 				const float Scale = L.Size / FMath::Max(Dist, 1.f) * Focal / H0;
 				if (Dist > 3000.f || Scale < 0.3f) { continue; }
-				const FVector P = Project(W);
+				const FVector P = Project(Wp);
 				if (P.Z <= 0.f) { continue; }
 				FHitResult Hit;
 				FCollisionQueryParams Q(SCENE_QUERY_STAT(LabelSight), false, St);
 				Q.AddIgnoredActor(PC->GetPawn());
-				if (GetWorld()->LineTraceSingleByChannel(Hit, Cam, W, ECC_Visibility, Q) && Hit.Distance < Dist - 25.f) { continue; }
+				if (GetWorld()->LineTraceSingleByChannel(Hit, Cam, Wp, ECC_Visibility, Q) && Hit.Distance < Dist - 25.f) { continue; }
 				const float Sc = FMath::Min(Scale, 3.f);
 				float TW = 0.f, TH = 0.f;
 				GetTextSize(L.S, TW, TH, Font, Sc);

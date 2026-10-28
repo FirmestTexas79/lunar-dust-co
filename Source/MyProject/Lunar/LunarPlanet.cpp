@@ -374,6 +374,7 @@ bool ALunarPlanet::VacuumAtView(const FVector& ViewLoc, const FVector& ViewDir, 
 	}
 	Carry = bDust ? FMath::Min(Budget, 1.0) : 0.0;
 	return bDust; // pod nástrojem je prach = vysává se, i když tento snímek ještě nic neubral
+}
 
 // lunar.planettest: prototyp brány 1. Vytvoří planetu, postaví hráče na rovník čelem k severnímu pólu, vysaje kousek země a pak jde 40 s rychlostí 30 m/s
 // přes pól a dál, každé 2 s zapíše výšku nad povrchem, zarovnání "nahoru" a zda stojí na zemi. Pak skončí.
