@@ -31,6 +31,12 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Planet")
 	double GetRemainingDust() const { return RemainingUnits * DustPerUnit; }
 
+	/** Poloměr povrchu ve směru Dir: u severního pólu je plochá plošina pro základnu (r = R / cos, tj. rovina z = R), plynule přechází do koule. */
+	double SurfaceRadius(const FVector& Dir) const;
+	/** Vrchol plošiny (kam patří základna). */
+	FVector PoleTop() const { return GetActorLocation() + FVector(0, 0, Radius); }
+	/** Hloubka vrstvy prachu v cm při plném políčku. */
+	static constexpr double DustDepth = 20.0;
 	FVector Center() const { return GetActorLocation(); }
 	/** Směr (jednotkový) středu políčka. */
 	FVector CellDir(int32 Face, int32 I, int32 J) const;
@@ -61,7 +67,7 @@ private:
 
 	void BuildDust();
 	void BuildMesh();
-	void Recolor(FTile& T) const;
+	void Recolor(FTile& T); // barva i výška vrstvy prachu
 	FColor ColorOf(int32 Face, int32 I, int32 J) const;
 	int32 TileIndex(int32 Face, int32 I, int32 J) const { return (Face * TilesPerFace + J / TileCells) * TilesPerFace + I / TileCells; }
 };

@@ -105,7 +105,8 @@ public:
 
 protected:
 	TWeakObjectPtr<class ALunarPlanet> Planet;
-	float PlanetPitch = 0.f, PlanetAuto = 0.f;
+	float PlanetPitch = 0.f, PlanetAuto = 0.f, VacRate = 0.f;
+	int32 MapView = 0; // M: 0 first person, 1 above the area, 2 the whole Moon
 
 	/** Called from Input Actions for movement input */
 	void MoveInput(const FInputActionValue& Value);

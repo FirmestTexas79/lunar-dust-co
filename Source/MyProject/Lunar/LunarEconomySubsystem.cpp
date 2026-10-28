@@ -40,6 +40,7 @@ void ULunarEconomySubsystem::Initialize(FSubsystemCollectionBase& Collection)
 void ULunarEconomySubsystem::OnWorldBeginPlay(UWorld& InWorld)
 {
 	Super::OnWorldBeginPlay(InWorld);
+	if (IConsoleVariable* V = IConsoleManager::Get().FindConsoleVariable(TEXT("r.Shadow.Virtual.AllowScreenOverflowMessages"))) { V->Set(0); } // žlutá hláška o přetečení VSM
 	bMenu = InWorld.IsGameWorld() && FApp::CanEverRender() && !FParse::Param(FCommandLine::Get(), TEXT("nomenu"));
 	bSkipSave = InWorld.IsGameWorld() && !bMenu; // test runs (-nomenu, no rendering) read slot 1 but never write it
 	RefreshSlots();
@@ -137,8 +138,6 @@ void ULunarEconomySubsystem::OnWorldBeginPlay(UWorld& InWorld)
 			}
 		}
 	}
-	// Controls hint for the first seconds (same line the events use).
-	ShowMessage(FText::FromString(TEXT("LMB vys\u00e1v\u00e1n\u00ed, RMB st\u0159\u00edlen\u00ed, F prodej, Q vrt\u00e1n\u00ed v oran\u017eov\u00e9m kopac\u00edm m\u00edst\u011b, 1-6 vysava\u010d/vrt\u00e1k/p\u00e1lka/p\u00e1s/tov\u00e1rna/prodej, B koup\u00ed kus v ruce, I invent\u00e1\u0159, Tab obchod, T dronov\u00fd termin\u00e1l, G propoj\u00ed termin\u00e1l s p\u00e1sem, M menu. P\u0159es den t\u011b\u017e, v noci bra\u0148 z\u00e1kladnu.")), 18.f);
 
 	// Decoration from the Blender models in /Game/Art/Meshes. The old line-shaped layout is moved into the three locations by X:
 	// base group -> location 1, middle -> location 2, far -> location 3. ponytail: hardcoded spots, move to a data table when the level is designed.
@@ -180,6 +179,7 @@ void ULunarEconomySubsystem::OnWorldBeginPlay(UWorld& InWorld)
 			UE_LOG(LogTemp, Display, TEXT("Lunar: prop %s mesh=%d spawned=%d at %s"), P.Mesh, M != nullptr, A != nullptr, *(Floor + Shift + P.Pos).ToString());
 			if (A)
 			{
+				if (P.Pos.X < 1500) { A->Tags.Add(TEXT("PlanetBase")); } // základna se přesune na plošinu planety
 				A->GetStaticMeshComponent()->SetMobility(EComponentMobility::Movable);
 				if (FString(P.Mesh).StartsWith(TEXT("SM_Base"))) // the hollow base: a convex hull would close the doors, so use the real triangles
 				{
@@ -192,7 +192,7 @@ void ULunarEconomySubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	}
 	if (!TActorIterator<ADustDepot>(&InWorld))
 	{
-		InWorld.SpawnActor<ADustDepot>(Floor + LunarArena::S1 + FVector(350, -350, 50), FRotator::ZeroRotator); // ponytail: fixed spot, place by hand when the level is designed
+		if (ADustDepot* Dp = InWorld.SpawnActor<ADustDepot>(Floor + LunarArena::S1 + FVector(350, -350, 50), FRotator::ZeroRotator)) { Dp->Tags.Add(TEXT("PlanetBase")); } // ponytail: fixed spot, place by hand when the level is designed
 	}
 	// The three quest givers, one per location.
 	if (!TActorIterator<AQuestGiver>(&InWorld))
@@ -202,7 +202,7 @@ void ULunarEconomySubsystem::OnWorldBeginPlay(UWorld& InWorld)
 		const FRotator Rots[] = { FRotator::ZeroRotator, FRotator(3, 195, 0), FRotator::ZeroRotator };
 		for (int32 i = 0; i < 3; ++i)
 		{
-			if (AQuestGiver* G = InWorld.SpawnActor<AQuestGiver>(Floor + Spots[i], Rots[i])) { G->QuestIndex = i; }
+			if (AQuestGiver* G = InWorld.SpawnActor<AQuestGiver>(Floor + Spots[i], Rots[i])) { G->QuestIndex = i; if (i == 0) { G->Tags.Add(TEXT("PlanetBase")); } }
 		}
 		// Starlink-style dish on the corridor roof by the entrance (Pavel's link)
 		if (UStaticMesh* Dish = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Art/Meshes/SM_Starlink.SM_Starlink")))
@@ -211,6 +211,7 @@ void ULunarEconomySubsystem::OnWorldBeginPlay(UWorld& InWorld)
 			{
 				A->GetStaticMeshComponent()->SetMobility(EComponentMobility::Movable);
 				A->GetStaticMeshComponent()->SetStaticMesh(Dish);
+				A->Tags.Add(TEXT("PlanetBase"));
 			}
 		}
 	}
@@ -528,6 +529,10 @@ void ULunarEconomySubsystem::Tick(float DeltaTime)
 			if (CFlat.GetValueOnGameThread() == 0)
 			{
 				ALunarPlanet* Pl = GetWorld()->SpawnActor<ALunarPlanet>(FVector(0, 0, 200000), FRotator::ZeroRotator);
+				for (AActor* B : TActorRange<AActor>(GetWorld())) // base on the flat pole platform: same layout relative to the old base origin
+				{
+					if (B->ActorHasTag(TEXT("PlanetBase"))) { B->SetActorLocation(Pl->PoleTop() + (B->GetActorLocation() - (LunarArena::Floor + LunarArena::S1))); }
+				}
 				C->EnterPlanet(Pl, FVector(0, 0, 1), FVector(1, 0, 0));
 				bTeleported = true;
 			}

@@ -42,6 +42,16 @@ ALunarPlanet::ALunarPlanet()
 	Mesh->SetCollisionProfileName(TEXT("BlockAll"));
 }
 
+double ALunarPlanet::SurfaceRadius(const FVector& Dir) const
+{
+	const double Th0 = 25.0 * 100.0 / Radius, Th1 = 2.2 * Th0; // plochá plošina ~25 m, přechod do koule
+	const double Th = FMath::Acos(FMath::Clamp(Dir.Z, -1.0, 1.0));
+	if (Th >= Th1) { return Radius; }
+	const double Flat = Radius / FMath::Cos(Th);
+	if (Th <= Th0) { return Flat; }
+	return FMath::Lerp(Flat, Radius, FMath::SmoothStep(0.0, 1.0, (Th - Th0) / (Th1 - Th0)));
+}
+
 FVector ALunarPlanet::CellDir(int32 Face, int32 I, int32 J) const
 {
 	return DirOf(Face, (I + 0.5) / N * 2.0 - 1.0, (J + 0.5) / N * 2.0 - 1.0);
@@ -66,7 +76,9 @@ void ALunarPlanet::BeginPlay()
 	N = FMath::Max(TilesPerFace * 8, FMath::RoundToInt(UE_DOUBLE_PI * Radius * 0.5 / 100.0)); // políčko ~ 1 m
 	N = (N / TilesPerFace) * TilesPerFace;
 	TileCells = N / TilesPerFace;
-	Mat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/EngineDebugMaterials/VertexColorMaterial.VertexColorMaterial")); // ponytail: nasvícený materiál, vlastní M_MoonDust až po bráně 1
+	Mat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_MoonDust.M_MoonDust"));
+	if (!Mat) { Mat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/EngineDebugMaterials/VertexColorMaterial.VertexColorMaterial")); } // záloha, než se materiál vytvoří (Tools/make_moon_material.py)
+	Mesh->SetCastShadow(false); // obrovský povrch přetěžuje virtuální stínové mapy
 	BuildDust();
 	BuildMesh();
 	UE_LOG(LogTemp, Display, TEXT("Lunar: planet R=%.0f N=%d cells=%d total dust=%.0f"), Radius, N, 6 * N * N, TotalUnits * DustPerUnit);
@@ -85,7 +97,8 @@ void ALunarPlanet::BuildDust()
 			{
 				const FVector D = CellDir(F, I, J);
 				const float Nz = 0.65f * FMath::PerlinNoise3D(D * 4.f + Off) + 0.35f * FMath::PerlinNoise3D(D * 13.f + Off); // -1..1
-				const uint8 V = static_cast<uint8>(FMath::Clamp(FMath::RoundToInt(170.f + 85.f * Nz), 40, 255));
+				const bool bPlatform = D.Z > FMath::Cos(25.0 * 100.0 / Radius * 1.1);
+				const uint8 V = bPlatform ? 0 : static_cast<uint8>(FMath::Clamp(FMath::RoundToInt(170.f + 85.f * Nz), 40, 255));
 				Cells[(F * N + J) * N + I] = V;
 				TotalUnits += V;
 			}
@@ -97,18 +110,21 @@ void ALunarPlanet::BuildDust()
 FColor ALunarPlanet::ColorOf(int32 Face, int32 I, int32 J) const
 {
 	const float U = Cells[(Face * N + J) * N + I] / 255.f; // 0 čistý regolit .. 1 hodně prachu
-	const FLinearColor Clean(0.38f, 0.38f, 0.42f), Dusty(0.80f, 0.64f, 0.36f);
-	return FLinearColor::LerpUsingHSV(Clean, Dusty, FMath::Clamp(U * 1.4f - 0.2f, 0.f, 1.f)).ToFColor(true);
+	const FLinearColor Clean(0.16f, 0.16f, 0.18f), Dusty(0.46f, 0.37f, 0.21f);
+	return FLinearColor::LerpUsingHSV(Clean, Dusty, FMath::Clamp(U * 1.4f - 0.2f, 0.f, 1.f)).ToFColor(false); // lineárně: materiál čte barvu vrcholu přímo
 }
 
-void ALunarPlanet::Recolor(FTile& T) const
+void ALunarPlanet::Recolor(FTile& T)
 {
 	const int32 V = TileCells + 1;
 	for (int32 Y = 0; Y < V; ++Y)
 	{
 		for (int32 X = 0; X < V; ++X)
 		{
-			T.Col[Y * V + X] = ColorOf(T.Face, FMath::Min(T.I0 + X, N - 1), FMath::Min(T.J0 + Y, N - 1));
+			const int32 Ci = FMath::Min(T.I0 + X, N - 1), Cj = FMath::Min(T.J0 + Y, N - 1);
+			T.Col[Y * V + X] = ColorOf(T.Face, Ci, Cj);
+			const FVector& D = T.Nrm[Y * V + X];
+			T.V[Y * V + X] = D * (SurfaceRadius(D) + DustDepth * Cells[(T.Face * N + Cj) * N + Ci] / 255.0);
 		}
 	}
 }
@@ -132,7 +148,7 @@ void ALunarPlanet::BuildMesh()
 					for (int32 X = 0; X < V; ++X)
 					{
 						const FVector D = DirOf(F, (T.I0 + X) / double(N) * 2.0 - 1.0, (T.J0 + Y) / double(N) * 2.0 - 1.0);
-						T.V.Add(D * Radius);
+						T.V.Add(D * SurfaceRadius(D));
 						T.Nrm.Add(D);
 					}
 				}
@@ -160,7 +176,7 @@ void ALunarPlanet::BuildMesh()
 	for (int32 F = 0; F < 6; ++F)
 	{
 		const int32 Base = CV.Num();
-		for (int32 Y = 0; Y < W; ++Y) { for (int32 X = 0; X < W; ++X) { const FVector D = DirOf(F, X / double(C) * 2.0 - 1.0, Y / double(C) * 2.0 - 1.0); CV.Add(D * Radius); CN.Add(D); } }
+		for (int32 Y = 0; Y < W; ++Y) { for (int32 X = 0; X < W; ++X) { const FVector D = DirOf(F, X / double(C) * 2.0 - 1.0, Y / double(C) * 2.0 - 1.0); CV.Add(D * SurfaceRadius(D)); CN.Add(D); } }
 		const bool bFlip = FVector::DotProduct(FVector::CrossProduct(CV[Base + 1] - CV[Base], CV[Base + W] - CV[Base]), CV[Base]) > 0.0;
 		for (int32 Y = 0; Y < C; ++Y)
 		{
@@ -192,12 +208,15 @@ bool ALunarPlanet::VacuumAtView(const FVector& ViewLoc, const FVector& ViewDir, 
 {
 	Got = 0.0;
 	if (N <= 0 || RemainingUnits <= 0) { return false; }
-	// paprsek proti kouli
-	const FVector L = ViewLoc - Center(), D = ViewDir.GetSafeNormal();
-	const double B = FVector::DotProduct(L, D), Cq = L.SizeSquared() - Radius * Radius, Disc = B * B - Cq;
-	if (Disc < 0.0) { return false; }
-	const double T = -B - FMath::Sqrt(Disc);
-	if (T < 0.0 || T > 450.0) { return false; }
+	// paprsek: krokování po 10 cm do 450 cm, první bod pod povrchem (vč. ploché plošiny)
+	const FVector D = ViewDir.GetSafeNormal();
+	double T = -1.0;
+	for (double S = 0.0; S <= 450.0; S += 10.0)
+	{
+		const FVector Rel = ViewLoc + D * S - Center();
+		if (Rel.Size() <= SurfaceRadius(Rel.GetSafeNormal()) + 2.0) { T = S; break; }
+	}
+	if (T < 0.0) { return false; }
 	Point = ViewLoc + D * T;
 	// střed + 8 sousedů (vzorky ±100 cm po tečné rovině)
 	const FVector Nrm = (Point - Center()).GetSafeNormal();
@@ -221,7 +240,7 @@ bool ALunarPlanet::VacuumAtView(const FVector& ViewLoc, const FVector& ViewDir, 
 		if (Take <= 0) { continue; }
 		Cells[C] -= Take; RemainingUnits -= Take; Want -= Take; Got += Take * DustPerUnit;
 		const int32 F = C / (N * N), J = (C / N) % N, I = C % N;
-		Dirty.AddUnique(TileIndex(F, I, J));
+		for (int32 Di = 0; Di < 2; ++Di) { for (int32 Dj = 0; Dj < 2; ++Dj) { Dirty.AddUnique(TileIndex(F, FMath::Max(I - Di, 0), FMath::Max(J - Dj, 0))); } } // sdílené vrcholy leží i v sousedních dlaždicích
 	}
 	Carry = FMath::Min(Want, 1.0); // nevyužitý zlomek se přenese do příštího snímku
 	return Got > 0.0;

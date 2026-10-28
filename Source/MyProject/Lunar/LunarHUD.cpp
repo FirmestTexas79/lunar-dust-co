@@ -99,7 +99,7 @@ void ALunarHUD::DrawHUD()
 		return;
 	}
 	// M: save and back to the main menu (reloads the level).
-	if (!Eco->IsShopOpen() && PC->WasInputKeyJustPressed(EKeys::M))
+	if (!Eco->IsShopOpen() && PC->WasInputKeyJustPressed(EKeys::N)) // N: menu (M is the map camera)
 	{
 		Eco->SaveToSlot();
 		UGameplayStatics::OpenLevel(GetWorld(), FName(*UGameplayStatics::GetCurrentLevelName(GetWorld(), true)));
@@ -110,6 +110,7 @@ void ALunarHUD::DrawHUD()
 	Rect(Panel, 32, 32, 260, 150);
 	Rect(Orange, 32, 32, 6, 150);
 	Text(TEXT("KREDITY"), 52, 42, Dim, 0.6f);
+	if (Eco->GetVacFlow() > 0.05) { Text(FString::Printf(TEXT("VYSAV\u00c1Š %.1f / s"), Eco->GetVacFlow()), 150, 42, FLinearColor(0.95f, 0.72f, 0.29f), 0.6f); }
 	Text(FString::Printf(TEXT("%.0f"), Eco->GetCredits()), 52, 62, Light, 1.6f);
 	// smoothed: the limit counts only zones that still hold dust, so it jumps whenever a zone empties or refills (ponytail: display only)
 	const float Dt = GetWorld()->GetDeltaSeconds();

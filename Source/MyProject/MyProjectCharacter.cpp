@@ -196,7 +196,19 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 		const FVector Up = (GetActorLocation() - Pl->Center()).GetSafeNormal();
 		GetCharacterMovement()->SetGravityDirection(-Up);
 		SetActorRotation(FQuat::FindBetweenNormals(GetActorUpVector(), Up) * GetActorQuat()); // keep yaw, tilt the feet to the ground
-		FirstPersonCameraComponent->SetRelativeRotation(FRotator(PlanetPitch, 0.f, 0.f));
+		if (APlayerController* Pc = Cast<APlayerController>(GetController()); Pc && Pc->WasInputKeyJustPressed(EKeys::M))
+		{
+			MapView = (MapView + 1) % 3;
+			if (MapView == 0) { ArmR->SetVisibility(true); ArmL->SetVisibility(true); ApplyTool(); FirstPersonCameraComponent->SetRelativeLocation(FVector(0.f, 0.f, 64.f)); }
+			else { ArmR->SetVisibility(false); ArmL->SetVisibility(false); VacuumMesh->SetVisibility(false); }
+		}
+		if (MapView == 0) { FirstPersonCameraComponent->SetRelativeRotation(FRotator(PlanetPitch, 0.f, 0.f)); }
+		else
+		{
+			// view from above: 1 = 60 m over the player, 2 = the whole sphere; looks at the center, the nose of the player stays "up" on screen
+			const FVector Cam = Pl->Center() + Up * (MapView == 1 ? Pl->Radius + 6000.0 : Pl->Radius * 3.1);
+			FirstPersonCameraComponent->SetWorldLocationAndRotation(Cam, FRotationMatrix::MakeFromXZ(Pl->Center() - Cam, GetActorForwardVector()).Rotator());
+		}
 		if (PlanetAuto != 0.f) { AddMovementInput(GetActorForwardVector(), PlanetAuto); }
 	}
 	APlayerController* PC = Cast<APlayerController>(GetController());
@@ -274,18 +286,22 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 		bool bSuck = false;
 		const bool bHeld = bFree && !bBuild && Tool == 0 && PC->IsInputKeyDown(EKeys::LeftMouseButton);
 		Eco->SetVacuuming(bHeld);
+		if (!bHeld) { VacRate = 0.f; }
+		Eco->SetVacFlow(VacRate);
 		if (bHeld)
 		{
 			FVector ViewLoc; FRotator ViewRot;
 			PC->GetPlayerViewPoint(ViewLoc, ViewRot);
 			const double Room = Eco->GetInventoryCapacity() - Eco->GetInventory();
+			double Sucked = 0.0;
 			for (ALunarPlanet* Pl : TActorRange<ALunarPlanet>(GetWorld()))
 			{
 				double Got = 0.0;
 				const FVector Loc = FirstPersonCameraComponent->GetComponentLocation(), Dr = FirstPersonCameraComponent->GetForwardVector();
-				if (Room > 0.0 && Pl->VacuumAtView(Loc, Dr, FMath::Min(Eco->GetManualRate() * DeltaSeconds, Room), Got, SuckPoint)) { bSuck = true; Eco->AddDust(Got); }
+				if (Room > 0.0 && Pl->VacuumAtView(Loc, Dr, FMath::Min(Eco->GetManualRate() * DeltaSeconds, Room), Got, SuckPoint)) { bSuck = true; Sucked += Got; Eco->AddDust(Got); }
 				break;
 			}
+			VacRate = FMath::FInterpTo(VacRate, static_cast<float>(Sucked / FMath::Max(DeltaSeconds, 0.001f)), DeltaSeconds, 5.f);
 			for (ALunarTerrain* T : TActorRange<ALunarTerrain>(GetWorld()))
 			{
 				double Got = 0.0;

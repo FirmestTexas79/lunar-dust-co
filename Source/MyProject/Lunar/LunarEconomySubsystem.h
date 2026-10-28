@@ -17,6 +17,8 @@ public:
 
 	UFUNCTION(BlueprintCallable, Category = "Lunar")
 	void SetVacuuming(bool bInVacuuming) { bVacuuming = bInVacuuming; }
+	void SetVacFlow(double Flow) { VacFlow = Flow; }
+	double GetVacFlow() const { return VacFlow; }
 
 	/** The zone the player stands in (set by the character each frame); manual vacuuming only works with one. */
 	void SetVacuumZone(class ADustZone* Zone) { VacuumZone = Zone; }
@@ -189,6 +191,7 @@ private:
 	void GetGross(double& Manual, double& Auto) const;
 	double ZoneCapacity = 0.0;
 	bool bVacuuming = false;
+	double VacFlow = 0.0; // dust per second sucked by hand right now (display)
 	bool bShopOpen = false;
 	TMap<FName, int32> Levels;
 	TArray<TWeakObjectPtr<class ADustZone>> Zones;
