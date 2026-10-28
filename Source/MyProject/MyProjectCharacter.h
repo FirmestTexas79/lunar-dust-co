@@ -107,6 +107,7 @@ public:
 	void EnterPlanet(class ALunarPlanet* P, const FVector& Dir, const FVector& Fwd);
 	void PlanetLookDown(float Deg) { PlanetPitch = -Deg; }
 	void PlanetWalk(float Forward) { PlanetAuto = Forward; }
+	void TestTurn(float Deg) { DoAim(Deg, 0.f); }
 	bool IsOnPlanet() const { return Planet.IsValid(); }
 	class ALunarPlanet* GetPlanet() const { return Planet.Get(); }
 
