@@ -385,6 +385,7 @@ static FAutoConsoleCommandWithWorld GCanTest(TEXT("lunar.canistertest"), TEXT("H
 			for (int32 I = 1; I <= 3; ++I) { F->Place(EFab::Belt, Sink + FIntPoint(I, 0), 2, St->GetActorLocation().Z); }
 			int32 Put = 0;
 			for (int32 I = 0; I < 3; ++I) { Put += F->PutCanister(Sink + FIntPoint(3, 0)) ? 1 : 0; }
+			UE_LOG(LogTemp, Display, TEXT("Lunar: canistertest sink=%d,%d"), Sink.X, Sink.Y);
 			UE_LOG(LogTemp, Display, TEXT("Lunar: canistertest placed (first only fits per cell) put=%d credits=%.1f"), Put, Eco->GetCredits());
 			static int32 N = 0;
 			W->GetTimerManager().SetTimer(H2, FTimerDelegate::CreateLambda([W, F, Sink, St]()
