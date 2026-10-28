@@ -144,8 +144,7 @@ void ALunarPlanet::BuildDust()
 			const double Th = FMath::Acos(FMath::Clamp(D.Z, -1.0, 1.0));
 			FColor& P = Pix[F][J * N + I];
 			const float Nz = FMath::PerlinNoise3D(D * 60.f + Off) * 0.5f + 0.5f;                      // 0..1, hrubé skvrny
-			const float Hash = static_cast<float>(HashCombine(GetTypeHash(I), GetTypeHash(J * 7 + F)) & 255) / 255.f; // drobné zrnění
-			P.R = static_cast<uint8>(FMath::Clamp(180.f + 50.f * Nz + 25.f * Hash, 0.f, 255.f));
+			P.R = static_cast<uint8>(FMath::Clamp(185.f + 45.f * Nz, 0.f, 255.f)); // jen hladké skvrny, žádné čtvercové zrnění
 			P.G = Th < Edge ? 255 : 0;                                                                // dlažba pod základnou
 			P.B = (Th < Edge && Th > Edge - RingIn) || (Th >= Edge && Th < Edge + RingOut) ? 255 : 0; // oranžový okraj
 			P.A = Th < Edge ? 0 : 255;                                                                // na plošině není prach
@@ -164,6 +163,12 @@ void ALunarPlanet::BuildDust()
 			const uint16 S = SecId[F][J * N + I];
 			if ((I + 1 < N && SecId[F][J * N + I + 1] != S) || (J + 1 < N && SecId[F][(J + 1) * N + I] != S)) { Line[F][J * N + I] = 255; }
 		}
+	});
+	ParallelFor(6, [&](int32 F) // zesílení čar na ~5 políček (≈55 cm), ať jsou vidět z dálky: max přes okolí ±2, vodorovně a svisle
+	{
+		TArray<uint8> T; T.SetNumUninitialized(N * N);
+		for (int32 J = 0; J < N; ++J) { for (int32 I = 0; I < N; ++I) { uint8 M = 0; for (int32 D = -2; D <= 2; ++D) { const int32 X = I + D; if (X >= 0 && X < N) { M = FMath::Max(M, Line[F][J * N + X]); } } T[J * N + I] = M; } }
+		for (int32 J = 0; J < N; ++J) { for (int32 I = 0; I < N; ++I) { uint8 M = 0; for (int32 D = -2; D <= 2; ++D) { const int32 Y = J + D; if (Y >= 0 && Y < N) { M = FMath::Max(M, T[Y * N + I]); } } Line[F][J * N + I] = M; } }
 	});
 	Total = 0;
 	for (int32 K = 0; K < NumSectors; ++K) { SectorTotal[K] = Cnt[K]; Total += Cnt[K]; }
