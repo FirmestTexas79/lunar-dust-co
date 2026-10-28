@@ -449,9 +449,9 @@ static FAutoConsoleCommandWithWorldAndArgs GPShot(TEXT("lunar.pshot"), TEXT("Tak
 	{
 		static FTimerHandle H;
 		static int32 Step = 0;
-		const bool bBase = Args.Num() > 0 && Args[0] == TEXT("base");
+		const bool bBase = Args.Num() > 0 && Args[0] == TEXT("base"), bArrows = Args.Num() > 0 && Args[0] == TEXT("arrows");
 		Step = 0;
-		W->GetTimerManager().SetTimer(H, FTimerDelegate::CreateLambda([W, bBase]()
+		W->GetTimerManager().SetTimer(H, FTimerDelegate::CreateLambda([W, bBase, bArrows]()
 		{
 			++Step;
 			AMyProjectCharacter* C = Cast<AMyProjectCharacter>(UGameplayStatics::GetPlayerPawn(W, 0));
@@ -459,6 +459,27 @@ static FAutoConsoleCommandWithWorldAndArgs GPShot(TEXT("lunar.pshot"), TEXT("Tak
 			APlayerController* PC = UGameplayStatics::GetPlayerController(W, 0);
 			if (!C || !P || !PC) { return; }
 			auto Shot = [PC]() { PC->ConsoleCommand(TEXT("HighResShot 1600x900")); }; // přes viewport, jinak se snímek neuloží
+			if (bArrows) // kontrola směru šipek: rovně +X, rovně +Y, zatáčka doprava (+X na +Y); pohled shora, nahoře na snímku je +X
+			{
+				if (Step == 60)
+				{
+					C->EnterPlanet(P, FVector(0, 0, 1), FVector(1, 0, 0));
+					if (ALunarBelts* B = TActorIterator<ALunarBelts>(W) ? *TActorIterator<ALunarBelts>(W) : nullptr)
+					{
+						const FVector O = P->PoleTop();
+						B->AddSeg(O + FVector(1250, -70, 0), FVector(1, 0, 0));
+						B->AddSeg(O + FVector(1250, 70, 0), FVector(0, 1, 0));
+						B->AddSeg(O + FVector(1100, -300, 0), FVector(1, 0, 0));
+						B->AddSeg(O + FVector(1200, -300, 0), FVector(1, 0, 0), 1);
+						B->AddSeg(O + FVector(1200, -200, 0), FVector(0, 1, 0));
+					}
+					C->SetActorLocationAndRotation(P->PoleTop() + FVector(950, -100, 100), FRotator(0, 0, 0));
+					C->PlanetLookDown(52.f);
+				}
+				if (Step == 90) { Shot(); }
+				if (Step == 120) { FPlatformMisc::RequestExit(false); }
+				return;
+			}
 			if (bBase) // pózy kolem základny (cm od PoleTop, otočení, sklon pohledu); každá 3 s, snímek po 2 s
 			{
 				struct FPose { double X, Y, Yaw; float Pitch; };
