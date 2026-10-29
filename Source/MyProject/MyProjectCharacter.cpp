@@ -5,6 +5,8 @@
 #include "Lunar/LunarStation.h"
 #include "Lunar/LunarBelts.h"
 #include "Lunar/LunarTools.h"
+#include "Lunar/LunarVehicle.h"
+#include "Lunar/LunarRobots.h"
 #include "Animation/AnimInstance.h"
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
@@ -263,7 +265,7 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 		if (APlayerController* Pc = Cast<APlayerController>(GetController()); Pc && Pc->WasInputKeyJustPressed(EKeys::M))
 		{
 			MapView = (MapView + 1) % 3;
-			if (MapView == 0) { ArmR->SetVisibility(true); ArmL->SetVisibility(true); ApplyTool(); FirstPersonCameraComponent->SetRelativeLocation(FVector(0.f, 0.f, 64.f)); }
+			if (MapView == 0) { ArmR->SetVisibility(!bDrive); ArmL->SetVisibility(!bDrive); ApplyTool(); FirstPersonCameraComponent->SetRelativeLocation(bDrive ? FVector(-480.f, 0.f, 250.f) : FVector(0.f, 0.f, 64.f)); }
 			else { ArmR->SetVisibility(false); ArmL->SetVisibility(false); VacuumMesh->SetVisibility(false); }
 		}
 		if (MapView == 0) { FirstPersonCameraComponent->SetRelativeRotation(FRotator(PlanetPitch, 0.f, 0.f)); }
@@ -285,27 +287,29 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 			if (Now - Last > 4.0) { Last = Now; Eco->ShowMessage(FText::FromString(Text), 3.f); }
 		};
 		// Hotbar: 1 vacuum, 2 drill (once bought), 3 bat, 4 belt, 5 factory, 6 sell pad; the mouse wheel cycles. B buys the item in hand.
-		if (Eco->bPlanetTools && PC->WasInputKeyJustPressed(EKeys::Tab)) // Tab: menu Stavět
+		if (Eco->bPlanetTools && !bDrive && PC->WasInputKeyJustPressed(EKeys::Tab)) // Tab: menu Stavět
 		{
 			if (Eco->StationMenu == 0 && !Eco->IsShopOpen()) { Eco->BuildItem = 0; LunarStationUi::Open(Eco, PC, 3); }
 			else if (Eco->StationMenu == 3) { LunarStationUi::Close(Eco, PC); }
 		}
-		const bool bFree = !Eco->IsShopOpen() && Eco->StationMenu == 0;
+		const bool bFree = !Eco->IsShopOpen() && Eco->StationMenu == 0 && !bDrive && !Eco->bShowEnd;
 		const bool bHasDrill = Eco->GetLevel(FName(TEXT("drill"))) > 0;
 		ALunarFactory* Fab = TActorIterator<ALunarFactory>(GetWorld()) ? *TActorIterator<ALunarFactory>(GetWorld()) : nullptr;
 		if (bFree && Eco->bPlanetTools) // na planetě klávesy 1-6 a kolečko přepínají nástroje na vysávání
 		{
 			int32 NewTool = Eco->BuildItem ? 3 : 0; // pás v ruce (z menu Stavět) = režim stavění
 			int32 Want = Eco->ActiveTool;
-			static const FKey Keys[6] = { EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five, EKeys::Six };
-			for (int32 I = 0; I < 6; ++I)
-			{
-				if (!PC->WasInputKeyJustPressed(Keys[I])) { continue; }
-				if (Eco->ToolOwned[I]) { Want = I; NewTool = 0; Eco->BuildItem = 0; } else { LockedMsg(TEXT("Tenhle nástroj nemáš. Kup ho ve stanici NÁSTROJE.")); }
-			}
-			const int32 Dir = PC->WasInputKeyJustPressed(EKeys::MouseScrollDown) ? 1 : PC->WasInputKeyJustPressed(EKeys::MouseScrollUp) ? 5 : 0;
-			for (int32 I = 0; Dir && I < 6; ++I) { Want = (Want + Dir) % 6; if (Eco->ToolOwned[Want]) { break; } }
-			if (Dir || PC->WasInputKeyJustPressed(EKeys::Q)) { NewTool = 0; Eco->BuildItem = 0; } // kolečko / Q: konec stavění
+				static const FKey Keys[6] = { EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five, EKeys::Six };
+				for (int32 I = 0; I < 6; ++I) // u sebe jsou jen dva nástroje: 1 = slot 1, 2 = slot 2
+				{
+					if (!PC->WasInputKeyJustPressed(Keys[I])) { continue; }
+					if (I >= 2) { LockedMsg(TEXT("U sebe máš jen dva nástroje (klávesy 1 a 2). Vyměníš je ve stanici NÁSTROJE.")); }
+					else if (Eco->Slots[I] >= 0) { Want = Eco->Slots[I]; NewTool = 0; Eco->BuildItem = 0; }
+					else { LockedMsg(TEXT("Slot 2 je prázdný. Druhý nástroj si vezmi ve stanici NÁSTROJE.")); }
+				}
+				const bool bWheel = PC->WasInputKeyJustPressed(EKeys::MouseScrollDown) || PC->WasInputKeyJustPressed(EKeys::MouseScrollUp);
+				if (bWheel) { const int32 Other = Eco->Slots[0] == Want ? Eco->Slots[1] : Eco->Slots[0]; if (Other >= 0) { Want = Other; } } // kolečko přepíná mezi sloty
+				if (bWheel || PC->WasInputKeyJustPressed(EKeys::Q)) { NewTool = 0; Eco->BuildItem = 0; } // kolečko / Q: konec stavění
 			Eco->SelectTool(Want);
 			if (NewTool != Tool)
 			{
@@ -335,8 +339,30 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 		// RMB demolishes and returns the item, B buys one more at a fixed price (Shift = 10).
 		if (ALunarBelts* Bl = Planet.IsValid() ? (TActorIterator<ALunarBelts>(GetWorld()) ? *TActorIterator<ALunarBelts>(GetWorld()) : nullptr) : nullptr)
 		{
-			if (bBuild && bFree) { Bl->BuildTick(PC, this, Eco, PC->WasInputKeyJustPressed(EKeys::LeftMouseButton), PC->IsInputKeyDown(EKeys::LeftMouseButton), PC->WasInputKeyJustReleased(EKeys::LeftMouseButton), PC->WasInputKeyJustPressed(EKeys::RightMouseButton), PC->WasInputKeyJustPressed(EKeys::R)); }
-			else { Bl->HideGhost(); }
+			if (bBuild && bFree && Eco->BuildItem == 4) // robot: klik na kontejner, ke kterému bude patřit
+				{
+					Bl->HideGhost();
+					Eco->BuildCount = 0;
+					if (PC->WasInputKeyJustPressed(EKeys::LeftMouseButton))
+					{
+						FVector RL; FRotator RR;
+						PC->GetPlayerViewPoint(RL, RR);
+						FHitResult RH;
+						FCollisionQueryParams RQ(SCENE_QUERY_STAT(RobotPlace), false, this);
+						const int32 Ct = GetWorld()->LineTraceSingleByChannel(RH, RL, RL + RR.Vector() * 800.f, ECC_Visibility, RQ) && RH.GetActor() == Bl ? Bl->ContainerOf(RH.GetComponent()) : -1;
+						ALunarRobots* Rb = TActorIterator<ALunarRobots>(GetWorld()) ? *TActorIterator<ALunarRobots>(GetWorld()) : nullptr;
+						if (Ct < 0 || !Rb) { LockedMsg(TEXT("Zamiř na prachový kontejner: robot k němu bude vozit prach.")); }
+						else if (Eco->GetCredits() < LunarRobot::Price) { LockedMsg(TEXT("Na robota nemáš dost kreditů.")); }
+						else
+						{
+							Eco->AddCredits(-LunarRobot::Price);
+							Rb->Add(Bl->ContainerPos(Ct));
+							Eco->ShowMessage(FText::FromString(FString::Printf(TEXT("Robot vyjel. U tohoto kontejneru uklízí %d robotů."), Rb->CountAt(Bl->ContainerPos(Ct)))), 4.f);
+						}
+					}
+				}
+				else if (bBuild && bFree) { Bl->BuildTick(PC, this, Eco, PC->WasInputKeyJustPressed(EKeys::LeftMouseButton), PC->IsInputKeyDown(EKeys::LeftMouseButton), PC->WasInputKeyJustReleased(EKeys::LeftMouseButton), PC->WasInputKeyJustPressed(EKeys::RightMouseButton), PC->WasInputKeyJustPressed(EKeys::R)); }
+				else { Bl->HideGhost(); }
 		}
 		else if (bBuild && bFree && Fab)
 		{
@@ -397,9 +423,26 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 		FVector SuckPoint = FVector::ZeroVector;
 		bool bSuck = false;
 		const bool bHeld = bFree && !bBuild && !bCarry && Tool == 0 && PC->IsInputKeyDown(EKeys::LeftMouseButton);
-		Eco->SetVacuuming(bHeld);
-		if (!bHeld) { VacRate = 0.f; }
-		Eco->SetVacFlow(VacRate);
+			Eco->SetVacuuming(bHeld);
+			if (!bHeld && !bDrive) { VacRate = 0.f; }
+			Eco->SetVacFlow(VacRate);
+			bool bDriveSuck = false;
+			if (bDrive && Planet.IsValid()) // jízda: sání pod předkem vozidla (LMB), poloha pro uložení
+			{
+				ALunarPlanet* Pl = Planet.Get();
+				const FVector Up = (GetActorLocation() - Pl->Center()).GetSafeNormal();
+				const FVector Front = GetActorLocation() + GetActorForwardVector() * 95.0 - Up * 85.0;
+				Eco->VehPos = GetActorLocation() - Up * 88.0; Eco->VehRot = GetActorQuat(); Eco->bVehPlaced = true;
+				const bool bOn = Eco->StationMenu == 0 && !Eco->IsShopOpen() && PC->IsInputKeyDown(EKeys::LeftMouseButton);
+				Eco->SetVacuuming(bOn);
+				const double Room = Eco->GetInventoryCapacity() - Eco->GetInventory();
+				double Got = 0.0;
+				if (bOn && bHasFront && Room > 0.0 && Pl->VacuumStroke(LastFront, Front, GetActorRightVector(), LunarVehicles::Width(Eco->VehLevel[2]), 35.0, Room, Got, DriveCarry)) { Eco->AddDust(Got); bDriveSuck = true; }
+				else if (bOn && Room <= 0.0) { LockedMsg(TEXT("Zásobník vozidla je plný. Zajeď ke kontejneru a stiskni E.")); }
+				LastFront = Front; bHasFront = true;
+				VacRate = bOn ? FMath::FInterpTo(VacRate, static_cast<float>(Got / FMath::Max(DeltaSeconds, 0.001f)), DeltaSeconds, 5.f) : 0.f;
+				Eco->SetVacFlow(VacRate);
+			}
 		if (bHeld)
 		{
 			FVector ViewLoc; FRotator ViewRot;
@@ -465,16 +508,17 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 			}
 		}
 		{
-			const bool bBrush = Tool == 0 && Eco->bPlanetTools && Eco->ActiveTool < 5 && MapView == 0;
-			UpdateBrush(bBrush, Eco->ActiveTool, bSuck, DeltaSeconds);
-			if (Tool == 0 && Eco->bPlanetTools) { VacuumMesh->SetVisibility(!bBrush && MapView == 0); VacuumMesh->SetRelativeScale3D(FVector(1.f)); } // vysavač = nástroj 6
+			const bool bBrush = Tool == 0 && Eco->bPlanetTools && Eco->ActiveTool < 5 && MapView == 0 && !bDrive;
+				UpdateBrush(bBrush, Eco->ActiveTool, bSuck, DeltaSeconds);
+				if (bDrive) { ArmR->SetVisibility(false); ArmL->SetVisibility(false); }
+				if (Tool == 0 && Eco->bPlanetTools) { VacuumMesh->SetVisibility(!bBrush && MapView == 0 && !bDrive); VacuumMesh->SetRelativeScale3D(FVector(1.f)); } // vysavač = nástroj 6
 		}
 		if (Tool == 0) { VacuumMesh->SetRelativeLocation(FVector(48.f, 22.f, -9.f) + (bSuck ? FVector(3.f, 0.f, 0.f) + FMath::VRand() * 0.8f : FVector::ZeroVector)); }
 
 		// Dust motes: ~12 per second from random piles to the nozzle (the Blender nozzle tip is at about -48 cm on local Y).
 		FxSpawn = bSuck ? FxSpawn + 12.f * DeltaSeconds : 0.f;
-		if (bSuck && !VacuumSound->IsPlaying()) { VacuumSound->Play(); }
-		else if (!bSuck && VacuumSound->IsPlaying()) { VacuumSound->FadeOut(0.15f, 0.f); }
+		if ((bSuck || bDriveSuck) && !VacuumSound->IsPlaying()) { VacuumSound->Play(); }
+			else if (!bSuck && !bDriveSuck && VacuumSound->IsPlaying()) { VacuumSound->FadeOut(0.15f, 0.f); }
 		const FVector Nozzle = VacuumMesh->GetComponentTransform().TransformPosition(FVector(0.f, -48.f, 0.f));
 		if (bNiagara)
 		{
@@ -585,17 +629,30 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 			const float A = SwingLeft > 0.f ? FMath::Sin((1.f - SwingLeft / 0.35f) * PI) : 0.f;
 			VacuumMesh->SetRelativeRotation(FRotator(55.f - 100.f * A, -20.f * A, 0.f));
 		}
-		if (Eco->StationMenu == 0 && Eco->bPlanetTools && PC->WasInputKeyJustPressed(EKeys::E)) // stanice: pohled na ni do 5 m
-		{
-			FVector VL; FRotator VR;
-			PC->GetPlayerViewPoint(VL, VR);
-			FHitResult SH;
-			FCollisionQueryParams SQ(SCENE_QUERY_STAT(Station), false, this);
-			if (GetWorld()->LineTraceSingleByChannel(SH, VL, VL + VR.Vector() * 500.f, ECC_Visibility, SQ))
+		if (Eco->StationMenu == 0 && Eco->bPlanetTools && !Eco->bShowEnd && PC->WasInputKeyJustPressed(EKeys::E)) // stanice, kontejner, vozidlo: pohled na ně do 5 m
 			{
-				if (ALunarStation* St = Cast<ALunarStation>(SH.GetActor())) { St->Use(Eco, PC, SH.GetComponent()); }
+				FVector VL; FRotator VR;
+				PC->GetPlayerViewPoint(VL, VR);
+				if (bDrive) // z vozidla: paprsek z předku vozidla (kamera je za ním)
+				{
+					VL = GetActorLocation() + GetActorUpVector() * 30.0;
+					VR = GetActorForwardVector().Rotation();
+				}
+				FHitResult SH;
+				FCollisionQueryParams SQ(SCENE_QUERY_STAT(Station), false, this);
+				const bool bHit = GetWorld()->LineTraceSingleByChannel(SH, VL, VL + VR.Vector() * (bDrive ? 380.f : 500.f), ECC_Visibility, SQ);
+				ALunarBelts* HitBelts = bHit ? Cast<ALunarBelts>(SH.GetActor()) : nullptr;
+				const int32 Ct = HitBelts ? HitBelts->ContainerOf(SH.GetComponent()) : -1;
+				if (Ct >= 0) // vysypat prach do kontejneru
+				{
+					const double Took = Eco->PourUpTo(HitBelts->ContainerFree(Ct));
+					HitBelts->ContainerAdd(Ct, Took);
+					Eco->ShowMessage(FText::FromString(Took >= 0.01 ? FString::Printf(TEXT("Vysypáno %.1f kg do kontejneru."), Took) : HitBelts->ContainerFree(Ct) < 0.01 ? FString(TEXT("Kontejner je plný. Veď z něj pás do základny.")) : FString(TEXT("Nemáš u sebe žádný prach."))), 3.f);
+				}
+				else if (bDrive) { ExitVehicle(Eco); }
+				else if (ALunarVehicle* Veh = bHit ? Cast<ALunarVehicle>(SH.GetActor()) : nullptr) { EnterVehicle(Veh, Eco); }
+				else if (ALunarStation* St = bHit ? Cast<ALunarStation>(SH.GetActor()) : nullptr) { St->Use(Eco, PC, SH.GetComponent()); }
 			}
-		}
 		bool bTalked = false;
 		if (PC->WasInputKeyJustPressed(EKeys::E))
 		{
@@ -734,6 +791,14 @@ void AMyProjectCharacter::DoAim(float Yaw, float Pitch)
 
 void AMyProjectCharacter::DoMove(float Right, float Forward)
 {
+	if (bDrive && Planet.IsValid()) // vozidlo: W/S plyn a couvání, A/D zatáčí (při couvání obráceně)
+	{
+		const ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>();
+		const float Turn = LunarVehicles::Turn(Eco ? Eco->VehLevel[1] : 0) * GetWorld()->GetDeltaSeconds() * Right * (Forward < -0.1f ? -1.f : 1.f);
+		AddActorWorldRotation(FQuat((GetActorLocation() - Planet->Center()).GetSafeNormal(), FMath::DegreesToRadians(Turn)));
+		AddMovementInput(GetActorForwardVector(), Forward);
+		return;
+	}
 	if (GetController())
 	{
 		// pass the move inputs
@@ -742,8 +807,60 @@ void AMyProjectCharacter::DoMove(float Right, float Forward)
 	}
 }
 
+void AMyProjectCharacter::EnterVehicle(AActor* Vehicle, ULunarEconomySubsystem* Eco)
+{
+	ALunarPlanet* Pl = Planet.Get();
+	if (!Pl || !Vehicle || !Eco) { return; }
+	const FVector Up = (Vehicle->GetActorLocation() - Pl->Center()).GetSafeNormal();
+	SetActorLocationAndRotation(Vehicle->GetActorLocation() + Up * 92.0, Vehicle->GetActorQuat(), false, nullptr, ETeleportType::TeleportPhysics);
+	Vehicle->Destroy();
+	Eco->EnterVehicle();
+	bDrive = true; bHasFront = false; bCarry = false;
+	if (!DriveMesh)
+	{
+		DriveMesh = NewObject<UStaticMeshComponent>(this);
+		DriveMesh->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, LunarVehicles::Defs[0].Mesh));
+		DriveMesh->SetupAttachment(GetCapsuleComponent());
+		DriveMesh->SetRelativeLocation(FVector(0.f, 0.f, -88.f));
+		DriveMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		DriveMesh->SetCastShadow(false);
+		DriveMesh->RegisterComponent();
+	}
+	DriveMesh->SetVisibility(true);
+	Body->SetVisibility(false);
+	GetCapsuleComponent()->SetCapsuleSize(70.f, 88.f);
+	SavedWalk = GetCharacterMovement()->MaxWalkSpeed; SavedAccel = GetCharacterMovement()->MaxAcceleration;
+	GetCharacterMovement()->MaxWalkSpeed = LunarVehicles::Speed(Eco->VehLevel[1]);
+	GetCharacterMovement()->MaxAcceleration = 500.f + 100.f * Eco->VehLevel[1];
+	FirstPersonCameraComponent->SetRelativeLocation(FVector(-480.f, 0.f, 250.f));
+	PlanetPitch = -16.f;
+	Eco->ShowMessage(FText::FromString(TEXT("Jedeš! W/S plyn, A/D a myš zatáčí, LMB sání. E u kontejneru vysype zásobník, jinde vystoupíš.")), 6.f);
+}
+
+void AMyProjectCharacter::ExitVehicle(ULunarEconomySubsystem* Eco)
+{
+	ALunarPlanet* Pl = Planet.Get();
+	if (!Pl || !bDrive) { return; }
+	const FVector Up = (GetActorLocation() - Pl->Center()).GetSafeNormal();
+	const FVector Ground = GetActorLocation() - Up * 88.0;
+	const FQuat Rot = GetActorQuat();
+	bDrive = false;
+	DriveMesh->SetVisibility(false);
+	Body->SetVisibility(true);
+	GetCapsuleComponent()->SetCapsuleSize(34.f, 88.f);
+	GetCharacterMovement()->MaxWalkSpeed = SavedWalk; GetCharacterMovement()->MaxAcceleration = SavedAccel;
+	FirstPersonCameraComponent->SetRelativeLocation(FVector(0.f, 0.f, 64.f));
+	PlanetPitch = 0.f;
+	SetActorLocation(GetActorLocation() - GetActorRightVector() * 150.0 + Up * 10.0, false, nullptr, ETeleportType::TeleportPhysics); // vystoupí vlevo
+	FActorSpawnParameters P; P.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	GetWorld()->SpawnActor<ALunarVehicle>(Ground, Rot.Rotator(), P);
+	Eco->ExitVehicle();
+	Eco->VehPos = Ground; Eco->VehRot = Rot; Eco->bVehPlaced = true;
+}
+
 void AMyProjectCharacter::DoJumpStart()
 {
+	if (bDrive) { return; }
 	// pass Jump to the character
 	Jump();
 }

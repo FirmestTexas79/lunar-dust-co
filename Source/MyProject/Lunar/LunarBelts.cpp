@@ -127,13 +127,51 @@ int32 ALunarBelts::AddSeg(const FVector& WorldPos, const FVector& Dir, int32 Cur
 {
 	FSeg S = MakeSeg(WorldPos, Dir, Curve);
 	S.Mesh = NewObject<UStaticMeshComponent>(this);
-	const TCHAR* Path = Curve == 0 ? TEXT("/Game/Art/Meshes/SM_Belt.SM_Belt") : Curve == 2 ? TEXT("/Game/Art/Meshes/SM_Press.SM_Press") : Curve > 0 ? TEXT("/Game/Art/Meshes/SM_BeltCurveR.SM_BeltCurveR") : TEXT("/Game/Art/Meshes/SM_BeltCurveL.SM_BeltCurveL");
+	const TCHAR* Path = Curve == 0 ? TEXT("/Game/Art/Meshes/SM_Belt.SM_Belt") : Curve == 2 ? TEXT("/Game/Art/Meshes/SM_Press.SM_Press") : Curve == 3 ? TEXT("/Engine/BasicShapes/Cylinder.Cylinder") : Curve > 0 ? TEXT("/Game/Art/Meshes/SM_BeltCurveR.SM_BeltCurveR") : TEXT("/Game/Art/Meshes/SM_BeltCurveL.SM_BeltCurveL");
 	S.Mesh->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, Path));
 	S.Mesh->SetupAttachment(RootComponent);
-	S.Mesh->SetCollisionEnabled(Curve == 2 ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision); // po pásech se chodí, lis je pevný; cíl se hledá výpočtem
+	S.Mesh->SetCollisionEnabled(Curve >= 2 ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision); // po pásech se chodí, lis a kontejner jsou pevné; cíl se hledá výpočtem
 	S.Mesh->SetCastShadow(false);
 	S.Mesh->RegisterComponent();
-	S.Mesh->SetWorldLocationAndRotation(S.Pos, FRotationMatrix::MakeFromXZ(S.Dir, S.Up).Rotator());
+	const FRotator Rot = FRotationMatrix::MakeFromXZ(S.Dir, S.Up).Rotator();
+	S.Mesh->SetWorldLocationAndRotation(S.Pos, Rot);
+	if (Curve == 3) // kontejner: železný sokl (S.Mesh), oranžový lem, skleněná nádrž s prachem, žebra, víko, výsypka vpředu k pásu
+	{
+		const FLinearColor Steel(0.32f, 0.34f, 0.38f), Orange(1.f, 0.38f, 0.04f);
+		S.Mesh->SetWorldLocation(S.Pos + S.Up * 37.0); S.Mesh->SetWorldScale3D(FVector(1.f, 1.f, 0.74f));
+		LunarVisual::Tint(S.Mesh, Steel);
+		auto Add = [&](const TCHAR* Shape, const FVector& Off, const FVector& Scale, const FLinearColor& Col, float Glow, bool bBlock)
+		{
+			UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(this);
+			C->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Engine/BasicShapes/%s.%s"), Shape, Shape)));
+			C->SetupAttachment(RootComponent);
+			C->SetCollisionEnabled(bBlock ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision);
+			C->SetCastShadow(false);
+			C->RegisterComponent();
+			C->SetWorldLocationAndRotation(S.Pos + FRotationMatrix(Rot).TransformVector(Off), Rot);
+			C->SetWorldScale3D(Scale);
+			LunarVisual::Tint(C, Col, Glow);
+			S.Extra.Add(C);
+			return C;
+		};
+		Add(TEXT("Cylinder"), FVector(0, 0, 76), FVector(1.04f, 1.04f, 0.05f), Orange, 0.2f, false);
+		UStaticMeshComponent* Glass = Add(TEXT("Cylinder"), FVector(0, 0, 163), FVector(0.94f, 0.94f, 1.7f), FLinearColor(0.6f, 0.85f, 1.f), 0.f, true);
+		if (UMaterialInterface* GM = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_LunarGlass.M_LunarGlass"))) // průhledné sklo (z make_moon_material.py)
+		{
+			UMaterialInstanceDynamic* M = UMaterialInstanceDynamic::Create(GM, Glass);
+			M->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.55f, 0.8f, 1.f)); M->SetScalarParameterValue(TEXT("Opacity"), 0.22f);
+			Glass->SetMaterial(0, M);
+		}
+		for (int32 K = 0; K < 4; ++K) { const float A = FMath::DegreesToRadians(45.f + 90.f * K); Add(TEXT("Cube"), FVector(47.f * FMath::Cos(A), 47.f * FMath::Sin(A), 163), FVector(0.05f, 0.05f, 1.72f), Steel, 0.f, false); }
+		Add(TEXT("Cylinder"), FVector(0, 0, 251), FVector(1.0f, 1.0f, 0.08f), Steel, 0.f, false);
+		Add(TEXT("Cylinder"), FVector(0, 0, 258), FVector(0.32f, 0.32f, 0.08f), Orange, 0.f, false);
+		Add(TEXT("Sphere"), FVector(0, 0, 266), FVector(0.1f, 0.1f, 0.1f), FLinearColor(0.2f, 1.f, 0.35f), 4.f, false); // zelené světýlko
+		Add(TEXT("Cube"), FVector(52, 0, 30), FVector(0.24f, 0.5f, 0.38f), Orange, 0.f, false);                     // výsypka k pásu
+		Add(TEXT("Cube"), FVector(64, 0, 26), FVector(0.02f, 0.4f, 0.24f), FLinearColor(0.05f, 0.05f, 0.06f), 0.f, false);
+		S.Fill = Add(TEXT("Cylinder"), FVector(0, 0, 80), FVector(0.84f, 0.84f, 0.01f), LunarVisual::Dust, 0.f, false);
+		S.Extra.Remove(S.Fill);
+		S.Fill->SetVisibility(false);
+	}
 	Segs.Add(S);
 	Link(Segs.Num() - 1);
 	return Segs.Num() - 1;
@@ -145,34 +183,104 @@ void ALunarBelts::Remove(int32 Id)
 	for (FItem& It : S.Items) { if (It.M) { It.M->DestroyComponent(); } }
 	S.Items.Reset();
 	if (S.Mesh) { S.Mesh->DestroyComponent(); S.Mesh = nullptr; }
+	for (UStaticMeshComponent* C : S.Extra) { if (C) { C->DestroyComponent(); } }
+	S.Extra.Reset();
+	if (S.Fill) { S.Fill->DestroyComponent(); S.Fill = nullptr; }
 	S.bAlive = false;
 	for (FSeg& X : Segs) { if (X.Next == Id) { X.Next = -1; } }
 }
 
-void ALunarBelts::Export(TArray<FVector>& OutPos, TArray<FVector>& OutDirs, TArray<int32>& OutCurve) const
+void ALunarBelts::Export(TArray<FVector>& OutPos, TArray<FVector>& OutDirs, TArray<int32>& OutCurve, TArray<float>& OutStore) const
 {
-	for (const FSeg& S : Segs) { if (S.bAlive) { OutPos.Add(S.Pos); OutDirs.Add(S.Dir); OutCurve.Add(S.Curve); } }
+	for (const FSeg& S : Segs) { if (S.bAlive) { OutPos.Add(S.Pos); OutDirs.Add(S.Dir); OutCurve.Add(S.Curve); OutStore.Add(static_cast<float>(S.Store)); } }
 }
 
-void ALunarBelts::Import(const TArray<FVector>& InPos, const TArray<FVector>& InDir, const TArray<int32>& InCurve)
+void ALunarBelts::Import(const TArray<FVector>& InPos, const TArray<FVector>& InDir, const TArray<int32>& InCurve, const TArray<float>& InStore)
 {
-	for (int32 I = 0; I < InPos.Num() && InDir.IsValidIndex(I) && InCurve.IsValidIndex(I); ++I) { AddSeg(InPos[I], InDir[I], InCurve[I]); }
+	for (int32 I = 0; I < InPos.Num() && InDir.IsValidIndex(I) && InCurve.IsValidIndex(I); ++I)
+	{
+		const int32 Id = AddSeg(InPos[I], InDir[I], InCurve[I]);
+		if (InStore.IsValidIndex(I)) { Segs[Id].Store = InStore[I]; }
+	}
+}
+
+int32 ALunarBelts::ContainerOf(const UPrimitiveComponent* C) const
+{
+	for (int32 I = 0; C && I < Segs.Num(); ++I)
+	{
+		const FSeg& S = Segs[I];
+		if (S.bAlive && IsContainer(S) && (S.Mesh == C || S.Extra.Contains(C))) { return I; }
+	}
+	return -1;
+}
+
+int32 ALunarBelts::ContainerNear(const FVector& P, float MaxDist) const
+{
+	int32 Best = -1; double BestD = MaxDist;
+	for (int32 I = 0; I < Segs.Num(); ++I)
+	{
+		if (!Segs[I].bAlive || !IsContainer(Segs[I])) { continue; }
+		const double D = FVector::Dist(Segs[I].Pos, P);
+		if (D < BestD) { BestD = D; Best = I; }
+	}
+	return Best;
+}
+
+double ALunarBelts::ContainerAdd(int32 Id, double Kg)
+{
+	const double Ok = FMath::Clamp(Kg, 0.0, ContainerFree(Id));
+	if (Ok > 0.0) { Segs[Id].Store += Ok; Segs[Id].Idle = 0.f; }
+	return Ok;
+}
+
+void ALunarBelts::ContainerLabels(TArray<TPair<FVector, FString>>& Out) const
+{
+	for (const FSeg& S : Segs)
+	{
+		if (S.bAlive && IsContainer(S)) { Out.Add({ S.Pos + S.Up * 290.0, FString::Printf(TEXT("KONTEJNER  %.0f / %.0f kg%s"), S.Store, ContainerCap, S.Next < 0 ? TEXT("  (bez pásu)") : TEXT("")) }); }
+	}
+}
+
+UStaticMeshComponent* ALunarBelts::NewTanker()
+{
+	UStaticMeshComponent* M = NewObject<UStaticMeshComponent>(this);
+	M->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder")));
+	M->SetupAttachment(RootComponent);
+	M->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	M->SetCastShadow(false);
+	M->SetWorldScale3D(FVector(0.5f, 0.5f, 0.7f)); // tanker 50 x 70 cm
+	M->RegisterComponent();
+	LunarVisual::Tint(M, FLinearColor(1.f, 0.38f, 0.04f));
+	return M;
+}
+
+// kontejner: výška prachu ve skle; když z něj vede pás, pošle tanker (5 kg) každých 0,7 s, zbytek pod 5 kg až po 4 s bez přísunu
+void ALunarBelts::ContainerTick(int32 Id, float Dt)
+{
+	FSeg& S = Segs[Id];
+	S.Work -= Dt; S.Idle += Dt;
+	if (S.Fill)
+	{
+		const float H = static_cast<float>(FMath::Clamp(S.Store / ContainerCap, 0.0, 1.0)) * 168.f;
+		S.Fill->SetVisibility(H > 0.5f);
+		S.Fill->SetWorldScale3D(FVector(0.84f, 0.84f, FMath::Max(H, 0.5f) / 100.f));
+		S.Fill->SetWorldLocation(S.Pos + S.Up * (79.0 + H * 0.5));
+	}
+	if (S.Next < 0 || !Segs.IsValidIndex(S.Next) || !Segs[S.Next].bAlive || S.Work > 0.f || S.Store < 0.01) { return; }
+	if (S.Store < TankerKg && S.Idle < 4.f) { return; }
+	FSeg& N = Segs[S.Next];
+	if (IsContainer(N) || !CanAccept(N, S.T)) { return; }
+	const double Kg = FMath::Min(TankerKg, S.Store);
+	AddItem(N, S.T, NewTanker(), Kg);
+	S.Store -= Kg; S.Work = 0.7f;
 }
 
 bool ALunarBelts::PutCanister(const FVector& Aim, double Kg)
 {
 	float T = 0.f;
 	const int32 Id = Nearest(Aim, 70.f, T);
-	if (Id < 0 || !CanAccept(Segs[Id], T)) { return false; }
-	UStaticMeshComponent* M = NewObject<UStaticMeshComponent>(this);
-	M->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder")));
-	M->SetupAttachment(RootComponent);
-	M->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	M->SetCastShadow(false);
-	M->SetWorldScale3D(FVector(0.5f, 0.5f, 0.7f)); // kanystr 50 x 70 cm
-	M->RegisterComponent();
-	LunarVisual::Tint(M, FLinearColor(1.f, 0.38f, 0.04f));
-	AddItem(Segs[Id], T, M, Kg);
+	if (Id < 0 || IsContainer(Segs[Id]) || !CanAccept(Segs[Id], T)) { return false; }
+	AddItem(Segs[Id], T, NewTanker(), Kg);
 	return true;
 }
 
@@ -182,6 +290,7 @@ void ALunarBelts::Tick(float Dt)
 	for (int32 I = 0; I < Segs.Num(); ++I)
 	{
 		FSeg& S = Segs[I];
+		if (S.bAlive && IsContainer(S)) { ContainerTick(I, Dt); continue; }
 		if (!S.bAlive || S.Items.Num() == 0) { continue; }
 		for (int32 K = 0; K < S.Items.Num(); ++K)
 		{
@@ -208,7 +317,11 @@ void ALunarBelts::Tick(float Dt)
 			if (S.Next >= 0 && Segs[S.Next].bAlive)
 			{
 				FSeg& N = Segs[S.Next];
-				if (CanAccept(N, S.T)) { const FItem It = S.Items[0]; S.Items.RemoveAt(0); AddItem(N, S.T, It.M, It.Kg); }
+				if (IsContainer(N)) // pás vede do kontejneru: tanker se vysype dovnitř
+				{
+					if (ContainerFree(S.Next) >= S.Items[0].Kg) { ContainerAdd(S.Next, S.Items[0].Kg); if (S.Items[0].M) { S.Items[0].M->DestroyComponent(); } S.Items.RemoveAt(0); }
+				}
+				else if (CanAccept(N, S.T)) { const FItem It = S.Items[0]; S.Items.RemoveAt(0); AddItem(N, S.T, It.M, It.Kg); }
 			}
 			else
 			{
@@ -256,11 +369,12 @@ void ALunarBelts::ShowPlan(const TArray<FSeg>& Plan, bool bOk)
 		UStaticMeshComponent* G = GhostPool[K];
 		if (K >= Plan.Num()) { G->SetVisibility(false); continue; }
 		const FSeg& P = Plan[K];
-		UStaticMesh* Want = LoadObject<UStaticMesh>(nullptr, P.Curve == 2 ? TEXT("/Game/Art/Meshes/SM_Press.SM_Press") : Paths[FMath::Clamp(P.Curve, -1, 1) + 1]);
+		UStaticMesh* Want = LoadObject<UStaticMesh>(nullptr, P.Curve == 2 ? TEXT("/Game/Art/Meshes/SM_Press.SM_Press") : P.Curve == 3 ? TEXT("/Engine/BasicShapes/Cylinder.Cylinder") : Paths[FMath::Clamp(P.Curve, -1, 1) + 1]);
 		if (G->GetStaticMesh() != Want) { G->SetStaticMesh(Want); }
 		G->SetVisibility(true);
 		G->SetMaterial(0, GhostMat[bOk && P.bOk ? 0 : 1]);
-		G->SetWorldLocationAndRotation(P.Pos + P.Up * 2.f, FRotationMatrix::MakeFromXZ(P.Dir, P.Up).Rotator());
+		G->SetWorldLocationAndRotation(P.Pos + P.Up * (P.Curve == 3 ? 130.f : 2.f), FRotationMatrix::MakeFromXZ(P.Dir, P.Up).Rotator());
+			G->SetWorldScale3D(P.Curve == 3 ? FVector(1.f, 1.f, 2.6f) : FVector(1.f));
 	}
 }
 
@@ -292,7 +406,7 @@ void ALunarBelts::BuildTick(APlayerController* PC, AMyProjectCharacter* Ch, ULun
 	{
 		float T = 0.f;
 		const int32 Id = Nearest(A, 80.f, T);
-		if (Id >= 0) { Eco->AddCredits(IsPress(Segs[Id]) ? PressPrice : BeltPrice); Remove(Id); } // zbourání vrací celou cenu
+		if (Id >= 0) { Eco->AddCredits(IsPress(Segs[Id]) ? PressPrice : IsContainer(Segs[Id]) ? ContainerPrice + Segs[Id].Store * LunarTools::KrPerKg : BeltPrice); Remove(Id); } // zbourání vrací celou cenu (i prach z kontejneru)
 		return;
 	}
 	// začátek: nejbližší přichytávací místo k míření: volný konec pásu (naváže), vstup stanice nebo volný začátek pásu (staví se proti
@@ -314,15 +428,16 @@ void ALunarBelts::BuildTick(APlayerController* PC, AMyProjectCharacter* Ch, ULun
 		for (const FSink& K : Sinks) { const float D = static_cast<float>(FVector::Dist(K.P, A)); if (K.S.IsValid() && D < 300.f && D < BestD) { BestD = D; Type = 2; CBack = K.P; CDir = -K.Out; } }
 	}
 	auto RevPiece = [&](const FVector& B, const FVector& D, int32 K) { return MakeSeg(B - D * (BeltLen * (0.5f + K)), D, 0); };
-	const bool bPress = Eco->BuildItem == 2;     // lis se staví po jednom kuse, bez tažení
-	const double Unit = bPress ? PressPrice : BeltPrice;
+	const bool bPress = Eco->BuildItem == 2 || Eco->BuildItem == 3; // lis a kontejner se staví po jednom kuse, bez tažení
+	const int32 SingleCurve = Eco->BuildItem == 3 ? 3 : 2;
+	const double Unit = Eco->BuildItem == 2 ? PressPrice : Eco->BuildItem == 3 ? ContainerPrice : BeltPrice;
 	if (Type == 2) { Start = RevPiece(CBack, CDir, 0); }
 	if (Type == 0)
 	{
 		FSeg Tmp = MakeSeg(A, VR.Vector(), 0);
 		Start = MakeSeg(A, Tmp.Dir.RotateAngleAxis(90.f * BuildRot, Tmp.Up), 0);
 	}
-	if (bPress) { Start.Curve = 2; bDragging = false; }
+	if (bPress) { Start.Curve = SingleCurve; bDragging = false; }
 	if (bPressed && !bDragging && !bPress) { bDragging = true; Anchor = Start; bRev = Type == 2; RevBack = CBack; RevDir = CDir; }
 	if (bDragging && !bHeld && !bReleased) { bDragging = false; }
 	const int32 MaxN = FMath::Clamp(FMath::FloorToInt(Eco->GetCredits() / Unit), 0, 300);
@@ -361,7 +476,7 @@ void ALunarBelts::BuildTick(APlayerController* PC, AMyProjectCharacter* Ch, ULun
 }
 
 // lunar.belttest: hlavní pás od vstupu stanice (6 kusů), boční větev (3 kusy) do třetího kusu a řetěz s ZATÁČKOU na zadním konci;
-// po jednom tankeru (5 kg) na konec všech tří a jeden na druhý vstup. Tanker z druhého vstupu projde lisem (cihla se vykupuje 2x): kredity celkem +125, 13 kusů.
+// po jednom tankeru (5 kg) na konec všech tří a jeden na druhý vstup. Tanker z druhého vstupu projde lisem (cihla se vykupuje 2x), za ním kontejner s 12 kg pošle tři tankery stejnou cestou: kredity celkem +245, 14 kusů.
 static FAutoConsoleCommandWithWorld GBeltTest(TEXT("lunar.belttest"), TEXT("Headless check of gridless belts, side merge, curve and save"),
 	FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* W)
 	{
@@ -384,16 +499,18 @@ static FAutoConsoleCommandWithWorld GBeltTest(TEXT("lunar.belttest"), TEXT("Head
 			const FVector M2 = St->GetActorLocation() + FVector(190, 590, 0); // druhý vstup (přední zeď): pás jede po -Y
 			for (int32 K = 1; K >= 0; --K) { B->AddSeg(M2 + FVector(0, 50 + 100 * K, 0), FVector(0, -1, 0), K == 0 ? 2 : 0); } // poslední kus před vstupem je lis
 			const bool b4 = B->PutCanister(M2 + FVector(0, 150, 0));
+			const int32 Ct = B->AddSeg(M2 + FVector(0, 250, 0), FVector(0, -1, 0), 3); // kontejner před pásem k druhému vstupu: 12 kg = tankery 5 + 5 + 2
+			B->ContainerAdd(Ct, 12.0);
 			const bool b1 = B->PutCanister(L(600, 0)), b2 = B->PutCanister(L(250, 300)), b3 = B->PutCanister(L(650, 100));
 			TArray<FVector> P, D; TArray<int32> C;
-			B->Export(P, D, C);
+			TArray<float> St2; B->Export(P, D, C, St2);
 			UE_LOG(LogTemp, Display, TEXT("Lunar: belttest placed segs=%d put=%d,%d,%d,%d credits=%.1f exported=%d"), B->Count(), b1, b2, b3, b4, Eco->GetCredits(), P.Num());
 			static int32 N = 0;
 			W->GetTimerManager().SetTimer(H2, FTimerDelegate::CreateLambda([W]()
 			{
 				ULunarEconomySubsystem* E = W->GetSubsystem<ULunarEconomySubsystem>();
 				UE_LOG(LogTemp, Display, TEXT("Lunar: belttest t=%d credits=%.1f"), N * 2, E->GetCredits());
-				if (++N > 7) { FPlatformMisc::RequestExit(false); }
+				if (++N > 12) { FPlatformMisc::RequestExit(false); }
 			}), 2.f, true);
 		}), 6.f, false);
 	}));

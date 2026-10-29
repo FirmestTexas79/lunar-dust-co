@@ -1,0 +1,54 @@
+// Lunar Dust Co. - uklízecí roboti na planetě. Každý patří k jednomu prachovému kontejneru: kolem něj jezdí po spirále, vysává prach,
+// a když má plno, odveze ho do kontejneru (odtud jde pásem do základny). Kupují se v menu Stavět (Robot) kliknutím na kontejner.
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "LunarRobots.generated.h"
+
+class ALunarPlanet;
+class ALunarBelts;
+class UStaticMeshComponent;
+
+namespace LunarRobot
+{
+	constexpr double Price = 2500.0;  // kreditů za robota
+	constexpr double Cap = 10.0;      // kg v robotu
+	constexpr float Speed = 200.f;    // cm/s
+	constexpr float Width = 90.f;     // šířka sání v cm
+	constexpr float Spacing = 80.f;   // rozestup závitů spirály
+	constexpr float RMin = 250.f, RMax = 3000.f; // spirála od 2,5 m do 30 m od kontejneru
+}
+
+UCLASS()
+class MYPROJECT_API ALunarRobots : public AActor
+{
+	GENERATED_BODY()
+public:
+	ALunarRobots();
+	virtual void Tick(float Dt) override;
+
+	TWeakObjectPtr<ALunarPlanet> Planet;
+	TWeakObjectPtr<ALunarBelts> Belts;
+
+	/** Nový robot u kontejneru na pozici Home (Theta = kde ve spirále začne). */
+	void Add(const FVector& Home, float Theta = 0.f);
+	void Export(TArray<FVector>& OutHome, TArray<float>& OutTheta) const;
+	int32 Count() const { return Bots.Num(); }
+	int32 CountAt(const FVector& Home) const;
+
+private:
+	enum class EState : uint8 { Sweep, Return, Back, Idle };
+	struct FBot
+	{
+		FVector Home, Pos, Fwd;
+		float Theta = 0.f, Wait = 0.f;
+		double Kg = 0.0, Carry = 0.0, PassKg = 0.0;
+		EState State = EState::Sweep;
+		UStaticMeshComponent* Mesh = nullptr;
+	};
+	TArray<FBot> Bots;
+	FVector Spiral(const FBot& B, float Theta) const;
+	FVector StepTo(const FVector& From, const FVector& To, float Dist) const;
+	FVector UpAt(const FVector& P) const;
+};

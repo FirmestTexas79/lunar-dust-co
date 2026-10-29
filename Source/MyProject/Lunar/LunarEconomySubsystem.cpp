@@ -15,6 +15,8 @@
 #include "Lunar/LunarPlanet.h"
 #include "Lunar/LunarStation.h"
 #include "Lunar/LunarBelts.h"
+#include "Lunar/LunarRobots.h"
+#include "Lunar/LunarVehicle.h"
 #include "MyProjectCharacter.h"
 #include "Lunar/LunarAudio.h"
 #include "Lunar/EventDirector.h"
@@ -349,7 +351,7 @@ bool ULunarEconomySubsystem::HasVacuumTarget() const
 
 double ULunarEconomySubsystem::GetInventoryCapacity() const
 {
-	if (bPlanetTools) { return ToolCapacity(ActiveTool); }
+	if (bPlanetTools) { return bDriving ? VehicleCapacity() : ToolCapacity(ActiveTool); }
 	const ULunarEconomySettings* S = GetDefault<ULunarEconomySettings>();
 	double Cap = S->BackpackCapacity;
 	for (const FLunarUpgradeDef& U : S->Upgrades)
@@ -374,7 +376,7 @@ double ULunarEconomySubsystem::GetAverageIncome() const
 
 void ULunarEconomySubsystem::SelectTool(int32 I)
 {
-	if (I < 0 || I >= LunarTools::Count || !ToolOwned[I] || I == ActiveTool) { return; }
+	if (I < 0 || I >= LunarTools::Count || !ToolOwned[I] || I == ActiveTool || bDriving) { return; }
 	ToolKg[ActiveTool] = Inventory;
 	ActiveTool = I;
 	Inventory = ToolKg[I];
@@ -385,6 +387,42 @@ bool ULunarEconomySubsystem::BuyTool(int32 I)
 	if (I < 0 || I >= LunarTools::Count || ToolOwned[I] || Credits < LunarTools::Defs[I].Price) { return false; }
 	Credits -= LunarTools::Defs[I].Price;
 	ToolOwned[I] = true;
+	AssignSlot(1, I); // nový nástroj jde do slotu 2 (ten předchozí zůstane ve stanici i s prachem)
+	return true;
+}
+
+void ULunarEconomySubsystem::AssignSlot(int32 S, int32 Tool)
+{
+	if (S < 0 || S > 1 || Tool < 0 || Tool >= LunarTools::Count || !ToolOwned[Tool]) { return; }
+	if (Slots[1 - S] == Tool) { Slots[1 - S] = Slots[S]; } // už je v druhém slotu: prohodit
+	Slots[S] = Tool;
+	if (!IsCarried(ActiveTool)) { SelectTool(Tool); }
+}
+
+double ULunarEconomySubsystem::PourUpTo(double Max)
+{
+	double Took = 0.0;
+	auto Take = [&](double& Src) { const double T = FMath::Clamp(FMath::Min(Src, Max - Took), 0.0, Src); Src -= T; Took += T; };
+	Take(Inventory);
+	for (const int32 S : Slots) { if (S >= 0 && (bDriving || S != ActiveTool)) { Take(ToolKg[S]); } }
+	return Took;
+}
+
+bool ULunarEconomySubsystem::BuyVehicle()
+{
+	if (bVehicleOwned || Credits < LunarVehicles::Defs[0].Price) { return false; }
+	Credits -= LunarVehicles::Defs[0].Price;
+	bVehicleOwned = true;
+	return true;
+}
+
+bool ULunarEconomySubsystem::UpgradeVehicle(int32 Up)
+{
+	if (!bVehicleOwned || Up < 0 || Up >= LunarVehicles::Ups || VehLevel[Up] >= LunarVehicles::MaxLevel) { return false; }
+	const int32 Cost = LunarVehicles::UpCost(Up, VehLevel[Up]);
+	if (Credits < Cost) { return false; }
+	Credits -= Cost;
+	++VehLevel[Up];
 	return true;
 }
 
@@ -411,7 +449,7 @@ bool ULunarEconomySubsystem::UpgradeTool(int32 I)
 double ULunarEconomySubsystem::Pour()
 {
 	double Sum = Inventory;
-	for (int32 I = 0; I < LunarTools::Count; ++I) { if (I != ActiveTool) { Sum += ToolKg[I]; ToolKg[I] = 0.0; } }
+	for (int32 I = 0; I < LunarTools::Count; ++I) { if (I != ActiveTool || bDriving) { Sum += ToolKg[I]; ToolKg[I] = 0.0; } } // ve vozidle je prach aktivního nástroje v ToolKg
 	Inventory = 0.0;
 	MachineKg += Sum;
 	return Sum;
@@ -603,7 +641,10 @@ void ULunarEconomySubsystem::Tick(float DeltaTime)
 				}
 				C->EnterPlanet(Pl, FVector(0, 0, 1), FVector(1, 0, 0));
 				bPlanetTools = true;
-				if (ALunarBelts* Bl = GetWorld()->SpawnActor<ALunarBelts>(FVector::ZeroVector, FRotator::ZeroRotator)) { Bl->Planet = Pl; }
+				ALunarBelts* Bl = GetWorld()->SpawnActor<ALunarBelts>(FVector::ZeroVector, FRotator::ZeroRotator);
+				if (Bl) { Bl->Planet = Pl; }
+				if (ALunarRobots* Rb = GetWorld()->SpawnActor<ALunarRobots>(FVector::ZeroVector, FRotator::ZeroRotator)) { Rb->Planet = Pl; Rb->Belts = Bl; }
+				if (ALunarStation* G = GetWorld()->SpawnActor<ALunarStation>(Pl->PoleTop() + LunarBase::Garage, FRotator(0, 90, 0))) { G->Build(4); } // garáž vpravo před základnou, vrata ven
 				{
 					// budova základny uprostřed plošiny (hráč začíná v hale): vlevo NÁSTROJE, vpravo VYLEPŠENÍ, vzadu PŘIJÍMAČ se vstupem pásu venku
 					if (ALunarStation* H = GetWorld()->SpawnActor<ALunarStation>(Pl->PoleTop(), FRotator::ZeroRotator)) { H->Build(3); }
@@ -619,10 +660,24 @@ void ULunarEconomySubsystem::Tick(float DeltaTime)
 		}
 		if (!bTeleported) if (APawn* P = UGameplayStatics::GetPlayerPawn(GetWorld(), 0)) { P->SetActorLocation(FVector(LunarArena::S1.X + 450.0, LunarArena::S1.Y, LunarArena::Base.Z + 120.0)); bTeleported = true; }
 	}
-	if (bPlanetTools) { Inventory = FMath::Min(Inventory, ToolCapacity(ActiveTool)); } // starý save: dřívější batoh nesmí přetékat nástroj
+	if (bPlanetTools) { Inventory = FMath::Min(Inventory, GetInventoryCapacity()); } // starý save: dřívější batoh nesmí přetékat nástroj
 	if (PendBeltPos.Num() > 0) // uložené pásy: jakmile existuje svět pásů, postaví se zpět (zboží na nich se neukládá)
 	{
-		for (ALunarBelts* Bl : TActorRange<ALunarBelts>(GetWorld())) { Bl->Import(PendBeltPos, PendBeltDir, PendBeltCurve); PendBeltPos.Reset(); PendBeltDir.Reset(); PendBeltCurve.Reset(); break; }
+		for (ALunarBelts* Bl : TActorRange<ALunarBelts>(GetWorld())) { Bl->Import(PendBeltPos, PendBeltDir, PendBeltCurve, PendBeltStore); PendBeltPos.Reset(); PendBeltDir.Reset(); PendBeltCurve.Reset(); PendBeltStore.Reset(); break; }
+	}
+	if (bPlanetTools && bVehicleOwned && !bDriving && !TActorIterator<ALunarVehicle>(GetWorld())) // koupené vozidlo parkuje venku (nové před garáží)
+	{
+		for (ALunarPlanet* Pl : TActorRange<ALunarPlanet>(GetWorld()))
+		{
+			FActorSpawnParameters P; P.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+			GetWorld()->SpawnActor<ALunarVehicle>(bVehPlaced ? VehPos : Pl->PoleTop() + LunarBase::GarageExit, bVehPlaced ? VehRot.Rotator() : FRotator(0, 90, 0), P);
+			break;
+		}
+	}
+	if (PendDust.Num() > 0) { for (ALunarPlanet* Pl : TActorRange<ALunarPlanet>(GetWorld())) { Pl->ImportDust(PendDust); PendDust.Reset(); break; } } // uložený prach (cestičky, hotové zóny)
+	if (PendRobotHome.Num() > 0 && PendBeltPos.Num() == 0) // roboti až po pásech: domov = kontejner
+	{
+		for (ALunarRobots* R : TActorRange<ALunarRobots>(GetWorld())) { for (int32 I = 0; I < PendRobotHome.Num(); ++I) { R->Add(PendRobotHome[I], PendRobotTheta.IsValidIndex(I) ? PendRobotTheta[I] : 0.f); } PendRobotHome.Reset(); PendRobotTheta.Reset(); break; }
 	}
 	double Manual = 0.0, Auto = 0.0;
 	GetGross(Manual, Auto);
@@ -696,7 +751,15 @@ void ULunarEconomySubsystem::LoadFromSlot()
 	Inventory = Save->Inventory;
 	CapLevel = Save->CapLevel;
 	if (Save->ToolLevel.Num() == LunarTools::Count) { for (int32 I = 0; I < LunarTools::Count; ++I) { ToolLevel[I] = Save->ToolLevel[I]; ToolOwned[I] = Save->ToolOwned[I] != 0; ToolKg[I] = Save->ToolKg[I]; } ActiveTool = FMath::Clamp(Save->ActiveTool, 0, LunarTools::Count - 1); MachineKg = Save->MachineKg; }
-	PendBeltPos = Save->BeltPos; PendBeltDir = Save->BeltDir; PendBeltCurve = Save->BeltCurve;
+	PendBeltPos = Save->BeltPos; PendBeltDir = Save->BeltDir; PendBeltCurve = Save->BeltCurve; PendBeltStore = Save->BeltStore;
+	PendDust = Save->Dust; PendRobotHome = Save->RobotHome; PendRobotTheta = Save->RobotTheta;
+	if (Save->Slots.Num() == 2) { Slots[0] = Save->Slots[0]; Slots[1] = Save->Slots[1]; }
+	else { Slots[0] = ActiveTool; Slots[1] = -1; for (int32 I = LunarTools::Count - 1; I >= 0; --I) { if (ToolOwned[I] && I != ActiveTool) { Slots[1] = I; break; } } } // starší save: aktivní + nejlepší další
+	for (int32& S : Slots) { if (S < 0 || S >= LunarTools::Count || !ToolOwned[S]) { S = -1; } }
+	if (Slots[0] < 0) { Slots[0] = 0; }
+	if (!IsCarried(ActiveTool)) { ToolKg[ActiveTool] = Inventory; ActiveTool = Slots[0]; Inventory = ToolKg[ActiveTool]; }
+	bVehicleOwned = Save->bVehicleOwned; VehicleKg = Save->VehicleKg; bVehPlaced = Save->bVehPlaced; VehPos = Save->VehPos; VehRot = Save->VehRot;
+	for (int32 I = 0; I < LunarVehicles::Ups && Save->VehLevel.IsValidIndex(I); ++I) { VehLevel[I] = Save->VehLevel[I]; }
 	Levels = Save->Levels;
 	DeliveredDust = Save->DeliveredDust;
 	Day = FMath::Max(1, Save->Day);
@@ -744,10 +807,16 @@ void ULunarEconomySubsystem::SaveToSlot()
 	if (!bLoaded || bSkipSave) { return; } // never overwrite the save with a world that did not load it yet
 	ULunarSaveGame* Save = Cast<ULunarSaveGame>(UGameplayStatics::CreateSaveGameObject(ULunarSaveGame::StaticClass()));
 	Save->Credits = Credits;
-	Save->Inventory = Inventory;
+	Save->Inventory = bDriving ? ToolKg[ActiveTool] : Inventory; // ve vozidle je Inventory zásobník vozidla
+	Save->VehicleKg = bDriving ? Inventory : VehicleKg;
+	Save->bVehicleOwned = bVehicleOwned; Save->bVehPlaced = bVehPlaced; Save->VehPos = VehPos; Save->VehRot = VehRot;
+	for (int32 I = 0; I < LunarVehicles::Ups; ++I) { Save->VehLevel.Add(VehLevel[I]); }
+	Save->Slots = { Slots[0], Slots[1] };
+	for (ALunarPlanet* Pl : TActorRange<ALunarPlanet>(GetWorld())) { Pl->ExportDust(Save->Dust); break; }
+	for (const ALunarRobots* R : TActorRange<ALunarRobots>(GetWorld())) { R->Export(Save->RobotHome, Save->RobotTheta); break; }
 	Save->CapLevel = CapLevel;
 	Save->ActiveTool = ActiveTool; Save->MachineKg = MachineKg;
-	for (const ALunarBelts* Bl : TActorRange<ALunarBelts>(GetWorld())) { Bl->Export(Save->BeltPos, Save->BeltDir, Save->BeltCurve); break; }
+	for (const ALunarBelts* Bl : TActorRange<ALunarBelts>(GetWorld())) { Bl->Export(Save->BeltPos, Save->BeltDir, Save->BeltCurve, Save->BeltStore); break; }
 	for (int32 I = 0; I < LunarTools::Count; ++I) { Save->ToolLevel.Add(ToolLevel[I]); Save->ToolOwned.Add(ToolOwned[I] ? 1 : 0); Save->ToolKg.Add(ToolKg[I]); }
 	Save->SavedAt = FDateTime::UtcNow();
 	Save->Levels = Levels;

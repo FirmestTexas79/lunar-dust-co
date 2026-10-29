@@ -16,6 +16,12 @@
 #include "TimerManager.h"
 #include "HAL/IConsoleManager.h"
 #include "MyProjectCharacter.h"
+#include "Lunar/LunarEconomySubsystem.h"
+#include "Lunar/LunarAudio.h"
+#include "Lunar/LunarVisual.h"
+#include "Components/InstancedStaticMeshComponent.h"
+#include "Misc/Compression.h"
+#include "Engine/StaticMesh.h"
 
 namespace
 {
@@ -170,6 +176,9 @@ void ALunarPlanet::BuildDust()
 	for (int32 K = 0; K < NumSectors; ++K) { SectorTotal[K] = Cnt[K]; Total += Cnt[K]; }
 	Remaining = Total;
 	SectorRemain = SectorTotal;
+	SectorDone.Init(0, NumSectors);
+	DoneCount = 0; LiveSectors = 0;
+	for (int32 K = 0; K < NumSectors; ++K) { if (SectorTotal[K] > 0) { ++LiveSectors; } else { SectorDone[K] = 1; } } // sektor celý na plošině se nepočítá
 }
 
 // Malá dlaždicová textura detailu povrchu: kamínky a šlápoty, v R je předpečené stínování, v A výška. Opakuje se po 1 m.
@@ -297,6 +306,26 @@ void ALunarPlanet::Tick(float Dt)
 {
 	Super::Tick(Dt);
 	if (N <= 0 || Textures.Num() < 13) { return; }
+	if (JustDone.Num() > 0) // hotové zóny: odměna podle vzdálenosti od základny, zelené bliknutí okraje
+	{
+		ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>();
+		for (const int32 S : JustDone)
+		{
+			const int32 Pay = SectorReward(S);
+			if (Eco)
+			{
+				Eco->AddCredits(Pay); Eco->RecordIncome(Pay);
+				Eco->ShowMessage(FText::FromString(FString::Printf(TEXT("Zóna %d uklizena! +%d kr  (%d / %d zón)"), S + 1, Pay, DoneCount, LiveSectors)), 4.f);
+			}
+			TArray<FVector> Border;
+			SectorBorder(S, Border);
+			if (ALunarZoneFlash* Fl = GetWorld()->SpawnActor<ALunarZoneFlash>(Center(), FRotator::ZeroRotator)) { Fl->Init(Border, Center()); }
+			UE_LOG(LogTemp, Display, TEXT("Lunar: sector %d done, reward %d, border points %d, done %d / %d"), S, Pay, Border.Num(), DoneCount, LiveSectors);
+		}
+		LunarAudio::Play2D(this, TEXT("SFX_Event"));
+		JustDone.Reset();
+		if (Eco && IsAllClean() && Eco->GetLevel(FName(TEXT("moon_clean"))) == 0) { Eco->SetLevel(FName(TEXT("moon_clean")), 1); Eco->bShowEnd = true; }
+	}
 	for (int32 F = 0; F < 6; ++F)
 	{
 		FIntRect& R = Dirty[F];
@@ -316,7 +345,13 @@ void ALunarPlanet::ClearCell(int32 F, int32 I, int32 J)
 	Pix[F][J * N + I].A = 0;
 	Pix[F][J * N + I].R = 0;
 	--Remaining;
-	--SectorRemain[SecId[F][J * N + I]];
+	const int32 Sec = SecId[F][J * N + I];
+	--SectorRemain[Sec];
+	if (!SectorDone[Sec] && SectorRemain[Sec] * 100 <= SectorTotal[Sec]) // hotovo = zbývá nejvýš 1 % (stejně jako GetSectorFraction)
+	{
+		SectorDone[Sec] = 1; ++DoneCount;
+		if (!bQuiet) { JustDone.Add(Sec); }
+	}
 	// okraj vrstvy: sousední políčka s prachem ztmavnou, aby byla vidět tloušťka
 	for (int32 Dj = -1; Dj <= 1; ++Dj)
 	{
@@ -360,6 +395,17 @@ bool ALunarPlanet::VacuumAtView(const FVector& ViewLoc, const FVector& ViewDir, 
 {
 	Got = 0.0;
 	if (N <= 0 || Remaining <= 0 || MaxKg <= 0.0 || !AimAt(ViewLoc, ViewDir, Reach, Point)) { LastSweepFrame = 0; return false; }
+	// otisk se táhne od bodu z minulého snímku k dnešnímu, takže i úzký kartáček při chůzi nechá souvislou stopu
+	const bool bSweep = LastSweepFrame + 1 == GFrameCounter && FVector::Dist(LastSweep, Point) < 200.0;
+	const FVector From = bSweep ? LastSweep : Point;
+	LastSweep = Point; LastSweepFrame = GFrameCounter;
+	return VacuumStroke(From, Point, ViewRight, Width, Depth, MaxKg, Got, Carry);
+}
+
+bool ALunarPlanet::VacuumStroke(const FVector& From, const FVector& Point, const FVector& ViewRight, double Width, double Depth, double MaxKg, double& Got, double& InOutCarry)
+{
+	Got = 0.0;
+	if (N <= 0 || Remaining <= 0 || MaxKg <= 0.0) { return false; }
 	// obdélníkový otisk Width x Depth (cm), Width podél ViewRight; políčka se berou celá (celá vrstva po výšce)
 	const FVector Nrm = (Point - Center()).GetSafeNormal();
 	FVector T1 = ViewRight - Nrm * FVector::DotProduct(ViewRight, Nrm);
@@ -367,12 +413,8 @@ bool ALunarPlanet::VacuumAtView(const FVector& ViewLoc, const FVector& ViewDir, 
 	T1.Normalize();
 	const FVector T2 = FVector::CrossProduct(Nrm, T1);
 	const double Cell = Radius * UE_DOUBLE_PI * 0.5 / N, Step = Cell * 0.4;
-	// otisk se táhne od bodu z minulého snímku k dnešnímu, takže i úzký kartáček při chůzi nechá souvislou stopu
-	const bool bSweep = LastSweepFrame + 1 == GFrameCounter && FVector::Dist(LastSweep, Point) < 200.0;
-	const FVector From = bSweep ? LastSweep : Point;
 	const int32 Sub = FMath::Clamp(FMath::CeilToInt(FVector::Dist(From, Point) / FMath::Max(Cell * 0.5, FMath::Min(Width, Depth) * 0.5)), 1, 64);
-	LastSweep = Point; LastSweepFrame = GFrameCounter;
-	double Budget = MaxKg / KgPerCell + Carry;
+	double Budget = MaxKg / KgPerCell + InOutCarry;
 	bool bDust = false;
 	for (int32 K = 1; K <= Sub; ++K)
 	{
@@ -391,9 +433,142 @@ bool ALunarPlanet::VacuumAtView(const FVector& ViewLoc, const FVector& ViewDir, 
 			}
 		}
 	}
-	Carry = bDust ? FMath::Min(Budget, 1.0) : 0.0;
+	InOutCarry = bDust ? FMath::Min(Budget, 1.0) : 0.0;
 	return bDust;
 }
+
+int32 ALunarPlanet::SectorReward(int32 Sector) const
+{
+	if (!SectorSeeds.IsValidIndex(Sector)) { return 0; }
+	const double Ang = FMath::Acos(FMath::Clamp(SectorSeeds[Sector].Z, -1.0, 1.0)); // úhel od pólu = vzdálenost od základny po povrchu / R
+	return FMath::RoundToInt(50.0 + 950.0 * Ang / UE_DOUBLE_PI);
+}
+
+void ALunarPlanet::SectorBorder(int32 S, TArray<FVector>& Out) const
+{
+	Out.Reset();
+	if (!SectorSeeds.IsValidIndex(S) || N <= 0) { return; }
+	const FVector Seed = SectorSeeds[S];
+	FVector T1 = FVector::CrossProduct(Seed, FVector::UpVector);
+	if (T1.SizeSquared() < 1e-6) { T1 = FVector::ForwardVector; }
+	T1.Normalize();
+	const FVector T2 = FVector::CrossProduct(Seed, T1);
+	const double Ext = 1.3 * FMath::Sqrt(4.0 * UE_DOUBLE_PI / NumSectors), Step = UE_DOUBLE_PI * 0.5 / N; // okolí semínka po políčkách
+	TSet<FIntVector> Seen;
+	for (double A = -Ext; A <= Ext; A += Step)
+	{
+		for (double B = -Ext; B <= Ext; B += Step)
+		{
+			const FVector D = (Seed + T1 * A + T2 * B).GetSafeNormal();
+			int32 F, I, J;
+			if (!DirToCell(D, F, I, J) || SecId[F][J * N + I] != S || Line[F][J * N + I] == 0) { continue; }
+			const FVector P = SurfacePoint(D) + D * 4.0;
+			const FIntVector Key(FMath::RoundToInt(P.X / 25.0), FMath::RoundToInt(P.Y / 25.0), FMath::RoundToInt(P.Z / 25.0)); // jeden bod na 25 cm
+			if (!Seen.Contains(Key)) { Seen.Add(Key); Out.Add(P); }
+		}
+	}
+}
+
+void ALunarPlanet::CleanSector(int32 Sector, bool bQuietDone)
+{
+	if (!SectorTotal.IsValidIndex(Sector) || N <= 0) { return; }
+	bQuiet = bQuietDone;
+	for (int32 F = 0; F < 6; ++F) { for (int32 K = 0; K < N * N; ++K) { if (SecId[F][K] == Sector && Pix[F][K].A > 0) { ClearCell(F, K % N, K / N); } } }
+	bQuiet = false;
+}
+
+void ALunarPlanet::CleanAllExcept(int32 Keep)
+{
+	bQuiet = true;
+	for (int32 F = 0; F < 6 && N > 0; ++F) { for (int32 K = 0; K < N * N; ++K) { if (SecId[F][K] != Keep && Pix[F][K].A > 0) { ClearCell(F, K % N, K / N); } } }
+	bQuiet = false;
+}
+
+void ALunarPlanet::ExportDust(TArray<uint8>& Out) const
+{
+	Out.Reset();
+	if (N <= 0) { return; }
+	const int32 Cells = 6 * N * N, Raw = (Cells + 7) / 8;
+	TArray<uint8> Bits; Bits.Init(0, Raw);
+	for (int32 F = 0; F < 6; ++F) { for (int32 K = 0; K < N * N; ++K) { if (Pix[F][K].A > 0) { const int32 Idx = F * N * N + K; Bits[Idx >> 3] |= 1 << (Idx & 7); } } }
+	int64 Size = FCompression::CompressMemoryBound(NAME_Zlib, Raw);
+	Out.SetNumUninitialized(8 + static_cast<int32>(Size));
+	if (!FCompression::CompressMemory(NAME_Zlib, Out.GetData() + 8, Size, Bits.GetData(), static_cast<int64>(Raw))) { Out.Reset(); return; }
+	FMemory::Memcpy(Out.GetData(), &N, 4); FMemory::Memcpy(Out.GetData() + 4, &Raw, 4);
+	Out.SetNum(8 + static_cast<int32>(Size));
+}
+
+void ALunarPlanet::ImportDust(const TArray<uint8>& In)
+{
+	if (N <= 0 || In.Num() < 8) { return; }
+	int32 SavedN = 0, Raw = 0;
+	FMemory::Memcpy(&SavedN, In.GetData(), 4); FMemory::Memcpy(&Raw, In.GetData() + 4, 4);
+	if (SavedN != N || Raw != (6 * N * N + 7) / 8) { UE_LOG(LogTemp, Warning, TEXT("Lunar: saved dust does not match the planet, ignored")); return; }
+	TArray<uint8> Bits; Bits.SetNumUninitialized(Raw);
+	if (!FCompression::UncompressMemory(NAME_Zlib, Bits.GetData(), Raw, In.GetData() + 8, In.Num() - 8)) { UE_LOG(LogTemp, Warning, TEXT("Lunar: saved dust is corrupt, ignored")); return; }
+	bQuiet = true; // už dřív hotové zóny se jen označí, bez odměny
+	for (int32 F = 0; F < 6; ++F)
+	{
+		for (int32 K = 0; K < N * N; ++K)
+		{
+			const int32 Idx = F * N * N + K;
+			if (Pix[F][K].A > 0 && (Bits[Idx >> 3] & (1 << (Idx & 7))) == 0) { ClearCell(F, K % N, K / N); }
+		}
+	}
+	bQuiet = false;
+	UE_LOG(LogTemp, Display, TEXT("Lunar: dust loaded, cleaned %.4f, sectors done %d / %d"), GetCleanedFraction(), DoneCount, LiveSectors);
+}
+
+ALunarZoneFlash::ALunarZoneFlash()
+{
+	PrimaryActorTick.bCanEverTick = true;
+	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
+	Edge = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("Edge"));
+	Edge->SetupAttachment(RootComponent);
+	Sparks = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("Sparks"));
+	Sparks->SetupAttachment(RootComponent);
+	for (UInstancedStaticMeshComponent* C : { Edge, Sparks }) { C->SetCollisionEnabled(ECollisionEnabled::NoCollision); C->SetCastShadow(false); C->SetUsingAbsoluteLocation(true); C->SetUsingAbsoluteRotation(true); }
+}
+
+void ALunarZoneFlash::Init(const TArray<FVector>& Border, const FVector& PlanetCenter)
+{
+	UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+	Edge->SetStaticMesh(Cube); Sparks->SetStaticMesh(Cube);
+	if (UMaterialInterface* Base = LunarVisual::Solid())
+	{
+		EdgeMat = UMaterialInstanceDynamic::Create(Base, this);
+		EdgeMat->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.15f, 1.f, 0.3f));
+		EdgeMat->SetScalarParameterValue(TEXT("Glow"), 6.f);
+		Edge->SetMaterial(0, EdgeMat); Sparks->SetMaterial(0, EdgeMat);
+	}
+	for (const FVector& P : Border)
+	{
+		const FVector Up = (P - PlanetCenter).GetSafeNormal();
+		Ups.Add(Up);
+		Edge->AddInstance(FTransform(FRotationMatrix::MakeFromZ(Up).ToQuat(), P + Up * 3.0, FVector(0.26f, 0.26f, 0.07f)), true);
+		if (FMath::FRand() < 0.6f) // zelené jiskry stoupají z okraje
+		{
+			const FVector Side = FVector::CrossProduct(Up, FMath::VRand()).GetSafeNormal();
+			Parts.Add({ P + Up * 5.0, Up * FMath::FRandRange(60.f, 160.f) + Side * FMath::FRandRange(0.f, 40.f), FMath::FRand() * 0.8f });
+			Sparks->AddInstance(FTransform(FQuat::Identity, P, FVector(0.f)), true);
+		}
+	}
+	SetLifeSpan(2.6f);
+}
+
+void ALunarZoneFlash::Tick(float Dt)
+{
+	Super::Tick(Dt);
+	T += Dt;
+	const float Fade = FMath::Clamp(1.f - (T - 1.6f) / 1.0f, 0.f, 1.f);
+	if (EdgeMat) { EdgeMat->SetScalarParameterValue(TEXT("Glow"), (2.f + 8.f * (0.5f + 0.5f * FMath::Cos(T * UE_PI * 3.f))) * Fade); } // tři bliknutí, pak zhasne
+	for (int32 K = 0; K < Parts.Num(); ++K)
+	{
+		const float Age = T - Parts[K].Delay;
+		const float S = Age > 0.f ? 0.06f * FMath::Clamp(1.f - Age / 1.6f, 0.f, 1.f) : 0.f;
+		Sparks->UpdateInstanceTransform(K, FTransform(FQuat::Identity, Parts[K].P + Parts[K].V * FMath::Max(Age, 0.f), FVector(S)), true, K == Parts.Num() - 1);
+	}
+	}
 
 // lunar.planettest: prototyp brány 1. Vytvoří planetu, postaví hráče na rovník čelem k severnímu pólu, vysaje kousek země a pak jde 40 s rychlostí 30 m/s
 // přes pól a dál, každé 2 s zapíše výšku nad povrchem, zarovnání "nahoru" a zda stojí na zemi. Pak skončí.
@@ -440,6 +615,35 @@ static FAutoConsoleCommandWithWorld GPlanet(TEXT("lunar.planet"), TEXT("Spawn th
 	{
 		ALunarPlanet* P = TActorIterator<ALunarPlanet>(W) ? *TActorIterator<ALunarPlanet>(W) : W->SpawnActor<ALunarPlanet>(FVector(0, 0, 200000), FRotator::ZeroRotator);
 		if (AMyProjectCharacter* C = Cast<AMyProjectCharacter>(UGameplayStatics::GetPlayerPawn(W, 0))) { C->EnterPlanet(P, FVector(0, 0, 1), FVector(1, 0, 0)); }
+	}));
+
+// lunar.zonetest: vysaje jeden sektor kousek od základny (odměna + bliknutí do logu) a zkusí uložení prachu (velikost, načtení zpět).
+// lunar.cleanall: vysaje celý Měsíc kromě sektoru pod hráčem potichu, pak i ten (poslední zóna = konec hry).
+static FAutoConsoleCommandWithWorld GZoneTest(TEXT("lunar.zonetest"), TEXT("Clean one sector near the base and test the dust save"),
+	FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* W)
+	{
+		ALunarPlanet* P = TActorIterator<ALunarPlanet>(W) ? *TActorIterator<ALunarPlanet>(W) : nullptr;
+		if (!P) { UE_LOG(LogTemp, Display, TEXT("Lunar: zonetest no planet")); return; }
+		const int32 S = P->SectorOfDir(FVector(0.35, 0.1, 0.93).GetSafeNormal());
+		const double Before = P->GetRemainingDust();
+		ULunarEconomySubsystem* E = W->GetSubsystem<ULunarEconomySubsystem>();
+		const double Cr = E ? E->GetCredits() : 0.0;
+		P->CleanSector(S, false);
+		TArray<uint8> Saved; P->ExportDust(Saved);
+		const double After = P->GetRemainingDust();
+		P->ImportDust(Saved);
+		UE_LOG(LogTemp, Display, TEXT("Lunar: zonetest sector %d done=%d reward=%d dust %.1f -> %.1f kg save=%d bytes reload remaining %.1f credits before %.0f"), S, P->IsSectorDone(S), P->SectorReward(S), Before, After, Saved.Num(), P->GetRemainingDust(), Cr);
+	}));
+
+static FAutoConsoleCommandWithWorld GCleanAll(TEXT("lunar.cleanall"), TEXT("Clean the whole Moon (last sector under the player triggers the end)"),
+	FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* W)
+	{
+		ALunarPlanet* P = TActorIterator<ALunarPlanet>(W) ? *TActorIterator<ALunarPlanet>(W) : nullptr;
+		if (!P) { return; }
+		const int32 Last = P->SectorOfDir(FVector(0.35, 0.1, 0.93).GetSafeNormal());
+		P->CleanAllExcept(Last);
+		P->CleanSector(Last, false);
+		UE_LOG(LogTemp, Display, TEXT("Lunar: cleanall done %d / %d all=%d"), P->GetDoneCount(), P->GetLiveSectors(), P->IsAllClean());
 	}));
 
 // lunar.shot [trench|base]: snímky obrazovky pro kontrolu vzhledu (potřebuje grafiku, ne -nullrhi). trench: vysaje cestičku kartáčkem a vyfotí ji;

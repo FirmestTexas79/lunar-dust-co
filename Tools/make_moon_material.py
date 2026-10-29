@@ -139,3 +139,25 @@ ok(L.connect_material_property(rough, "", unreal.MaterialProperty.MP_ROUGHNESS),
 L.recompile_material(m)
 unreal.EditorAssetLibrary.save_asset("/Game/Materials/M_LunarSolid")
 unreal.log("Lunar: M_LunarSolid created")
+
+# sklo (kontejner na prach): průsvitné, barva Color, průhlednost Opacity, lesklé
+m = new("M_LunarGlass")
+m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+try:
+    m.set_editor_property("translucency_lighting_mode", unreal.TranslucencyLightingMode.TLM_SURFACE)
+except Exception as e:
+    unreal.log_warning("Lunar: glass lighting mode: " + str(e))
+cp = L.create_material_expression(m, unreal.MaterialExpressionVectorParameter, -900, 0)
+cp.set_editor_property("parameter_name", "Color")
+cp.set_editor_property("default_value", unreal.LinearColor(0.55, 0.8, 1.0, 1.0))
+rgb = L.create_material_expression(m, unreal.MaterialExpressionComponentMask, -700, 0)
+rgb.set_editor_property("r", True); rgb.set_editor_property("g", True); rgb.set_editor_property("b", True); rgb.set_editor_property("a", False)
+ok(L.connect_material_expressions(cp, "", rgb, ""), "glass rgb")
+ok(L.connect_material_property(rgb, "", unreal.MaterialProperty.MP_BASE_COLOR), "glass base")
+ok(L.connect_material_property(param(m, "Opacity", 0.25, -700, 200), "", unreal.MaterialProperty.MP_OPACITY), "glass opacity")
+ok(L.connect_material_property(scalar(m, 0.05, -700, 300), "", unreal.MaterialProperty.MP_ROUGHNESS), "glass rough")
+ok(L.connect_material_property(scalar(m, 0.9, -700, 400), "", unreal.MaterialProperty.MP_SPECULAR), "glass spec")
+L.recompile_material(m)
+unreal.EditorAssetLibrary.save_asset("/Game/Materials/M_LunarGlass")
+unreal.log("Lunar: M_LunarGlass created")
+

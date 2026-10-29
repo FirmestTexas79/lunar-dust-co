@@ -22,6 +22,17 @@ public:
 	UPROPERTY() TArray<FVector> BeltPos;   // kusy pásů na planetě
 	UPROPERTY() TArray<FVector> BeltDir;
 	UPROPERTY() TArray<int32> BeltCurve;
+	UPROPERTY() TArray<float> BeltStore;   // prach v kontejnerech (u ostatních kusů 0)
+	UPROPERTY() TArray<uint8> Dust;        // stav prachu planety (bit na políčko, zlib)
+	UPROPERTY() TArray<int32> Slots;       // nástroje u sebe (slot 1, slot 2)
+	UPROPERTY() bool bVehicleOwned = false;
+	UPROPERTY() TArray<int32> VehLevel;
+	UPROPERTY() double VehicleKg = 0.0;
+	UPROPERTY() bool bVehPlaced = false;
+	UPROPERTY() FVector VehPos = FVector::ZeroVector;
+	UPROPERTY() FQuat VehRot = FQuat::Identity;
+	UPROPERTY() TArray<FVector> RobotHome; // roboti: kontejner, ke kterému patří
+	UPROPERTY() TArray<float> RobotTheta;  // a kde jsou ve spirále
 	UPROPERTY() TMap<FName, int32> Levels;
 	UPROPERTY() FDateTime SavedAt; // for the income earned while the game was closed
 	UPROPERTY() int32 UnlockedTier = 0; // highest skill tree layer opened (0 = Layer I)

@@ -55,6 +55,14 @@ class AMyProjectCharacter : public ACharacter
 	USceneComponent* SweepFrame = nullptr;
 	UStaticMeshComponent* SweepBars[4] = { nullptr, nullptr, nullptr, nullptr };
 	float SweepYaw = 0.f;
+	/** Jízda vozidlem (zametač z garáže): model na kapsli, kamera za vozidlem, W/S plyn, A/D a myš zatáčí, LMB sání pod předkem. */
+	bool bDrive = false;
+	UStaticMeshComponent* DriveMesh = nullptr;
+	FVector LastFront = FVector::ZeroVector; bool bHasFront = false;
+	double DriveCarry = 0.0;
+	float SavedWalk = 600.f, SavedAccel = 2048.f;
+	void EnterVehicle(AActor* Vehicle, class ULunarEconomySubsystem* Eco);
+	void ExitVehicle(class ULunarEconomySubsystem* Eco);
 
 	/** Pool of small dust motes that fly from the piles to the nozzle while vacuuming (few and short-lived on purpose). */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components", meta = (AllowPrivateAccess = "true"))
@@ -167,6 +175,7 @@ public:
 	int32 GetTool() const { return Tool; }
 	bool IsCarrying() const { return bCarry; }
 	bool IsBuilding() const { return Tool >= 3; }
+	bool IsDriving() const { return bDrive; }
 	uint8 GetBuildType() const { return BuildType; }
 };
 

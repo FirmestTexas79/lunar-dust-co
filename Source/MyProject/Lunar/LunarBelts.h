@@ -19,6 +19,8 @@ constexpr double BeltPrice = 20.0;                                    // kredit�
 constexpr double PressPrice = 500.0;                                  // lis na cihly (Curve == 2)
 constexpr float PressTimeS = 3.f;                                     // sekund na jeden tanker
 constexpr double BrickMult = 2.0;                                     // cihla se vykupuje za dvojnásobek prachu v ní
+constexpr double ContainerPrice = 800.0, ContainerCap = 250.0;        // prachový kontejner (Curve == 3): kg uvnitř
+constexpr double TankerKg = 5.0;                                      // jeden tanker na pásu
 
 UCLASS()
 class MYPROJECT_API ALunarBelts : public AActor
@@ -38,13 +40,24 @@ public:
 	/** Pás, jehož konec je u bodu P, doveze zboží do stanice. */
 	/** Out = směr ven ze stanice (pás jede opačně); na vstup se při stavbě přichytí. */
 	void AddSink(const FVector& P, ALunarStation* S, const FVector& Out) { Sinks.Add({ P, S, Out }); }
-	/** Postaví kus pásu (přichytí na povrch, propojí se sousedy). Curve: 0 rovně, +1 zahýbá doprava, -1 doleva, 2 lis. */
+	/** Postaví kus pásu (přichytí na povrch, propojí se sousedy). Curve: 0 rovně, +1 zahýbá doprava, -1 doleva, 2 lis, 3 kontejner. */
 	int32 AddSeg(const FVector& WorldPos, const FVector& Dir, int32 Curve = 0);
 
 	/** Zboří všechny kusy (pro testy). */
 	void Clear() { for (int32 I = 0; I < Segs.Num(); ++I) { if (Segs[I].bAlive) { Remove(I); } } }
-	void Export(TArray<FVector>& OutPos, TArray<FVector>& OutDirs, TArray<int32>& OutCurve) const;
-	void Import(const TArray<FVector>& InPos, const TArray<FVector>& InDir, const TArray<int32>& InCurve);
+	void Export(TArray<FVector>& OutPos, TArray<FVector>& OutDirs, TArray<int32>& OutCurve, TArray<float>& OutStore) const;
+	void Import(const TArray<FVector>& InPos, const TArray<FVector>& InDir, const TArray<int32>& InCurve, const TArray<float>& InStore);
+
+	/** Prachový kontejner (válec: železný sokl, skleněná nádrž): hráč do něj vysype prach (E), roboti taky; když z něj vede pás,
+	 *  posílá na něj tankery po 5 kg. Pás, který do kontejneru vede, ho naopak plní. Id = index kusu. */
+	int32 ContainerOf(const UPrimitiveComponent* C) const;
+	int32 ContainerNear(const FVector& P, float MaxDist) const;
+	double ContainerFree(int32 Id) const { return Segs.IsValidIndex(Id) && Segs[Id].bAlive && IsContainer(Segs[Id]) ? ContainerCap - Segs[Id].Store : 0.0; }
+	double ContainerAdd(int32 Id, double Kg);
+	FVector ContainerPos(int32 Id) const { return Segs.IsValidIndex(Id) ? Segs[Id].Pos : FVector::ZeroVector; }
+	FVector ContainerUp(int32 Id) const { return Segs.IsValidIndex(Id) ? Segs[Id].Up : FVector::UpVector; }
+	/** Popisky kontejnerů pro HUD (bod nad kontejnerem, text). */
+	void ContainerLabels(TArray<TPair<FVector, FString>>& Out) const;
 	int32 Count() const { int32 N = 0; for (const FSeg& S : Segs) { N += S.bAlive ? 1 : 0; } return N; }
 
 private:
@@ -53,7 +66,10 @@ private:
 	{
 		FVector Pos = FVector::ZeroVector, Dir = FVector::ForwardVector, Up = FVector::UpVector;
 		int32 Curve = 0;      // 0 rovně; +-1 zatáčka (vstup po Dir, výstup bokem); 2 = lis (vstup vzadu, výstup vpředu, přepracuje tanker na cihlu)
-		float Work = 0.f;     // lis: sekundy práce na aktuálním tankeru
+		float Work = 0.f;     // lis: sekundy práce na aktuálním tankeru; kontejner: odpočet do dalšího tankeru
+		double Store = 0.0;   // kontejner: kg prachu uvnitř
+		float Idle = 0.f;     // kontejner: sekundy od posledního přísunu (zbytek pod 5 kg pustí až po chvíli)
+		TArray<UStaticMeshComponent*> Extra; UStaticMeshComponent* Fill = nullptr; // kontejner: sklo, žebra, víko; prach uvnitř
 		int32 Next = -1; float T = 0.f;
 		TArray<FItem> Items; UStaticMeshComponent* Mesh = nullptr; bool bAlive = true; bool bOk = true;
 	};
@@ -70,6 +86,9 @@ private:
 
 	static bool IsCurved(const FSeg& S) { return S.Curve == 1 || S.Curve == -1; }
 	static bool IsPress(const FSeg& S) { return S.Curve == 2; }
+	static bool IsContainer(const FSeg& S) { return S.Curve == 3; }
+	UStaticMeshComponent* NewTanker();
+	void ContainerTick(int32 Id, float Dt);
 	static FVector OutDir(const FSeg& S) { return IsCurved(S) ? (FVector::CrossProduct(S.Up, S.Dir).GetSafeNormal() * S.Curve) : S.Dir; }
 	static FVector Front(const FSeg& S) { return S.Pos + OutDir(S) * (BeltLen * 0.5f); }
 	static FVector Back(const FSeg& S) { return S.Pos - S.Dir * (BeltLen * 0.5f); }

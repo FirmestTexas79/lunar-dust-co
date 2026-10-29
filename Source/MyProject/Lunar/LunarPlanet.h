@@ -12,6 +12,8 @@ class UProceduralMeshComponent;
 namespace LunarBase
 {
 	constexpr double HexR = 600.0, HexAp = 519.6, HexX = 919.6, HallX = 400.0, HallY = 280.0, PadR = 1800.0;
+	inline const FVector Garage(1000.0, 1000.0, 0.0);      // garáž vpravo před základnou (vrata k +Y)
+	inline const FVector GarageExit(1000.0, 1390.0, 0.0);  // kde čeká nové vozidlo
 	inline bool InHex(double X, double Y, double R) { X = FMath::Abs(X); Y = FMath::Abs(Y); return X <= 0.866 * R && 0.5 * X + 0.866 * Y <= 0.866 * R; }
 	/** Uvnitř budovy (M = okraj navíc). */
 	inline bool Inside(double X, double Y, double M) { return (FMath::Abs(X) <= HallX + M && FMath::Abs(Y) <= HallY + M) || InHex(X - HexX, Y, HexR + M) || InHex(X + HexX, Y, HexR + M); }
@@ -81,6 +83,27 @@ public:
 	bool AimAt(const FVector& ViewLoc, const FVector& ViewDir, double Reach, FVector& Point) const;
 	/** Vysaje celou vrstvu prachu obdélníkem Width x Depth (cm) v místě, kam míří pohled (dosah Reach cm), nejvýš MaxKg. Got = skutečně odebráno v kg. */
 	bool VacuumAtView(const FVector& ViewLoc, const FVector& ViewDir, const FVector& ViewRight, double Width, double Depth, double Reach, double MaxKg, double& Got, FVector& Point);
+	/** Vysaje pruh od From do To (body na zemi) obdélníkem Width (podél Right) x Depth; vozidlo a roboti. Carry = zlomek políčka mezi voláními. */
+	bool VacuumStroke(const FVector& From, const FVector& To, const FVector& Right, double Width, double Depth, double MaxKg, double& Got, double& InOutCarry);
+	/** Bod na povrchu (pod prachem) ve směru Dir od středu. */
+	FVector SurfacePoint(const FVector& Dir) const { const FVector D = Dir.GetSafeNormal(); return Center() + D * SurfaceRadius(D); }
+
+	/** Hotové zóny (sektory): zbývá < 1 % prachu. Při dokončení blikne okraj zeleně a hráč dostane odměnu podle vzdálenosti od základny. */
+	bool IsSectorDone(int32 Sector) const { return SectorDone.IsValidIndex(Sector) && SectorDone[Sector] != 0; }
+	int32 GetDoneCount() const { return DoneCount; }
+	int32 GetLiveSectors() const { return LiveSectors; }
+	bool IsAllClean() const { return LiveSectors > 0 && DoneCount >= LiveSectors; }
+	/** Odměna za dokončení sektoru: 50 kr u základny až 1000 kr na protější straně Měsíce. */
+	int32 SectorReward(int32 Sector) const;
+	/** Body podél okraje sektoru (po ~25 cm) pro zelené bliknutí. */
+	void SectorBorder(int32 Sector, TArray<FVector>& Out) const;
+	/** Vysaje celý sektor (testy a konzole); bQuietDone = bez odměny a efektu. */
+	void CleanSector(int32 Sector, bool bQuietDone);
+	/** Potichu vysaje celý Měsíc kromě sektoru Keep (test konce hry). */
+	void CleanAllExcept(int32 Keep);
+	/** Stav prachu pro uložení: bit na políčko (1 = prach je), zlib. */
+	void ExportDust(TArray<uint8>& Out) const;
+	void ImportDust(const TArray<uint8>& In);
 
 protected:
 	virtual void BeginPlay() override;
@@ -93,6 +116,10 @@ private:
 	TArray<FVector> SectorSeeds;
 	int64 Total = 0, Remaining = 0;
 	TArray<int32> SectorTotal, SectorRemain;
+	TArray<uint8> SectorDone;
+	int32 DoneCount = 0, LiveSectors = 0;
+	bool bQuiet = false;          // dokončení sektoru bez odměny (načtení hry)
+	TArray<int32> JustDone;       // sektory dokončené v tomto snímku (odměna a efekt v Tick)
 	double Carry = 0.0;           // zlomek políčka, který se nedal odebrat
 	FVector LastSweep = FVector::ZeroVector; uint64 LastSweepFrame = 0; // bod otisku z minulého snímku (souvislá stopa)
 	FIntRect Dirty[6];            // změněná oblast textury každé stěny
@@ -103,4 +130,23 @@ private:
 	void BuildDust();
 	void BuildMesh();
 	void ClearCell(int32 Face, int32 I, int32 J);
+};
+
+/** Zelené bliknutí okraje hotového sektoru a zelené částice; po ~2,5 s zmizí. ponytail: instance kostek místo Niagary. */
+UCLASS()
+class MYPROJECT_API ALunarZoneFlash : public AActor
+{
+	GENERATED_BODY()
+public:
+	ALunarZoneFlash();
+	void Init(const TArray<FVector>& Border, const FVector& PlanetCenter);
+	virtual void Tick(float Dt) override;
+private:
+	UPROPERTY() class UInstancedStaticMeshComponent* Edge = nullptr;
+	UPROPERTY() class UInstancedStaticMeshComponent* Sparks = nullptr;
+	UPROPERTY() UMaterialInstanceDynamic* EdgeMat = nullptr;
+	struct FSpark { FVector P, V; float Delay; };
+	TArray<FSpark> Parts;
+	TArray<FVector> Ups;
+	float T = 0.f;
 };

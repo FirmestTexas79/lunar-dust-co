@@ -30,3 +30,35 @@ namespace LunarTools
 	inline int32 CapCost(int32 Level) { return FMath::RoundToInt(2000.0 * FMath::Pow(2.5, Level)); } // 2000, 5000, 12500, ...
 	inline int32 UpgradeCost(int32 Tool, int32 Level) { return Defs[Tool].UpBase << Level; } // Level = aktuální (0..2)
 }
+
+// Vozidla z garáže. Zatím jedno (malý zametač); další přibude jako další řádek v Defs.
+struct FLunarVehicleDef
+{
+	const TCHAR* Name;
+	const TCHAR* Desc;
+	const TCHAR* Mesh;
+	int32 Price;
+	double BaseKg;     // zásobník bez vylepšení
+	float Speed, Turn; // cm/s, stupně/s
+	float Width;       // šířka sání v cm
+};
+
+namespace LunarVehicles
+{
+	constexpr int32 Count = 1, Ups = 3, MaxLevel = 5;
+	inline const FLunarVehicleDef Defs[Count] = {
+		{ TEXT("Zametač Z-1"), TEXT("Malý elektrický zametač s kartáči vpředu a zásobníkem vzadu. Uklízí celé oblasti a domů dojedeš rychle."), TEXT("/Game/Art/Meshes/SM_Sweeper.SM_Sweeper"), 12000, 50.0, 750.f, 80.f, 110.f },
+	};
+	inline const TCHAR* const UpName[Ups] = { TEXT("Zásobník"), TEXT("Motor a řízení"), TEXT("Sání") };
+	inline const TCHAR* const UpDesc[Ups] = {
+		TEXT("Větší zásobník na prach: každá úroveň ho zdvojnásobí."),
+		TEXT("Silnější motor a ostřejší zatáčení: rychlejší jízda po Měsíci i návrat domů."),
+		TEXT("Širší sací hubice: vozidlo bere širší pruh prachu."),
+	};
+	inline int32 UpCost(int32 Up, int32 Level) { static const int32 Base[Ups] = { 1500, 1200, 2000 }; return Base[FMath::Clamp(Up, 0, Ups - 1)] << Level; }
+	inline double Capacity(int32 L) { return Defs[0].BaseKg * FMath::Pow(2.0, L); }
+	inline float Speed(int32 L) { return Defs[0].Speed + 130.f * L; }
+	inline float Turn(int32 L) { return Defs[0].Turn + 15.f * L; }
+	inline float Width(int32 L) { return Defs[0].Width + 35.f * L; }
+}
+

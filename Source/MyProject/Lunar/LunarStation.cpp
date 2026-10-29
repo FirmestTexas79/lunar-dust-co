@@ -194,6 +194,22 @@ void ALunarStation::Build(int32 InKind)
 {
 	Kind = InKind;
 	if (Kind == 3) { BuildHouse(); return; }
+	if (Kind == 4) // GARÁŽ: model z Blenderu (vrata k +X, terminál vpravo od vrat), menu vozidel a vylepšení
+	{
+		UStaticMeshComponent* G = NewObject<UStaticMeshComponent>(this);
+		G->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Art/Meshes/SM_Garage.SM_Garage")));
+		G->SetupAttachment(RootComponent);
+		G->SetCollisionProfileName(TEXT("BlockAll"));
+		G->SetCastShadow(false);
+		G->RegisterComponent();
+		UPointLightComponent* L = NewObject<UPointLightComponent>(this); // světlo nad vraty
+		L->SetupAttachment(RootComponent); L->SetRelativeLocation(FVector(330, 0, 300));
+		L->SetIntensityUnits(ELightUnits::Candelas); L->SetIntensity(15.f); L->SetAttenuationRadius(900.f); L->SetCastShadows(false);
+		L->RegisterComponent();
+		Text(FVector(260, 0, 345), 30.f, ScOrange, TEXT("GARÁŽ"));
+		Text(FVector(275, -205, 150), 12.f, ScOrange, TEXT("[E] Garáž: vozidla a vylepšení"));
+		return;
+	}
 	if (Kind == 0) // NÁSTROJE: pult, nástěnka s nástroji, obrazovka, cedule
 	{
 		Part(TEXT("Cube"), FVector(0, 0, 48), FVector(0.9f, 3.0f, 0.96f), ScWhite);
@@ -278,6 +294,7 @@ void ALunarStation::Build(int32 InKind)
 void ALunarStation::Use(ULunarEconomySubsystem* Eco, APlayerController* PC, UPrimitiveComponent* Hit)
 {
 	if (Kind == 3) { return; }
+	if (Kind == 4) { LunarStationUi::Open(Eco, PC, 4); return; }
 	if (Kind < 2) { LunarStationUi::Open(Eco, PC, Kind + 1); return; }
 	if (Hit == Button)
 	{

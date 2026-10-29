@@ -86,6 +86,26 @@ public:
 	double ToolCapacity(int32 I) const { return LunarTools::Capacity(I, ToolLevel[I]) * CapMult(); }
 	bool UpgradeCap();
 	double TakeDust(double Amount) { const double Ok = FMath::Min(Amount, Inventory); Inventory -= Ok; return Ok; }
+	/** U sebe jsou jen dva nástroje (slot 1 a 2); vyměnit je jde ve stanici NÁSTROJE. -1 = prázdný slot. */
+	int32 Slots[2] = { 0, -1 };
+	bool IsCarried(int32 Tool) const { return Tool >= 0 && (Slots[0] == Tool || Slots[1] == Tool); }
+	void SelectSlot(int32 S) { if (S >= 0 && S < 2 && Slots[S] >= 0) { SelectTool(Slots[S]); } }
+	void AssignSlot(int32 S, int32 Tool);
+	/** Vysype prach z nástrojů u sebe (a z vozidla, když v něm sedíš) do kontejneru; vezme nejvýš Max kg. */
+	double PourUpTo(double Max);
+	// --- vozidlo z garáže (jedno; parkuje venku, když v něm nesedíš)
+	bool bVehicleOwned = false;
+	int32 VehLevel[LunarVehicles::Ups] = { 0, 0, 0 };
+	double VehicleKg = 0.0;                          // prach v zásobníku zaparkovaného vozidla
+	bool bDriving = false;                           // hráč sedí ve vozidle: Inventory = zásobník vozidla
+	bool bVehPlaced = false; FVector VehPos = FVector::ZeroVector; FQuat VehRot = FQuat::Identity; // kde parkuje
+	double VehicleCapacity() const { return LunarVehicles::Capacity(VehLevel[0]); }
+	bool BuyVehicle();
+	bool UpgradeVehicle(int32 Up);
+	void EnterVehicle() { if (bDriving) { return; } ToolKg[ActiveTool] = Inventory; Inventory = VehicleKg; bDriving = true; }
+	void ExitVehicle() { if (!bDriving) { return; } VehicleKg = Inventory; Inventory = ToolKg[ActiveTool]; bDriving = false; }
+	bool bShowEnd = false;                           // Měsíc je celý uklizený: HUD ukáže konec hry
+	TArray<uint8> PendDust; TArray<float> PendBeltStore; TArray<FVector> PendRobotHome; TArray<float> PendRobotTheta; // ze savu, čeká na planetu
 	void SelectTool(int32 I);
 	bool BuyTool(int32 I);
 	bool UpgradeTool(int32 I);
