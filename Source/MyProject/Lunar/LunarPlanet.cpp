@@ -17,6 +17,8 @@
 #include "HAL/IConsoleManager.h"
 #include "MyProjectCharacter.h"
 #include "Lunar/LunarEconomySubsystem.h"
+#include "Lunar/LunarRobots.h"
+#include "Lunar/LunarVehicle.h"
 #include "Lunar/LunarAudio.h"
 #include "Lunar/LunarVisual.h"
 #include "Components/InstancedStaticMeshComponent.h"
@@ -653,9 +655,9 @@ static FAutoConsoleCommandWithWorldAndArgs GPShot(TEXT("lunar.pshot"), TEXT("Tak
 	{
 		static FTimerHandle H;
 		static int32 Step = 0;
-		const bool bBase = Args.Num() > 0 && Args[0] == TEXT("base"), bArrows = Args.Num() > 0 && Args[0] == TEXT("arrows");
+		const bool bBase = Args.Num() > 0 && Args[0] == TEXT("base"), bArrows = Args.Num() > 0 && Args[0] == TEXT("arrows"), bFleet = Args.Num() > 0 && Args[0] == TEXT("fleet");
 		Step = 0;
-		W->GetTimerManager().SetTimer(H, FTimerDelegate::CreateLambda([W, bBase, bArrows]()
+		W->GetTimerManager().SetTimer(H, FTimerDelegate::CreateLambda([W, bBase, bArrows, bFleet]()
 		{
 			++Step;
 			AMyProjectCharacter* C = Cast<AMyProjectCharacter>(UGameplayStatics::GetPlayerPawn(W, 0));
@@ -663,6 +665,39 @@ static FAutoConsoleCommandWithWorldAndArgs GPShot(TEXT("lunar.pshot"), TEXT("Tak
 			APlayerController* PC = UGameplayStatics::GetPlayerController(W, 0);
 			if (!C || !P || !PC) { return; }
 			auto Shot = [PC]() { PC->ConsoleCommand(TEXT("HighResShot 1600x900")); }; // přes viewport, jinak se snímek neuloží
+			if (bFleet) // garáž s vozidlem, kontejner s pásem k přednímu vstupu a robotem, bliknutí hotové zóny, pohled z vozidla
+			{
+				struct FPose { double X, Y, Yaw; float Pitch; };
+				static const FPose Poses[] = { { 1000, 2350, -90, 8 }, { 760, 2450, -140, 14 }, { 400, 2250, 80, 22 }, { 0, 0, 0, 0 }, { 300, 2500, 110, 35 } };
+				const int32 K = (Step - 60) / 30, T = (Step - 60) % 30;
+				ULunarEconomySubsystem* E = W->GetSubsystem<ULunarEconomySubsystem>();
+				ALunarBelts* B = TActorIterator<ALunarBelts>(W) ? *TActorIterator<ALunarBelts>(W) : nullptr;
+				if (Step < 60 || !E || !B) { return; }
+				if (K >= static_cast<int32>(UE_ARRAY_COUNT(Poses))) { FPlatformMisc::RequestExit(false); return; }
+				if (Step == 60)
+				{
+					C->EnterPlanet(P, FVector(0, 0, 1), FVector(1, 0, 0));
+					E->bVehicleOwned = true; E->bVehPlaced = false; E->AddCredits(10000.0);
+					const FVector O = P->PoleTop();
+					const int32 Ct = B->AddSeg(O + FVector(190, 2010, 0), FVector(0, -1, 0), 3); // kontejner venku, pás k přednímu vstupu
+					for (int32 I = 0; I < 15; ++I) { B->AddSeg(O + FVector(190, 1910 - 100 * I, 0), FVector(0, -1, 0)); }
+					B->ContainerAdd(Ct, 120.0);
+					for (ALunarRobots* R : TActorRange<ALunarRobots>(W)) { R->Add(B->ContainerPos(Ct), 6.f); R->Add(B->ContainerPos(Ct), 30.f); }
+				}
+				if (K == 2 && T == 0) { P->CleanSector(P->SectorAt(P->PoleTop() + FVector(500, 2900, 0)), false); } // zelené bliknutí
+				if (K == 3 && T == 0) // nasednout do vozidla
+				{
+					for (ALunarVehicle* V : TActorRange<ALunarVehicle>(W)) { C->EnterVehicleFor(V, E); break; }
+				}
+				if (T == 0 && K != 3)
+				{
+					C->SetActorLocationAndRotation(P->PoleTop() + FVector(Poses[K].X, Poses[K].Y, 100), FRotator(0, Poses[K].Yaw, 0));
+					C->GetCharacterMovement()->Velocity = FVector::ZeroVector;
+					C->PlanetLookDown(Poses[K].Pitch);
+				}
+				if (T == (K == 2 ? 9 : 20)) { Shot(); }
+				return;
+			}
 			if (bArrows) // kontrola směru šipek: rovně +X, rovně +Y, zatáčka doprava (+X na +Y); pohled shora, nahoře na snímku je +X
 			{
 				if (Step == 60)

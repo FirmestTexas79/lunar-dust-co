@@ -176,6 +176,7 @@ public:
 	bool IsCarrying() const { return bCarry; }
 	bool IsBuilding() const { return Tool >= 3; }
 	bool IsDriving() const { return bDrive; }
+	void EnterVehicleFor(AActor* Vehicle, class ULunarEconomySubsystem* Eco) { EnterVehicle(Vehicle, Eco); } // testy (lunar.pshot fleet)
 	uint8 GetBuildType() const { return BuildType; }
 };
 
