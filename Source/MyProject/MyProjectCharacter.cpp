@@ -7,6 +7,7 @@
 #include "Lunar/LunarTools.h"
 #include "Lunar/LunarVehicle.h"
 #include "Lunar/LunarRobots.h"
+#include "Lunar/LunarFinale.h"
 #include "Animation/AnimInstance.h"
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
@@ -179,6 +180,18 @@ void AMyProjectCharacter::PoseArms()
 	Reach(ArmL, FVector(-12.f, -30.f, -46.f), Tool < 3 ? FVector(48.f, -16.f, -5.f) : FVector(48.f, -16.f, -5.f));
 }
 
+void AMyProjectCharacter::SetCine(bool bOn, bool bShowBody)
+{
+	bCine = bOn;
+	Body->SetOwnerNoSee(!(bOn && bShowBody));
+	for (USceneComponent* C : { static_cast<USceneComponent*>(ArmR), static_cast<USceneComponent*>(ArmL), static_cast<USceneComponent*>(VacuumMesh), static_cast<USceneComponent*>(CanisterMesh), BrushRoot, SweepFrame })
+	{
+		if (C) { C->SetVisibility(false, true); } // zpátky je zapne Tick (každý snímek nastavuje viditelnost nástroje a rukou)
+	}
+	if (bOn) { LunarAudio::SetOn(VacuumSound, false); LunarAudio::SetOn(EngineSound, false); LunarAudio::SetOn(ReverseSound, false); }
+	else { ArmR->SetVisibility(MapView == 0); ArmL->SetVisibility(MapView == 0); CanisterMesh->SetVisibility(bCarry && MapView == 0); ApplyTool(); }
+}
+
 void AMyProjectCharacter::ApplyTool()
 {
 	VacuumMesh->SetVisibility(Tool < 3); // buildable items show only as the ghost
@@ -256,7 +269,7 @@ void AMyProjectCharacter::EnterPlanet(ALunarPlanet* P, const FVector& Dir, const
 void AMyProjectCharacter::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
-	PoseArms();
+	if (!bCine) { PoseArms(); }
 	if (ALunarPlanet* Pl = Planet.Get())
 	{
 		const FVector Up = (GetActorLocation() - Pl->Center()).GetSafeNormal();
@@ -277,6 +290,7 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 		}
 		if (PlanetAuto != 0.f) { AddMovementInput(GetActorForwardVector(), PlanetAuto); }
 	}
+	if (bCine) { return; } // cutscéna konce hry: žádné ovládání
 	APlayerController* PC = Cast<APlayerController>(GetController());
 	if (ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>(); Eco && PC)
 	{
@@ -663,13 +677,15 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 				FHitResult SH;
 				FCollisionQueryParams SQ(SCENE_QUERY_STAT(Station), false, this);
 				const bool bHit = GetWorld()->LineTraceSingleByChannel(SH, VL, VL + VR.Vector() * (bDrive ? 380.f : 500.f), ECC_Visibility, SQ);
+				ALunarFinale* Fin = bDrive ? nullptr : ALunarFinale::Get(GetWorld());
 				ALunarBelts* HitBelts = bHit ? Cast<ALunarBelts>(SH.GetActor()) : nullptr;
 				int32 Ct = HitBelts ? HitBelts->ContainerOf(SH.GetComponent()) : -1;
 				if (Ct < 0) // míření vedle (zem u kontejneru, pás pod ním): stačí být u kontejneru
 				{
 					for (ALunarBelts* Bl : TActorRange<ALunarBelts>(GetWorld())) { const int32 Near = Bl->ContainerNear(bHit ? FVector(SH.ImpactPoint) : GetActorLocation(), bHit ? 180.f : 250.f); if (Near >= 0) { HitBelts = Bl; Ct = Near; } break; }
 				}
-				if (Ct >= 0) // vysypat prach do kontejneru
+				if (Fin && Fin->Use(bHit ? SH.GetComponent() : nullptr, GetActorLocation())) {} // BATSIGNAL, auto v kráteru (konec hry)
+				else if (Ct >= 0) // vysypat prach do kontejneru
 				{
 					const double Took = Eco->PourUpTo(HitBelts->ContainerFree(Ct));
 					HitBelts->ContainerAdd(Ct, Took);

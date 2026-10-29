@@ -182,5 +182,10 @@ public:
 	bool IsDriving() const { return bDrive; }
 	void EnterVehicleFor(AActor* Vehicle, class ULunarEconomySubsystem* Eco) { EnterVehicle(Vehicle, Eco); } // testy (lunar.pshot fleet)
 	uint8 GetBuildType() const { return BuildType; }
+	/** Cutscéna konce hry: kamera je jinde, schová ruce a nástroj; bShowBody = je vidět astronaut (záběr přes rameno). */
+	void SetCine(bool bOn, bool bShowBody);
+private:
+	bool bCine = false;
+public:
 };
 

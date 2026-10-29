@@ -4,7 +4,10 @@
 import unreal, os
 
 NAMES = ["SM_HandDrill", "SM_DroneTerminal", "SM_Belt", "SM_Press", "SM_Arrow", "SM_Astronaut", "SM_ArmFP",
-         "SM_Prop_Tank", "SM_Prop_BottleRack", "SM_Prop_Fan", "SM_Prop_Generator", "SM_Prop_Pipes", "SM_Prop_Vent", "SM_Depot_1", "SM_Depot_2", "SM_Depot_3", "SM_BeltCurveL", "SM_BeltCurveR", "SM_Sweeper", "SM_Garage"]
+         "SM_Prop_Tank", "SM_Prop_BottleRack", "SM_Prop_Fan", "SM_Prop_Generator", "SM_Prop_Pipes", "SM_Prop_Vent", "SM_Depot_1", "SM_Depot_2", "SM_Depot_3", "SM_BeltCurveL", "SM_BeltCurveR", "SM_Sweeper", "SM_Garage",
+         # konec hry (make_finale_blender.py): barvy dává hra
+         "SM_Fin_Pedestal", "SM_Fin_Button", "SM_Fin_Crater", "SM_Roadster_Body", "SM_Roadster_Trim", "SM_Roadster_Chrome", "SM_Roadster_Shield",
+         "SM_Roadster_Glass", "SM_Roadster_DoorL", "SM_Puppet_Shirt", "SM_Puppet_Pants", "SM_Puppet_Skin", "SM_Puppet_Head", "SM_Puppet_Hair", "SM_Puppet_Eyes", "SM_Puppet_Mouth"]
 _only = os.environ.get("LUNAR_ONLY")  # např. SM_Belt,SM_BeltCurveL,SM_BeltCurveR = importuj jen tyto
 if _only: NAMES = [n for n in NAMES if n in _only.split(",")]
 ART = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Art"))

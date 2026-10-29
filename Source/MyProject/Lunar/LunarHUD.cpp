@@ -1,5 +1,6 @@
 #include "Lunar/LunarHUD.h"
 #include "Lunar/LunarRobots.h"
+#include "Lunar/LunarFinale.h"
 #include "Lunar/LunarVisual.h"
 #include "Lunar/LunarBelts.h"
 #include "Lunar/LunarPlanet.h"
@@ -155,6 +156,8 @@ void ALunarHUD::DrawHUD()
 		}
 		return;
 	}
+	// konec hry: značky BATSIGNAL a místa dopadu; během cutscény jen její překryv (bez zbytku HUDu)
+	if (ALunarFinale* Fin = ALunarFinale::Get(GetWorld()); Fin && Fin->Draw(this)) { return; }
 	// M: save and back to the main menu (reloads the level).
 	if (!Eco->IsShopOpen() && PC->WasInputKeyJustPressed(EKeys::N)) // N: menu (M is the map camera)
 	{
@@ -477,7 +480,7 @@ void ALunarHUD::DrawHUD()
 		Text(FString::Printf(TEXT("Uklidil jsi v\u0161ech %d z\u00f3n. Lunar Dust Co. d\u011bkuje."), Zones), EX + 40, EY + 120, Light, 0.7f);
 		Text(FString::Printf(TEXT("Kredity: %.0f kr"), Eco->GetCredits()), EX + 40, EY + 160, Gold, 0.8f);
 		Text(FString::Printf(TEXT("Prodan\u00fd prach: %.0f kg"), Eco->GetDeliveredDust()), EX + 40, EY + 200, Light, 0.65f);
-		Text(TEXT("Konec hry.   [Enter] hr\u00e1t d\u00e1l"), EX + 40, EY + 270, Dim, 0.65f);
+		Text(TEXT("Na z\u00e1kladn\u011b se odkryl zlat\u00fd knofl\u00edk BATSIGNAL.   [Enter] d\u00e1l"), EX + 40, EY + 270, Gold, 0.6f);
 		if (PC->WasInputKeyJustPressed(EKeys::Enter)) { Eco->bShowEnd = false; }
 	}
 

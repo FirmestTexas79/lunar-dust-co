@@ -16,6 +16,7 @@
 #include "Lunar/LunarStation.h"
 #include "Lunar/LunarBelts.h"
 #include "Lunar/LunarRobots.h"
+#include "Lunar/LunarFinale.h"
 #include "Lunar/LunarVehicle.h"
 #include "MyProjectCharacter.h"
 #include "Lunar/LunarAudio.h"
@@ -671,6 +672,7 @@ void ULunarEconomySubsystem::Tick(float DeltaTime)
 					{
 						if (ALunarStation* St = GetWorld()->SpawnActor<ALunarStation>(Pl->PoleTop() + Spots[K], FRotator(0, Yaws[K], 0))) { St->Build(K); }
 					}
+					if (ALunarFinale* Fin = GetWorld()->SpawnActor<ALunarFinale>(FVector::ZeroVector, FRotator::ZeroRotator)) { Fin->Init(Pl); } // BATSIGNAL a konec hry
 				}
 				bTeleported = true;
 			}
@@ -768,6 +770,7 @@ void ULunarEconomySubsystem::LoadFromSlot()
 	Inventory = Save->Inventory;
 	CapLevel = Save->CapLevel;
 	RobotReachLevel = FMath::Clamp(Save->RobotReachLevel, 0, LunarRobot::ReachMax);
+	FinaleStage = Save->FinaleStage;
 	if (Save->ToolLevel.Num() == LunarTools::Count) { for (int32 I = 0; I < LunarTools::Count; ++I) { ToolLevel[I] = Save->ToolLevel[I]; ToolOwned[I] = Save->ToolOwned[I] != 0; ToolKg[I] = Save->ToolKg[I]; } ActiveTool = FMath::Clamp(Save->ActiveTool, 0, LunarTools::Count - 1); MachineKg = Save->MachineKg; }
 	PendBeltPos = Save->BeltPos; PendBeltDir = Save->BeltDir; PendBeltCurve = Save->BeltCurve; PendBeltStore = Save->BeltStore;
 	PendDust = Save->Dust; PendRobotHome = Save->RobotHome; PendRobotTheta = Save->RobotTheta;
@@ -834,6 +837,7 @@ void ULunarEconomySubsystem::SaveToSlot()
 	for (const ALunarRobots* R : TActorRange<ALunarRobots>(GetWorld())) { R->Export(Save->RobotHome, Save->RobotTheta); break; }
 	Save->CapLevel = CapLevel;
 	Save->RobotReachLevel = RobotReachLevel;
+	Save->FinaleStage = FinaleStage;
 	Save->ActiveTool = ActiveTool; Save->MachineKg = MachineKg;
 	for (const ALunarBelts* Bl : TActorRange<ALunarBelts>(GetWorld())) { Bl->Export(Save->BeltPos, Save->BeltDir, Save->BeltCurve, Save->BeltStore); break; }
 	for (int32 I = 0; I < LunarTools::Count; ++I) { Save->ToolLevel.Add(ToolLevel[I]); Save->ToolOwned.Add(ToolOwned[I] ? 1 : 0); Save->ToolKg.Add(ToolKg[I]); }
