@@ -648,6 +648,44 @@ static FAutoConsoleCommandWithWorld GCleanAll(TEXT("lunar.cleanall"), TEXT("Clea
 		UE_LOG(LogTemp, Display, TEXT("Lunar: cleanall done %d / %d all=%d"), P->GetDoneCount(), P->GetLiveSectors(), P->IsAllClean());
 	}));
 
+// lunar.fleettest (headless): sloty nástrojů, hotová zóna s odměnou, uložení prachu, vozidlo před garáží, celý Měsíc = konec hry. Pak skončí.
+static FAutoConsoleCommandWithWorld GFleetTest(TEXT("lunar.fleettest"), TEXT("Headless test of slots, zone reward, dust save, vehicle and the end"),
+	FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* W)
+	{
+		static FTimerHandle H1, H2;
+		W->GetTimerManager().SetTimer(H1, FTimerDelegate::CreateLambda([W]()
+		{
+			ALunarPlanet* P = TActorIterator<ALunarPlanet>(W) ? *TActorIterator<ALunarPlanet>(W) : nullptr;
+			ULunarEconomySubsystem* E = W->GetSubsystem<ULunarEconomySubsystem>();
+			if (!P || !E) { UE_LOG(LogTemp, Display, TEXT("Lunar: fleettest missing planet")); FPlatformMisc::RequestExit(false); return; }
+			E->ToolOwned[2] = true; E->AssignSlot(1, 2); E->SelectSlot(1);
+			UE_LOG(LogTemp, Display, TEXT("Lunar: fleettest slots %d,%d active %d carried(3)=%d"), E->Slots[0], E->Slots[1], E->ActiveTool, E->IsCarried(3));
+			const int32 S = P->SectorOfDir(FVector(0.35, 0.1, 0.93).GetSafeNormal());
+			const double Cr = E->GetCredits();
+			P->CleanSector(S, false);
+			TArray<uint8> Saved; P->ExportDust(Saved);
+			const double Rem = P->GetRemainingDust();
+			P->ImportDust(Saved);
+			UE_LOG(LogTemp, Display, TEXT("Lunar: fleettest sector %d done=%d reward=%d save=%d bytes remaining %.1f -> %.1f"), S, P->IsSectorDone(S), P->SectorReward(S), Saved.Num(), Rem, P->GetRemainingDust());
+			E->bVehicleOwned = true; E->bVehPlaced = false;
+			W->GetTimerManager().SetTimer(H2, FTimerDelegate::CreateLambda([W, P, E, Cr]()
+			{
+				int32 Veh = 0;
+				for (ALunarVehicle* V : TActorRange<ALunarVehicle>(W)) { ++Veh; }
+				UE_LOG(LogTemp, Display, TEXT("Lunar: fleettest credits %.0f -> %.0f vehicles=%d capacity=%.0f"), Cr, E->GetCredits(), Veh, E->VehicleCapacity());
+				const int32 Last = P->SectorOfDir(FVector(-0.4, 0.3, 0.87).GetSafeNormal());
+				P->CleanAllExcept(Last);
+				const bool bBefore = E->bShowEnd;
+				P->CleanSector(Last, false);
+				W->GetTimerManager().SetTimer(H2, FTimerDelegate::CreateLambda([W, P, E, bBefore]()
+				{
+					UE_LOG(LogTemp, Display, TEXT("Lunar: fleettest end done %d / %d all=%d showEnd %d -> %d cleaned %.4f"), P->GetDoneCount(), P->GetLiveSectors(), P->IsAllClean(), bBefore, E->bShowEnd, P->GetCleanedFraction());
+					FPlatformMisc::RequestExit(false);
+				}), 1.f, false);
+			}), 2.f, false);
+		}), 8.f, false);
+	}));
+
 // lunar.shot [trench|base]: snímky obrazovky pro kontrolu vzhledu (potřebuje grafiku, ne -nullrhi). trench: vysaje cestičku kartáčkem a vyfotí ji;
 // base: obejde základnu a vyfotí ji ze čtyř stran. Soubory: Saved/Screenshots/.../HighresScreenshot0000N.png.
 static FAutoConsoleCommandWithWorldAndArgs GPShot(TEXT("lunar.pshot"), TEXT("Take screenshots: trench or base"),
