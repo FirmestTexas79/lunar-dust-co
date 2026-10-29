@@ -62,7 +62,7 @@ void AEventDirector::TriggerEvent(ELunarEvent Type)
 		Text = FString::Printf(TEXT("Meteorit dopadl do zóny %s! Rychle ho vysaj."), *Zone->ZoneName);
 	}
 
-	LunarAudio::Play2D(this, TEXT("SFX_Event"));
+	LunarAudio::Play2D(this, Type == ELunarEvent::SolarStorm ? TEXT("SFX_SolarStorm") : TEXT("SFX_Meteor"));
 	Eco->ShowMessage(FText::FromString(Text), Duration);
 	OnEventStarted(Type, FText::FromString(Text), Duration);
 }

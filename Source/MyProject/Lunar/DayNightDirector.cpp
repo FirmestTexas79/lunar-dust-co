@@ -26,8 +26,8 @@ ADayNightDirector::ADayNightDirector()
 void ADayNightDirector::BeginPlay()
 {
 	Super::BeginPlay();
-	// ponytail: music_day / music_night are 40 s seamless synth loops; replace with composed tracks later.
-	const TCHAR* Names[] = { TEXT("music_day"), TEXT("music_night") };
+	// music_main = hlavní téma (ElevenLabs, 3 min smyčka); music_night jen pro starý plochý svět.
+	const TCHAR* Names[] = { TEXT("music_main"), TEXT("music_night") };
 	UAudioComponent* Comps[] = { MusicDay, MusicNight };
 	for (int32 i = 0; i < 2; ++i)
 	{

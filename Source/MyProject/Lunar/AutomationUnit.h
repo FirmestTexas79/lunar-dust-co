@@ -31,6 +31,10 @@ private:
 
 	UPROPERTY()
 	UStaticMeshComponent* Cargo;
+	UPROPERTY()
+	class UAudioComponent* MotorSnd = nullptr;
+	UPROPERTY()
+	class UAudioComponent* SuckSnd = nullptr;
 
 	bool bGround = false;
 	EState State = EState::ToZone;

@@ -1,4 +1,5 @@
 #include "Lunar/AutomationUnit.h"
+#include "Lunar/LunarAudio.h"
 #include "Lunar/LunarVisual.h"
 #include "Lunar/DustZone.h" // LunarEconomySubsystem.h needs the complete type
 #include "Lunar/LunarTerrain.h"
@@ -109,6 +110,13 @@ void AAutomationUnit::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	SinceDelivery += DeltaSeconds;
+	if (!MotorSnd) // dron: vrtule, robot: servo; obojí + sání při nabírání prachu
+	{
+		MotorSnd = LunarAudio::MakeLoop(GetRootComponent(), bGround ? TEXT("SFX_Robot_Servo_Loop") : TEXT("SFX_Drone_Rotors_Loop"), 0.4f, 2000.f);
+		SuckSnd = LunarAudio::MakeLoop(GetRootComponent(), bGround ? TEXT("SFX_Robot_Suction_Loop") : TEXT("SFX_Drone_Suction_Loop"), 0.5f, 2000.f);
+		MotorSnd->Play(FMath::FRand() * 4.f); // ať nejsou všechny ve stejné fázi
+	}
+	LunarAudio::SetOn(SuckSnd, State == EState::Loading);
 	if (WaitLeft > 0.f) { WaitLeft -= DeltaSeconds; return; }
 
 	if (State == EState::Loading)

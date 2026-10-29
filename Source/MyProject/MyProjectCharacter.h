@@ -69,6 +69,10 @@ class AMyProjectCharacter : public ACharacter
 	UNiagaraComponent* VacuumFx;
 	UPROPERTY()
 	UAudioComponent* VacuumSound; // looping hum while sucking
+	UPROPERTY()
+	UAudioComponent* EngineSound = nullptr; // vozidlo: motor (smyčka, výška podle rychlosti)
+	UPROPERTY()
+	UAudioComponent* ReverseSound = nullptr; // vozidlo: pípání při couvání
 	bool bNiagara = false; // true when Project Settings has a VacuumEffect; the motes below are the fallback
 	static constexpr int32 FxPool = 20;
 	UPROPERTY()

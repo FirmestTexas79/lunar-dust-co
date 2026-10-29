@@ -111,7 +111,7 @@ AMyProjectCharacter::AMyProjectCharacter()
 	VacuumSound = CreateDefaultSubobject<UAudioComponent>(TEXT("VacuumSound"));
 	VacuumSound->SetupAttachment(VacuumMesh);
 	VacuumSound->SetAutoActivate(false);
-	VacuumSound->SetVolumeMultiplier(0.35f);
+	VacuumSound->SetVolumeMultiplier(0.55f);
 	VacuumFx = CreateDefaultSubobject<UNiagaraComponent>(TEXT("VacuumFx"));
 	VacuumFx->SetupAttachment(VacuumMesh);
 	VacuumFx->SetAutoActivate(false);
@@ -356,6 +356,7 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 						else
 						{
 							Eco->AddCredits(-LunarRobot::Price);
+							LunarAudio::Play2D(this, TEXT("SFX_Buy"));
 							Rb->Add(Bl->ContainerPos(Ct));
 							Eco->ShowMessage(FText::FromString(FString::Printf(TEXT("Robot vyjel. U tohoto kontejneru uklízí %d robotů."), Rb->CountAt(Bl->ContainerPos(Ct)))), 4.f);
 						}
@@ -526,8 +527,20 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 
 		// Dust motes: ~12 per second from random piles to the nozzle (the Blender nozzle tip is at about -48 cm on local Y).
 		FxSpawn = bSuck ? FxSpawn + 12.f * DeltaSeconds : 0.f;
-		if ((bSuck || bDriveSuck) && !VacuumSound->IsPlaying()) { VacuumSound->Play(); }
-			else if (!bSuck && !bDriveSuck && VacuumSound->IsPlaying()) { VacuumSound->FadeOut(0.15f, 0.f); }
+		{ // každý nástroj má vlastní smyčku (kartáček tenký a vysoký ... vysavač hluboký), vozidlo kartáče + ventilátor
+			static const TCHAR* ToolLoops[] = { TEXT("SFX_Tool0_Loop"), TEXT("SFX_Tool1_Loop"), TEXT("SFX_Tool2_Loop"), TEXT("SFX_Tool3_Loop"), TEXT("SFX_Tool4_Loop"), TEXT("SFX_Tool5_Loop") };
+			LunarAudio::SetLoopSound(VacuumSound, bDrive ? TEXT("SFX_Veh_Suction_Loop") : Eco->bPlanetTools ? ToolLoops[FMath::Clamp(Eco->ActiveTool, 0, 5)] : ToolLoops[5]);
+			LunarAudio::SetOn(VacuumSound, bSuck || bDriveSuck);
+		}
+		if (bDrive) // motor: výška a hlasitost podle rychlosti; couvání pípá
+		{
+			const FVector V = GetCharacterMovement()->Velocity;
+			const float Ratio = FMath::Clamp(static_cast<float>(V.Size()) / FMath::Max(GetCharacterMovement()->MaxWalkSpeed, 1.f), 0.f, 1.f);
+			EngineSound->SetPitchMultiplier(0.75f + 0.55f * Ratio);
+			EngineSound->SetVolumeMultiplier(0.25f + 0.4f * Ratio);
+			LunarAudio::SetOn(EngineSound, true);
+			LunarAudio::SetOn(ReverseSound, FVector::DotProduct(V, GetActorForwardVector()) < -40.0, 0.05f);
+		}
 		const FVector Nozzle = VacuumMesh->GetComponentTransform().TransformPosition(FVector(0.f, -48.f, 0.f));
 		if (bNiagara)
 		{
@@ -656,6 +669,7 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 				{
 					const double Took = Eco->PourUpTo(HitBelts->ContainerFree(Ct));
 					HitBelts->ContainerAdd(Ct, Took);
+					if (Took >= 0.01) { LunarAudio::PlayAt(this, TEXT("SFX_Pour_Container"), HitBelts->ContainerPos(Ct)); }
 					Eco->ShowMessage(FText::FromString(Took >= 0.01 ? FString::Printf(TEXT("Vysypáno %.1f kg do kontejneru."), Took) : HitBelts->ContainerFree(Ct) < 0.01 ? FString(TEXT("Kontejner je plný. Veď z něj pás do základny.")) : FString(TEXT("Nemáš u sebe žádný prach."))), 3.f);
 				}
 				else if (bDrive) { ExitVehicle(Eco); }
@@ -837,6 +851,8 @@ void AMyProjectCharacter::EnterVehicle(AActor* Vehicle, ULunarEconomySubsystem* 
 	}
 	DriveMesh->SetVisibility(true);
 	Body->SetVisibility(false);
+	if (!EngineSound) { EngineSound = LunarAudio::MakeLoop(RootComponent, TEXT("SFX_Veh_Engine_Loop"), 0.4f, 0.f); ReverseSound = LunarAudio::MakeLoop(RootComponent, TEXT("SFX_Veh_Reverse_Loop"), 0.35f, 0.f); }
+	LunarAudio::Play2D(this, TEXT("SFX_Veh_Start"));
 	GetCapsuleComponent()->SetCapsuleSize(70.f, 88.f);
 	SavedWalk = GetCharacterMovement()->MaxWalkSpeed; SavedAccel = GetCharacterMovement()->MaxAcceleration;
 	GetCharacterMovement()->MaxWalkSpeed = LunarVehicles::Speed(Eco->VehLevel[1]);
@@ -854,6 +870,8 @@ void AMyProjectCharacter::ExitVehicle(ULunarEconomySubsystem* Eco)
 	const FVector Ground = GetActorLocation() - Up * 88.0;
 	const FQuat Rot = GetActorQuat();
 	bDrive = false;
+	LunarAudio::SetOn(EngineSound, false, 0.4f); LunarAudio::SetOn(ReverseSound, false, 0.05f);
+	LunarAudio::Play2D(this, TEXT("SFX_Veh_Stop"), 0.8f);
 	DriveMesh->SetVisibility(false);
 	Body->SetVisibility(true);
 	GetCapsuleComponent()->SetCapsuleSize(34.f, 88.f);

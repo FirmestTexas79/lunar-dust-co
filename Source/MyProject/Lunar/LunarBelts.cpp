@@ -1,4 +1,5 @@
 #include "Lunar/LunarBelts.h"
+#include "Lunar/LunarAudio.h"
 #include "Lunar/LunarPlanet.h"
 #include "Lunar/LunarStation.h"
 #include "Lunar/LunarEconomySubsystem.h"
@@ -273,6 +274,7 @@ void ALunarBelts::ContainerTick(int32 Id, float Dt)
 	const double Kg = FMath::Min(TankerKg, S.Store);
 	AddItem(N, S.T, NewTanker(), Kg);
 	S.Store -= Kg; S.Work = 0.7f;
+	LunarAudio::PlayAt(this, TEXT("SFX_Pour_Tanker"), S.Pos, 0.7f, 2500.f); // plnění tankeru na rozvoz
 }
 
 bool ALunarBelts::PutCanister(const FVector& Aim, double Kg)
@@ -281,6 +283,7 @@ bool ALunarBelts::PutCanister(const FVector& Aim, double Kg)
 	const int32 Id = Nearest(Aim, 70.f, T);
 	if (Id < 0 || IsContainer(Segs[Id]) || !CanAccept(Segs[Id], T)) { return false; }
 	AddItem(Segs[Id], T, NewTanker(), Kg);
+	LunarAudio::PlayAt(this, TEXT("SFX_Clunk"), Segs[Id].Pos, 0.8f, 2000.f);
 	return true;
 }
 
@@ -304,6 +307,7 @@ void ALunarBelts::Tick(float Dt)
 				if (S.Work >= PressTimeS)
 				{
 					S.Work = 0.f; S.Items[0].bBrick = true;
+					LunarAudio::PlayAt(this, TEXT("SFX_Press"), S.Pos, 0.8f, 2500.f);
 					if (UStaticMeshComponent* M = S.Items[0].M)
 					{
 						M->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
@@ -319,7 +323,7 @@ void ALunarBelts::Tick(float Dt)
 				FSeg& N = Segs[S.Next];
 				if (IsContainer(N)) // pás vede do kontejneru: tanker se vysype dovnitř
 				{
-					if (ContainerFree(S.Next) >= S.Items[0].Kg) { ContainerAdd(S.Next, S.Items[0].Kg); if (S.Items[0].M) { S.Items[0].M->DestroyComponent(); } S.Items.RemoveAt(0); }
+					if (ContainerFree(S.Next) >= S.Items[0].Kg) { ContainerAdd(S.Next, S.Items[0].Kg); LunarAudio::PlayAt(this, TEXT("SFX_Pour_Container"), N.Pos, 0.5f, 2500.f); if (S.Items[0].M) { S.Items[0].M->DestroyComponent(); } S.Items.RemoveAt(0); }
 				}
 				else if (CanAccept(N, S.T)) { const FItem It = S.Items[0]; S.Items.RemoveAt(0); AddItem(N, S.T, It.M, It.Kg); }
 			}
@@ -471,6 +475,7 @@ void ALunarBelts::BuildTick(APlayerController* PC, AMyProjectCharacter* Ch, ULun
 		bDragging = false;
 		if (!bAllOk || !bAfford) { Eco->ShowMessage(FText::FromString(Eco->BuildNote), 2.5f); return; }
 		Eco->AddCredits(-Cost);
+		LunarAudio::Play2D(this, TEXT("SFX_Buy"), 0.7f);
 		for (const FSeg& P : Plan) { AddSeg(P.Pos, P.Dir, P.Curve); }
 	}
 }

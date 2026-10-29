@@ -3,6 +3,7 @@
 #include "Lunar/LunarBelts.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
+#include "Lunar/LunarAudio.h"
 
 ALunarRobots::ALunarRobots()
 {
@@ -56,6 +57,8 @@ void ALunarRobots::Add(const FVector& Home, float Theta)
 	B.Mesh->SetCastShadow(false);
 	B.Mesh->SetWorldScale3D(FVector(1.2f)); // stejné měřítko jako starý pozemní robot
 	B.Mesh->RegisterComponent();
+	B.Servo = LunarAudio::MakeLoop(B.Mesh, TEXT("SFX_Robot_Servo_Loop"), 0.45f, 1800.f); // jízda: servo a pípání
+	B.Suck = LunarAudio::MakeLoop(B.Mesh, TEXT("SFX_Robot_Suction_Loop"), 0.5f, 1800.f); // sání jen při zametání
 	Bots.Add(B);
 }
 
@@ -128,6 +131,8 @@ void ALunarRobots::Tick(float Dt)
 		FVector Fwd = B.Pos - Old;
 		Fwd -= Up * FVector::DotProduct(Fwd, Up);
 		if (Fwd.SizeSquared() > 0.01) { B.Fwd = Fwd.GetSafeNormal(); }
+		LunarAudio::SetOn(B.Servo, B.State != EState::Idle);
+		LunarAudio::SetOn(B.Suck, B.State == EState::Sweep);
 		if (B.Mesh) { B.Mesh->SetWorldLocationAndRotation(B.Pos, FRotationMatrix::MakeFromXZ(B.Fwd - Up * FVector::DotProduct(B.Fwd, Up), Up).Rotator()); }
 	}
 }

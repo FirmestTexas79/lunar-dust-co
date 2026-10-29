@@ -46,6 +46,8 @@ private:
 		double Kg = 0.0, Carry = 0.0, PassKg = 0.0;
 		EState State = EState::Sweep;
 		UStaticMeshComponent* Mesh = nullptr;
+		class UAudioComponent* Servo = nullptr;
+		class UAudioComponent* Suck = nullptr;
 	};
 	TArray<FBot> Bots;
 	FVector Spiral(const FBot& B, float Theta) const;

@@ -324,9 +324,9 @@ void ALunarPlanet::Tick(float Dt)
 			if (ALunarZoneFlash* Fl = GetWorld()->SpawnActor<ALunarZoneFlash>(Center(), FRotator::ZeroRotator)) { Fl->Init(Border, Center()); }
 			UE_LOG(LogTemp, Display, TEXT("Lunar: sector %d done, reward %d, border points %d, done %d / %d"), S, Pay, Border.Num(), DoneCount, LiveSectors);
 		}
-		LunarAudio::Play2D(this, TEXT("SFX_Event"));
+		LunarAudio::Play2D(this, TEXT("SFX_ZoneDone"));
 		JustDone.Reset();
-		if (Eco && IsAllClean() && Eco->GetLevel(FName(TEXT("moon_clean"))) == 0) { Eco->SetLevel(FName(TEXT("moon_clean")), 1); Eco->bShowEnd = true; }
+		if (Eco && IsAllClean() && Eco->GetLevel(FName(TEXT("moon_clean"))) == 0) { Eco->SetLevel(FName(TEXT("moon_clean")), 1); Eco->bShowEnd = true; LunarAudio::Play2D(this, TEXT("SFX_MoonClean")); }
 	}
 	for (int32 F = 0; F < 6; ++F)
 	{

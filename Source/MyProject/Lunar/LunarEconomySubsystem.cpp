@@ -387,6 +387,7 @@ bool ULunarEconomySubsystem::BuyTool(int32 I)
 	if (I < 0 || I >= LunarTools::Count || ToolOwned[I] || Credits < LunarTools::Defs[I].Price) { return false; }
 	Credits -= LunarTools::Defs[I].Price;
 	ToolOwned[I] = true;
+	LunarAudio::Play2D(GetWorld(), TEXT("SFX_Buy"));
 	AssignSlot(1, I); // nový nástroj jde do slotu 2 (ten předchozí zůstane ve stanici i s prachem)
 	return true;
 }
@@ -413,6 +414,7 @@ bool ULunarEconomySubsystem::BuyVehicle()
 	if (bVehicleOwned || Credits < LunarVehicles::Defs[0].Price) { return false; }
 	Credits -= LunarVehicles::Defs[0].Price;
 	bVehicleOwned = true;
+	LunarAudio::Play2D(GetWorld(), TEXT("SFX_Buy"));
 	return true;
 }
 
@@ -423,6 +425,7 @@ bool ULunarEconomySubsystem::UpgradeVehicle(int32 Up)
 	if (Credits < Cost) { return false; }
 	Credits -= Cost;
 	++VehLevel[Up];
+	LunarAudio::Play2D(GetWorld(), TEXT("SFX_Upgrade"));
 	return true;
 }
 
@@ -433,6 +436,7 @@ bool ULunarEconomySubsystem::UpgradeCap()
 	if (Credits < Cost) { return false; }
 	Credits -= Cost;
 	++CapLevel;
+	LunarAudio::Play2D(GetWorld(), TEXT("SFX_Upgrade"));
 	return true;
 }
 
@@ -443,6 +447,7 @@ bool ULunarEconomySubsystem::UpgradeTool(int32 I)
 	if (Credits < Cost) { return false; }
 	Credits -= Cost;
 	++ToolLevel[I];
+	LunarAudio::Play2D(GetWorld(), TEXT("SFX_Upgrade"));
 	return true;
 }
 
@@ -452,6 +457,7 @@ double ULunarEconomySubsystem::Pour()
 	for (int32 I = 0; I < LunarTools::Count; ++I) { if (I != ActiveTool || bDriving) { Sum += ToolKg[I]; ToolKg[I] = 0.0; } } // ve vozidle je prach aktivního nástroje v ToolKg
 	Inventory = 0.0;
 	MachineKg += Sum;
+	if (Sum >= 0.01) { LunarAudio::Play2D(GetWorld(), TEXT("SFX_Pour_Container")); } // vysypání do přijímače základny
 	return Sum;
 }
 
@@ -537,7 +543,7 @@ bool ULunarEconomySubsystem::UnlockNextTier()
 	if (!CanUnlockNextTier()) { return false; }
 	Credits -= GetNextGate()->Credits;
 	++UnlockedTier;
-	LunarAudio::Play2D(GetWorld(), TEXT("SFX_Unlock"));
+	LunarAudio::Play2D(GetWorld(), TEXT("SFX_Upgrade"));
 	return true;
 }
 
