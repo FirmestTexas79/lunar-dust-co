@@ -547,7 +547,7 @@ void ALunarZoneFlash::Init(const TArray<FVector>& Border, const FVector& PlanetC
 	{
 		const FVector Up = (P - PlanetCenter).GetSafeNormal();
 		Ups.Add(Up);
-		Edge->AddInstance(FTransform(FRotationMatrix::MakeFromZ(Up).ToQuat(), P + Up * 3.0, FVector(0.26f, 0.26f, 0.07f)), true);
+		Edge->AddInstance(FTransform(FRotationMatrix::MakeFromZ(Up).ToQuat(), P + Up * 3.0, FVector(0.24f, 0.24f, 0.04f)), true);
 		if (FMath::FRand() < 0.6f) // zelené jiskry stoupají z okraje
 		{
 			const FVector Side = FVector::CrossProduct(Up, FMath::VRand()).GetSafeNormal();

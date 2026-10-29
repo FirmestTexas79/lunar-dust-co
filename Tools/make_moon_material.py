@@ -124,6 +124,7 @@ finish(m, mul, "M_MoonDust")
 
 # jednobarevný materiál pro modely z primitiv (stanice, základna, nástroje): Color + Glow (svícení oken a světel), slabé ambient
 m = new("M_LunarSolid")
+m.set_editor_property("used_with_instanced_static_meshes", True) # zelené bliknutí hotové zóny jsou instance kostek
 cp = L.create_material_expression(m, unreal.MaterialExpressionVectorParameter, -900, 0)
 cp.set_editor_property("parameter_name", "Color")
 cp.set_editor_property("default_value", unreal.LinearColor(0.8, 0.8, 0.8, 1.0))

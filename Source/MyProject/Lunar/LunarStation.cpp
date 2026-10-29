@@ -207,7 +207,7 @@ void ALunarStation::Build(int32 InKind)
 		L->SetIntensityUnits(ELightUnits::Candelas); L->SetIntensity(15.f); L->SetAttenuationRadius(900.f); L->SetCastShadows(false);
 		L->RegisterComponent();
 		Text(FVector(260, 0, 345), 30.f, ScOrange, TEXT("GARÁŽ"));
-		Text(FVector(275, -205, 150), 12.f, ScOrange, TEXT("[E] Garáž: vozidla a vylepšení"));
+		Text(FVector(275, 205, 150), 12.f, ScOrange, TEXT("[E] Garáž: vozidla a vylepšení")); // FBX z Blenderu má zrcadlené Y: terminál je u +Y
 		return;
 	}
 	if (Kind == 0) // NÁSTROJE: pult, nástěnka s nástroji, obrazovka, cedule

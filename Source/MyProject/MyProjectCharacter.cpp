@@ -431,6 +431,15 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 			{
 				ALunarPlanet* Pl = Planet.Get();
 				const FVector Up = (GetActorLocation() - Pl->Center()).GetSafeNormal();
+				if (MapView == 0) // kamera za vozidlem; když je za ním zeď (garáž, základna), přisune se blíž
+				{
+					const FTransform& CT = GetCapsuleComponent()->GetComponentTransform();
+					const FVector From = GetActorLocation() + Up * 120.0, Want = CT.TransformPosition(FVector(-480.0, 0.0, 250.0));
+					FHitResult CH;
+					FCollisionQueryParams CQ(SCENE_QUERY_STAT(DriveCam), false, this);
+					const FVector Cam = GetWorld()->LineTraceSingleByChannel(CH, From, Want, ECC_Visibility, CQ) ? FVector(CH.Location + (From - Want).GetSafeNormal() * 30.0) : Want;
+					FirstPersonCameraComponent->SetRelativeLocation(CT.InverseTransformPosition(Cam));
+				}
 				const FVector Front = GetActorLocation() + GetActorForwardVector() * 95.0 - Up * 85.0;
 				Eco->VehPos = GetActorLocation() - Up * 88.0; Eco->VehRot = GetActorQuat(); Eco->bVehPlaced = true;
 				const bool bOn = Eco->StationMenu == 0 && !Eco->IsShopOpen() && PC->IsInputKeyDown(EKeys::LeftMouseButton);
