@@ -24,6 +24,18 @@
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
+#include "ImageUtils.h"
+#include "Engine/Texture2D.h"
+#include "Misc/Paths.h"
+
+UTexture2D* ALunarHUD::UiTex(const TCHAR* Name)
+{
+	if (const TObjectPtr<UTexture2D>* Found = UiCache.Find(Name)) { return Found->Get(); }
+	const FString File = FPaths::ProjectDir() / TEXT("UI/Icons") / FString(Name) + TEXT(".png");
+	UTexture2D* T = FPaths::FileExists(File) ? FImageUtils::ImportFileAsTexture2D(File) : nullptr; // ponytail: PNG za běhu, ne asset; balení: přibalit složku UI
+	UiCache.Add(Name, T);
+	return T;
+}
 
 // Layout is authored for a 1280x720 canvas (see the shop UI design) and scaled by canvas height.
 // ponytail: hand-drawn HUD with mouse hit-testing in DrawHUD; move to UMG when the UI needs art or animation.
@@ -39,27 +51,59 @@ void ALunarHUD::DrawHUD()
 
 	const float S = Canvas->SizeY / 720.f;
 	UFont* Font = GEngine->GetLargeFont();
-	const FLinearColor Panel(0.11f, 0.11f, 0.13f), Row(0.15f, 0.15f, 0.18f), Light(0.91f, 0.91f, 0.93f),
-		Dim(0.66f, 0.66f, 0.70f), Orange(0.95f, 0.55f, 0.11f), Blue(0.23f, 0.56f, 0.86f), Green(0.49f, 0.86f, 0.62f),
-		Dark(0.08f, 0.08f, 0.10f), Border(0.29f, 0.29f, 0.33f), Red(0.86f, 0.27f, 0.22f);
+	// paleta (stejná jako ikony v Tools/make_ui_icons.py): tmavé grafitové panely do modra, oranžová značky, zlatá pro kredity
+	// (barvy jsou lineární, plátno je převádí do sRGB: 0.03 vypadá jako tmavě šedá 47/255)
+	const FLinearColor Panel(0.022f, 0.027f, 0.04f, 0.94f), Row(0.045f, 0.052f, 0.07f), Light(0.92f, 0.93f, 0.95f),
+		Dim(0.42f, 0.45f, 0.52f), Orange(0.95f, 0.45f, 0.08f), Blue(0.24f, 0.56f, 0.86f), Green(0.3f, 0.85f, 0.45f),
+		Dark(0.01f, 0.012f, 0.016f), Border(0.11f, 0.13f, 0.17f), Red(0.9f, 0.2f, 0.12f),
+		Header(0.035f, 0.042f, 0.06f), Chip(0.01f, 0.012f, 0.018f), Cyan(0.4f, 0.78f, 0.96f);
 
 	auto Rect = [&](const FLinearColor& C, float X, float Y, float W, float H) { DrawRect(C, X * S, Y * S, W * S, H * S); };
 	auto Text = [&](const FString& T, float X, float Y, const FLinearColor& C, float Scale) { DrawText(T, C, X * S, Y * S, Font, Scale * S); };
+	// zaoblené panely z dlaždice 96 px (rohy 24 px) roztažené na 9 dílů; bez textury záložně obyčejný obdélník
+	auto Nine = [&](const TCHAR* Name, const FLinearColor& C, float X, float Y, float W, float H, float R) -> bool
+	{
+		UTexture2D* T = UiTex(Name);
+		if (!T) { return false; }
+		const float K = FMath::Min(R, FMath::Min(W, H) * 0.5f);
+		const float Xs[4] = { X, X + K, X + W - K, X + W }, Ys[4] = { Y, Y + K, Y + H - K, Y + H }, Us[4] = { 0.f, 0.25f, 0.75f, 1.f };
+		for (int32 I = 0; I < 3; ++I)
+		{
+			for (int32 J = 0; J < 3; ++J)
+			{
+				const float CW = Xs[I + 1] - Xs[I], CH = Ys[J + 1] - Ys[J];
+				if (CW > 0.01f && CH > 0.01f) { DrawTexture(T, Xs[I] * S, Ys[J] * S, CW * S, CH * S, Us[I], Us[J], Us[I + 1] - Us[I], Us[J + 1] - Us[J], C); }
+			}
+		}
+		return true;
+	};
+	auto Box = [&](const FLinearColor& C, float X, float Y, float W, float H, float R = 10.f) { if (!Nine(TEXT("panel"), C, X, Y, W, H, R)) { Rect(C, X, Y, W, H); } };
+	auto Frame = [&](const FLinearColor& C, float X, float Y, float W, float H, float R = 10.f)
+	{
+		if (!Nine(TEXT("frame"), C, X, Y, W, H, R)) { Rect(C, X, Y, W, 2); Rect(C, X, Y + H - 2, W, 2); Rect(C, X, Y, 2, H); Rect(C, X + W - 2, Y, 2, H); }
+	};
+	auto Shadow = [&](float X, float Y, float W, float H) { Nine(TEXT("shadow"), FLinearColor(0.f, 0.f, 0.f, 0.7f), X - 16, Y - 10, W + 32, H + 32, 32.f); };
+	auto Icon = [&](const TCHAR* Name, float X, float Y, float Sz, const FLinearColor& C = FLinearColor::White)
+	{
+		if (UTexture2D* T = UiTex(Name)) { DrawTexture(T, X * S, Y * S, Sz * S, Sz * S, 0.f, 0.f, 1.f, 1.f, C); }
+	};
 
 	float MX = 0.f, MY = 0.f;
 	PC->GetMousePosition(MX, MY);
 	const bool bClick = (Eco->IsShopOpen() || Eco->IsMenuOpen() || Eco->StationMenu != 0) && PC->WasInputKeyJustPressed(EKeys::LeftMouseButton);
 	auto Button = [&](float X, float Y, float W, float H, const FString& Label, bool bOn, const FLinearColor& Fill) -> bool
 	{
-		if (bOn) { Rect(Fill, X, Y, W, H); }
-		else
+		const bool bHover = MX >= X * S && MX <= (X + W) * S && MY >= Y * S && MY <= (Y + H) * S;
+		if (bOn)
 		{
-			Rect(Border, X, Y, W, 2); Rect(Border, X, Y + H - 2, W, 2); Rect(Border, X, Y, 2, H); Rect(Border, X + W - 2, Y, 2, H);
+			Box(FLinearColor(Fill.R * 0.55f, Fill.G * 0.55f, Fill.B * 0.55f), X, Y + 3, W, H, 9.f); // spodní hrana = tlačítko vystupuje
+			Box(bHover ? FLinearColor(FMath::Min(Fill.R * 1.15f, 1.f), FMath::Min(Fill.G * 1.15f, 1.f), FMath::Min(Fill.B * 1.15f, 1.f)) : Fill, X, Y, W, H, 9.f);
 		}
+		else { Box(Chip, X, Y, W, H, 9.f); Frame(Border, X, Y, W, H, 9.f); }
 		float TW = 0.f, TH = 0.f;
 		GetTextSize(Label, TW, TH, Font, 0.7f * S);
 		DrawText(Label, bOn ? Dark : Dim, X * S + (W * S - TW) * 0.5f, Y * S + (H * S - TH) * 0.5f, Font, 0.7f * S);
-		return bOn && bClick && MX >= X * S && MX <= (X + W) * S && MY >= Y * S && MY <= (Y + H) * S;
+		return bOn && bClick && bHover;
 	};
 
 	// Main menu: 3 save slots. The world is paused until a slot is chosen.
@@ -79,8 +123,10 @@ void ALunarHUD::DrawHUD()
 		}
 		DrawRect(FLinearColor(0.02f, 0.02f, 0.03f, 0.92f), 0, 0, Canvas->SizeX, Canvas->SizeY);
 		const float X0 = FMath::Max(16.f, (Canvas->SizeX / S - 560.f) * 0.5f);
-		Rect(Panel, X0, 110, 560, 460);
-		Rect(Orange, X0, 110, 560, 5);
+		Shadow(X0, 110, 560, 460);
+		Box(Panel, X0, 110, 560, 460, 18.f);
+		Rect(Orange, X0 + 20, 110, 520, 4);
+		Icon(TEXT("base"), X0 + 456, 124, 80);
 		Text(TEXT("LUNAR DUST CO."), X0 + 24, 130, Light, 1.4f);
 		Text(TEXT("Vyber pozici ulo\u017een\u00ed (my\u0161 nebo kl\u00e1vesy 1-3)"), X0 + 24, 186, Dim, 0.65f);
 		static const FKey Num[3] = { EKeys::One, EKeys::Two, EKeys::Three };
@@ -88,7 +134,8 @@ void ALunarHUD::DrawHUD()
 		{
 			const float Y = 225 + I * 105;
 			const FString Info = Eco->GetSlotInfo(I + 1);
-			Rect(Row, X0 + 24, Y, 512, 90);
+			Box(Row, X0 + 24, Y, 512, 90, 12.f);
+			Frame(Border, X0 + 24, Y, 512, 90, 12.f);
 			Text(FString::Printf(TEXT("POZICE %d"), I + 1), X0 + 40, Y + 12, Orange, 0.7f);
 			Text(Info.IsEmpty() ? FString(TEXT("pr\u00e1zdn\u00e1")) : Info, X0 + 40, Y + 46, Info.IsEmpty() ? Dim : Light, 0.65f);
 			if (Button(X0 + 290, Y + 25, 120, 40, FString::Printf(TEXT("%s [%d]"), Info.IsEmpty() ? TEXT("NOV\u00c1 HRA") : TEXT("HR\u00c1T"), I + 1), true, Orange) || PC->WasInputKeyJustPressed(Num[I]))
@@ -123,12 +170,19 @@ void ALunarHUD::DrawHUD()
 	auto TextW = [&](const FString& T, float Scale) { float TW = 0.f, TH = 0.f; GetTextSize(T, TW, TH, Font, Scale * S); return TW / S; };
 
 	// Income (top left): measured average and what is being sucked right now
-	Rect(Panel, 32, 32, 220, 70);
-	Rect(Orange, 32, 32, 5, 70);
-	Text(FString::Printf(TEXT("VYSAV\u00c1\u0160 %.2f kg/s"), Eco->GetVacFlow()), 50, 40, Eco->GetVacFlow() > 0.05 ? Gold : Dim, 0.7f);
-	Text(FString::Printf(TEXT("\u00d8 p\u0159\u00edjem %.1f / s"), ShownIncome), 50, 70, Dim, 0.6f);
+	Box(Panel, 32, 32, 256, 74, 12.f);
+	Box(Chip, 40, 40, 58, 58, 10.f);
+	Icon(TEXT("dust"), 43, 43, 52);
+	Text(FString::Printf(TEXT("VYSAV\u00c1\u0160 %.2f kg/s"), Eco->GetVacFlow()), 108, 44, Eco->GetVacFlow() > 0.05 ? Gold : Light, 0.64f);
+	Text(FString::Printf(TEXT("\u00d8 p\u0159\u00edjem %.1f kr / s"), ShownIncome), 108, 72, Dim, 0.56f);
 	FText EventMsg;
-	if (Eco->GetActiveMessage(EventMsg)) { Text(EventMsg.ToString().Left(Eco->GetShownChars()), 52, 116, Orange, 0.8f); }
+	if (Eco->GetActiveMessage(EventMsg)) // hlášení pod panelem příjmu: tmavý štítek s oranžovým proužkem
+	{
+		const FString Msg = EventMsg.ToString().Left(Eco->GetShownChars());
+		Box(Panel, 32, 114, TextW(EventMsg.ToString(), 0.72f) + 40, 38, 10.f);
+		Rect(Orange, 40, 122, 4, 22);
+		Text(Msg, 54, 119, Orange, 0.72f);
+	}
 
 	// Compass (top centre): heading around the local up axis, north = world +X projected on the ground; marker for the base
 	if (Me0 && Me0->GetPlanet())
@@ -142,7 +196,7 @@ void ALunarHUD::DrawHUD()
 		auto Bearing = [&](const FVector& Dir) { return FMath::RadiansToDegrees(FMath::Atan2(FVector::DotProduct(Dir, East), FVector::DotProduct(Dir, North))); };
 		const float Head = Bearing(Me0->GetActorForwardVector());
 		const float CW = 520.f, CX = MidX, CY = 28.f;
-		Rect(FLinearColor(0.11f, 0.11f, 0.13f, 0.85f), CX - CW * 0.5f, CY, CW, 34);
+		Box(Panel, CX - CW * 0.5f, CY, CW, 34, 10.f);
 		for (int32 Deg = 0; Deg < 360; Deg += 5)
 		{
 			float D = FMath::UnwindDegrees(Deg - Head);
@@ -167,13 +221,15 @@ void ALunarHUD::DrawHUD()
 		// sector completion (top right): share of the sector you stand in, like the yellow-lined grid on the ground
 		const int32 Sec = Pl->SectorAt(Pos);
 		const float Frac = Pl->GetSectorFraction(Sec);
-		Rect(Panel, W - 250, 32, 218, 84);
-		Rect(Frac >= 1.f ? Green : Gold, W - 250, 32, 5, 84);
-		Text(FString::Printf(TEXT("SEKTOR %d / %d"), Sec + 1, ALunarPlanet::NumSectors), W - 232, 40, Dim, 0.55f);
-		Text(FString::Printf(TEXT("%.1f %%"), Frac * 100.f), W - 232, 58, Frac >= 1.f ? Green : Light, 1.2f);
-		Text(Frac >= 1.f ? TEXT("HOTOVO") : TEXT("uklizeno"), W - 232, 92, Frac >= 1.f ? Green : Dim, 0.5f);
-		Text(FString::Printf(TEXT("cel\u00fd M\u011bs\u00edc %.2f %%"), Pl->GetCleanedFraction() * 100.f), W - 140, 92, Dim, 0.45f);
-		Text(FString::Printf(TEXT("hotov\u00e9 z\u00f3ny %d / %d"), Pl->GetDoneCount(), Pl->GetLiveSectors()), W - 140, 74, Dim, 0.45f);
+		Box(Panel, W - 266, 32, 234, 104, 12.f);
+		Box(Chip, W - 258, 40, 58, 58, 10.f);
+		Icon(TEXT("zone"), W - 255, 43, 52, Frac >= 1.f ? FLinearColor::White : FLinearColor(1.f, 1.f, 1.f, 0.45f));
+		Text(FString::Printf(TEXT("Z\u00d3NA %d"), Sec + 1), W - 190, 40, Dim, 0.5f);
+		Text(Frac >= 1.f ? FString(TEXT("HOTOVO")) : FString::Printf(TEXT("%.1f %%"), Frac * 100.f), W - 190, 56, Frac >= 1.f ? Green : Light, 1.05f);
+		Rect(Chip, W - 190, 90, 148, 5);
+		Rect(Frac >= 1.f ? Green : Gold, W - 190, 90, 148 * Frac, 5);
+		Text(FString::Printf(TEXT("hotov\u00e9 z\u00f3ny %d / %d"), Pl->GetDoneCount(), Pl->GetLiveSectors()), W - 258, 104, Dim, 0.45f);
+		Text(FString::Printf(TEXT("M\u011bs\u00edc %.2f %%"), Pl->GetCleanedFraction() * 100.f), W - 128, 104, Dim, 0.45f);
 	}
 
 	// Tank (bottom left): the dust capacity fills as you vacuum
@@ -181,11 +237,12 @@ void ALunarHUD::DrawHUD()
 	const float InvFill = InvCap > 0.0 ? FMath::Clamp(Eco->GetInventory() / InvCap, 0.0, 1.0) : 0.f;
 	{
 		const float TX = 40.f, TY = 470.f, TW = 70.f, TH = 190.f;
-		Rect(Border, TX + 10, TY - 10, TW - 20, 10);               // neck
-		Rect(Border, TX, TY, TW, TH);                              // body
-		Rect(Dark, TX + 4, TY + 4, TW - 8, TH - 8);
-		Rect(InvFill >= 1.f ? Orange : FLinearColor(0.79f, 0.72f, 0.61f), TX + 4, TY + 4 + (TH - 8) * (1.f - InvFill), TW - 8, (TH - 8) * InvFill);
-		for (int32 I = 1; I < 5; ++I) { Rect(Border, TX + TW - 18, TY + TH * I / 5.f, 14, 2); }
+		Box(Border, TX + 16, TY - 12, TW - 32, 16, 5.f);           // hrdlo
+		Box(Border, TX, TY, TW, TH, 16.f);                         // tělo nádrže
+		Box(Chip, TX + 5, TY + 5, TW - 10, TH - 10, 12.f);
+		Rect(InvFill >= 1.f ? Orange : FLinearColor(0.79f, 0.72f, 0.61f), TX + 9, TY + 9 + (TH - 18) * (1.f - InvFill), TW - 18, (TH - 18) * InvFill);
+		for (int32 I = 1; I < 5; ++I) { Rect(Border, TX + TW - 20, TY + TH * I / 5.f, 12, 2); }
+		Icon(TEXT("dust"), TX + TW + 10, TY + TH - 104, 40);
 		Text(FString::Printf(TEXT("%.2f / %.0f kg"), Eco->GetInventory(), InvCap), TX + TW + 12, TY + TH - 26, InvFill >= 1.f ? Orange : Light, 0.8f);
 		Text(Eco->bDriving ? (InvFill >= 1.f ? TEXT("Z\u00c1SOBN\u00cdK PLN\u00dd - ke kontejneru") : TEXT("Z\u00c1SOBN\u00cdK VOZIDLA")) : InvFill >= 1.f ? TEXT("PLN\u00c1 - vysyp ve stanici") : TEXT("PRACH"), TX + TW + 12, TY + TH - 48, InvFill >= 1.f ? Orange : Dim, 0.55f);
 	}
@@ -193,11 +250,10 @@ void ALunarHUD::DrawHUD()
 	// Money (bottom right)
 	{
 		const FString M = FString::Printf(TEXT("%.0f"), Eco->GetCredits());
-		const float MW = TextW(M, 1.5f);
-		Rect(Gold, W - 70, 640, 40, 40);
-		Rect(FLinearColor(0.75f, 0.52f, 0.12f), W - 64, 646, 28, 28);
-		Text(TEXT("$"), W - 57, 650, Dark, 0.9f);
-		Text(M, W - 80 - MW, 644, Gold, 1.5f);
+		const float MW = TextW(M, 1.3f);
+		Box(Panel, W - 116 - MW, 628, MW + 84, 56, 12.f);
+		Icon(TEXT("coin"), W - 78, 636, 40);
+		Text(M, W - 90 - MW, 635, Gold, 1.3f);
 	}
 
 	// Controls (right side)
@@ -205,11 +261,13 @@ void ALunarHUD::DrawHUD()
 		struct FKeyHint { const TCHAR* Key; const TCHAR* Label; };
 		static const FKeyHint Hints[] = { { TEXT("LMB"), TEXT("Vysav\u00e1n\u00ed") }, { TEXT("E"), TEXT("Stanice") }, { TEXT("Tab"), TEXT("St\u00e1vat") }, { TEXT("X"), TEXT("Tanker") }, { TEXT("M"), TEXT("Mapa") } };
 		float Y = 190.f;
+		Box(Panel, W - 196, 180, 164, static_cast<float>(UE_ARRAY_COUNT(Hints)) * 38.f + 14.f, 12.f);
 		for (const FKeyHint& H : Hints)
 		{
 			const float KW = FMath::Max(34.f, TextW(H.Key, 0.6f) + 16.f);
 			Text(H.Label, W - 40 - 50 - TextW(H.Label, 0.55f), Y + 6, Dim, 0.55f);
-			Rect(Light, W - 40 - KW, Y, KW, 30);
+			Box(FLinearColor(0.25f, 0.28f, 0.32f), W - 40 - KW, Y + 3, KW, 30, 7.f); // klávesa s hranou
+			Box(Light, W - 40 - KW, Y, KW, 30, 7.f);
 			Text(H.Key, W - 40 - KW * 0.5f - TextW(H.Key, 0.6f) * 0.5f, Y + 4, Dark, 0.6f);
 			Y += 38.f;
 		}
@@ -222,8 +280,8 @@ void ALunarHUD::DrawHUD()
 		const int32 Sec = FMath::CeilToInt(DN->GetTimeLeft());
 		const float HP = DN->GetMaxBaseHealth() > 0.f ? FMath::Clamp(DN->GetBaseHealth() / DN->GetMaxBaseHealth(), 0.f, 1.f) : 0.f;
 		const float DX = MidX - 120.f, DY = 76.f;
-		Rect(Panel, DX, DY, 240, 100);
-		Rect(bNight ? Red : Orange, DX, DY, 240, 5);
+		Box(Panel, DX, DY, 240, 100, 12.f);
+		Rect(bNight ? Red : Orange, DX + 14, DY, 212, 4);
 		Text(FString::Printf(TEXT("%s %d"), bNight ? TEXT("NOC") : TEXT("DEN"), DN->GetDay()), DX + 16, DY + 10, bNight ? Red : Orange, 0.8f);
 		Text(FString::Printf(TEXT("%d:%02d"), Sec / 60, Sec % 60), DX + 156, DY + 12, Light, 0.7f);
 		Text(FString::Printf(TEXT("Z\u00c1KLADNA %.0f / %.0f"), DN->GetBaseHealth(), DN->GetMaxBaseHealth()), DX + 16, DY + 42, Dim, 0.55f);
@@ -241,23 +299,26 @@ void ALunarHUD::DrawHUD()
 			if (PMe->IsBuilding())
 			{
 				const float BW = 6 * 118 + 12;
-				Rect(Panel, PX, 600, BW, 30);
-				Text(Eco->BuildItem == 4 ? FString::Printf(TEXT("Robot (%.0f kr): zami\u0159 na prachov\u00fd kontejner a klikni LMB   Q konec"), LunarRobot::Price) : FString(TEXT("LMB polo\u017eit (dr\u017e a t\u00e1hni)   R oto\u010dit   PMB zbourat   Q konec")), PX + 12, 607, Light, 0.5f);
+				Box(Panel, PX, 586, BW, 34, 10.f);
+				Rect(Orange, PX + 10, 594, 4, 18);
+				Text(Eco->BuildItem == 4 ? FString::Printf(TEXT("Robot (%.0f kr): zami\u0159 na prachov\u00fd kontejner a klikni LMB   Q konec"), LunarRobot::Price) : FString(TEXT("LMB polo\u017eit (dr\u017e a t\u00e1hni)   R oto\u010dit   PMB zbourat   Q konec")), PX + 24, 594, Light, 0.5f);
 				if (Eco->BuildCount > 0) // součet ceny nad ukazatelem
 				{
 					const FString Info = FString::Printf(TEXT("%d ks = %.0f kr%s"), Eco->BuildCount, Eco->BuildCost, Eco->BuildNote.IsEmpty() ? TEXT("") : *(FString(TEXT("  -  ")) + Eco->BuildNote));
-					Rect(Panel, PX, 560, BW, 34);
-					Text(Info, PX + 12, 567, Eco->bBuildOk ? Green : Red, 0.7f);
+					Box(Panel, PX, 544, BW, 36, 10.f);
+					Text(Info, PX + 16, 550, Eco->bBuildOk ? Green : Red, 0.7f);
 				}
 			}
-			else if (PMe->IsCarrying()) { Rect(Panel, PX, 600, 6 * 118 + 12 + 236, 30); Text(TEXT("Tanker (a\u017e 5 kg) v n\u00e1ru\u010di: LMB polo\u017e\u00ed na p\u00e1s, X schov\u00e1"), PX + 12, 607, Light, 0.5f); }
+			else if (PMe->IsCarrying()) { Box(Panel, PX, 586, 6 * 118 + 12, 34, 10.f); Rect(Orange, PX + 10, 594, 4, 18); Text(TEXT("Tanker (a\u017e 5 kg) v n\u00e1ru\u010di: LMB polo\u017e\u00ed na p\u00e1s, X schov\u00e1"), PX + 24, 594, Light, 0.5f); }
 		}
 		const AMyProjectCharacter* HMe = Cast<AMyProjectCharacter>(PC->GetPawn());
 		if (HMe && HMe->IsDriving()) // ve vozidle: ovládání místo nástrojů
 		{
-			Rect(Panel, PX, 646, 6 * 118 + 12, 34);
-			Rect(Orange, PX, 646, 5, 34);
-			Text(FString::Printf(TEXT("%s   W/S jízda   A/D zatáčení   LMB sání   E u kontejneru vysypat, jinde vystoupit"), LunarVehicles::Defs[0].Name), PX + 14, 654, Light, 0.5f);
+			Box(Panel, PX, 626, 6 * 118 + 12, 56, 12.f);
+			Box(Chip, PX + 7, 633, 42, 42, 9.f);
+			Icon(TEXT("veh_sweeper"), PX + 8, 634, 40);
+			Text(LunarVehicles::Defs[0].Name, PX + 58, 632, Orange, 0.6f);
+			Text(TEXT("W/S jízda   A/D zatáčení   LMB sání   E u kontejneru vysypat, jinde vystoupit"), PX + 58, 656, Light, 0.48f);
 		}
 		else
 		{
@@ -265,8 +326,14 @@ void ALunarHUD::DrawHUD()
 			{
 				const int32 T = Eco->Slots[I];
 				const bool bOn = T >= 0 && Eco->ActiveTool == T && HMe && HMe->GetTool() == 0;
-				Rect(bOn ? Orange : Panel, PX + 236 + I * 248, 646, 240, 34);
-				Text(FString::Printf(TEXT("%d  %s"), I + 1, T >= 0 ? LunarTools::Defs[T].Name : TEXT("(pr\u00e1zdn\u00fd)")), PX + 236 + I * 248 + 12, 654, bOn ? Dark : (T >= 0 ? Light : FLinearColor(0.4f, 0.4f, 0.43f)), 0.55f);
+				const float SlX = PX + 236 + I * 248, SlY = 626;
+				static const TCHAR* const SlotIco[LunarTools::Count] = { TEXT("tool_0"), TEXT("tool_1"), TEXT("tool_2"), TEXT("tool_3"), TEXT("tool_4"), TEXT("tool_5") };
+				Box(bOn ? Orange : Panel, SlX, SlY, 240, 56, 12.f);
+				if (!bOn) { Frame(Border, SlX, SlY, 240, 56, 12.f); }
+				Box(Chip, SlX + 7, SlY + 7, 42, 42, 9.f);
+				if (T >= 0) { Icon(SlotIco[T], SlX + 8, SlY + 8, 40); }
+				Text(FString::Printf(TEXT("%d"), I + 1), SlX + 58, SlY + 6, bOn ? Dark : Dim, 0.5f);
+				Text(T >= 0 ? FString(LunarTools::Defs[T].Name) : FString(TEXT("(pr\u00e1zdn\u00fd)")), SlX + 58, SlY + 25, bOn ? Dark : (T >= 0 ? Light : Dim), 0.62f);
 			}
 		}
 	}
@@ -400,8 +467,10 @@ void ALunarHUD::DrawHUD()
 	{
 		const float EW = 620.f, EX = MidX - EW * 0.5f, EY = 170.f;
 		Rect(FLinearColor(0.f, 0.f, 0.f, 0.6f), 0, 0, W, Canvas->SizeY / S);
-		Rect(Panel, EX, EY, EW, 330);
-		Rect(Green, EX, EY, EW, 6);
+		Shadow(EX, EY, EW, 330);
+		Box(Panel, EX, EY, EW, 330, 18.f);
+		Rect(Green, EX + 20, EY, EW - 40, 5);
+		Icon(TEXT("zone"), EX + EW - 130, EY + 26, 96);
 		Text(TEXT("M\u011aS\u00cdC JE UKLIZEN\u00dd!"), EX + 40, EY + 34, Green, 1.6f);
 		int32 Zones = 0;
 		for (const ALunarPlanet* Pl : TActorRange<ALunarPlanet>(GetWorld())) { Zones = Pl->GetLiveSectors(); break; }
@@ -437,29 +506,99 @@ void ALunarHUD::DrawHUD()
 		}
 	}
 
-	// Stanice na základně: nákup nástrojů (1) a vylepšení (2)
+	// Stanice na základně: nákup nástrojů (1), vylepšení (2), stavění (3), garáž (4). Okno se stínem, hlavička s ikonou a kredity,
+	// vlevo dlaždice nebo řádky s ikonami, vpravo detail vybrané položky s velkou ikonou, parametry a tlačítkem.
 	if (Eco->StationMenu != 0)
 	{
 		const float SW = Canvas->SizeX / S, SX = FMath::Max(16.f, (SW - 928.f) * 0.5f);
 		const bool bBuyMenu = Eco->StationMenu == 1, bBuildMenu = Eco->StationMenu == 3, bGarage = Eco->StationMenu == 4;
-		const FLinearColor Coin(0.95f, 0.75f, 0.2f);
+		const FLinearColor Coin(0.96f, 0.75f, 0.29f);
 		auto StHit = [&](float X, float Y, float Wd, float H) { return bClick && MX >= X * S && MX <= (X + Wd) * S && MY >= Y * S && MY <= (Y + H) * S; };
-		auto Wrap = [&](const FString& T, float X, float Y, int32 Cols)
+		auto Wrap = [&](const FString& T, float X, float Y, int32 Cols) -> float
 		{
 			TArray<FString> Ws; T.ParseIntoArray(Ws, TEXT(" "));
 			FString Ln; float Yy = Y;
-			for (const FString& Wd : Ws) { if (Ln.Len() + Wd.Len() > Cols) { Text(Ln, X, Yy, Dim, 0.5f); Yy += 22.f; Ln.Reset(); } Ln += Wd + TEXT(" "); }
+			for (const FString& Wd : Ws) { if (Ln.Len() + Wd.Len() > Cols) { Text(Ln, X, Yy, Dim, 0.5f); Yy += 21.f; Ln.Reset(); } Ln += Wd + TEXT(" "); }
 			Text(Ln, X, Yy, Dim, 0.5f);
+			return Yy + 21.f;
 		};
-		Rect(Panel, SX, 32, 928, 656);
-		Text(bGarage ? TEXT("GAR\u00c1\u017d") : bBuildMenu ? TEXT("ST\u00c1VAT") : bBuyMenu ? TEXT("N\u00c1STROJE - N\u00c1KUP") : TEXT("VYLEP\u0160EN\u00cd N\u00c1STROJ\u016e"), SX + 24, 42, Light, 0.9f);
+		// cenovka: tmavý štítek s mincí a částkou (šedá, když na to nemáš)
+		auto Price = [&](float X, float Y, float Wd, double Kr, bool bAfford)
 		{
-			const FString Cs = FString::Printf(TEXT("%.0f"), Eco->GetCredits());
-			Rect(Coin, SX + 440, 46, 30, 30);
-			Text(TEXT("$"), SX + 449, 49, Dark, 0.7f);
-			Text(Cs, SX + 480, 49, Coin, 0.9f);
+			Box(Chip, X, Y, Wd, 32, 8.f);
+			Icon(TEXT("coin"), X + 6, Y + 4, 24);
+			Text(FString::Printf(TEXT("%.0f kr"), Kr), X + 38, Y + 6, bAfford ? Coin : Dim, 0.6f);
+		};
+		// zelený štítek (vlastníš, slot) s fajfkou
+		auto Badge = [&](float X, float Y, float Wd, const FString& L)
+		{
+			Box(FLinearColor(0.02f, 0.11f, 0.05f), X, Y, Wd, 32, 8.f);
+			Icon(TEXT("check"), X + 6, Y + 5, 22);
+			Text(L, X + 36, Y + 6, Green, 0.6f);
+		};
+		// dlaždice s ikonou (nákup nástrojů, stavění)
+		auto Tile = [&](int32 I, const TCHAR* Ico, const FString& Name) -> bool
+		{
+			const float TX = SX + 24 + (I % 3) * 208, TY = 112 + (I / 3) * 196;
+			const bool bHit = StHit(TX, TY, 196, 184);
+			if (bHit) { StSel = I; }
+			Box(StSel == I ? FLinearColor(0.085f, 0.05f, 0.025f) : Row, TX, TY, 196, 184, 14.f);
+			Frame(StSel == I ? Orange : Border, TX, TY, 196, 184, 14.f);
+			Box(Chip, TX + 50, TY + 12, 96, 90, 12.f);
+			Icon(Ico, TX + 56, TY + 15, 84);
+			Text(Name, TX + 98 - TextW(Name, 0.66f) * 0.5f, TY + 106, Light, 0.66f);
+			return bHit;
+		};
+		// řádek seznamu s ikonou (vylepšení, garáž)
+		auto ListRow = [&](int32 I, float RY, float RH, const TCHAR* Ico, const FString& Name, bool bActive)
+		{
+			if (StHit(SX + 24, RY, 620, RH)) { StSel = I; }
+			Box(StSel == I ? FLinearColor(0.085f, 0.05f, 0.025f) : Row, SX + 24, RY, 620, RH, 12.f);
+			Frame(StSel == I ? Orange : Border, SX + 24, RY, 620, RH, 12.f);
+			Box(Chip, SX + 32, RY + 6, RH - 12, RH - 12, 9.f);
+			Icon(Ico, SX + 34, RY + 8, RH - 16, bActive ? FLinearColor::White : FLinearColor(1.f, 1.f, 1.f, 0.35f));
+			Text(Name, SX + 32 + RH, RY + RH * 0.5f - 12, bActive ? Light : Dim, 0.72f);
+		};
+		// úroveň jako řada zaoblených dílků
+		auto Pips = [&](float X, float Y, int32 Lv, int32 Max)
+		{
+			for (int32 K = 0; K < Max; ++K) { Box(Lv > K ? Green : Chip, X + K * 26, Y, 20, 20, 5.f); if (Lv <= K) { Frame(Border, X + K * 26, Y, 20, 20, 5.f); } }
+		};
+		const float DX = SX + 664;
+		// detail vpravo: velká ikona, název, popis; vrací Y pod popisem
+		auto Detail = [&](const TCHAR* Ico, const FString& Name, const FString& Desc) -> float
+		{
+			Box(Row, DX, 112, 240, 516, 14.f);
+			Frame(Border, DX, 112, 240, 516, 14.f);
+			Box(Chip, DX + 64, 124, 112, 104, 14.f);
+			Icon(Ico, DX + 70, 126, 100);
+			Text(Name, DX + 120 - TextW(Name, 0.78f) * 0.5f, 236, Light, 0.78f);
+			Rect(Orange, DX + 90, 266, 60, 3);
+			return Wrap(Desc, DX + 16, 278, 24);
+		};
+		// řádek parametru: popisek vlevo, hodnota vpravo
+		auto Stat = [&](float Y, const FString& L, const FString& V, const FLinearColor& C)
+		{
+			Rect(FLinearColor(1.f, 1.f, 1.f, 0.05f), DX + 12, Y - 3, 216, 26);
+			Text(L, DX + 18, Y, Dim, 0.55f);
+			Text(V, DX + 222 - TextW(V, 0.6f), Y, C, 0.6f);
+		};
+
+		Shadow(SX, 32, 928, 656);
+		Box(Panel, SX, 32, 928, 656, 18.f);
+		Box(Header, SX, 32, 928, 68, 18.f);
+		Rect(Header, SX, 80, 928, 20);
+		Rect(Orange, SX, 100, 928, 3);
+		Icon(bGarage ? TEXT("garage") : bBuildMenu ? TEXT("build") : bBuyMenu ? TEXT("tools") : TEXT("up_tool"), SX + 18, 40, 52);
+		Text(bGarage ? TEXT("GARÁŽ") : bBuildMenu ? TEXT("STAVĚT") : bBuyMenu ? TEXT("NÁSTROJE") : TEXT("VYLEPŠENÍ NÁSTROJŮ"), SX + 82, 42, Light, 0.95f);
+		Text(bGarage ? TEXT("vozidla a jejich vylepšení") : bBuildMenu ? TEXT("pásy, stroje a automatizace") : bBuyMenu ? TEXT("nákup a výběr nástrojů do slotů 1 a 2") : TEXT("větší kontejnery nástrojů"), SX + 84, 72, Dim, 0.5f);
+		{
+			const FString Cs = FString::Printf(TEXT("%.0f kr"), Eco->GetCredits());
+			Box(Chip, SX + 520, 46, 220, 42, 10.f);
+			Icon(TEXT("coin"), SX + 526, 50, 34);
+			Text(Cs, SX + 568, 54, Coin, 0.85f);
 		}
-		if (Button(SX + 760, 36, 150, 40, TEXT("ZAV\u0158\u00cdT [Backspace]"), true, Orange) || PC->WasInputKeyJustPressed(EKeys::BackSpace))
+		if (Button(SX + 756, 46, 152, 42, TEXT("ZAVŘÍT  [Backspace]"), true, FLinearColor(0.55f, 0.58f, 0.64f)) || PC->WasInputKeyJustPressed(EKeys::BackSpace))
 		{
 			LunarStationUi::Close(Eco, PC);
 			return;
@@ -471,118 +610,77 @@ void ALunarHUD::DrawHUD()
 		if (PC->WasInputKeyJustPressed(EKeys::Up) || PC->WasInputKeyJustPressed(EKeys::W)) { StSel -= Cols; }
 		StSel = FMath::Clamp(StSel, 0, bBuildMenu || bGarage ? 3 : bBuyMenu ? LunarTools::Count - 1 : LunarTools::Count); // v menu vylepšení je poslední řádek celková kapacita
 		const bool bEnter = PC->WasInputKeyJustPressed(EKeys::Enter);
-		float LX = SX + 24;
-		if (bBuildMenu) // složka Stavět: pás, lis, kontejner, robot; po kliknutí se menu zavře a ve světě se objeví zelený náhled
+		auto Footer = [&](const TCHAR* Hint) { Text(Hint, SX + 24, 646, Dim, 0.5f); };
+		static const TCHAR* const ToolIco[LunarTools::Count] = { TEXT("tool_0"), TEXT("tool_1"), TEXT("tool_2"), TEXT("tool_3"), TEXT("tool_4"), TEXT("tool_5") };
+
+		if (bBuildMenu) // pás, lis, kontejner, robot; kliknutí na dlaždici rovnou staví
 		{
-			const float Prices[4] = { static_cast<float>(BeltPrice), static_cast<float>(PressPrice), static_cast<float>(ContainerPrice), static_cast<float>(LunarRobot::Price) };
-			static const TCHAR* const Names[4] = { TEXT("Pás"), TEXT("Lis"), TEXT("Kontejner"), TEXT("Robot") };
+			const double Prices[4] = { BeltPrice, PressPrice, ContainerPrice, LunarRobot::Price };
+			static const TCHAR* const Names[4] = { TEXT("Pás"), TEXT("Lis na cihly"), TEXT("Kontejner"), TEXT("Robot") };
+			static const TCHAR* const Icos[4] = { TEXT("build_belt"), TEXT("build_press"), TEXT("build_container"), TEXT("build_robot") };
 			bool bBuild = false;
 			for (int32 I = 0; I < 4; ++I)
 			{
-				const float TX = SX + 24 + (I % 3) * 208, TY = 100 + (I / 3) * 190;
-				if (StHit(TX, TY, 196, 176)) { StSel = I; bBuild = true; }
-				if (StSel == I) { Rect(Orange, TX - 3, TY - 3, 202, 182); }
-				Rect(Row, TX, TY, 196, 176);
-				Rect(Border, TX + 14, TY + 8, 168, 4);
-				if (I == 0)
-				{
-					Rect(FLinearColor(0.35f, 0.38f, 0.45f), TX + 18, TY + 52, 160, 26);   // pás
-					Rect(FLinearColor(0.1f, 0.1f, 0.12f), TX + 18, TY + 60, 160, 10);
-				}
-				else if (I == 1)
-				{
-					Rect(FLinearColor(0.2f, 0.35f, 0.8f), TX + 48, TY + 36, 100, 56);     // lis: modrý blok s komínem
-					Rect(FLinearColor(0.35f, 0.38f, 0.45f), TX + 120, TY + 20, 14, 22);
-				}
-				else if (I == 2)
-				{
-					Rect(FLinearColor(0.32f, 0.34f, 0.38f), TX + 72, TY + 70, 52, 22);     // kontejner: železný sokl, sklo s prachem
-					Rect(FLinearColor(0.55f, 0.8f, 1.f, 0.5f), TX + 76, TY + 22, 44, 48);
-					Rect(LunarVisual::Dust, TX + 78, TY + 46, 40, 24);
-				}
-				else
-				{
-					Rect(FLinearColor(0.85f, 0.85f, 0.88f), TX + 70, TY + 44, 56, 34);    // robot
-					Rect(FLinearColor(0.1f, 0.1f, 0.12f), TX + 66, TY + 74, 64, 12);
-					Rect(FLinearColor(0.2f, 1.f, 0.35f), TX + 92, TY + 34, 12, 10);
-				}
-				Text(Names[I], TX + 14, TY + 98, Light, 0.65f);
-				Rect(Eco->GetCredits() >= Prices[I] ? Coin : FLinearColor(0.45f, 0.45f, 0.48f), TX + 14, TY + 134, 168, 30);
-				Text(I == 0 ? FString::Printf(TEXT("%.0f kr / kus"), Prices[I]) : FString::Printf(TEXT("%.0f kr"), Prices[I]), TX + 26, TY + 139, Dark, 0.6f);
+				bBuild |= Tile(I, Icos[I], Names[I]);
+				const float TX = SX + 24 + (I % 3) * 208, TY = 112 + (I / 3) * 196;
+				Price(TX + 12, TY + 140, 172, Prices[I], Eco->GetCredits() >= Prices[I]);
+				if (I == 0) { Text(TEXT("/ kus"), TX + 130, TY + 146, Dim, 0.5f); }
 			}
-			const float DX = SX + 664;
-			Rect(Row, DX, 100, 240, 520);
-			Text(StSel == 1 ? TEXT("Lis na cihly") : Names[StSel], DX + 16, 112, Light, 0.85f);
-			if (StSel == 0)
-			{
-				Wrap(TEXT("Doprava tankerů do stanice. Kliknutím položíš jeden kus, táhnutím celý průběh se zatáčkami. Boční pás se zasune do hlavního."), DX + 16, 150, 22);
-				Text(FString::Printf(TEXT("Cena     %.0f kr / kus"), BeltPrice), DX + 16, 300, Light, 0.55f);
-				Text(TEXT("Délka   1 m"), DX + 16, 330, Light, 0.55f);
-			}
-			else if (StSel == 1)
-			{
-				Wrap(TEXT("Vložíš ho do pásu: tanker v něm stráví pár vteřin a vyjede jako cihla. Stanice cihlu vykoupí za dvojnásobek."), DX + 16, 150, 22);
-				Text(FString::Printf(TEXT("Cena     %.0f kr"), PressPrice), DX + 16, 300, Light, 0.55f);
-				Text(FString::Printf(TEXT("Tempo    %.0f s / tanker"), PressTimeS), DX + 16, 330, Light, 0.55f);
-				Text(FString::Printf(TEXT("Výkup   x%.0f"), BrickMult), DX + 16, 360, Light, 0.55f);
-			}
-			else if (StSel == 2)
-			{
-				Wrap(TEXT("Sběrné místo daleko od základny. Vysyp do něj prach (E), vozidlo i roboti taky. Když z něj vede pás, posílá po něm tankery po 5 kg do základny."), DX + 16, 150, 22);
-				Text(FString::Printf(TEXT("Cena     %.0f kr"), ContainerPrice), DX + 16, 330, Light, 0.55f);
-				Text(FString::Printf(TEXT("Objem    %.0f kg"), ContainerCap), DX + 16, 360, Light, 0.55f);
-			}
+			static const TCHAR* const Descs[4] = {
+				TEXT("Doprava tankerů do stanice. Kliknutím položíš jeden kus, táhnutím celý průběh se zatáčkami. Boční pás se zasune do hlavního."),
+				TEXT("Vložíš ho do pásu: tanker v něm stráví pár vteřin a vyjede jako cihla. Stanice cihlu vykoupí za dvojnásobek."),
+				TEXT("Sběrné místo daleko od základny. Vysyp do něj prach (E), vozidlo i roboti taky. Když z něj vede pás, posílá tankery po 5 kg do základny."),
+				TEXT("Uklízí sám kolem jednoho kontejneru (spirála do 30 m) a plný se vrací vysypat. Po výběru zamiř na kontejner a klikni."),
+			};
+			float Y = FMath::Max(Detail(Icos[StSel], Names[StSel], Descs[StSel]) + 8.f, 420.f);
+			Stat(Y, TEXT("Cena"), StSel == 0 ? FString::Printf(TEXT("%.0f kr / kus"), Prices[StSel]) : FString::Printf(TEXT("%.0f kr"), Prices[StSel]), Coin); Y += 30.f;
+			if (StSel == 0) { Stat(Y, TEXT("Délka"), TEXT("1 m"), Light); }
+			else if (StSel == 1) { Stat(Y, TEXT("Tempo"), FString::Printf(TEXT("%.0f s / tanker"), PressTimeS), Light); Y += 30.f; Stat(Y, TEXT("Výkup"), FString::Printf(TEXT("x%.0f"), BrickMult), Green); }
+			else if (StSel == 2) { Stat(Y, TEXT("Objem"), FString::Printf(TEXT("%.0f kg"), ContainerCap), Light); }
 			else
 			{
-				Wrap(TEXT("Uklízí sám kolem jednoho kontejneru (spirála do 30 m) a plný se vrací vysypat. Po koupi zamiř na kontejner a klikni."), DX + 16, 150, 22);
-				Text(FString::Printf(TEXT("Cena     %.0f kr"), LunarRobot::Price), DX + 16, 330, Light, 0.55f);
-				Text(FString::Printf(TEXT("Zásobník %.0f kg"), LunarRobot::Cap), DX + 16, 360, Light, 0.55f);
 				int32 NRob = 0;
 				for (const ALunarRobots* Rb : TActorRange<ALunarRobots>(GetWorld())) { NRob = Rb->Count(); break; }
-				Text(FString::Printf(TEXT("Máš      %d"), NRob), DX + 16, 390, Light, 0.55f);
+				Stat(Y, TEXT("Zásobník"), FString::Printf(TEXT("%.0f kg"), LunarRobot::Cap), Light); Y += 30.f;
+				Stat(Y, TEXT("Máš"), FString::Printf(TEXT("%d"), NRob), Light);
 			}
-			if (Button(DX + 16, 560, 208, 44, TEXT("STAVĚT"), true, Orange) || bBuild || bEnter)
+			if (Button(DX + 16, 572, 208, 44, TEXT("STAVĚT"), true, Orange) || bBuild || bEnter)
 			{
 				Eco->BuildItem = StSel + 1;
 				LunarStationUi::Close(Eco, PC);
 				return;
 			}
-			Text(TEXT("Klik = stavět    Šipky = vybrat    Enter = stavět    Tab = zavřít"), SX + 24, 640, Dim, 0.5f);
+			Footer(TEXT("Klik na dlaždici = stavět     Šipky = vybrat     Enter = stavět     Tab = zavřít"));
 		}
-		else if (bGarage) // garáž: vozidlo vlevo nahoře, tři vylepšení pod ním, detail vpravo
+		else if (bGarage) // vozidlo nahoře, pod ním tři vylepšení, detail vpravo
 		{
 			const FLunarVehicleDef& V = LunarVehicles::Defs[0];
+			static const TCHAR* const UpIco[LunarVehicles::Ups] = { TEXT("up_hopper"), TEXT("up_motor"), TEXT("up_suction") };
 			for (int32 I = 0; I <= LunarVehicles::Ups; ++I)
 			{
-				const float RY = I == 0 ? 100.f : 220.f + (I - 1) * 84.f, RH = I == 0 ? 108.f : 76.f;
-				if (StHit(LX, RY, 620, RH)) { StSel = I; }
-				if (StSel == I) { Rect(Orange, LX - 3, RY - 3, 626, RH + 6); }
-				Rect(Row, LX, RY, 620, RH);
+				const float RY = I == 0 ? 112.f : 252.f + (I - 1) * 88.f, RH = I == 0 ? 124.f : 78.f;
 				if (I == 0)
 				{
-					Rect(FLinearColor(1.f, 0.38f, 0.04f), LX + 18, RY + 40, 90, 34);         // zametač z boku
-					Rect(FLinearColor(0.85f, 0.86f, 0.9f), LX + 60, RY + 22, 40, 22);
-					Rect(FLinearColor(0.1f, 0.1f, 0.12f), LX + 22, RY + 72, 16, 16); Rect(FLinearColor(0.1f, 0.1f, 0.12f), LX + 86, RY + 72, 16, 16);
-					Text(V.Name, LX + 130, RY + 20, Light, 0.8f);
-					Text(Eco->bVehicleOwned ? FString(TEXT("VLASTNÍŠ - parkuje před garáží")) : FString::Printf(TEXT("%d kr"), V.Price), LX + 130, RY + 62, Eco->bVehicleOwned ? Green : Coin, 0.65f);
+					ListRow(0, RY, RH, TEXT("veh_sweeper"), V.Name, true);
+					if (Eco->bVehicleOwned) { Badge(SX + 420, RY + RH * 0.5f - 16, 210, TEXT("parkuje venku")); }
+					else { Price(SX + 470, RY + RH * 0.5f - 16, 160, V.Price, Eco->GetCredits() >= V.Price); }
 					continue;
 				}
 				const int32 U = I - 1, L = Eco->VehLevel[U];
-				Text(LunarVehicles::UpName[U], LX + 16, RY + 22, Eco->bVehicleOwned ? Light : Dim, 0.75f);
-				for (int32 K = 0; K < LunarVehicles::MaxLevel; ++K) { Rect(L > K ? Green : Border, LX + 260 + K * 30, RY + 26, 22, 22); }
-				Text(!Eco->bVehicleOwned ? FString(TEXT("-")) : L >= LunarVehicles::MaxLevel ? FString(TEXT("MAX")) : FString::Printf(TEXT("%d kr"), LunarVehicles::UpCost(U, L)), LX + 440, RY + 24, Coin, 0.7f);
+				ListRow(I, RY, RH, UpIco[U], LunarVehicles::UpName[U], Eco->bVehicleOwned);
+				Pips(SX + 330, RY + RH * 0.5f - 10, L, LunarVehicles::MaxLevel);
+				if (!Eco->bVehicleOwned) { Icon(TEXT("lock"), SX + 590, RY + RH * 0.5f - 16, 32); }
+				else if (L >= LunarVehicles::MaxLevel) { Badge(SX + 490, RY + RH * 0.5f - 16, 140, TEXT("MAX")); }
+				else { Price(SX + 490, RY + RH * 0.5f - 16, 140, LunarVehicles::UpCost(U, L), Eco->GetCredits() >= LunarVehicles::UpCost(U, L)); }
 			}
-			const float DX = SX + 664;
-			Rect(Row, DX, 100, 240, 520);
 			if (StSel == 0)
 			{
 				const bool bCan = !Eco->bVehicleOwned && Eco->GetCredits() >= V.Price;
-				Text(V.Name, DX + 16, 112, Light, 0.75f);
-				Wrap(V.Desc, DX + 16, 150, 22);
-				Text(FString::Printf(TEXT("Zásobník %.0f kg"), Eco->VehicleCapacity()), DX + 16, 300, Light, 0.55f);
-				Text(FString::Printf(TEXT("Rychlost  %.0f km/h"), LunarVehicles::Speed(Eco->VehLevel[1]) * 0.036f), DX + 16, 330, Light, 0.55f);
-				Text(FString::Printf(TEXT("Sání     %.0f cm"), LunarVehicles::Width(Eco->VehLevel[2])), DX + 16, 360, Light, 0.55f);
-				if (Button(DX + 16, 560, 208, 44, Eco->bVehicleOwned ? TEXT("VLASTNÍŠ") : FString::Printf(TEXT("KOUPIT  %d kr"), V.Price), bCan, Orange) || (bCan && bEnter))
+				float Y = FMath::Max(Detail(TEXT("veh_sweeper"), V.Name, V.Desc) + 8.f, 430.f);
+				Stat(Y, TEXT("Zásobník"), FString::Printf(TEXT("%.0f kg"), Eco->VehicleCapacity()), Light); Y += 30.f;
+				Stat(Y, TEXT("Rychlost"), FString::Printf(TEXT("%.0f km/h"), LunarVehicles::Speed(Eco->VehLevel[1]) * 0.036f), Light); Y += 30.f;
+				Stat(Y, TEXT("Sání"), FString::Printf(TEXT("%.0f cm"), LunarVehicles::Width(Eco->VehLevel[2])), Light);
+				if (Button(DX + 16, 572, 208, 44, Eco->bVehicleOwned ? FString(TEXT("VLASTNÍŠ")) : FString::Printf(TEXT("KOUPIT  %d kr"), V.Price), bCan, Orange) || (bCan && bEnter))
 				{
 					if (Eco->BuyVehicle()) { Eco->ShowMessage(FText::FromString(FString::Printf(TEXT("Koupeno: %s. Čeká před garáží, nasedneš klávesou E."), V.Name)), 5.f); }
 				}
@@ -591,127 +689,108 @@ void ALunarHUD::DrawHUD()
 			{
 				const int32 U = StSel - 1, L = Eco->VehLevel[U];
 				const bool bMax = L >= LunarVehicles::MaxLevel, bCan = Eco->bVehicleOwned && !bMax && Eco->GetCredits() >= LunarVehicles::UpCost(U, L);
-				Text(LunarVehicles::UpName[U], DX + 16, 112, Light, 0.75f);
-				Wrap(LunarVehicles::UpDesc[U], DX + 16, 150, 22);
-				const FString Now = U == 0 ? FString::Printf(TEXT("%.0f kg"), LunarVehicles::Capacity(L)) : U == 1 ? FString::Printf(TEXT("%.0f km/h"), LunarVehicles::Speed(L) * 0.036f) : FString::Printf(TEXT("%.0f cm"), LunarVehicles::Width(L));
-				const FString Nxt = bMax ? FString(TEXT("-")) : U == 0 ? FString::Printf(TEXT("%.0f kg"), LunarVehicles::Capacity(L + 1)) : U == 1 ? FString::Printf(TEXT("%.0f km/h"), LunarVehicles::Speed(L + 1) * 0.036f) : FString::Printf(TEXT("%.0f cm"), LunarVehicles::Width(L + 1));
-				Text(FString::Printf(TEXT("Úroveň   %d / %d"), L, LunarVehicles::MaxLevel), DX + 16, 250, Light, 0.6f);
-				Text(TEXT("Teď      ") + Now, DX + 16, 285, Light, 0.6f);
-				Text(TEXT("Další    ") + Nxt, DX + 16, 320, Green, 0.6f);
-				Text(bMax ? FString(TEXT("Cena     -")) : FString::Printf(TEXT("Cena     %d kr"), LunarVehicles::UpCost(U, L)), DX + 16, 355, Coin, 0.6f);
-				if (!Eco->bVehicleOwned) { Text(TEXT("Nejdřív kup vozidlo."), DX + 16, 400, Red, 0.5f); }
-				if (Button(DX + 16, 560, 208, 44, TEXT("NAINSTALOVAT"), bCan, Orange) || (bCan && bEnter))
+				auto Val = [U](int32 Lv) { return U == 0 ? FString::Printf(TEXT("%.0f kg"), LunarVehicles::Capacity(Lv)) : U == 1 ? FString::Printf(TEXT("%.0f km/h"), LunarVehicles::Speed(Lv) * 0.036f) : FString::Printf(TEXT("%.0f cm"), LunarVehicles::Width(Lv)); };
+				float Y = FMath::Max(Detail(UpIco[U], LunarVehicles::UpName[U], LunarVehicles::UpDesc[U]) + 8.f, 400.f);
+				Stat(Y, TEXT("Úroveň"), FString::Printf(TEXT("%d / %d"), L, LunarVehicles::MaxLevel), Light); Y += 30.f;
+				Stat(Y, TEXT("Teď"), Val(L), Light); Y += 30.f;
+				Stat(Y, TEXT("Další"), bMax ? FString(TEXT("-")) : Val(L + 1), Green); Y += 30.f;
+				Stat(Y, TEXT("Cena"), bMax ? FString(TEXT("-")) : FString::Printf(TEXT("%d kr"), LunarVehicles::UpCost(U, L)), Coin);
+				if (!Eco->bVehicleOwned) { Text(TEXT("Nejdřív kup vozidlo."), DX + 18, 546, Red, 0.5f); }
+				if (Button(DX + 16, 572, 208, 44, TEXT("NAINSTALOVAT"), bCan, Orange) || (bCan && bEnter))
 				{
 					if (Eco->UpgradeVehicle(U)) { Eco->ShowMessage(FText::FromString(FString::Printf(TEXT("%s: úroveň %d"), LunarVehicles::UpName[U], Eco->VehLevel[U])), 3.f); }
 				}
 			}
-			Text(TEXT("Klik = vybrat    Enter = koupit    Backspace = zavřít"), SX + 24, 640, Dim, 0.5f);
+			Footer(TEXT("Klik = vybrat     Enter = koupit     Backspace = zavřít"));
 		}
-		else 		if (bBuyMenu) // nástěnka: 3 x 2 dlaždice s cenovkami
+		else if (bBuyMenu) // nástěnka: 3 x 2 dlaždice; vlastněné nástroje se dávají do slotu 1 nebo 2
 		{
 			for (int32 I = 0; I < LunarTools::Count; ++I)
 			{
 				const FLunarToolDef& D = LunarTools::Defs[I];
-				const float TX = SX + 24 + (I % 3) * 208, TY = 100 + (I / 3) * 190;
-				if (StHit(TX, TY, 196, 176)) { StSel = I; }
-				if (StSel == I) { Rect(Orange, TX - 3, TY - 3, 202, 182); }
-				Rect(Row, TX, TY, 196, 176);
-				Rect(Border, TX + 14, TY + 8, 168, 4);                                                                   // háček nástěnky
-				Rect(FLinearColor(0.9f - I * 0.1f, 0.5f, 0.1f + I * 0.15f), TX + 98 - (D.Width / 150.f * 160.f) * 0.5f, TY + 52, D.Width / 150.f * 160.f, 16 + I * 2); // obrys nástroje
-				Text(D.Name, TX + 14, TY + 98, Light, 0.65f);
-				const bool bOwn = Eco->ToolOwned[I];
-				Rect(bOwn ? Green : (Eco->GetCredits() >= D.Price ? Coin : FLinearColor(0.45f, 0.45f, 0.48f)), TX + 14, TY + 134, 168, 30); // cenovka
-				Text(Eco->Slots[0] == I ? FString(TEXT("SLOT 1")) : Eco->Slots[1] == I ? FString(TEXT("SLOT 2")) : bOwn ? FString(TEXT("VE STANICI")) : FString::Printf(TEXT("%d kr"), D.Price), TX + 26, TY + 139, Dark, 0.6f);
+				Tile(I, ToolIco[I], D.Name);
+				const float TX = SX + 24 + (I % 3) * 208, TY = 112 + (I / 3) * 196;
+				if (Eco->Slots[0] == I || Eco->Slots[1] == I) { Badge(TX + 12, TY + 140, 172, FString::Printf(TEXT("SLOT %d"), Eco->Slots[0] == I ? 1 : 2)); }
+				else if (Eco->ToolOwned[I]) { Box(Chip, TX + 12, TY + 140, 172, 32, 8.f); Text(TEXT("ve stanici"), TX + 52, TY + 146, Dim, 0.6f); }
+				else { Price(TX + 12, TY + 140, 172, D.Price, Eco->GetCredits() >= D.Price); }
 			}
 			const FLunarToolDef& D = LunarTools::Defs[StSel];
-			const float DX = SX + 664;
-			Rect(Row, DX, 100, 240, 520);
-			Text(D.Name, DX + 16, 112, Light, 0.85f);
-			Wrap(D.Desc, DX + 16, 150, 22);
-			Text(FString::Printf(TEXT("\u0160\u00ed\u0159ka     %.0f cm"), D.Width), DX + 16, 270, Light, 0.55f);
-			Text(FString::Printf(TEXT("Dosah     %.1f m"), D.Reach / 100.f), DX + 16, 300, Light, 0.55f);
-			Text(FString::Printf(TEXT("Kontejner %.0f kg (a\u017e %.0f kg)"), Eco->ToolCapacity(StSel), LunarTools::Capacity(StSel, LunarTools::MaxLevel) * Eco->CapMult()), DX + 16, 330, Light, 0.55f);
-			Text(TEXT("Kde: kdekoliv na Měsíci"), DX + 16, 360, Dim, 0.5f);
+			float Y = FMath::Max(Detail(ToolIco[StSel], D.Name, D.Desc) + 8.f, 380.f);
+			Stat(Y, TEXT("Šířka"), FString::Printf(TEXT("%.0f cm"), D.Width), Light); Y += 30.f;
+			Stat(Y, TEXT("Dosah"), FString::Printf(TEXT("%.1f m"), D.Reach / 100.f), Light); Y += 30.f;
+			Stat(Y, TEXT("Kontejner"), FString::Printf(TEXT("%.0f kg"), Eco->ToolCapacity(StSel)), Light);
 			const bool bOwn = Eco->ToolOwned[StSel], bCan = !bOwn && Eco->GetCredits() >= D.Price;
-			if (bOwn) // u sebe jsou jen dva nástroje: vlastněný nástroj se dá dát do slotu 1 nebo 2
+			if (bOwn) // u sebe jsou jen dva nástroje
 			{
-				Wrap(TEXT("U sebe m\u00e1\u0161 jen dva n\u00e1stroje. Ostatn\u00ed z\u016fst\u00e1vaj\u00ed tady ve stanici."), DX + 16, 400, 22);
 				for (int32 K = 0; K < 2; ++K)
 				{
 					const bool bIn = Eco->Slots[K] == StSel;
-					if (Button(DX + 16, 500 + K * 60, 208, 44, bIn ? FString::Printf(TEXT("JE VE SLOTU %d"), K + 1) : FString::Printf(TEXT("DO SLOTU %d"), K + 1), !bIn, Orange))
+					if (Button(DX + 16, 518 + K * 54, 208, 44, bIn ? FString::Printf(TEXT("JE VE SLOTU %d"), K + 1) : FString::Printf(TEXT("DO SLOTU %d"), K + 1), !bIn, Orange))
 					{
 						Eco->AssignSlot(K, StSel);
-						Eco->ShowMessage(FText::FromString(FString::Printf(TEXT("%s je ve slotu %d (kl\u00e1vesa %d)."), D.Name, K + 1, K + 1)), 3.f);
+						Eco->ShowMessage(FText::FromString(FString::Printf(TEXT("%s je ve slotu %d (klávesa %d)."), D.Name, K + 1, K + 1)), 3.f);
 					}
 				}
 			}
-			else if (Button(DX + 16, 560, 208, 44, FString::Printf(TEXT("KOUPIT  %d kr"), D.Price), bCan, Orange) || (bCan && bEnter))
+			else if (Button(DX + 16, 572, 208, 44, FString::Printf(TEXT("KOUPIT  %d kr"), D.Price), bCan, Orange) || (bCan && bEnter))
 			{
-				if (Eco->BuyTool(StSel)) { Eco->ShowMessage(FText::FromString(FString::Printf(TEXT("Koupeno: %s (je ve slotu 2, kl\u00e1vesa 2)"), D.Name)), 4.f); }
+				if (Eco->BuyTool(StSel)) { Eco->ShowMessage(FText::FromString(FString::Printf(TEXT("Koupeno: %s (je ve slotu 2, klávesa 2)"), D.Name)), 4.f); }
 			}
-			Text(TEXT("Klik = vybrat    Enter = koupit    Backspace = zav\u0159\u00edt"), SX + 24, 640, Dim, 0.5f);
+			Footer(TEXT("U sebe máš jen dva nástroje (sloty 1 a 2), ostatní zůstávají tady.     Enter = koupit     Backspace = zavřít"));
 		}
-		else // vylepšování: seznam se třemi puntíky a detail
+		else // vylepšení: šest nástrojů a celková kapacita
 		{
-			for (int32 I = 0; I <= LunarTools::Count; ++I) // posledním řádkem je celkový upgrade kapacity
+			for (int32 I = 0; I <= LunarTools::Count; ++I)
 			{
-				const float RY = 100 + I * 72.f;
-				const bool bCap = I == LunarTools::Count;
-				if (StHit(LX, RY, 620, 64)) { StSel = I; }
-				if (StSel == I) { Rect(Orange, LX - 3, RY - 3, 626, 70); }
-				Rect(Row, LX, RY, 620, 64);
-				if (bCap)
+				const float RY = 112 + I * 74.f;
+				if (I == LunarTools::Count)
 				{
 					const bool bMaxC = Eco->CapLevel >= LunarTools::CapMax;
-					Text(TEXT("Celkov\u00e1 kapacita"), LX + 16, RY + 16, Light, 0.75f);
-					Text(FString::Printf(TEXT("\u00farove\u0148 %d / %d"), Eco->CapLevel, LunarTools::CapMax), LX + 300, RY + 18, Light, 0.6f);
-					Text(bMaxC ? FString(TEXT("MAX")) : FString::Printf(TEXT("%d kr"), LunarTools::CapCost(Eco->CapLevel)), LX + 440, RY + 17, bMaxC ? Dim : Coin, 0.7f);
+					ListRow(I, RY, 66, TEXT("up_capacity"), TEXT("Celková kapacita"), true);
+					Text(FString::Printf(TEXT("úroveň %d / %d"), Eco->CapLevel, LunarTools::CapMax), SX + 330, RY + 22, Dim, 0.6f);
+					if (bMaxC) { Badge(SX + 490, RY + 17, 140, TEXT("MAX")); } else { Price(SX + 490, RY + 17, 140, LunarTools::CapCost(Eco->CapLevel), Eco->GetCredits() >= LunarTools::CapCost(Eco->CapLevel)); }
 					continue;
 				}
-				Text(LunarTools::Defs[I].Name, LX + 16, RY + 16, Eco->ToolOwned[I] ? Light : Dim, 0.75f);
-				for (int32 K = 0; K < LunarTools::MaxLevel; ++K) { Rect(Eco->ToolLevel[I] > K ? Green : Border, LX + 300 + K * 34, RY + 19, 26, 26); }
-				const FString Pr = !Eco->ToolOwned[I] ? FString(TEXT("NEM\u00c1\u0160")) : Eco->ToolLevel[I] >= LunarTools::MaxLevel ? FString(TEXT("MAX")) : FString::Printf(TEXT("%d kr"), LunarTools::UpgradeCost(I, Eco->ToolLevel[I]));
-				Text(Pr, LX + 440, RY + 17, Eco->ToolOwned[I] && Eco->ToolLevel[I] < LunarTools::MaxLevel ? Coin : Dim, 0.7f);
+				const bool bOwn = Eco->ToolOwned[I];
+				ListRow(I, RY, 66, ToolIco[I], LunarTools::Defs[I].Name, bOwn);
+				Pips(SX + 330, RY + 23, Eco->ToolLevel[I], LunarTools::MaxLevel);
+				if (!bOwn) { Icon(TEXT("lock"), SX + 590, RY + 17, 32); }
+				else if (Eco->ToolLevel[I] >= LunarTools::MaxLevel) { Badge(SX + 490, RY + 17, 140, TEXT("MAX")); }
+				else { const int32 C = LunarTools::UpgradeCost(I, Eco->ToolLevel[I]); Price(SX + 490, RY + 17, 140, C, Eco->GetCredits() >= C); }
 			}
 			if (StSel == LunarTools::Count)
 			{
 				const bool bMaxC = Eco->CapLevel >= LunarTools::CapMax;
 				const int32 CCost = bMaxC ? 0 : LunarTools::CapCost(Eco->CapLevel);
 				const bool bCanC = !bMaxC && Eco->GetCredits() >= CCost;
-				const float DX = SX + 664;
-				Rect(Row, DX, 100, 240, 520);
-				Text(TEXT("Celkov\u00e1 kapacita"), DX + 16, 112, Light, 0.75f);
-				Wrap(TEXT("Zv\u011bt\u0161\u00ed kontejner v\u0161ech n\u00e1stroj\u016f o 50 % za ka\u017ed\u00fd n\u00e1kup."), DX + 16, 150, 22);
-				Text(FString::Printf(TEXT("\u00darove\u0148   %d / %d"), Eco->CapLevel, LunarTools::CapMax), DX + 16, 250, Light, 0.6f);
-				Text(FString::Printf(TEXT("Te\u010f      x%.2f"), Eco->CapMult()), DX + 16, 285, Light, 0.6f);
-				Text(bMaxC ? FString(TEXT("Dal\u0161\u00ed    -")) : FString::Printf(TEXT("Dal\u0161\u00ed    x%.2f"), Eco->CapMult() * 1.5), DX + 16, 320, Green, 0.6f);
-				Text(bMaxC ? FString(TEXT("Cena     -")) : FString::Printf(TEXT("Cena     %d kr"), CCost), DX + 16, 355, Coin, 0.6f);
-				if (Button(DX + 16, 560, 208, 44, TEXT("NAINSTALOVAT"), bCanC, Orange) || (bCanC && bEnter))
+				float Y = FMath::Max(Detail(TEXT("up_capacity"), TEXT("Celková kapacita"), TEXT("Zvětší kontejner všech nástrojů o 50 % za každý nákup.")) + 8.f, 420.f);
+				Stat(Y, TEXT("Úroveň"), FString::Printf(TEXT("%d / %d"), Eco->CapLevel, LunarTools::CapMax), Light); Y += 30.f;
+				Stat(Y, TEXT("Teď"), FString::Printf(TEXT("x%.2f"), Eco->CapMult()), Light); Y += 30.f;
+				Stat(Y, TEXT("Další"), bMaxC ? FString(TEXT("-")) : FString::Printf(TEXT("x%.2f"), Eco->CapMult() * 1.5), Green); Y += 30.f;
+				Stat(Y, TEXT("Cena"), bMaxC ? FString(TEXT("-")) : FString::Printf(TEXT("%d kr"), CCost), Coin);
+				if (Button(DX + 16, 572, 208, 44, TEXT("NAINSTALOVAT"), bCanC, Orange) || (bCanC && bEnter))
 				{
-					if (Eco->UpgradeCap()) { Eco->ShowMessage(FText::FromString(FString::Printf(TEXT("Celkov\u00e1 kapacita: \u00farove\u0148 %d (x%.2f)"), Eco->CapLevel, Eco->CapMult())), 3.f); }
+					if (Eco->UpgradeCap()) { Eco->ShowMessage(FText::FromString(FString::Printf(TEXT("Celková kapacita: úroveň %d (x%.2f)"), Eco->CapLevel, Eco->CapMult())), 3.f); }
 				}
-				Text(TEXT("Klik = vybrat    Enter = vylep\u0161it    Backspace = zav\u0159\u00edt"), SX + 24, 640, Dim, 0.5f);
 			}
-			else {
-			const int32 L = Eco->ToolLevel[StSel];
-			const bool bOwn = Eco->ToolOwned[StSel], bMax = L >= LunarTools::MaxLevel;
-			const int32 Cost = bMax ? 0 : LunarTools::UpgradeCost(StSel, L);
-			const bool bCan = bOwn && !bMax && Eco->GetCredits() >= Cost;
-			const float DX = SX + 664;
-			Rect(Row, DX, 100, 240, 520);
-			Text(LunarTools::Defs[StSel].Name, DX + 16, 112, Light, 0.85f);
-			Text(FString::Printf(TEXT("\u00darove\u0148   %d / %d"), L, LunarTools::MaxLevel), DX + 16, 170, Light, 0.6f);
-			Text(FString::Printf(TEXT("Te\u010f      %.0f kg"), Eco->ToolCapacity(StSel)), DX + 16, 205, Light, 0.6f);
-			Text(bMax ? FString(TEXT("Dal\u0161\u00ed    -")) : FString::Printf(TEXT("Dal\u0161\u00ed    %.0f kg"), LunarTools::Capacity(StSel, L + 1) * Eco->CapMult()), DX + 16, 240, Green, 0.6f);
-			Text(bMax ? FString(TEXT("Cena     -")) : FString::Printf(TEXT("Cena     %d kr"), Cost), DX + 16, 275, Coin, 0.6f);
-			Text(TEXT("Vyžaduje: mít nástroj"), DX + 16, 320, bOwn ? Green : Red, 0.5f);
-			if (Button(DX + 16, 560, 208, 44, TEXT("NAINSTALOVAT"), bCan, Orange) || (bCan && bEnter))
+			else
 			{
-				if (Eco->UpgradeTool(StSel)) { Eco->ShowMessage(FText::FromString(FString::Printf(TEXT("%s: \u00farove\u0148 %d"), LunarTools::Defs[StSel].Name, Eco->ToolLevel[StSel])), 3.f); }
+				const int32 L = Eco->ToolLevel[StSel];
+				const bool bOwn = Eco->ToolOwned[StSel], bMax = L >= LunarTools::MaxLevel;
+				const int32 Cost = bMax ? 0 : LunarTools::UpgradeCost(StSel, L);
+				const bool bCan = bOwn && !bMax && Eco->GetCredits() >= Cost;
+				float Y = FMath::Max(Detail(ToolIco[StSel], LunarTools::Defs[StSel].Name, TEXT("Každé vylepšení zvětší kontejner nástroje pětkrát.")) + 8.f, 400.f);
+				Stat(Y, TEXT("Úroveň"), FString::Printf(TEXT("%d / %d"), L, LunarTools::MaxLevel), Light); Y += 30.f;
+				Stat(Y, TEXT("Teď"), FString::Printf(TEXT("%.0f kg"), Eco->ToolCapacity(StSel)), Light); Y += 30.f;
+				Stat(Y, TEXT("Další"), bMax ? FString(TEXT("-")) : FString::Printf(TEXT("%.0f kg"), LunarTools::Capacity(StSel, L + 1) * Eco->CapMult()), Green); Y += 30.f;
+				Stat(Y, TEXT("Cena"), bMax ? FString(TEXT("-")) : FString::Printf(TEXT("%d kr"), Cost), Coin);
+				if (!bOwn) { Text(TEXT("Nejdřív nástroj kup ve stanici NÁSTROJE."), DX + 18, 546, Red, 0.45f); }
+				if (Button(DX + 16, 572, 208, 44, TEXT("NAINSTALOVAT"), bCan, Orange) || (bCan && bEnter))
+				{
+					if (Eco->UpgradeTool(StSel)) { Eco->ShowMessage(FText::FromString(FString::Printf(TEXT("%s: úroveň %d"), LunarTools::Defs[StSel].Name, Eco->ToolLevel[StSel])), 3.f); }
+				}
 			}
-			Text(TEXT("Klik = vybrat    Enter = vylep\u0161it    Backspace = zav\u0159\u00edt"), SX + 24, 640, Dim, 0.5f);
-			}
+			Footer(TEXT("Klik = vybrat     Enter = vylepšit     Backspace = zavřít"));
 		}
 	}
 

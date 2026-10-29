@@ -5,6 +5,8 @@
 #include "GameFramework/HUD.h"
 #include "LunarHUD.generated.h"
 
+class UTexture2D;
+
 UCLASS()
 class MYPROJECT_API ALunarHUD : public AHUD
 {
@@ -12,6 +14,8 @@ class MYPROJECT_API ALunarHUD : public AHUD
 
 public:
 	virtual void DrawHUD() override;
+	/** Ikona nebo dlaždice panelu z UI/Icons/<Name>.png (načte se jednou za běhu; vytváří je Tools/make_ui_icons.py). */
+	UTexture2D* UiTex(const TCHAR* Name);
 
 	int32 Tab = 0;	// shop tab: 0-2 skill tree branches, 3 zones
 	FName Selected;	// skill tree node shown in the description panel
@@ -19,4 +23,5 @@ public:
 	int32 StSel = 0; // vybraný nástroj v menu stanic
 	bool bInventory = false; // inventory panel (I)
 	int32 ArmedDelete = 0; // main menu: slot whose SMAZAT was clicked once (second click deletes)
+	UPROPERTY() TMap<FString, TObjectPtr<UTexture2D>> UiCache;
 };

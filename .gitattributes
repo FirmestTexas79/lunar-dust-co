@@ -11,3 +11,6 @@
 *.wav filter=lfs diff=lfs merge=lfs -text
 *.mp3 filter=lfs diff=lfs merge=lfs -text
 *.ogg filter=lfs diff=lfs merge=lfs -text
+
+# ikony HUD: malé PNG přímo v gitu (bez LFS), generuje Tools/make_ui_icons.py
+UI/Icons/*.png -filter -diff -merge binary

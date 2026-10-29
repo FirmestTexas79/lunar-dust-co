@@ -26,6 +26,9 @@ public class MyProject : ModuleRules
 
 		PrivateDependencyModuleNames.AddRange(new string[] { });
 
+		// ikony HUD (UI/Icons/*.png, načítá je ALunarHUD za běhu) se musí přibalit k zabalené hře
+		RuntimeDependencies.Add("$(ProjectDir)/UI/Icons/*.png", StagedFileType.NonUFS);
+
 		PublicIncludePaths.AddRange(new string[] {
 			"MyProject",
 		});
