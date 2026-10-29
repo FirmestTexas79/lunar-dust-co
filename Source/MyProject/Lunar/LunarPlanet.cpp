@@ -673,6 +673,8 @@ static FAutoConsoleCommandWithWorld GFleetTest(TEXT("lunar.fleettest"), TEXT("He
 				int32 Veh = 0;
 				for (ALunarVehicle* V : TActorRange<ALunarVehicle>(W)) { ++Veh; }
 				UE_LOG(LogTemp, Display, TEXT("Lunar: fleettest credits %.0f -> %.0f vehicles=%d capacity=%.0f"), Cr, E->GetCredits(), Veh, E->VehicleCapacity());
+				E->AddCredits(100000.0); const bool bR1 = E->UpgradeRobotReach(); const int32 RL = E->RobotReachLevel;
+				UE_LOG(LogTemp, Display, TEXT("Lunar: fleettest robotreach ok=%d level=%d reach=%.0f cm"), bR1, RL, LunarRobot::Reach(RL));
 				const int32 Last = P->SectorOfDir(FVector(-0.4, 0.3, 0.87).GetSafeNormal());
 				P->CleanAllExcept(Last);
 				const bool bBefore = E->bShowEnd;

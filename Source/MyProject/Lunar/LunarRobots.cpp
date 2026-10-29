@@ -4,6 +4,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Lunar/LunarAudio.h"
+#include "Lunar/LunarEconomySubsystem.h"
 
 ALunarRobots::ALunarRobots()
 {
@@ -80,6 +81,8 @@ void ALunarRobots::Tick(float Dt)
 	ALunarPlanet* Pl = Planet.Get();
 	ALunarBelts* Bl = Belts.Get();
 	if (!Pl) { return; }
+	const ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>();
+	const float RMax = LunarRobot::Reach(Eco ? Eco->RobotReachLevel : 0);
 	for (FBot& B : Bots)
 	{
 		const FVector Old = B.Pos;
@@ -90,7 +93,7 @@ void ALunarRobots::Tick(float Dt)
 		{
 			const double R = LunarRobot::RMin + LunarRobot::Spacing * B.Theta / (2.0 * UE_DOUBLE_PI);
 			B.Theta += Step / FMath::Max(R, 50.0);
-			if (R > LunarRobot::RMax) // konec spirály: znovu od kontejneru, nebo odpočinek, když už kolem nic není
+			if (R > RMax) // konec spirály: znovu od kontejneru, nebo odpočinek, když už kolem nic není
 			{
 				B.State = B.PassKg < 0.2 ? EState::Idle : EState::Back;
 				B.Wait = 30.f; B.Theta = 0.f; B.PassKg = 0.0;

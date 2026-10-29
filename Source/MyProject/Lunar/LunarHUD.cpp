@@ -608,7 +608,7 @@ void ALunarHUD::DrawHUD()
 		if (PC->WasInputKeyJustPressed(EKeys::Left) || PC->WasInputKeyJustPressed(EKeys::A)) { StSel -= 1; }
 		if (PC->WasInputKeyJustPressed(EKeys::Down) || PC->WasInputKeyJustPressed(EKeys::S)) { StSel += Cols; }
 		if (PC->WasInputKeyJustPressed(EKeys::Up) || PC->WasInputKeyJustPressed(EKeys::W)) { StSel -= Cols; }
-		StSel = FMath::Clamp(StSel, 0, bBuildMenu || bGarage ? 3 : bBuyMenu ? LunarTools::Count - 1 : LunarTools::Count); // v menu vylepšení je poslední řádek celková kapacita
+		StSel = FMath::Clamp(StSel, 0, bBuildMenu || bGarage ? 3 : bBuyMenu ? LunarTools::Count - 1 : LunarTools::Count + 1); // v menu vylepšení: poslední řádky celková kapacita a dosah robotů
 		const bool bEnter = PC->WasInputKeyJustPressed(EKeys::Enter);
 		auto Footer = [&](const TCHAR* Hint) { Text(Hint, SX + 24, 646, Dim, 0.5f); };
 		static const TCHAR* const ToolIco[LunarTools::Count] = { TEXT("tool_0"), TEXT("tool_1"), TEXT("tool_2"), TEXT("tool_3"), TEXT("tool_4"), TEXT("tool_5") };
@@ -740,25 +740,49 @@ void ALunarHUD::DrawHUD()
 		}
 		else // vylepšení: šest nástrojů a celková kapacita
 		{
-			for (int32 I = 0; I <= LunarTools::Count; ++I)
+			for (int32 I = 0; I <= LunarTools::Count + 1; ++I)
 			{
-				const float RY = 112 + I * 74.f;
+				const float RY = 112 + I * 66.f;
+				if (I == LunarTools::Count + 1)
+				{
+					const bool bMaxR = Eco->RobotReachLevel >= LunarRobot::ReachMax;
+					ListRow(I, RY, 60, TEXT("build_robot"), TEXT("Dosah robotů"), true);
+					Text(FString::Printf(TEXT("úroveň %d / %d"), Eco->RobotReachLevel, LunarRobot::ReachMax), SX + 330, RY + 19, Dim, 0.6f);
+					if (bMaxR) { Badge(SX + 490, RY + 14, 140, TEXT("MAX")); } else { Price(SX + 490, RY + 14, 140, LunarRobot::ReachCost(Eco->RobotReachLevel), Eco->GetCredits() >= LunarRobot::ReachCost(Eco->RobotReachLevel)); }
+					continue;
+				}
 				if (I == LunarTools::Count)
 				{
 					const bool bMaxC = Eco->CapLevel >= LunarTools::CapMax;
-					ListRow(I, RY, 66, TEXT("up_capacity"), TEXT("Celková kapacita"), true);
+					ListRow(I, RY, 60, TEXT("up_capacity"), TEXT("Celková kapacita"), true);
 					Text(FString::Printf(TEXT("úroveň %d / %d"), Eco->CapLevel, LunarTools::CapMax), SX + 330, RY + 22, Dim, 0.6f);
 					if (bMaxC) { Badge(SX + 490, RY + 17, 140, TEXT("MAX")); } else { Price(SX + 490, RY + 17, 140, LunarTools::CapCost(Eco->CapLevel), Eco->GetCredits() >= LunarTools::CapCost(Eco->CapLevel)); }
 					continue;
 				}
 				const bool bOwn = Eco->ToolOwned[I];
-				ListRow(I, RY, 66, ToolIco[I], LunarTools::Defs[I].Name, bOwn);
+				ListRow(I, RY, 60, ToolIco[I], LunarTools::Defs[I].Name, bOwn);
 				Pips(SX + 330, RY + 23, Eco->ToolLevel[I], LunarTools::MaxLevel);
 				if (!bOwn) { Icon(TEXT("lock"), SX + 590, RY + 17, 32); }
 				else if (Eco->ToolLevel[I] >= LunarTools::MaxLevel) { Badge(SX + 490, RY + 17, 140, TEXT("MAX")); }
 				else { const int32 C = LunarTools::UpgradeCost(I, Eco->ToolLevel[I]); Price(SX + 490, RY + 17, 140, C, Eco->GetCredits() >= C); }
 			}
-			if (StSel == LunarTools::Count)
+			if (StSel == LunarTools::Count + 1)
+			{
+				const int32 L = Eco->RobotReachLevel;
+				const bool bMaxR = L >= LunarRobot::ReachMax;
+				const int32 RCost = bMaxR ? 0 : LunarRobot::ReachCost(L);
+				const bool bCanR = !bMaxR && Eco->GetCredits() >= RCost;
+				float Y = FMath::Max(Detail(TEXT("build_robot"), TEXT("Dosah robotů"), TEXT("Roboti vyjedou od svého kontejneru o 10 m dál. Čím dál, tím delší trvá objet celý okruh.")) + 8.f, 420.f);
+				Stat(Y, TEXT("Úroveň"), FString::Printf(TEXT("%d / %d"), L, LunarRobot::ReachMax), Light); Y += 30.f;
+				Stat(Y, TEXT("Teď"), FString::Printf(TEXT("%.0f m"), LunarRobot::Reach(L) / 100.f), Light); Y += 30.f;
+				Stat(Y, TEXT("Další"), bMaxR ? FString(TEXT("-")) : FString::Printf(TEXT("%.0f m"), LunarRobot::Reach(L + 1) / 100.f), Green); Y += 30.f;
+				Stat(Y, TEXT("Cena"), bMaxR ? FString(TEXT("-")) : FString::Printf(TEXT("%d kr"), RCost), Coin);
+				if (Button(DX + 16, 572, 208, 44, TEXT("NAINSTALOVAT"), bCanR, Orange) || (bCanR && bEnter))
+				{
+					if (Eco->UpgradeRobotReach()) { Eco->ShowMessage(FText::FromString(FString::Printf(TEXT("Dosah robotů: %.0f m"), LunarRobot::Reach(Eco->RobotReachLevel) / 100.f)), 3.f); }
+				}
+			}
+			else if (StSel == LunarTools::Count)
 			{
 				const bool bMaxC = Eco->CapLevel >= LunarTools::CapMax;
 				const int32 CCost = bMaxC ? 0 : LunarTools::CapCost(Eco->CapLevel);

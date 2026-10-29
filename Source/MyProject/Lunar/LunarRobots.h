@@ -17,7 +17,10 @@ namespace LunarRobot
 	constexpr float Speed = 200.f;    // cm/s
 	constexpr float Width = 90.f;     // šířka sání v cm
 	constexpr float Spacing = 80.f;   // rozestup závitů spirály
-	constexpr float RMin = 250.f, RMax = 3000.f; // spirála od 2,5 m do 30 m od kontejneru
+	constexpr float RMin = 250.f, RMax = 3000.f; // spirála od 2,5 m do 30 m od kontejneru (základ)
+	constexpr int32 ReachMax = 5;                // vylepšení dosahu: každá úroveň +10 m, tedy až 80 m
+	inline float Reach(int32 Level) { return RMax + 1000.f * Level; }
+	inline int32 ReachCost(int32 Level) { return FMath::RoundToInt(3000.0 * FMath::Pow(2.5, Level)); } // 3000, 7500, 18750, ...
 }
 
 UCLASS()

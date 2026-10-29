@@ -85,6 +85,8 @@ public:
 	double CapMult() const { return FMath::Pow(1.5, CapLevel); }
 	double ToolCapacity(int32 I) const { return LunarTools::Capacity(I, ToolLevel[I]) * CapMult(); }
 	bool UpgradeCap();
+	int32 RobotReachLevel = 0;                       // dosah robotů (spirála kolem kontejneru)
+	bool UpgradeRobotReach();
 	double TakeDust(double Amount) { const double Ok = FMath::Min(Amount, Inventory); Inventory -= Ok; return Ok; }
 	/** U sebe jsou jen dva nástroje (slot 1 a 2); vyměnit je jde ve stanici NÁSTROJE. -1 = prázdný slot. */
 	int32 Slots[2] = { 0, -1 };

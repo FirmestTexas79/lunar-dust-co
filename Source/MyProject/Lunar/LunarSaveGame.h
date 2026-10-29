@@ -14,6 +14,7 @@ public:
 	UPROPERTY() double Credits = 0.0;
 	UPROPERTY() double Inventory = 0.0;
 	UPROPERTY() int32 CapLevel = 0; // celkový upgrade kapacity
+	UPROPERTY() int32 RobotReachLevel = 0; // dosah robotů
 	UPROPERTY() int32 ActiveTool = 0;
 	UPROPERTY() double MachineKg = 0.0;
 	UPROPERTY() TArray<int32> ToolLevel;
