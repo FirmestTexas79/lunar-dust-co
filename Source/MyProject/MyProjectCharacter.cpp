@@ -532,7 +532,7 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 			LunarAudio::SetLoopSound(VacuumSound, bDrive ? TEXT("SFX_Veh_Suction_Loop") : Eco->bPlanetTools ? ToolLoops[FMath::Clamp(Eco->ActiveTool, 0, 5)] : ToolLoops[5]);
 			LunarAudio::SetOn(VacuumSound, bSuck || bDriveSuck);
 		}
-		if (bDrive) // motor: výška a hlasitost podle rychlosti; couvání pípá
+		if (bDrive && EngineSound) // motor: výška a hlasitost podle rychlosti; couvání pípá
 		{
 			const FVector V = GetCharacterMovement()->Velocity;
 			const float Ratio = FMath::Clamp(static_cast<float>(V.Size()) / FMath::Max(GetCharacterMovement()->MaxWalkSpeed, 1.f), 0.f, 1.f);
