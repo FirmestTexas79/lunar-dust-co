@@ -22,9 +22,7 @@
 
 namespace
 {
-	const FLinearColor Gold(1.f, 0.62f, 0.12f), CarRed(0.55f, 0.015f, 0.01f), Tyre(0.02f, 0.02f, 0.022f), Chrome(0.55f, 0.56f, 0.6f),
-		Shirt(0.012f, 0.012f, 0.014f), Jeans(0.05f, 0.065f, 0.11f), SkinC(0.62f, 0.5f, 0.42f), HairC(0.06f, 0.035f, 0.02f), Ink(0.f, 0.f, 0.f),
-		Lips(0.18f, 0.01f, 0.01f), RockC(0.12f, 0.11f, 0.1f), Lava(1.f, 0.35f, 0.05f);
+	const FLinearColor Gold(1.f, 0.62f, 0.12f), CarRed(0.55f, 0.015f, 0.01f), Tyre(0.02f, 0.02f, 0.022f), Chrome(0.55f, 0.56f, 0.6f), RockC(0.12f, 0.11f, 0.1f), Lava(1.f, 0.35f, 0.05f);
 
 	// rozhovor (titulky = text, VO_* = nahrané repliky z ElevenLabs zkreslené do brblání)
 	const TCHAR* const Lines[] = {
@@ -202,14 +200,10 @@ void ALunarFinale::BuildSite()
 	// loutka: stojí za otevřenými dveřmi, kouká na místo, kam se postaví hráč
 	const FVector2D ToMe = Stand - PupSpot;
 	Pup = Pivot(this, SiteRoot, FVector(PupSpot, 0.0), FRotator(0.0, FMath::RadiansToDegrees(FMath::Atan2(ToMe.Y, ToMe.X)), 0.0));
-	Part(TEXT("SM_Puppet_Shirt"), Pup, FVector::ZeroVector, FRotator::ZeroRotator, FVector(1.f), &Shirt);
-	Part(TEXT("SM_Puppet_Pants"), Pup, FVector::ZeroVector, FRotator::ZeroRotator, FVector(1.f), &Jeans);
-	Part(TEXT("SM_Puppet_Skin"), Pup, FVector::ZeroVector, FRotator::ZeroRotator, FVector(1.f), &SkinC);
-	PupHead = Pivot(this, Pup, FVector(0, 0, 162));
-	Part(TEXT("SM_Puppet_Head"), PupHead, FVector::ZeroVector, FRotator::ZeroRotator, FVector(1.f), &SkinC);
-	Part(TEXT("SM_Puppet_Hair"), PupHead, FVector::ZeroVector, FRotator::ZeroRotator, FVector(1.f), &HairC);
-	Part(TEXT("SM_Puppet_Eyes"), PupHead, FVector::ZeroVector, FRotator::ZeroRotator, FVector(1.f), &Ink);
-	PupMouth = Part(TEXT("SM_Puppet_Mouth"), PupHead, FVector(13.9, 0, 10.6), FRotator::ZeroRotator, FVector(1.f), &Lips);
+	// "Elon Musk 2.0": PS1 panák potažený atlasem T_Elon (materiál M_Elon z importu, nebarví se); hlava a čelist zvlášť
+	Part(TEXT("SM_Elon_Body"), Pup, FVector::ZeroVector, FRotator::ZeroRotator, FVector(1.f));
+	PupHead = Part(TEXT("SM_Elon_Head"), Pup, FVector(0, 0, 167), FRotator::ZeroRotator, FVector(1.f));
+	PupJaw = Part(TEXT("SM_Elon_Jaw"), PupHead, FVector(-15, 0, 8), FRotator::ZeroRotator, FVector(1.f));
 	// zbytky asteroidu: velký kus před autem (do něj to nakonec narve), menší kolem; žhnou a chladnou
 	struct FChunk { const TCHAR* M; FVector P; float S; };
 	const FChunk Cs[] = { { TEXT("SM_Rock_01"), FVector(640, 20, 20), 2.6f }, { TEXT("SM_Rock_02"), FVector(-260, 390, 10), 1.4f },
@@ -457,7 +451,7 @@ void ALunarFinale::TickPuppet(float Dt, bool bTalking)
 	if (MouthT <= 0.f)
 	{
 		MouthT = 1.f / 11.f;
-		PupMouth->SetRelativeScale3D(FVector(1.f, 1.f, bTalking ? FMath::FRandRange(1.f, 6.f) : 1.f));
+		PupJaw->SetRelativeRotation(FRotator(bTalking ? -FMath::FRandRange(0.f, 16.f) : 0.f, 0.f, 0.f)); // čelist klape (přední hrana dolů)
 	}
 }
 
@@ -466,7 +460,7 @@ void ALunarFinale::TickCutscene(float Dt)
 	const float T = PT, Prev = PT - Dt;
 	const FVector Door = CarRoot->GetComponentTransform().TransformPosition(FVector(-10, -97, 70));
 	const FVector Me = Player() ? Player()->GetActorLocation() : L(Stand.X, Stand.Y, 92);
-	const FVector Head = PupHead->GetComponentLocation() + SU * 22.0;
+	const FVector Head = PupHead->GetComponentLocation() + SU * 25.0; // výška očí (hlava má origin v krku)
 	const FVector Fp = (FVector(Me - Head) - SU * FVector::DotProduct(Me - Head, SU)).GetSafeNormal();
 	const FVector Rp = FVector::CrossProduct(SU, Fp);
 	const float Sway = FMath::Sin(T * 1.3f) * 0.5f;

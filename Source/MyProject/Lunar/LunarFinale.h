@@ -91,8 +91,8 @@ private:
 	UPROPERTY() UStaticMeshComponent* CarBody = nullptr;
 	UPROPERTY() USceneComponent* DoorPivot = nullptr;
 	UPROPERTY() USceneComponent* Pup = nullptr;
-	UPROPERTY() USceneComponent* PupHead = nullptr;
-	UPROPERTY() UStaticMeshComponent* PupMouth = nullptr;
+	UPROPERTY() UStaticMeshComponent* PupHead = nullptr;
+	UPROPERTY() UStaticMeshComponent* PupJaw = nullptr;
 	UPROPERTY() UStaticMeshComponent* Rock = nullptr;
 	UPROPERTY() UStaticMeshComponent* Trail = nullptr;
 	UPROPERTY() TArray<UStaticMeshComponent*> Chunks;

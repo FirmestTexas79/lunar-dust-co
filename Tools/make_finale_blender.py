@@ -4,8 +4,7 @@
 #   SM_Fin_Button    zlaté tlačítko (origin = střed spodku), SM_Fin_Crater = val kráteru po dopadu (paleta, střed kráteru)
 #   SM_Roadster_*    sportovní kabriolet 3,95 x 1,85 m, předek k +X: Body (lak), Trim (pneu, sedačky, mřížka), Chrome (disky, zrcátka),
 #                    Shield (rám čelního skla), DoorL = levé dveře (Unreal -Y), origin v předním pantu
-#   SM_Puppet_*      postava 1,9 m s velkou hlavou, kouká k +X: Shirt (černá + boty), Pants, Skin (krk, předloktí, ruce),
-#                    Head (origin v krku, kolem něj se kývá), Hair a Eyes (stejný origin jako Head), Mouth (origin ve středu pusy)
+#   postava u auta je zvlášť: make_elon_blender.py
 # Spuštění: blender -b --python make_finale_blender.py   (LUNAR_OUT = složka pro FBX, výchozí ../Art)
 import os, math, random, bmesh, bpy
 _src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "make_models_v3_blender.py"), encoding="utf-8").read().split("Y90 =")[0]
@@ -128,47 +127,3 @@ box((-0.55, 0.0, 0.0), (1.1, 0.05, 0.5), "orange")             # panel: od pantu
 box((-0.75, 0.03, 0.12), (0.18, 0.02, 0.04), "grey")            # klika
 box((-0.55, -0.03, 0.12), (1.0, 0.02, 0.06), "dark")            # vnitřní madlo
 export("SM_Roadster_DoorL")
-
-# ---------- loutka: černé triko a boty ----------
-reset()
-HS = 1.25  # hlava větší než má být (loutka)
-box((0, 0, 1.25), (0.26, 0.46, 0.55), "dark")                   # trup
-box((0, 0, 1.0), (0.24, 0.42, 0.06), "dark")
-for y in (-0.29, 0.29):
-    limb((0, y, 1.48), (0.04, y * 1.12, 1.2), 0.13, "dark")     # rukávy
-    box((0.05, y * 0.4, 0.04), (0.3, 0.13, 0.08), "dark")       # boty
-export("SM_Puppet_Shirt")
-reset()
-box((0, 0, 0.93), (0.25, 0.42, 0.14), "dark")                   # pas
-for y in (-0.11, 0.11):
-    limb((0, y, 0.9), (0.01, y, 0.08), 0.17, "dark")            # nohavice
-export("SM_Puppet_Pants")
-reset()
-cyl((0, 0, 1.58), 0.07, 0.12, "white", 8)                       # krk
-for y in (-0.29, 0.29):
-    limb((0.04, y * 1.12, 1.2), (0.12, y * 1.15, 0.95), 0.1, "white")  # předloktí
-    ico((0.13, y * 1.15, 0.9), (0.06, 0.05, 0.08), "white", 1)          # dlaně
-export("SM_Puppet_Skin")
-# hlava: origin v krku (z 1,62); vše na hlavě se kýve kolem něj
-NECK = 1.62
-reset()
-box((0, 0, 0.17 * HS), (0.22 * HS, 0.2 * HS, 0.3 * HS), "white")           # lebka
-box((0.02, 0, 0.04 * HS), (0.18 * HS, 0.17 * HS, 0.1 * HS), "white")       # brada
-box((0.12 * HS, 0, 0.16 * HS), (0.06, 0.035, 0.08), "white", (0, rad(-20), 0))  # nos
-for y in (-0.105 * HS, 0.105 * HS):
-    box((0, y, 0.17 * HS), (0.05, 0.03, 0.07), "white")                    # uši
-export("SM_Puppet_Head")
-reset()
-box((-0.01, 0, 0.33 * HS), (0.24 * HS, 0.22 * HS, 0.06 * HS), "dark")      # vlasy nahoře
-box((-0.1 * HS, 0, 0.24 * HS), (0.05 * HS, 0.22 * HS, 0.2 * HS), "dark")   # vzadu
-for y in (-0.105 * HS, 0.105 * HS):
-    box((-0.02, y, 0.28 * HS), (0.16 * HS, 0.025, 0.08 * HS), "dark")      # po stranách
-export("SM_Puppet_Hair")
-reset()
-for y in (-0.048 * HS, 0.048 * HS):
-    ico((0.111 * HS, y, 0.21 * HS), (0.018, 0.03, 0.022), "dark", 1)       # malé černé oči
-export("SM_Puppet_Eyes")
-reset()
-box((0, 0, 0), (0.02, 0.09 * HS, 0.022), "dark")                            # pusa (hra ji natahuje do výšky)
-export("SM_Puppet_Mouth")
-print("MOUTH_AT", round(0.111 * HS, 4), 0, round(0.085 * HS, 4), "NECK", NECK)
