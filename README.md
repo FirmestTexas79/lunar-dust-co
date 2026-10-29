@@ -6,27 +6,30 @@ Semestrální projekt předmětu **Teorie počítačových her** (UHK).
 - **Engine:** Unreal Engine 5.8.3 (logika v C++, Blueprinty na ladění hodnot a události)
 - **Platforma:** PC (Windows)
 - **Styl:** stylizovaný low poly, modely z Blenderu, jedna sdílená paleta
-- **Žánr:** inkrementální hra s nočními vlnami nepřátel a kopáním do voxelové půdy
+- **Žánr:** inkrementální úklidová hra (inspirace Moon Sweepers)
 - **Termín:** kolem 7. 12. 2026
 
 ## O hře
 
-Přes den hráč vysává prach a vrtá do země, prodává ho v depu a kupuje vylepšení ve stromu (vysavač, drony, roboti, věže, vrták).
-V noci přijdou vlny nepřátel, které brání základnu. Na mapě 300 × 200 × 50 m jsou tři lokace (základna, okolí, kráter).
-Kopat se dá v zónách 5 × 5 m a pod povrchem. NPC zadávají úkoly (questy).
+Hráč uklízí prach na celém kulatém Měsíci (poloměr 150 m, 2000 zón). Začíná se zubním kartáčkem, prach se vysype
+v základně na pólu a prodá. Za kredity se kupují lepší nástroje (u sebe jsou vždy dva), jejich vylepšení, pásy s tankery,
+lis na cihly, prachové kontejnery daleko od základny, roboti, kteří kolem kontejnerů uklízejí sami, a vozidlo z garáže
+(Zametač Z-1 se třemi vylepšeními). Dokončená zóna zeleně blikne a dá odměnu podle vzdálenosti od základny.
+Když je uklizený celý Měsíc, hra končí.
 
 ## Ovládání
 
 | Klávesa | Akce |
 |---|---|
 | WASD, myš, mezerník | pohyb, rozhlížení, skok |
-| levé tlačítko | vysávání prachu |
-| pravé tlačítko | střelba |
-| F | prodej prachu v depu |
-| Q | vrtání (po koupi Ruční vrtačky) |
-| E | mluvit s NPC / odemknout zónu |
-| Tab | obchod se stromem vylepšení |
-| ~ | konzole: `lunar.add`, `lunar.buy`, `lunar.tier`, `lunar.night`, `lunar.day`, `lunar.event`, `lunar.digtest` … |
+| levé tlačítko | vysávání (rámeček na zemi ukazuje záběr), ve vozidle sání |
+| R (držet) | natočení rámečku záběru |
+| 1, 2, kolečko | nástroj ve slotu 1 / 2 (výměna ve stanici NÁSTROJE) |
+| E | stanice, garáž, vysypat prach do kontejneru, nasednout a vystoupit z vozidla |
+| Tab | menu Stavět (pás, lis, kontejner, robot) |
+| X | tanker (5 kg) v náručí, LMB ho položí na pás |
+| M | mapa (pohled shora, celý Měsíc) |
+| ~ | konzole: `lunar.add`, `lunar.belttest`, `lunar.fleettest`, `lunar.zonetest`, `lunar.cleanall`, `lunar.pshot base/fleet/arrows` … |
 
 ## Sestavení
 
@@ -38,15 +41,20 @@ Podrobně v technické dokumentaci.
 
 | Třída | Role |
 |---|---|
-| `ULunarEconomySubsystem` | kredity, úrovně, příjem, svět a jeho vznik |
-| `ULunarEconomySettings`, `FLunarUpgradeDef` | tabulka vyvážení a strom vylepšení |
-| `ALunarTerrain` | voxelová půda (2,5 cm), vrtání, sedimentace po buňkách 25 cm |
-| `ADustZone`, `ADustDepot`, `AAutomationUnit` | zóny s prachem, depo, drony a roboti |
-| `ADayNightDirector`, `AEnemyUnit`, `ATurret` | den a noc, vlny, obrana |
-| `AQuestGiver` | NPC s úkoly |
-| `AEventDirector` | náhodné události |
-| `ALunarHUD` | HUD a obchod |
-| `ULunarSaveGame` | ukládání a offline příjem |
+| `ULunarEconomySubsystem` | kredity, nástroje a sloty, vozidlo, ukládání, vznik světa |
+| `ALunarPlanet` | kulatý Měsíc (krychle → koule), prach jako textura, zóny, odměny, uložení prachu |
+| `ALunarStation` | budova základny, stanice Nástroje / Vylepšení / Přijímač prachu, garáž |
+| `ALunarBelts` | pásy bez mřížky, zatáčky, lis, prachové kontejnery, tankery |
+| `ALunarRobots` | uklízecí roboti u kontejnerů |
+| `ALunarVehicle` | zaparkované vozidlo (řízení je v `AMyProjectCharacter`) |
+| `ALunarHUD` | HUD a menu (ikony z `UI/Icons`, generuje `Tools/make_ui_icons.py`) |
+| `ULunarSaveGame` | uložená hra (3 pozice) |
+| `LunarTools.h` | tabulky nástrojů a vozidel (ceny, kapacity) |
+
+Starší plochá aréna (voxelový terén, drony, noční vlny) zůstává v kódu, zapne se `lunar.flat 1`.
+
+Modely a materiály se generují skripty v `Tools/` (Blender: `make_models_v3_blender.py`, `make_vehicles_blender.py`; Unreal:
+`make_moon_material.py`, `import_models_v3.py`).
 
 ## Dokumentace
 
