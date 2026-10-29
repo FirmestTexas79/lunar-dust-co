@@ -448,18 +448,18 @@ void ALunarPlanet::SectorBorder(int32 S, TArray<FVector>& Out) const
 {
 	Out.Reset();
 	if (!SectorSeeds.IsValidIndex(S) || N <= 0) { return; }
-	const FVector Seed = SectorSeeds[S];
-	FVector T1 = FVector::CrossProduct(Seed, FVector::UpVector);
+	const FVector SeedDir = SectorSeeds[S];
+	FVector T1 = FVector::CrossProduct(SeedDir, FVector::UpVector);
 	if (T1.SizeSquared() < 1e-6) { T1 = FVector::ForwardVector; }
 	T1.Normalize();
-	const FVector T2 = FVector::CrossProduct(Seed, T1);
+	const FVector T2 = FVector::CrossProduct(SeedDir, T1);
 	const double Ext = 1.3 * FMath::Sqrt(4.0 * UE_DOUBLE_PI / NumSectors), Step = UE_DOUBLE_PI * 0.5 / N; // okolí semínka po políčkách
 	TSet<FIntVector> Seen;
 	for (double A = -Ext; A <= Ext; A += Step)
 	{
 		for (double B = -Ext; B <= Ext; B += Step)
 		{
-			const FVector D = (Seed + T1 * A + T2 * B).GetSafeNormal();
+			const FVector D = (SeedDir + T1 * A + T2 * B).GetSafeNormal();
 			int32 F, I, J;
 			if (!DirToCell(D, F, I, J) || SecId[F][J * N + I] != S || Line[F][J * N + I] == 0) { continue; }
 			const FVector P = SurfacePoint(D) + D * 4.0;
