@@ -43,6 +43,8 @@ public:
 	/** Postaví kus pásu (přichytí na povrch, propojí se sousedy). Curve: 0 rovně, +1 zahýbá doprava, -1 doleva, 2 lis, 3 kontejner. */
 	int32 AddSeg(const FVector& WorldPos, const FVector& Dir, int32 Curve = 0);
 
+	/** Test: postaví pás jako hráč tažením od From (směr Dir) k Aim, včetně dorovnání boční odbočky. */
+	void TestBuild(const FVector& From, const FVector& Dir, const FVector& Aim);
 	/** Zboří všechny kusy (pro testy). */
 	void Clear() { for (int32 I = 0; I < Segs.Num(); ++I) { if (Segs[I].bAlive) { Remove(I); } } }
 	void Export(TArray<FVector>& OutPos, TArray<FVector>& OutDirs, TArray<int32>& OutCurve, TArray<float>& OutStore) const;
@@ -65,6 +67,7 @@ private:
 	struct FSeg
 	{
 		FVector Pos = FVector::ZeroVector, Dir = FVector::ForwardVector, Up = FVector::UpVector;
+		float Len = BeltLen;  // délka rovného kusu (poslední kus boční odbočky se zkrátí/prodlouží, aby dosedl na hlavní pás)
 		int32 Curve = 0;      // 0 rovně; +-1 zatáčka (vstup po Dir, výstup bokem); 2 = lis (vstup vzadu, výstup vpředu, přepracuje tanker na cihlu)
 		float Work = 0.f;     // lis: sekundy práce na aktuálním tankeru; kontejner: odpočet do dalšího tankeru
 		double Store = 0.0;   // kontejner: kg prachu uvnitř
@@ -90,8 +93,10 @@ private:
 	UStaticMeshComponent* NewTanker();
 	void ContainerTick(int32 Id, float Dt);
 	static FVector OutDir(const FSeg& S) { return IsCurved(S) ? (FVector::CrossProduct(S.Up, S.Dir).GetSafeNormal() * S.Curve) : S.Dir; }
-	static FVector Front(const FSeg& S) { return S.Pos + OutDir(S) * (BeltLen * 0.5f); }
-	static FVector Back(const FSeg& S) { return S.Pos - S.Dir * (BeltLen * 0.5f); }
+	static FVector Front(const FSeg& S) { return S.Pos + OutDir(S) * (S.Len * 0.5f); }
+	static FVector Back(const FSeg& S) { return S.Pos - S.Dir * (S.Len * 0.5f); }
+	/** Poslední kus plánu míří bokem na rovný pás: délku dorovná tak, aby čelem dosedl k jeho boku (odbočka se pak zasune). */
+	void SnapSideJoin(TArray<FSeg>& Plan) const;
 	void Snap(const FVector& P, FVector& OutPos, FVector& OutUp) const;
 	FSeg MakeSeg(const FVector& P, const FVector& D, int32 Curve) const;
 	FSeg NextSeg(const FSeg& From, int32 Curve) const; // kus za "From" (rovně nebo zatáčka)

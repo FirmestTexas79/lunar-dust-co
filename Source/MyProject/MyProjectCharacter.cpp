@@ -664,7 +664,11 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 				FCollisionQueryParams SQ(SCENE_QUERY_STAT(Station), false, this);
 				const bool bHit = GetWorld()->LineTraceSingleByChannel(SH, VL, VL + VR.Vector() * (bDrive ? 380.f : 500.f), ECC_Visibility, SQ);
 				ALunarBelts* HitBelts = bHit ? Cast<ALunarBelts>(SH.GetActor()) : nullptr;
-				const int32 Ct = HitBelts ? HitBelts->ContainerOf(SH.GetComponent()) : -1;
+				int32 Ct = HitBelts ? HitBelts->ContainerOf(SH.GetComponent()) : -1;
+				if (Ct < 0) // míření vedle (zem u kontejneru, pás pod ním): stačí být u kontejneru
+				{
+					for (ALunarBelts* Bl : TActorRange<ALunarBelts>(GetWorld())) { const int32 Near = Bl->ContainerNear(bHit ? FVector(SH.ImpactPoint) : GetActorLocation(), bHit ? 180.f : 250.f); if (Near >= 0) { HitBelts = Bl; Ct = Near; } break; }
+				}
 				if (Ct >= 0) // vysypat prach do kontejneru
 				{
 					const double Took = Eco->PourUpTo(HitBelts->ContainerFree(Ct));
