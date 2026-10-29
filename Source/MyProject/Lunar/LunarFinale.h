@@ -52,6 +52,7 @@ public:
 	// testy (lunar.endtest): stisk bez míření, spuštění cutscény, zrychlení řeči, nemazat save
 	void TestPress() { Press(); }
 	void TestTalk() { StartCutscene(); }
+	void TestFinish() { Finish(); }
 	bool bTestNoReset = false;
 	bool bAutoAdvance = false;
 

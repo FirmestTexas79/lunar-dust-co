@@ -591,7 +591,7 @@ void ALunarFinale::TickBanner(float Dt)
 
 void ALunarFinale::Finish()
 {
-	if (bTestNoReset) { UE_LOG(LogTemp, Display, TEXT("Lunar: finale finish (test, no reset)")); return; }
+	if (bTestNoReset) { UE_LOG(LogTemp, Display, TEXT("Lunar: finale finish (test, no reset)")); Eco()->FinaleStage = 0; Eco()->SaveToSlot(); return; } // testovací pozice zůstane hratelná znovu
 	EndCine();
 	ULunarEconomySubsystem* E = Eco();
 	E->ResetSave(); // Ascend: celý postup pryč, v menu je pozice zase prázdná
@@ -769,7 +769,7 @@ static FAutoConsoleCommandWithWorldAndArgs GEndTest(TEXT("lunar.endtest"), TEXT(
 			case 4: if (Since > 1.f) { F->bTestNoReset = true; F->Choose(0); Log(TEXT("chose ascend (expect 7 = Banner)")); Mark = T; Stage = 5; } break;
 			case 5:
 				for (const float S : { 1.9f, 5.f, 13.5f }) { if (FMath::IsNearlyEqual(Since, S, 0.05f)) { Shot(); Log(TEXT("banner shot")); } }
-				if (Since > 14.f) { Log(TEXT("end screen")); F->Choose(0); FPlatformMisc::RequestExit(false); }
+				if (Since > 14.f) { Log(TEXT("end screen")); F->TestFinish(); FPlatformMisc::RequestExit(false); }
 				break;
 			}
 		}), 0.1f, true);
