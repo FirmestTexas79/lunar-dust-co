@@ -1,5 +1,5 @@
 // Lunar Dust Co. - dopravní pásy na planetě. Bez mřížky: kus pásu měří 1 m a má vlastní směr; stavba tažením (zelená "žížala" s cenou),
-// zatáčka je samostatný kus (SM_BeltCurveL/R), pás napojený z boku se zasune do hlavního (Factorio). Po pásech jedou tankery (až 5 kg)
+// zatáčka je samostatný kus (SM_BeltCurveL/R), pás napojený z boku se zasune do hlavního (Factorio). Po pásech jedou tankery (po 1 kg)
 // a na vstupu stanice se prodají. Kusy pásů se ukládají (zboží na pásech ne).
 #pragma once
 
@@ -20,7 +20,7 @@ constexpr double PressPrice = 500.0;                                  // lis na 
 constexpr float PressTimeS = 3.f;                                     // sekund na jeden tanker
 constexpr double BrickMult = 2.0;                                     // cihla se vykupuje za dvojnásobek prachu v ní
 constexpr double ContainerPrice = 800.0, ContainerCap = 250.0;        // prachový kontejner (Curve == 3): kg uvnitř
-constexpr double TankerKg = 5.0;                                      // jeden tanker na pásu
+constexpr double TankerKg = 1.0;                                      // jeden tanker na pásu
 
 UCLASS()
 class MYPROJECT_API ALunarBelts : public AActor
@@ -36,7 +36,9 @@ public:
 	void BuildTick(APlayerController* PC, AMyProjectCharacter* Ch, ULunarEconomySubsystem* Eco, bool bPressed, bool bHeld, bool bReleased, bool bRemove, bool bRotate);
 	void HideGhost();
 	/** Položí kanystr na pás nejblíž k bodu (do 70 cm). */
-	bool PutCanister(const FVector& Aim, double Kg = 5.0);
+	bool PutCanister(const FVector& Aim, double Kg = TankerKg);
+	/** Hráč sebere tanker (ne cihlu) z pásu do 1,2 m od bodu Aim (zem pod pohledem); vrátí kg, které se vešly do batohu (Room). */
+	double TakeCanister(const FVector& Aim, double Room);
 	/** Pás, jehož konec je u bodu P, doveze zboží do stanice. */
 	/** Out = směr ven ze stanice (pás jede opačně); na vstup se při stavbě přichytí. */
 	void AddSink(const FVector& P, ALunarStation* S, const FVector& Out) { Sinks.Add({ P, S, Out }); }
@@ -51,7 +53,7 @@ public:
 	void Import(const TArray<FVector>& InPos, const TArray<FVector>& InDir, const TArray<int32>& InCurve, const TArray<float>& InStore);
 
 	/** Prachový kontejner (válec: železný sokl, skleněná nádrž): hráč do něj vysype prach (E), roboti taky; když z něj vede pás,
-	 *  posílá na něj tankery po 5 kg. Pás, který do kontejneru vede, ho naopak plní. Id = index kusu. */
+	 *  posílá na něj tankery po 1 kg. Pás, který do kontejneru vede, ho naopak plní. Id = index kusu. */
 	int32 ContainerOf(const UPrimitiveComponent* C) const;
 	int32 ContainerNear(const FVector& P, float MaxDist) const;
 	double ContainerFree(int32 Id) const { return Segs.IsValidIndex(Id) && Segs[Id].bAlive && IsContainer(Segs[Id]) ? ContainerCap - Segs[Id].Store : 0.0; }
@@ -71,7 +73,7 @@ private:
 		int32 Curve = 0;      // 0 rovně; +-1 zatáčka (vstup po Dir, výstup bokem); 2 = lis (vstup vzadu, výstup vpředu, přepracuje tanker na cihlu)
 		float Work = 0.f;     // lis: sekundy práce na aktuálním tankeru; kontejner: odpočet do dalšího tankeru
 		double Store = 0.0;   // kontejner: kg prachu uvnitř
-		float Idle = 0.f;     // kontejner: sekundy od posledního přísunu (zbytek pod 5 kg pustí až po chvíli)
+		float Idle = 0.f;     // kontejner: sekundy od posledního přísunu (zbytek pod 1 kg pustí až po chvíli)
 		TArray<UStaticMeshComponent*> Extra; UStaticMeshComponent* Fill = nullptr; // kontejner: sklo, žebra, víko; prach uvnitř
 		int32 Next = -1; float T = 0.f;
 		TArray<FItem> Items; UStaticMeshComponent* Mesh = nullptr; bool bAlive = true; bool bOk = true;

@@ -37,8 +37,8 @@ namespace
 	const TCHAR* const FinSpeaker = TEXT("???");
 	constexpr float FinCharsPerS = 30.f;
 	constexpr float FinDialogStart = 12.6f;           // v cutscéně: kdy začne mluvit (dřív záběry na auto a dveře)
-	const FVector FinPedSpot(290.0, 40.0, 0.0);       // podstavec v hale základny (od PoleTop), čelem k hale
-	constexpr double FinPedYaw = -21.0;
+	const FVector FinPedSpot(-290.0, -238.0, 0.0);    // podstavec u zadní zdi haly (od PoleTop), čelem do haly (+Y)
+	constexpr double FinPedYaw = 90.0;
 	constexpr double FinSiteDeg = 26.0;               // místo dopadu: 26° od pólu směrem před základnu (+Y), ~68 m
 	const FVector2D FinPupSpot(-150.0, -195.0), FinStand(230.0, -430.0); // loutka a hráč v rámci auta (x dopředu, y doprava)
 
@@ -169,6 +169,13 @@ void ALunarFinale::BuildPedestal()
 	}
 	Part(TEXT("/Engine/BasicShapes/Cube.Cube"), Lid, FVector(-27, 0, 33), FRotator::ZeroRotator, FVector(0.52f, 0.52f, 0.02f), &FinSteel);
 	Alarm = FinLight(this, Ped, FVector(-60, 0, 160), FLinearColor(1.f, 0.1f, 0.05f), 0.f, 900.f);
+	// displej na zdi nad podstavcem (střed 240 cm nad podlahou, 3 cm před vnitřní stranou zdi); číslo zón kreslí HUD
+	Scr = FinPivot(this, RootComponent, FVector::ZeroVector);
+	Scr->SetWorldLocation(Pl->PoleTop() + FVector(FinPedSpot.X, -265.0, 240.0));
+	const FLinearColor ScrCol(0.03f, 0.05f, 0.04f), ScrEdge(0.2f, 1.f, 0.4f);
+	Part(TEXT("/Engine/BasicShapes/Cube.Cube"), Scr, FVector::ZeroVector, FRotator::ZeroRotator, FVector(2.3f, 0.05f, 1.0f), &FinSteel);
+	Part(TEXT("/Engine/BasicShapes/Cube.Cube"), Scr, FVector(0, 3, 0), FRotator::ZeroRotator, FVector(2.15f, 0.02f, 0.85f), &ScrCol, 0.6f);
+	for (const float Z : { -47.f, 47.f }) { Part(TEXT("/Engine/BasicShapes/Cube.Cube"), Scr, FVector(0, 4, Z), FRotator::ZeroRotator, FVector(2.15f, 0.02f, 0.02f), &ScrEdge, 1.5f); }
 }
 
 void ALunarFinale::BuildSite()
@@ -618,6 +625,14 @@ bool ALunarFinale::Draw(ALunarHUD* H)
 			const FVector P = C->Project(W);
 			if (P.Z > 0.f) { Txt(T, P.X - TW(T, Sc) * 0.5f, P.Y, Col, Sc); }
 		};
+		if (Scr && FVector::Dist(Me->GetActorLocation(), Scr->GetComponentLocation()) < 1400.f)
+		{
+			int32 Done = 0, All = 0;
+			if (const ALunarPlanet* Pl = Planet.Get()) { Done = Pl->GetDoneCount(); All = Pl->GetLiveSectors(); }
+			const FLinearColor Col = (All > 0 && Done >= All) ? FLinearColor(0.4f, 1.f, 0.5f) : FLinearColor(0.75f, 0.95f, 0.8f);
+			Mark(Scr->GetComponentLocation() + FVector(0, 0, 22), TEXT("HOTOVÉ ZÓNY"), FLinearColor(0.5f, 0.7f, 0.55f), 0.5f);
+			Mark(Scr->GetComponentLocation() + FVector(0, 0, -6), FString::Printf(TEXT("%d / %d"), Done, All), Col, 1.1f);
+		}
 		const float DPed = FVector::Dist(Me->GetActorLocation(), Ped->GetComponentLocation());
 		if (DPed < 1100.f)
 		{

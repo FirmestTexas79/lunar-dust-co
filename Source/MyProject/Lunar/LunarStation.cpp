@@ -130,7 +130,10 @@ void ALunarStation::BuildHouse()
 		L->RegisterComponent();
 	}
 	// hala: zadní zeď (vstup pásu přijímače prochází ven), přední zeď s dveřmi uprostřed
-	Wall(FVector2D(-HallX, -HallY), FVector2D(HallX, -HallY), 640, FVector2D(0, -1), false);
+	// zadní zeď má otvor pro tajný výtah (střed x = 270, šířka 134 cm, výška 255 cm); kabina stojí venku za zdí, dveře jsou v rovině zdi
+	Wall(FVector2D(-HallX, -HallY), FVector2D(203, -HallY), 640, FVector2D(0, -1), false);
+	Wall(FVector2D(337, -HallY), FVector2D(HallX, -HallY), 640, FVector2D(0, -1), false);
+	Beam(FVector2D(203, -HallY), FVector2D(337, -HallY), 255, 385, 20, ScWhite);
 	Wall(FVector2D(-HallX, HallY), FVector2D(-100, HallY), 640, FVector2D(0, 1), false);
 	Wall(FVector2D(100, HallY), FVector2D(HallX, HallY), 640, FVector2D(0, 1), false);
 	Beam(FVector2D(-100, HallY), FVector2D(100, HallY), 260, 380, 20, ScWhite);

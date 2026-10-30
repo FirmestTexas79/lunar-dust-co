@@ -81,6 +81,7 @@ private:
 	FVector L(double X, double Y, double Z) const { return Site + SF * X + SR * Y + SU * Z; }
 
 	UPROPERTY() USceneComponent* Ped = nullptr;
+	UPROPERTY() USceneComponent* Scr = nullptr; // displej nad podstavcem: kolik zón je hotových (text kreslí HUD)
 	UPROPERTY() USceneComponent* Lid = nullptr;
 	UPROPERTY() UStaticMeshComponent* Button = nullptr;
 	UPROPERTY() UStaticMeshComponent* PedMesh = nullptr;

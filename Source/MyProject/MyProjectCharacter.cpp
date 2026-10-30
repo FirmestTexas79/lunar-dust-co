@@ -42,6 +42,14 @@
 #include "GameFramework/PlayerController.h"
 #include "Engine/World.h"
 
+// E na tanker na pásu: sebere ho do batohu (nebo do vozidla); vrátí kg
+static double PickTanker(ULunarEconomySubsystem* Eco, const FVector& Aim)
+{
+	if (!Eco || !Eco->GetWorld()) { return 0.0; }
+	for (ALunarBelts* Bl : TActorRange<ALunarBelts>(Eco->GetWorld())) { const double Got = Eco->AddDust(Bl->TakeCanister(Aim, Eco->GetInventoryCapacity() - Eco->GetInventory())); if (Got > 0.0) { return Got; } }
+	return 0.0;
+}
+
 AMyProjectCharacter::AMyProjectCharacter()
 {
 	// Set size for collision capsule
@@ -442,6 +450,11 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 			if (!bHeld && !bDrive) { VacRate = 0.f; }
 			Eco->SetVacFlow(VacRate);
 			bool bDriveSuck = false;
+			if (bDrive && Planet.IsValid() && Eco->GetInventory() > 0.01) // garáž: vozidlo, které do ní zajede, se samo vyprázdní a prach se prodá
+			{
+				const FVector Loc = FRotator(0, 90, 0).UnrotateVector(GetActorLocation() - (Planet->PoleTop() + LunarBase::Garage)); // osy garáže: x k vratům, y vpravo od nich
+				if (Loc.X > -250.0 && Loc.X < 190.0 && FMath::Abs(Loc.Y) < 200.0 && FMath::Abs(Loc.Z) < 300.0) { Eco->MachineKg += Eco->TakeDust(Eco->GetInventory()); Eco->SellMachine(); }
+			}
 			if (bDrive && Planet.IsValid()) // jízda: sání pod předkem vozidla (LMB), poloha pro uložení
 			{
 				ALunarPlanet* Pl = Planet.Get();
@@ -684,6 +697,7 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 				{
 					for (ALunarBelts* Bl : TActorRange<ALunarBelts>(GetWorld())) { const int32 Near = Bl->ContainerNear(bHit ? FVector(SH.ImpactPoint) : GetActorLocation(), bHit ? 180.f : 250.f); if (Near >= 0) { HitBelts = Bl; Ct = Near; } break; }
 				}
+				double TankerGot = 0.0;
 				if (Fin && Fin->Use(bHit ? SH.GetComponent() : nullptr, GetActorLocation())) {} // BATSIGNAL, auto v kráteru (konec hry)
 				else if (Ct >= 0) // vysypat prach do kontejneru
 				{
@@ -692,6 +706,7 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 					if (Took >= 0.01) { LunarAudio::PlayAt(this, TEXT("SFX_Pour_Container"), HitBelts->ContainerPos(Ct)); }
 					Eco->ShowMessage(FText::FromString(Took >= 0.01 ? FString::Printf(TEXT("Vysypáno %.1f kg do kontejneru."), Took) : HitBelts->ContainerFree(Ct) < 0.01 ? FString(TEXT("Kontejner je plný. Veď z něj pás do základny.")) : FString(TEXT("Nemáš u sebe žádný prach."))), 3.f);
 				}
+				else if (!bDrive && bHit && (TankerGot = PickTanker(Eco, FVector(SH.ImpactPoint))) > 0.0) { Eco->ShowMessage(FText::FromString(FString::Printf(TEXT("Sebral jsi tanker: %.1f kg prachu."), TankerGot)), 2.f); }
 				else if (bDrive) { ExitVehicle(Eco); }
 				else if (ALunarVehicle* Veh = bHit ? Cast<ALunarVehicle>(SH.GetActor()) : nullptr) { EnterVehicle(Veh, Eco); }
 				else if (ALunarStation* St = bHit ? Cast<ALunarStation>(SH.GetActor()) : nullptr) { St->Use(Eco, PC, SH.GetComponent()); }

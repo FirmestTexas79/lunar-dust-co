@@ -1,3 +1,4 @@
+#include "Lunar/DustZone.h" // samostatně (mimo unity build) potřebuje úplný ADustZone dřív než ostatní hlavičky
 #include "Lunar/LunarBelts.h"
 #include "Lunar/LunarAudio.h"
 #include "Lunar/LunarPlanet.h"
@@ -190,6 +191,24 @@ int32 ALunarBelts::AddSeg(const FVector& WorldPos, const FVector& Dir, int32 Cur
 		S.Extra.Remove(S.Fill);
 		S.Fill->SetVisibility(false);
 	}
+	if (Curve == 2) // lis: viditelný vstup (vzadu, zelený) a výstup (vpředu, oranžový): černé ústí s pruhem nad ním
+	{
+		auto Mouth = [&](float X, const FLinearColor& Bar)
+		{
+			for (int32 K = 0; K < 2; ++K)
+			{
+				UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(this);
+				C->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
+				C->SetupAttachment(RootComponent); C->SetCollisionEnabled(ECollisionEnabled::NoCollision); C->SetCastShadow(false); C->RegisterComponent();
+				C->SetWorldLocationAndRotation(S.Pos + FRotationMatrix(Rot).TransformVector(K == 0 ? FVector(X, 0, 45) : FVector(X, 0, 92)), Rot);
+				C->SetWorldScale3D(K == 0 ? FVector(0.03f, 0.62f, 0.5f) : FVector(0.05f, 0.8f, 0.07f));
+				if (K == 0) { LunarVisual::Tint(C, FLinearColor(0.02f, 0.02f, 0.03f), 0.f); } else { LunarVisual::Tint(C, Bar, 3.f); }
+				S.Extra.Add(C);
+			}
+		};
+		Mouth(-51.f, FLinearColor(0.2f, 1.f, 0.35f));
+		Mouth(51.f, FLinearColor(1.f, 0.45f, 0.05f));
+	}
 	Segs.Add(S);
 	Link(Segs.Num() - 1);
 	return Segs.Num() - 1;
@@ -255,6 +274,7 @@ void ALunarBelts::ContainerLabels(TArray<TPair<FVector, FString>>& Out) const
 {
 	for (const FSeg& S : Segs)
 	{
+		if (S.bAlive && IsPress(S)) { Out.Add({ Back(S) + S.Up * 130.0, TEXT("LIS: VSTUP") }); Out.Add({ Front(S) + S.Up * 130.0, TEXT("LIS: VÝSTUP") }); }
 		if (S.bAlive && IsContainer(S)) { Out.Add({ S.Pos + S.Up * 290.0, FString::Printf(TEXT("KONTEJNER  %.0f / %.0f kg%s"), S.Store, ContainerCap, S.Next < 0 ? TEXT("  (bez pásu)") : TEXT("")) }); }
 	}
 }
@@ -272,7 +292,7 @@ UStaticMeshComponent* ALunarBelts::NewTanker()
 	return M;
 }
 
-// kontejner: výška prachu ve skle; když z něj vede pás, pošle tanker (5 kg) každých 0,7 s, zbytek pod 5 kg až po 4 s bez přísunu
+// kontejner: výška prachu ve skle; když z něj vede pás, pošle tanker (1 kg) každých 0,35 s, zbytek pod 1 kg až po 4 s bez přísunu
 void ALunarBelts::ContainerTick(int32 Id, float Dt)
 {
 	FSeg& S = Segs[Id];
@@ -290,7 +310,7 @@ void ALunarBelts::ContainerTick(int32 Id, float Dt)
 	if (IsContainer(N) || !CanAccept(N, S.T)) { return; }
 	const double Kg = FMath::Min(TankerKg, S.Store);
 	AddItem(N, S.T, NewTanker(), Kg);
-	S.Store -= Kg; S.Work = 0.7f;
+	S.Store -= Kg; S.Work = 0.35f;
 	LunarAudio::PlayAt(this, TEXT("SFX_Pour_Tanker"), S.Pos, 0.7f, 2500.f); // plnění tankeru na rozvoz
 }
 
@@ -302,6 +322,30 @@ bool ALunarBelts::PutCanister(const FVector& Aim, double Kg)
 	AddItem(Segs[Id], T, NewTanker(), Kg);
 	LunarAudio::PlayAt(this, TEXT("SFX_Clunk"), Segs[Id].Pos, 0.8f, 2000.f);
 	return true;
+}
+
+double ALunarBelts::TakeCanister(const FVector& Aim, double Room)
+{
+	if (Room < 0.01) { return 0.0; }
+	int32 BS = -1, BI = -1; double BD = 120.0;
+	for (int32 I = 0; I < Segs.Num(); ++I)
+	{
+		if (!Segs[I].bAlive) { continue; }
+		for (int32 K = 0; K < Segs[I].Items.Num(); ++K)
+		{
+			const FItem& It = Segs[I].Items[K];
+			if (It.bBrick || !It.M) { continue; }
+			const double D = FVector::Dist(It.M->GetComponentLocation() - Segs[I].Up * 69.0, Aim);
+			if (D < BD) { BD = D; BS = I; BI = K; }
+		}
+	}
+	if (BS < 0) { return 0.0; }
+	FItem& It = Segs[BS].Items[BI];
+	const double Ok = FMath::Min(It.Kg, Room);
+	It.Kg -= Ok;
+	if (It.Kg < 0.001) { if (It.M) { It.M->DestroyComponent(); } Segs[BS].Items.RemoveAt(BI); }
+	LunarAudio::PlayAt(this, TEXT("SFX_Clunk"), Segs[BS].Pos, 0.8f, 2000.f);
+	return Ok;
 }
 
 void ALunarBelts::Tick(float Dt)
@@ -588,6 +632,33 @@ static FAutoConsoleCommandWithWorld GBeltTest(TEXT("lunar.belttest"), TEXT("Head
 				ULunarEconomySubsystem* E = W->GetSubsystem<ULunarEconomySubsystem>();
 				UE_LOG(LogTemp, Display, TEXT("Lunar: belttest t=%d credits=%.1f"), N * 2, E->GetCredits());
 				if (++N > 12) { FPlatformMisc::RequestExit(false); }
+			}), 2.f, true);
+		}), 6.f, false);
+	}));
+
+// lunar.fronttest: pás postavený jako hráč tažením k přednímu vstupu přijímače (vedle hlavních dveří); tanker musí doputovat a zaplatit
+static FAutoConsoleCommandWithWorld GFrontTest(TEXT("lunar.fronttest"), TEXT("Headless check: belt to the front dust-receiver entrance pays credits"),
+	FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* W)
+	{
+		static FTimerHandle H1, H2;
+		W->GetTimerManager().SetTimer(H1, FTimerDelegate::CreateLambda([W]()
+		{
+			ALunarBelts* B = TActorIterator<ALunarBelts>(W) ? *TActorIterator<ALunarBelts>(W) : nullptr;
+			ALunarStation* St = nullptr;
+			for (ALunarStation* S : TActorRange<ALunarStation>(W)) { if (S->Kind == 2) { St = S; } }
+			ULunarEconomySubsystem* Eco = W->GetSubsystem<ULunarEconomySubsystem>();
+			if (!B || !St || !Eco) { UE_LOG(LogTemp, Display, TEXT("Lunar: fronttest missing belts/station")); return; }
+			B->Clear();
+			const FVector M2 = St->GetActorLocation() + FVector(190, 590, 0);
+			B->TestBuild(M2 + FVector(0, 600, 0), FVector(0, -1, 0), M2);
+			const bool bPut = B->PutCanister(M2 + FVector(0, 450, 0), 1.0);
+			UE_LOG(LogTemp, Display, TEXT("Lunar: fronttest segs=%d put=%d credits=%.1f machineKg=%.2f"), B->Count(), bPut, Eco->GetCredits(), Eco->MachineKg);
+			static int32 N = 0;
+			W->GetTimerManager().SetTimer(H2, FTimerDelegate::CreateLambda([W]()
+			{
+				ULunarEconomySubsystem* E = W->GetSubsystem<ULunarEconomySubsystem>();
+				UE_LOG(LogTemp, Display, TEXT("Lunar: fronttest t=%d credits=%.1f machineKg=%.2f"), N * 2, E->GetCredits(), E->MachineKg);
+				if (++N > 5) { FPlatformMisc::RequestExit(false); }
 			}), 2.f, true);
 		}), 6.f, false);
 	}));

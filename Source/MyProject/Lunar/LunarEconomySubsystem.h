@@ -5,6 +5,7 @@
 #include "Subsystems/WorldSubsystem.h"
 #include "Lunar/LunarTypes.h"
 #include "Lunar/LunarTools.h"
+#include "Lunar/DustZone.h" // TWeakObjectPtr<ADustZone> níže potřebuje úplný typ i při sestavení souboru mimo unity build
 #include "LunarEconomySubsystem.generated.h"
 
 UCLASS()
