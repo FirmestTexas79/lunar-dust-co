@@ -39,6 +39,8 @@ public:
 	void Export(TArray<FVector>& OutHome, TArray<float>& OutTheta) const;
 	int32 Count() const { return Bots.Num(); }
 	int32 CountAt(const FVector& Home) const;
+	/** Odebere roboty od kontejneru na Home (Max = kolik, -1 = všechny). Vrátí počet; jejich náklad přičte do OutKg. */
+	int32 RemoveAt(const FVector& Home, int32 Max, double& OutKg);
 
 private:
 	enum class EState : uint8 { Sweep, Return, Back, Idle };

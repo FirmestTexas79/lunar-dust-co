@@ -383,6 +383,25 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 							Eco->ShowMessage(FText::FromString(FString::Printf(TEXT("Robot vyjel. U tohoto kontejneru uklízí %d robotů."), Rb->CountAt(Bl->ContainerPos(Ct)))), 4.f);
 						}
 					}
+					if (PC->WasInputKeyJustPressed(EKeys::RightMouseButton)) // PMB na kontejner: jeden jeho robot se vrátí (celá cena zpět, náklad do kontejneru)
+					{
+						FVector RL; FRotator RR;
+						PC->GetPlayerViewPoint(RL, RR);
+						FHitResult RH;
+						FCollisionQueryParams RQ(SCENE_QUERY_STAT(RobotRemove), false, this);
+						const int32 Ct = GetWorld()->LineTraceSingleByChannel(RH, RL, RL + RR.Vector() * 800.f, ECC_Visibility, RQ) && RH.GetActor() == Bl ? Bl->ContainerOf(RH.GetComponent()) : -1;
+						ALunarRobots* Rb = TActorIterator<ALunarRobots>(GetWorld()) ? *TActorIterator<ALunarRobots>(GetWorld()) : nullptr;
+						double Kg = 0.0;
+						if (Ct < 0 || !Rb) { LockedMsg(TEXT("Zamiř na prachový kontejner, od kterého chceš robota odebrat.")); }
+						else if (Rb->RemoveAt(Bl->ContainerPos(Ct), 1, Kg) == 0) { LockedMsg(TEXT("U tohoto kontejneru žádný robot není.")); }
+						else
+						{
+							Eco->AddCredits(LunarRobot::Price);
+							Bl->ContainerAdd(Ct, Kg);
+							LunarAudio::Play2D(this, TEXT("SFX_Sell"));
+							Eco->ShowMessage(FText::FromString(FString::Printf(TEXT("Robot odebrán (+%.0f kr). U kontejneru zbývá %d robotů."), LunarRobot::Price, Rb->CountAt(Bl->ContainerPos(Ct)))), 4.f);
+						}
+					}
 				}
 				else if (bBuild && bFree) { Bl->BuildTick(PC, this, Eco, PC->WasInputKeyJustPressed(EKeys::LeftMouseButton), PC->IsInputKeyDown(EKeys::LeftMouseButton), PC->WasInputKeyJustReleased(EKeys::LeftMouseButton), PC->WasInputKeyJustPressed(EKeys::RightMouseButton), PC->WasInputKeyJustPressed(EKeys::R)); }
 				else { Bl->HideGhost(); }

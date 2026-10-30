@@ -366,7 +366,7 @@ void ALunarHUD::DrawHUD()
 				const float BW = 6 * 118 + 12;
 				Box(Panel, PX, 586, BW, 34, 10.f);
 				Rect(Orange, PX + 10, 594, 4, 18);
-				Text(Eco->BuildItem == 4 ? FString::Printf(TEXT("Robot (%.0f kr): zami\u0159 na prachov\u00fd kontejner a klikni LMB   Q konec"), LunarRobot::Price) : FString(TEXT("LMB polo\u017eit (dr\u017e a t\u00e1hni)   R oto\u010dit   PMB zbourat   Q konec")), PX + 24, 594, Light, 0.5f);
+				Text(Eco->BuildItem == 4 ? FString::Printf(TEXT("Robot (%.0f kr): zami\u0159 na prachov\u00fd kontejner, LMB p\u0159idat, PMB odebrat   Q konec"), LunarRobot::Price) : FString(TEXT("LMB polo\u017eit (dr\u017e a t\u00e1hni)   R oto\u010dit   PMB zbourat   Q konec")), PX + 24, 594, Light, 0.5f);
 				if (Eco->BuildCount > 0) // součet ceny nad ukazatelem
 				{
 					const FString Info = FString::Printf(TEXT("%d ks = %.0f kr%s"), Eco->BuildCount, Eco->BuildCost, Eco->BuildNote.IsEmpty() ? TEXT("") : *(FString(TEXT("  -  ")) + Eco->BuildNote));

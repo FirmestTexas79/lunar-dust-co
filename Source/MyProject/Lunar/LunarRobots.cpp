@@ -5,6 +5,10 @@
 #include "Engine/StaticMesh.h"
 #include "Lunar/LunarAudio.h"
 #include "Lunar/LunarEconomySubsystem.h"
+#include "EngineUtils.h"
+#include "TimerManager.h"
+#include "HAL/IConsoleManager.h"
+#include "Components/AudioComponent.h"
 
 ALunarRobots::ALunarRobots()
 {
@@ -93,6 +97,20 @@ void ALunarRobots::Add(const FVector& Home, float Theta)
 	Bots.Add(B);
 }
 
+int32 ALunarRobots::RemoveAt(const FVector& Home, int32 Max, double& OutKg)
+{
+	int32 N = 0;
+	for (int32 I = Bots.Num() - 1; I >= 0 && (Max < 0 || N < Max); --I)
+	{
+		FBot& B = Bots[I];
+		if (FVector::Dist(B.Home, Home) >= 60.0) { continue; }
+		OutKg += B.Kg;
+		for (UActorComponent* C : { static_cast<UActorComponent*>(B.Servo), static_cast<UActorComponent*>(B.Suck), static_cast<UActorComponent*>(B.Mesh) }) { if (C) { C->DestroyComponent(); } }
+		Bots.RemoveAt(I); ++N;
+	}
+	return N;
+}
+
 void ALunarRobots::Export(TArray<FVector>& OutHome, TArray<float>& OutTheta) const
 {
 	for (const FBot& B : Bots) { OutHome.Add(B.Home); OutTheta.Add(B.Theta); }
@@ -175,3 +193,23 @@ void ALunarRobots::Tick(float Dt)
 		if (B.Mesh) { B.Mesh->SetWorldLocationAndRotation(B.Pos, FRotationMatrix::MakeFromXZ(B.Fwd - Up * FVector::DotProduct(B.Fwd, Up), Up).Rotator()); }
 	}
 }
+
+// lunar.robottest: kontejner, tři roboti, jeden se odebere, pak všichni (jako při zboření kontejneru)
+static FAutoConsoleCommandWithWorld GRobotTest(TEXT("lunar.robottest"), TEXT("Headless check: add and remove container robots"),
+	FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* W)
+	{
+		static FTimerHandle H;
+		W->GetTimerManager().SetTimer(H, FTimerDelegate::CreateLambda([W]()
+		{
+			ALunarRobots* R = TActorIterator<ALunarRobots>(W) ? *TActorIterator<ALunarRobots>(W) : nullptr;
+			ALunarPlanet* P = TActorIterator<ALunarPlanet>(W) ? *TActorIterator<ALunarPlanet>(W) : nullptr;
+			if (!R || !P) { UE_LOG(LogTemp, Display, TEXT("Lunar: robottest missing robots/planet")); FPlatformMisc::RequestExit(false); return; }
+			const FVector Home = P->PoleTop() + FVector(0, 3300, 0);
+			for (int32 K = 0; K < 3; ++K) { R->Add(Home, 10.f * K); }
+			const int32 A = R->CountAt(Home);
+			double Kg = 0.0;
+			const int32 One = R->RemoveAt(Home, 1, Kg), B = R->CountAt(Home), All = R->RemoveAt(Home, -1, Kg), C = R->CountAt(Home);
+			UE_LOG(LogTemp, Display, TEXT("Lunar: robottest added=%d removedOne=%d left=%d removedAll=%d left=%d (expect 3 1 2 2 0)"), A, One, B, All, C);
+			FPlatformMisc::RequestExit(false);
+		}), 6.f, false);
+	}));

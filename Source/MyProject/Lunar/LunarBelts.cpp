@@ -1,4 +1,5 @@
 #include "Lunar/LunarBelts.h"
+#include "Lunar/LunarRobots.h"
 #include "Lunar/LunarAudio.h"
 #include "Lunar/LunarPlanet.h"
 #include "Lunar/LunarStation.h"
@@ -510,6 +511,12 @@ void ALunarBelts::BuildTick(APlayerController* PC, AMyProjectCharacter* Ch, ULun
 	{
 		float T = 0.f;
 		const int32 Id = Nearest(A, 80.f, T);
+		if (Id >= 0 && IsContainer(Segs[Id])) // zbořený kontejner: jeho roboti se vrátí (celá cena zpět, náklad jako prach z kontejneru)
+		{
+			double Kg = 0.0; int32 N = 0;
+			for (ALunarRobots* R : TActorRange<ALunarRobots>(GetWorld())) { N += R->RemoveAt(Segs[Id].Pos, -1, Kg); }
+			Eco->AddCredits(N * LunarRobot::Price + Kg * LunarTools::KrPerKg);
+		}
 		if (Id >= 0) { Eco->AddCredits(IsPress(Segs[Id]) ? PressPrice : IsContainer(Segs[Id]) ? ContainerPrice + Segs[Id].Store * LunarTools::KrPerKg : BeltPrice); Remove(Id); } // zbourání vrací celou cenu (i prach z kontejneru)
 		return;
 	}
