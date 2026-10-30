@@ -1,5 +1,6 @@
 #include "Lunar/DayNightDirector.h"
 #include "Lunar/EnemyUnit.h"
+#include "Lunar/LunarPlanet.h"
 #include "Lunar/Turret.h"
 #include "Lunar/DustZone.h"
 #include "Lunar/LunarEconomySubsystem.h"
@@ -83,8 +84,7 @@ void ADayNightDirector::Tick(float DeltaSeconds)
 	}
 	else if (TimeLeft <= 0.f)
 	{
-		if (Eco->bPlanetTools) { TimeLeft = DayLength; } // na Měsíci (planetě) noční útoky nejsou: jen se uklízí
-		else { StartNight(); }
+		StartNight(); // na kulatém Měsíci chodí v noci pavouci z kráterů kolem základny
 	}
 }
 
@@ -153,6 +153,18 @@ void ADayNightDirector::SpawnEnemy()
 	const ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>();
 	const int32 Day = Eco ? Eco->GetDay() : 1;
 	// Out of the east/south of the base (the world edge is just behind it). ponytail: straight-line walk, no pathfinding.
+	if (ALunarPlanet* Pl = TActorIterator<ALunarPlanet>(GetWorld()) ? *TActorIterator<ALunarPlanet>(GetWorld()) : nullptr; Pl && Eco && Eco->bPlanetTools)
+	{
+		// kulatý Měsíc: pavouk vyleze 40-60 m od základny (za plošinou) z náhodného směru a jde po povrchu k ní
+		const double A = FMath::FRandRange(0.0, 2.0 * PI), Th = FMath::FRandRange(4000.0, 6000.0) / Pl->Radius;
+		const FVector D(FMath::Sin(Th) * FMath::Cos(A), FMath::Sin(Th) * FMath::Sin(A), FMath::Cos(Th));
+		if (AEnemyUnit* E = GetWorld()->SpawnActor<AEnemyUnit>(Pl->Center() + D * Pl->Radius, FRotator::ZeroRotator))
+		{
+			E->Init(this, Pl->PoleTop(), LunarWaves::EnemyHealth(Day), LunarWaves::EnemySpeed(Day), 4.0 + Day);
+			E->InitSpider(Pl);
+		}
+		return;
+	}
 	FVector P = LunarArena::Base + FVector(FMath::FRandRange(3500.f, 5500.f), FMath::FRandRange(-2500.f, 2500.f), 0.f);
 	P.Z += 45.f;
 	if (AEnemyUnit* E = GetWorld()->SpawnActor<AEnemyUnit>(P, FRotator::ZeroRotator))
@@ -163,6 +175,7 @@ void ADayNightDirector::SpawnEnemy()
 
 void ADayNightDirector::SyncTurrets(ULunarEconomySubsystem& Eco)
 {
+	if (Eco.bPlanetTools) { return; } // věže stojí na podložkách ploché arény; na Měsíci se brání hráč (PMB, pálka)
 	// Fixed pads around the base. ponytail: placed by hand in code; a Blueprint level can move them later.
 	static const FVector Pads[] = { FVector(900, 700, 0), FVector(900, -700, 0), FVector(0, 1700, 0), FVector(0, -1700, 0) };
 	const int32 Wanted = FMath::Min(FMath::FloorToInt(static_cast<float>(Eco.GetEffectSum(ELunarUpgradeEffect::TurretCount))), static_cast<int32>(UE_ARRAY_COUNT(Pads)));

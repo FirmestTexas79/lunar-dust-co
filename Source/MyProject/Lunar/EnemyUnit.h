@@ -1,5 +1,6 @@
 // Lunar Dust Co. - a night enemy: walks straight to the base and blows up on it.
-// Placeholder body (engine cube) until the enemy model is made in Blender.
+// Plochá aréna: brouk (SM_Beetle). Kulatý Měsíc: pavouk (SM_Spider_*) chodí po povrchu koule, 8 nohou ze 3 článků
+// došlapuje na zem (procedurální kroky + 2kloubové IK, bez kostry), ve dvou skupinách střídavě jako skutečný pavouk.
 #pragma once
 
 #include "CoreMinimal.h"
@@ -19,6 +20,9 @@ public:
 
 	/** Call right after spawning. Goal is the base position (its Z is the floor level). */
 	void Init(ADayNightDirector* InDirector, const FVector& InGoal, float InHealth, float InSpeed, double InBounty);
+
+	/** Kulatý Měsíc: z brouka udělá pavouka (model, nohy) a chůzi vede po povrchu planety k Goal (PoleTop). */
+	void InitSpider(class ALunarPlanet* InPlanet);
 
 	/** Returns true if this hit killed it (and pays the bounty). */
 	bool TakeHit(float Damage);
@@ -40,4 +44,17 @@ private:
 	float FlashLeft = 0.f; // white hit flash
 private:
 	bool bBeetle = false; // SM_Beetle found: no tint, wades lower
+	// pavouk na planetě
+	struct FLeg
+	{
+		USceneComponent* Hip = nullptr; UStaticMeshComponent* A = nullptr; UStaticMeshComponent* B = nullptr; UStaticMeshComponent* C = nullptr;
+		FVector HipLocal = FVector::ZeroVector; float Yaw = 0.f, Reach = 0.f; int32 Group = 0;
+		FVector Foot = FVector::ZeroVector, From = FVector::ZeroVector, To = FVector::ZeroVector; float StepT = -1.f;
+	};
+	TWeakObjectPtr<class ALunarPlanet> Planet;
+	TArray<FLeg> Legs;
+	float BaseScale = 1.f;
+	FVector Ground(const FVector& P) const;   // bod na povrchu planety pod P
+	void TickSpider(float Dt);
+	void SolveLeg(FLeg& L, const FTransform& T);
 };
