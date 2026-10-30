@@ -222,11 +222,16 @@ static FAutoConsoleCommandWithWorldAndArgs GSpiderTest(TEXT("lunar.spidertest"),
 			for (int32 K = 0; K < 3; ++K)
 			{
 				FVector At;
-				if (bShot && K == 0) { At = P->GetActorLocation() + P->GetActorForwardVector() * 650.f; }
+				if (bShot && K == 0) // hráč stojí 34 m před základnou a kouká k ní, pavouk jde k němu (mezi nimi)
+				{
+					P->SetActorLocation(Pl->PoleTop() + FVector(150, 3400, 120));
+					if (AController* Ct = P->GetController()) { Ct->SetControlRotation(FRotator(-6.f, -90.f, 0.f)); }
+					At = Pl->PoleTop() + FVector(0, 2650, 0);
+				}
 				else { const float A = FMath::DegreesToRadians(40.f + 120.f * K), Th = 2500.f / static_cast<float>(Pl->Radius); At = Pl->Center() + FVector(FMath::Sin(Th) * FMath::Cos(A), FMath::Sin(Th) * FMath::Sin(A), FMath::Cos(Th)) * Pl->Radius; }
 				if (AEnemyUnit* E = W->SpawnActor<AEnemyUnit>(At, FRotator::ZeroRotator))
 				{
-					E->Init(DN, Pl->PoleTop(), 60.f, (bShot && K == 0) ? 0.f : 250.f, 5.0);
+					E->Init(DN, Pl->PoleTop(), 60.f, (bShot && K == 0) ? 90.f : 250.f, 5.0);
 					E->InitSpider(Pl);
 					Sp.Add(E);
 				}
