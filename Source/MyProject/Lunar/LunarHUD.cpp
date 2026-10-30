@@ -205,11 +205,11 @@ void ALunarHUD::DrawHUD()
 		if (GFrameCounter - LastFrame > 1) { bArmed = false; }
 		LastFrame = GFrameCounter;
 		if (!bDown) { bArmed = true; }
-		Shadow(X0, Y0, 600, 530);
-		Box(Panel, X0, Y0, 600, 530, 18.f);
+		Shadow(X0, Y0, 600, 600);
+		Box(Panel, X0, Y0, 600, 600, 18.f);
 		Rect(Orange, X0 + 20, Y0, 560, 4);
 		Text(TEXT("NASTAVENÍ"), X0 + 24, Y0 + 18, Light, 1.1f);
-		auto Label = [&](int32 I, const TCHAR* L) { Text(L, X0 + 28, Y0 + 82 + I * 54, Dim, 0.7f); return Y0 + 76 + I * 54; };
+		auto Label = [&](int32 I, const TCHAR* L) { Text(L, X0 + 28, Y0 + 80 + I * 52, Dim, 0.7f); return Y0 + 74 + I * 52; };
 		auto Slider = [&](float Y, float& Val, float Lo, float Hi, const FString& Shown)
 		{
 			const float BX = X0 + 250, BW = 230;
@@ -238,9 +238,18 @@ void ALunarHUD::DrawHUD()
 		Toggle(Label(4, TEXT("Ambientní zvuky")), V.bAmbient, TEXT("ZAPNUTO"), TEXT("VYPNUTO"));
 		Slider(Label(5, TEXT("Hudba")), V.Music, 0.f, 1.f, FString::Printf(TEXT("%.0f %%"), V.Music * 100.f));
 		Slider(Label(6, TEXT("Zvukové efekty")), V.Sfx, 0.f, 1.f, FString::Printf(TEXT("%.0f %%"), V.Sfx * 100.f));
-		if (GIsEditor) { Text(TEXT("rozlišení a režim okna platí až ve spuštěné hře, ne v editoru"), X0 + 28, Y0 + 486, Dim, 0.45f); }
+		Toggle(Label(7, TEXT("Retro filtr")), V.bRetro, TEXT("ZAPNUTO"), TEXT("VYPNUTO"));
+		{
+			static const TCHAR* const Styles[3] = { TEXT("VHS"), TEXT("PSX"), TEXT("ČERNOBÍLÝ") };
+			const float Y = Label(8, TEXT("Styl filtru"));
+			if (Button(X0 + 250, Y, 36, 36, TEXT("<"), true, Dim)) { V.Retro = (V.Retro + 2) % 3; bChanged = true; }
+			const FString St = Styles[V.Retro];
+			Text(St, X0 + 286 + (134 - MTextW(St, 0.65f)) * 0.5f, Y + 6, V.bRetro ? Light : Dim, 0.65f);
+			if (Button(X0 + 420, Y, 36, 36, TEXT(">"), true, Dim)) { V.Retro = (V.Retro + 1) % 3; bChanged = true; }
+		}
+		if (GIsEditor) { Text(TEXT("rozlišení a režim okna platí až ve spuštěné hře, ne v editoru"), X0 + 28, Y0 + 568, Dim, 0.45f); }
 		if (bChanged) { LunarSettings::Save(); LunarSettings::Apply(GetWorld()); }
-		return Button(X0 + 440, Y0 + 470, 136, 40, TEXT("ZPĚT"), true, Orange);
+		return Button(X0 + 440, Y0 + 546, 136, 40, TEXT("ZPĚT"), true, Orange);
 	};
 	// tři pozice uložení; Load = jen načítání (pauza), jinak hlavní menu (nová hra, mazání)
 	auto SlotsPage = [&](float X0, float Y0, bool bLoad) -> int32 // vrací zvolenou pozici, -1 = zpět, 0 = nic
@@ -364,7 +373,7 @@ void ALunarHUD::DrawHUD()
 			else if (MenuPage == 2)
 			{
 				DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.6f), 0, 0, Canvas->SizeX, Canvas->SizeY);
-				if (SettingsPage((VW - 600.f) * 0.5f, 100.f) || PC->WasInputKeyJustPressed(EKeys::Escape)) { MenuPage = 0; }
+				if (SettingsPage((VW - 600.f) * 0.5f, 60.f) || PC->WasInputKeyJustPressed(EKeys::Escape)) { MenuPage = 0; }
 			}
 			else // titulky: pomalu jedou nahoru přes ztmavený titulní obrázek
 			{
@@ -444,7 +453,7 @@ void ALunarHUD::DrawHUD()
 				return;
 			}
 		}
-		else if (SettingsPage((VW - 600.f) * 0.5f, 95.f)) { PausePage = 0; }
+		else if (SettingsPage((VW - 600.f) * 0.5f, 60.f)) { PausePage = 0; }
 		return;
 	}
 	// tajný sklep: značky u výtahu, bublina nad Lenkou, zatmívačka při jízdě (černo = bez zbytku HUDu)

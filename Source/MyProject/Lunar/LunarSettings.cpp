@@ -6,6 +6,7 @@
 #include "Engine/World.h"
 #include "Camera/CameraComponent.h"
 #include "Kismet/GameplayStatics.h"
+#include "Materials/MaterialInstanceDynamic.h"
 
 namespace LunarSettings
 {
@@ -29,6 +30,8 @@ namespace LunarSettings
 		GConfig->GetBool(S, TEXT("Ambient"), V.bAmbient, Ini);
 		GConfig->GetFloat(S, TEXT("Music"), V.Music, Ini); V.Music = FMath::Clamp(V.Music, 0.f, 1.f);
 		GConfig->GetFloat(S, TEXT("Sfx"), V.Sfx, Ini); V.Sfx = FMath::Clamp(V.Sfx, 0.f, 1.f);
+		GConfig->GetBool(S, TEXT("RetroOn"), V.bRetro, Ini);
+		GConfig->GetInt(S, TEXT("Retro"), V.Retro, Ini); V.Retro = FMath::Clamp(V.Retro, 0, 2);
 	}
 
 	void Save()
@@ -43,6 +46,8 @@ namespace LunarSettings
 		GConfig->SetBool(S, TEXT("Ambient"), V.bAmbient, Ini);
 		GConfig->SetFloat(S, TEXT("Music"), V.Music, Ini);
 		GConfig->SetFloat(S, TEXT("Sfx"), V.Sfx, Ini);
+		GConfig->SetBool(S, TEXT("RetroOn"), V.bRetro, Ini);
+		GConfig->SetInt(S, TEXT("Retro"), V.Retro, Ini);
 		GConfig->Flush(false, Ini);
 	}
 
@@ -63,7 +68,18 @@ namespace LunarSettings
 		{
 			if (APawn* P = UGameplayStatics::GetPlayerPawn(World, 0))
 			{
-				if (UCameraComponent* C = P->FindComponentByClass<UCameraComponent>()) { C->SetFieldOfView(V.Fov); }
+				if (UCameraComponent* C = P->FindComponentByClass<UCameraComponent>())
+				{
+					C->SetFieldOfView(V.Fov);
+					C->PostProcessSettings.WeightedBlendables.Array.Reset();             // retro filtr: jediný blendable na kameře hráče
+					static UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_RetroPP.M_RetroPP"));
+					if (V.bRetro && Base)
+					{
+						UMaterialInstanceDynamic* M = UMaterialInstanceDynamic::Create(Base, C);
+						M->SetScalarParameterValue(TEXT("Mode"), static_cast<float>(V.Retro));
+						C->PostProcessSettings.AddBlendable(M, 1.f);
+					}
+				}
 			}
 		}
 	}
