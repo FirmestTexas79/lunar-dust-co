@@ -14,7 +14,7 @@ m.set_editor_property("material_domain", unreal.MaterialDomain.MD_POST_PROCESS)
 m.set_editor_property("blendable_location", unreal.BlendableLocation.BL_SCENE_COLOR_AFTER_TONEMAPPING)
 
 CODE = r"""
-#define SMP(u) SceneTextureLookup(((u) * View.ViewSizeAndInvSize.xy + View.ViewRectMin.xy) * View.BufferSizeAndInvSize.zw, 14, false).rgb
+#define SMP(u) SceneTextureLookup((clamp(u, 0.5 * View.ViewSizeAndInvSize.zw, 1 - 1.5 * View.ViewSizeAndInvSize.zw) * View.ViewSizeAndInvSize.xy + View.ViewRectMin.xy) * View.BufferSizeAndInvSize.zw, 14, false).rgb
 float2 R = View.ViewSizeAndInvSize.xy;
 float3 col = Dummy.rgb * 0;
 float g = frac(sin(dot(floor(UV * R) + frac(T * 7.13) * 91.0, float2(12.9898, 78.233))) * 43758.5453);
