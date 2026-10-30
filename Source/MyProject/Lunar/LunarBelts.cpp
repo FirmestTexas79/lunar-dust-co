@@ -651,6 +651,9 @@ static FAutoConsoleCommandWithWorld GFrontTest(TEXT("lunar.fronttest"), TEXT("He
 			const FVector M2 = St->GetActorLocation() + FVector(190, 590, 0);
 			B->TestBuild(M2 + FVector(0, 600, 0), FVector(0, -1, 0), M2);
 			const bool bPut = B->PutCanister(M2 + FVector(0, 450, 0), 1.0);
+			const bool bPut2 = B->PutCanister(M2 + FVector(0, 300, 0), 1.0);
+			const double Taken = B->TakeCanister(M2 + FVector(0, 300, 0), 5.0), TakenFull = B->TakeCanister(M2 + FVector(0, 300, 0), 0.0);
+			UE_LOG(LogTemp, Display, TEXT("Lunar: fronttest pickup put=%d took=%.2f tookWhenFull=%.2f"), bPut2, Taken, TakenFull);
 			UE_LOG(LogTemp, Display, TEXT("Lunar: fronttest segs=%d put=%d credits=%.1f machineKg=%.2f"), B->Count(), bPut, Eco->GetCredits(), Eco->MachineKg);
 			static int32 N = 0;
 			W->GetTimerManager().SetTimer(H2, FTimerDelegate::CreateLambda([W]()
