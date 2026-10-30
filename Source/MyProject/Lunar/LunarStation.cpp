@@ -251,7 +251,6 @@ void ALunarStation::Build(int32 InKind)
 	Kind = InKind;
 	if (Kind == 3) { BuildHouse(); return; }
 	if (Kind == 4) { BuildGarage(); return; }
-	}
 	if (Kind == 0) // NÁSTROJE: pult, nástěnka s nástroji, obrazovka, cedule
 	{
 		Part(TEXT("Cube"), FVector(0, 0, 48), FVector(0.9f, 3.0f, 0.96f), ScWhite);
