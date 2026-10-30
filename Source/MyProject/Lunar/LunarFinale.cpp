@@ -1,5 +1,6 @@
 #include "Lunar/LunarFinale.h"
 #include "Lunar/LunarPlanet.h"
+#include "Lunar/DustZone.h"
 #include "Lunar/LunarHUD.h"
 #include "Lunar/LunarVisual.h"
 #include "Lunar/LunarFx.h"
@@ -578,7 +579,7 @@ void ALunarFinale::TickBanner(float Dt)
 	Look(L(330, 1350, 260), L(330, 0, 70), 55.f, FMath::Sin(T * 1.1f) * 0.4f);
 	if (FinCrossed(Prev, T, 3.f)) { BannerT = 0.f; LunarAudio::Play2D(this, TEXT("SFX_News_Sting")); }
 	if (BannerT >= 0.f) { BannerT += Dt; }
-	if (FinCrossed(Prev, T, 11.f)) { EndT = 0.f; if (DroneSnd) { DroneSnd->FadeOut(3.f, 0.f); DroneSnd = nullptr; } }
+	if (FinCrossed(Prev, T, 11.f)) { EndT = 0.f; ALunarHUD::Achieve(0); if (DroneSnd) { DroneSnd->FadeOut(3.f, 0.f); DroneSnd = nullptr; } }
 	if (EndT >= 0.f) { EndT += Dt; }
 	if (EndT > 2.f && AdvancePressed()) { Finish(); }
 }

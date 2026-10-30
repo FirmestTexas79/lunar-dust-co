@@ -39,6 +39,26 @@ UTexture2D* ALunarHUD::UiTex(const TCHAR* Name)
 	return T;
 }
 
+// ponytail: achievementy = bitová maska v ini + jedno vyskakovací okno; seznam/obrazovka achievementů až bude potřeba
+namespace { double GAchT = -1.0; int32 GAchId = 0; const TCHAR* const GAchIcon[2] = { TEXT("ach_musk"), TEXT("ach_lenka") };
+	const TCHAR* const GAchName[2] = { TEXT("Odlet s Elonem"), TEXT("Objevila jsi Lenku Blue") };
+	const TCHAR* const GAchText[2] = { TEXT("Dokončil jsi hru."), TEXT("Tajný sklep pod základnou.") }; }
+
+void ALunarHUD::Achieve(int32 Id)
+{
+	int32 Mask = 0; GConfig->GetInt(TEXT("Lunar"), TEXT("Ach"), Mask, GGameUserSettingsIni);
+	if (Id < 0 || Id > 1 || (Mask & (1 << Id))) { return; }
+	GConfig->SetInt(TEXT("Lunar"), TEXT("Ach"), Mask | (1 << Id), GGameUserSettingsIni); GConfig->Flush(false, GGameUserSettingsIni);
+	GAchId = Id; GAchT = FPlatformTime::Seconds();
+}
+
+static FAutoConsoleCommandWithWorldAndArgs GAchCmd(TEXT("lunar.ach"), TEXT("lunar.ach <0|1> unlock (test) | reset"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld*)
+	{
+		if (A.Num() && A[0] == TEXT("reset")) { GConfig->SetInt(TEXT("Lunar"), TEXT("Ach"), 0, GGameUserSettingsIni); GConfig->Flush(false, GGameUserSettingsIni); }
+		else if (A.Num()) { ALunarHUD::Achieve(FCString::Atoi(*A[0])); }
+	}));
+
 // Layout is authored for a 1280x720 canvas (see the shop UI design) and scaled by canvas height.
 // ponytail: hand-drawn HUD with mouse hit-testing in DrawHUD; move to UMG when the UI needs art or animation.
 void ALunarHUD::DrawHUD()
@@ -49,6 +69,18 @@ void ALunarHUD::DrawHUD()
 	if (!Eco || !PC || !GEngine || !Canvas)
 	{
 		return;
+	}
+	if (const double Age = FPlatformTime::Seconds() - GAchT; GAchT > 0.0 && Age < 6.0) // achievement vpravo nahoře, před ostatními překryvy
+	{
+		const float S = Canvas->SizeY / 720.f, A = FMath::Clamp(FMath::Min(Age, 6.0 - Age) * 3.0, 0.0, 1.0), W = 380.f * S, Hh = 96.f * S, X = Canvas->SizeX - W - 24.f * S, Y = 70.f * S - (1.f - A) * 40.f * S;
+		UFont* F = GEngine->GetLargeFont();
+		DrawRect(FLinearColor(0.02f, 0.02f, 0.03f, 0.92f * A), X - 3.f * S, Y - 3.f * S, W + 6.f * S, Hh + 6.f * S);
+		DrawRect(FLinearColor(0.95f, 0.78f, 0.3f, A), X, Y, W, Hh);
+		DrawRect(FLinearColor(0.06f, 0.06f, 0.08f, A), X + 3.f * S, Y + 3.f * S, W - 6.f * S, Hh - 6.f * S);
+		if (UTexture2D* T = UiTex(GAchIcon[GAchId])) { DrawTexture(T, X + 8.f * S, Y + 8.f * S, 80.f * S, 80.f * S, 0.f, 0.f, 1.f, 1.f, FLinearColor(1, 1, 1, A)); }
+		DrawText(TEXT("ACHIEVEMENT ODEMČEN"), FLinearColor(0.95f, 0.78f, 0.3f, A), X + 100.f * S, Y + 10.f * S, F, 0.5f * S);
+		DrawText(GAchName[GAchId], FLinearColor(1, 1, 1, A), X + 100.f * S, Y + 34.f * S, F, 0.62f * S);
+		DrawText(GAchText[GAchId], FLinearColor(0.7f, 0.7f, 0.7f, A), X + 100.f * S, Y + 64.f * S, F, 0.45f * S);
 	}
 
 	const float S = Canvas->SizeY / 720.f;

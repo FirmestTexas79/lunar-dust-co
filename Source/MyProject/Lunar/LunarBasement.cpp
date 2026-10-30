@@ -1,5 +1,6 @@
 #include "Lunar/LunarBasement.h"
 #include "Lunar/LunarPlanet.h"
+#include "Lunar/DustZone.h"
 #include "Lunar/LunarHUD.h"
 #include "Lunar/LunarVisual.h"
 #include "Lunar/LunarAudio.h"
@@ -349,7 +350,7 @@ void ALunarBasement::TickCut(float Dt)
 			Cut = -1.f; Black = 0.f;
 			if (UCharacterMovementComponent* Mv = P->GetCharacterMovement()) { Mv->SetMovementMode(MOVE_Walking); }
 			if (APlayerController* C = PC()) { C->SetIgnoreMoveInput(false); C->SetIgnoreLookInput(false); }
-			Eco()->ShowMessage(FText::FromString(TEXT("Tajný výtah do sklepa zůstal otevřený.")), 4.f);
+			Eco()->ShowMessage(FText::FromString(TEXT("Tajný výtah do sklepa zůstal otevřený.")), 4.f); ALunarHUD::Achieve(1);
 			UE_LOG(LogTemp, Display, TEXT("Lunar: cellarcut done frames=%d"), RecFrame);
 			return;
 		}
