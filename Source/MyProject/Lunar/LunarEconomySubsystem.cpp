@@ -655,7 +655,7 @@ void ULunarEconomySubsystem::Tick(float DeltaTime)
 				for (AActor* B : TActorRange<AActor>(GetWorld())) { if (B->ActorHasTag(TEXT("PlanetBase"))) { Old.Add(B); } }
 				for (AActor* B : Old)
 				{
-					if (Cast<AQuestGiver>(B)) { B->SetActorLocation(Pl->PoleTop() + FVector(-LunarBase::HexX + 60.0, -380, B->GetActorLocation().Z - LunarArena::Floor.Z)); // Pavel: vpravo od NÁSTROJŮ }
+					if (Cast<AQuestGiver>(B)) { B->SetActorLocation(Pl->PoleTop() + FVector(-LunarBase::HexX + 60.0, -380, B->GetActorLocation().Z - LunarArena::Floor.Z)); } // Pavel: vpravo od NÁSTROJŮ
 					else { B->Destroy(); }
 				}
 				C->EnterPlanet(Pl, FVector(0, 0, 1), FVector(1, 0, 0));
