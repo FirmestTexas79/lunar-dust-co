@@ -125,8 +125,10 @@ bool ALunarRobots::FindPath(const FVector& From, const FVector& To, TArray<FVect
 
 FVector ALunarRobots::Move(FBot& B, const FVector& To, float Dist) const
 {
+	const ALunarPlanet* Pl = Planet.Get();
+	if (!Pl) { return To; }
 	B.Repath -= GetWorld()->GetDeltaSeconds();
-	if (B.Path.Num() == 0 || FVector::Dist(B.PathGoal, To) > 60.0 || (B.PathI >= B.Path.Num() && FVector::Dist(B.Pos, To) > 150.0 && B.Repath <= 0.f))
+	if ((B.Path.Num() == 0 && B.Repath <= 0.f) || FVector::Dist(B.PathGoal, To) > 60.0 || (B.PathI >= B.Path.Num() && FVector::Dist(B.Pos, To) > 150.0 && B.Repath <= 0.f))
 	{
 		FindPath(B.Pos, To, B.Path); B.PathI = 0; B.PathGoal = To; B.Repath = 1.5f;
 	}
@@ -135,8 +137,8 @@ FVector ALunarRobots::Move(FBot& B, const FVector& To, float Dist) const
 	{
 		const FVector T = B.Path[B.PathI];
 		const float D = static_cast<float>(FVector::Dist(P, T));
-		if (D <= Left) { P = T; Left -= D; ++B.PathI; continue; }
-		P = StepTo(P, T, Left); Left = 0.f;
+		if (D <= Left + 1.f) { P = T; Left -= D; ++B.PathI; continue; }
+		P = Pl->SurfacePoint(P + (T - P) / D * Left - Pl->Center()); Left = 0.f; // rovný krok k bodu cesty, pak zpět na povrch
 	}
 	return P;
 }
@@ -238,32 +240,32 @@ void ALunarRobots::Tick(float Dt)
 			if (Blocked(B.Pos)) // spirála vede přes překážku: přeskočit ten kus spirály a k dalšímu volnému místu dojet objížděním
 			{
 				for (int32 K = 0; K < 400 && Blocked(Spiral(B, B.Theta)); ++K) { B.Theta += 30.f / FMath::Max(R, 50.0); }
-				B.Pos = Old; B.State = EState::Back;
+				B.Pos = Old; B.State = EState::Back; B.Path.Reset();
 				break;
 			}
 			double Got = 0.0;
 			const FVector Up = UpAt(B.Pos), Fwd = (B.Pos - Old).GetSafeNormal();
 			if (Pl->VacuumStroke(Old, B.Pos, FVector::CrossProduct(Up, Fwd), LunarRobot::Width, 30.0, LunarRobot::Cap - B.Kg, Got, B.Carry)) { B.Kg += Got; B.PassKg += Got; }
-			if (B.Kg >= LunarRobot::Cap - 0.01) { B.State = EState::Return; }
+			if (B.Kg >= LunarRobot::Cap - 0.01) { B.State = EState::Return; B.Path.Reset(); }
 			break;
 		}
 		case EState::Return: // plný: k domovskému kontejneru a vysypat
 			B.Pos = Move(B, B.Home, Step * 1.5f);
-			if (FVector::Dist(B.Pos, B.Home) < 140.0)
+			if (FVector::Dist(B.Pos, B.Home) < 140.0 || (B.PathI >= B.Path.Num() && B.Path.Num() > 0 && FVector::Dist(B.Pos, B.Home) < 300.0))
 			{
 				B.Pos = Old;
 				B.Wait -= Dt;
 				if (B.Wait > 0.f) { break; }
 				const int32 Id = Bl ? Bl->ContainerNear(B.Home, 60.f) : -1;
 				B.Kg -= Id >= 0 ? Bl->ContainerAdd(Id, B.Kg) : 0.0;
-				if (B.Kg < 0.01) { B.Kg = 0.0; B.State = EState::Back; } else { B.Wait = 3.f; } // kontejner plný nebo zbořený: počká
+				if (B.Kg < 0.01) { B.Kg = 0.0; B.State = EState::Back; B.Path.Reset(); } else { B.Wait = 3.f; } // kontejner plný nebo zbořený: počká
 			}
 			break;
 		case EState::Back:
 		{
 			const FVector T = Spiral(B, B.Theta);
 			B.Pos = Move(B, T, Step * 1.5f);
-			if (FVector::Dist(B.Pos, T) < 40.0) { B.State = EState::Sweep; }
+			if (FVector::Dist(B.Pos, T) < 40.0 || B.PathI >= B.Path.Num()) { B.State = EState::Sweep; B.Path.Reset(); } // dojel (nebo co nejblíž)
 			break;
 		}
 		case EState::Idle:
