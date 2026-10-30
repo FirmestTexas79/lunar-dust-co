@@ -26,7 +26,7 @@ namespace
 	const FVector BsCelLiftAt(-305.0, 0.0, 0.0);         // výtah ve sklepě u zadní zdi (od středu podlahy), otevřený k +X
 	const FVector BsLenkaAt(215.0, 60.0, 0.0);           // Lenka v kleci
 	constexpr double BsCellarDepth = 1800.0;             // sklep leží 18 m pod plošinou (pořád v IsInBase: |z| < 2000)
-	const TCHAR* const BsCube = TEXT("/Engine/BasicShapes/BsCube.BsCube");
+	const TCHAR* const BsCube = TEXT("/Engine/BasicShapes/Cube.Cube");
 	const FLinearColor BsSteel(0.09f, 0.10f, 0.12f), BsRusty(0.17f, 0.09f, 0.06f), BsOrange(1.f, 0.38f, 0.04f);
 	float BsEase(float T) { T = FMath::Clamp(T, 0.f, 1.f); return T * T * (3.f - 2.f * T); }
 	float BsPop(float T) { T = FMath::Clamp(T, 0.f, 1.f) - 1.f; return 1.f + 2.70158f * T * T * T + 1.70158f * T * T; } // vyskočení s přesahem
@@ -48,6 +48,7 @@ void ULunarBsCam::ModifyPostProcess(float DeltaTime, float& Weight, FPostProcess
 	PP.bOverride_VignetteIntensity = true; PP.VignetteIntensity = 0.7f;
 	PP.bOverride_SceneFringeIntensity = true; PP.SceneFringeIntensity = 1.8f;
 	PP.bOverride_ColorSaturation = true; PP.ColorSaturation = FVector4(0.8f, 0.8f, 0.8f, 1.f);
+	PP.bOverride_MotionBlurAmount = true; PP.MotionBlurAmount = 0.f; // střihy a teleporty by se rozmazaly
 }
 
 ALunarBasement::ALunarBasement()
@@ -329,7 +330,7 @@ void ALunarBasement::TickCut(float Dt)
 		const FVector Face = LenkaPos() + FVector(0, 0, 148);
 		if (T < BsCutLenka) { Look(CT.TransformPositionNoScale(FVector(60, 330, 150)), CT.TransformPositionNoScale(FVector(0, 30, 112)), 55.f); }
 		else if (T < BsCutSay2 - 0.3f) { Look(LenkaPos() + FVector(-85, -15, 150), Face + FVector(0, 0, 6), 50.f); }                  // detail Lenky (kamera uvnitř klece, ať nejsou vidět mříže)
-		else if (T < BsCutFlee) { Look(CT.TransformPositionNoScale(FVector(-42, 18, 182)), Face - FVector(0, 0, 18), 50.f); }     // přes rameno hráče
+		else if (T < BsCutFlee) { Look(CT.TransformPositionNoScale(FVector(-80, 70, 178)), Face - FVector(0, 0, 18), 50.f); }     // přes rameno hráče
 		else { Look(Cel + FVector(95, -175, 165), CT.TransformPositionNoScale(FVector(0, 40, 105)), 58.f); }                         // úprk do výtahu
 	}
 	else // ---- zpátky v hale, předání ovládání ----
@@ -487,7 +488,7 @@ bool ALunarBasement::Draw(ALunarHUD* H)
 		if (Pr.Z > 0.f)
 		{
 			const FString Msg = Say.IsEmpty() ? FString(TEXT("Tomáš mě tady zavřel")) : Say;
-			const float Sc = BsPop(BubT), Ts = 0.62f * Sc;
+			const float Sc = BsPop(BubT) * (InCut() ? 1.7f : 1.f), Ts = 0.62f * Sc; // v cutscéně větší, ať se dá číst
 			const float W = TW(Msg, 0.62f) * Sc + 34.f * S * Sc, Hh = 46.f * S * Sc;
 			const float X = Pr.X - W * 0.5f, Y = FMath::Max(Pr.Y - Hh - 22.f * S * Sc + 2.f * S * FMath::Sin(GetWorld()->GetRealTimeSeconds() * 3.f), InCut() ? SY * 0.11f + 12.f * S : 0.f); // v cutscéně pod černým pruhem
 			const FLinearColor Ink(0.02f, 0.02f, 0.03f), Paper(0.97f, 0.97f, 0.9f);
