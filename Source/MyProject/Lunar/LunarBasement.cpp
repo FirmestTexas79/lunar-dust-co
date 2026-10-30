@@ -297,7 +297,7 @@ void ALunarBasement::TickCut(float Dt)
 		const float Y = FMath::Lerp(240.f, 0.f, BsSpan(T, BsCutWalkIn, BsCutTurn1));
 		Put(HT, FVector(0, Y, 0), Yaw(180.f + 180.f * BsSpan(T, BsCutTurn1, BsCutClose1)), Walk(BsCutWalkIn, BsCutTurn1, 1.7f, 4.f), 0.f);
 		const float K = BsSpan(T, 0.f, BsCutBelow);
-		Look(HT.TransformPositionNoScale(FMath::Lerp(FVector(-110, 340, 170), FVector(-75, 285, 160), K)), HT.TransformPositionNoScale(FVector(0, 30, 105)), 55.f);
+		Look(HT.TransformPositionNoScale(FMath::Lerp(FVector(-210, 445, 200), FVector(-150, 380, 185), K)), HT.TransformPositionNoScale(FVector(0, 30, 105)), 50.f); // z haly na výtah
 	}
 	else if (T < BsCutBack) // ---- sklep ----
 	{
@@ -330,7 +330,7 @@ void ALunarBasement::TickCut(float Dt)
 		const FVector Face = LenkaPos() + FVector(0, 0, 148);
 		if (T < BsCutLenka) { Look(CT.TransformPositionNoScale(FVector(60, 330, 150)), CT.TransformPositionNoScale(FVector(0, 30, 112)), 55.f); }
 		else if (T < BsCutSay2 - 0.3f) { Look(LenkaPos() + FVector(-85, -15, 150), Face + FVector(0, 0, 6), 50.f); }                  // detail Lenky (kamera uvnitř klece, ať nejsou vidět mříže)
-		else if (T < BsCutFlee) { Look(CT.TransformPositionNoScale(FVector(-80, 70, 178)), Face - FVector(0, 0, 18), 50.f); }     // přes rameno hráče
+		else if (T < BsCutFlee) { Look(CT.TransformPositionNoScale(FVector(-30, 30, 180)), Face - FVector(0, 0, 18), 50.f); }     // přes rameno hráče (lokální -X kabiny = svět +Y, hráč vlevo)
 		else { Look(Cel + FVector(95, -175, 165), CT.TransformPositionNoScale(FVector(0, 40, 105)), 58.f); }                         // úprk do výtahu
 	}
 	else // ---- zpátky v hale, předání ovládání ----
@@ -363,9 +363,9 @@ void ALunarBasement::SetPs1(bool bOn)
 	if (bOn == bPs1) { return; }
 	bPs1 = bOn;
 	const IConsoleVariable* Gate = IConsoleManager::Get().FindConsoleVariable(TEXT("lunar.ps1"));   // stejný vypínač jako cutscéna konce hry
-	const TCHAR* const Names[] = { TEXT("r.ScreenPercentage"), TEXT("r.AntiAliasingMethod"), TEXT("r.Upscale.Quality"), TEXT("r.TemporalAA.Upsampling") };
-	const TCHAR* const Want[] = { TEXT("38"), TEXT("0"), TEXT("0"), TEXT("0") };
-	for (int32 I = 0; I < 4; ++I)
+	const TCHAR* const Names[] = { TEXT("r.ScreenPercentage"), TEXT("r.AntiAliasingMethod"), TEXT("r.Upscale.Quality"), TEXT("r.TemporalAA.Upsampling"), TEXT("r.MotionBlurQuality") };
+	const TCHAR* const Want[] = { TEXT("38"), TEXT("0"), TEXT("0"), TEXT("0"), TEXT("0") };
+	for (int32 I = 0; I < UE_ARRAY_COUNT(Names); ++I)
 	{
 		IConsoleVariable* V = IConsoleManager::Get().FindConsoleVariable(Names[I]);
 		if (!V) { continue; }
