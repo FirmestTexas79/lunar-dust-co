@@ -45,6 +45,7 @@ public:
 	int32 Aimed(const FVector& From, const FVector& Dir, float MaxDist) const;
 	/** Sebere robota (zmizí); vrátí jeho náklad v kg. */
 	double Pick(int32 Index);
+	FString Debug(int32 I) const { if (!Bots.IsValidIndex(I)) { return FString(); } const FBot& B = Bots[I]; return FString::Printf(TEXT("[st=%d path=%d/%d blk=%d]"), static_cast<int32>(B.State), B.PathI, B.Path.Num(), Blocked(B.Pos) ? 1 : 0); }
 	FVector BotPos(int32 Index) const { return Bots.IsValidIndex(Index) ? Bots[Index].Pos : FVector::ZeroVector; }
 
 private:

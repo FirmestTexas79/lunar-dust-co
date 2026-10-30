@@ -145,7 +145,7 @@ void ALunarRobots::Add(const FVector& Home, float Theta)
 {
 	FBot B;
 	B.Home = Home; B.Theta = Theta;
-	if (const ALunarBelts* Bl = Belts.Get()) { const int32 Id = Bl->ContainerNear(Home, 800.f); if (Id >= 0) { B.Home = Bl->ContainerPos(Id); } } // domov = skutečná poloha kontejneru (po načtení savu se mohla posunout)
+	if (const ALunarBelts* Bl = Belts.Get()) { const int32 Id = Bl->ContainerNear(Home, 300.f); if (Id >= 0) { B.Home = Bl->ContainerPos(Id); } } // domov = skutečná poloha kontejneru (po načtení savu se mohla posunout)
 	B.Pos = Planet.IsValid() ? StepTo(Home, Spiral(B, 0.f), 120.f) : Home; // vyjede od kontejneru
 	B.Fwd = FVector::ForwardVector;
 	B.State = EState::Back;
@@ -311,7 +311,7 @@ static FAutoConsoleCommandWithWorld GRobotTest(TEXT("lunar.robottest"), TEXT("He
 			W->GetTimerManager().SetTimer(H2, FTimerDelegate::CreateLambda([W, R]()
 			{
 				FString S;
-				for (int32 I = 0; I < R->Count(); ++I) { const FVector Q = R->BotPos(I); S += FString::Printf(TEXT(" %.0f"), Last.IsValidIndex(I) ? FVector::Dist(Q, Last[I]) : 0.0); if (Last.IsValidIndex(I)) { Last[I] = Q; } else { Last.Add(Q); } }
+				for (int32 I = 0; I < R->Count(); ++I) { const FVector Q = R->BotPos(I); S += FString::Printf(TEXT(" %.0f%s"), Last.IsValidIndex(I) ? FVector::Dist(Q, Last[I]) : 0.0, *R->Debug(I)); if (Last.IsValidIndex(I)) { Last[I] = Q; } else { Last.Add(Q); } }
 				UE_LOG(LogTemp, Display, TEXT("Lunar: robottest t=%d moved(cm/2s):%s"), N * 2, *S);
 				if (++N > 15) { FPlatformMisc::RequestExit(false); }
 			}), 2.f, true);
