@@ -1,34 +1,110 @@
-# Lunar Dust Co.
+<div align="center">
 
-3D inkrementální hra z první osoby pro PC o těžbě a úklidu prachu na měsíční základně.
-Semestrální projekt předmětu **Teorie počítačových her** (UHK).
+<img src="Docs/img/header.png" alt="THE LAST SWEEP" width="100%">
 
-- **Engine:** Unreal Engine 5.8.3 (logika v C++, Blueprinty na ladění hodnot a události)
-- **Platforma:** PC (Windows)
-- **Styl:** stylizovaný low poly, modely z Blenderu, jedna sdílená paleta
-- **Žánr:** inkrementální hra s nočními vlnami nepřátel a kopáním do voxelové půdy
-- **Termín:** kolem 7. 12. 2026
+# THE LAST SWEEP
+
+**Vysávej celý Měsíc. Postav továrnu na prach. A pak si vyslechni, co s tím má v plánu ten pán v kabrioletu.**
+
+![Unreal Engine](https://img.shields.io/badge/Unreal%20Engine-5.8-0e1128?logo=unrealengine&logoColor=white)
+![Platforma](https://img.shields.io/badge/platforma-PC%20(Windows)-1f6feb)
+![Žánr](https://img.shields.io/badge/%C5%BE%C3%A1nr-inkrementální%20%C3%BAklid-ff7a14)
+![Pohled](https://img.shields.io/badge/pohled-z%20první%20osoby-555)
+![Stav](https://img.shields.io/badge/stav-ve%20v%C3%BDvoji-yellow)
+
+*pracovní název v kódu: Lunar Dust Co.*
+
+</div>
+
+---
 
 ## O hře
 
-Přes den hráč vysává prach a vrtá do země, prodává ho v depu a kupuje vylepšení ve stromu (vysavač, drony, roboti, věže, vrták).
-V noci přijdou vlny nepřátel, které brání základnu. Na mapě 300 × 200 × 50 m jsou tři lokace (základna, okolí, kráter).
-Kopat se dá v zónách 5 × 5 m a pod povrchem. NPC zadávají úkoly (questy).
+Jsi jediný zaměstnanec měsíční úklidové firmy a před sebou máš **celý Měsíc**: kouli o poloměru 150 metrů a 2000 zón, které
+jsou pořád pokryté prachem. Začínáš se zubním kartáčkem. Prach vysypeš v základně na pólu, prodáš ho a za kredity si kupuješ
+lepší nástroje, pásy s tankery, lis na cihly, prachové kontejnery, uklízecí roboty a vozidlo z garáže.
+
+Co začne jako klidné čištění, se časem změní na továrnu. A když je uklizeno všechno, někdo se ozve.
+
+<table>
+<tr>
+<td width="50%"><img src="Docs/img/shot_base.png" alt="Základna a garáž"></td>
+<td width="50%"><img src="Docs/img/shot_belt.png" alt="Pás, kontejner a lis"></td>
+</tr>
+<tr>
+<td align="center"><sub>Základna na pólu: hala, obchod s nástroji, garáž</sub></td>
+<td align="center"><sub>Pásy, tankery a prachový kontejner</sub></td>
+</tr>
+</table>
+
+## Hlavní rysy
+
+- **Kulatý Měsíc, ne plochá mapa.** Chodíš po povrchu koule, gravitace míří vždy do středu a zóny mění barvu podle toho, jak moc jsou čisté.
+- **Inkrementální smyčka.** Vysaj, prodej, vylepši. Dva nástroje u sebe, od kartáčku po vysavač, každý se třemi vylepšeními.
+- **Automatizace.** Pásy bez mřížky se zatáčkami, tankery, lis na cihly, kontejnery daleko od základny a roboti, kteří kolem nich uklízejí sami.
+- **Vozidlo Zametač Z-1** s vlastními vylepšeními pro dlouhé jízdy.
+- **Odměny za zóny.** Dokončená zóna zeleně zabliká a vyplatí podle vzdálenosti od základny.
+- **Konec hry** ve stylu PS1 hororů s VHS obrazem, hlasem a jednou nabídkou, kterou nejde jen tak odmítnout.
+- **Tajemství pod základnou.** Pozorný hráč najde cestu, kterou návrh hry nezmiňuje.
+
+<table>
+<tr>
+<td width="50%"><img src="Docs/img/shot_zone.png" alt="Dokončená zóna"></td>
+<td width="50%"><img src="Docs/img/shot_finale.png" alt="Konec hry"></td>
+</tr>
+<tr>
+<td align="center"><sub>Dokončená zóna se rozsvítí a vyplatí odměnu</sub></td>
+<td align="center"><sub>Závěr hry v estetice PS1 a VHS</sub></td>
+</tr>
+<tr>
+<td colspan="2"><img src="Docs/img/shot_cellar.png" alt="Sklep"></td>
+</tr>
+<tr>
+<td colspan="2" align="center"><sub>Pod základnou: žádná kosmetika, jen pár pixelů a hodně prachu</sub></td>
+</tr>
+</table>
+
+## Informace
+
+| | |
+|---|---|
+| **Vývojáři** | tříčlenný tým studentů UHK |
+| **Předmět** | Teorie počítačových her, Univerzita Hradec Králové |
+| **Engine** | Unreal Engine 5.8.3, logika v C++ |
+| **Platforma** | PC, Windows 10 / 11 (64 bit) |
+| **Žánr** | inkrementální úklidová hra z první osoby |
+| **Styl** | stylizovaný low poly, jedna sdílená paleta, modely z Blenderu |
+| **Jazyk** | čeština |
+| **Termín odevzdání** | kolem 7. 12. 2026 |
+
+## Hlavní hrdina
+
+<img src="Docs/img/astronaut.png" alt="Astronaut" align="right" width="200">
+
+Hranatý bílý skafandr, přilba s oranžovým rámem a tmavým průhledem, šedý panel na hrudi a anténa na zádech.
+Z první osoby ho vidíš jen jako stín a ruce, třetí osobu zapneš klávesou **V**.
+
+<br clear="right">
+
+---
 
 ## Ovládání
 
 | Klávesa | Akce |
 |---|---|
 | WASD, myš, mezerník | pohyb, rozhlížení, skok |
-| levé tlačítko | vysávání prachu |
-| pravé tlačítko | střelba |
-| F | prodej prachu v depu |
-| Q | vrtání (po koupi Ruční vrtačky) |
-| E | mluvit s NPC / odemknout zónu |
-| Tab | obchod se stromem vylepšení |
-| ~ | konzole: `lunar.add`, `lunar.buy`, `lunar.tier`, `lunar.night`, `lunar.day`, `lunar.event`, `lunar.digtest` … |
+| levé tlačítko | vysávání (rámeček na zemi ukazuje záběr), ve vozidle sání |
+| R (držet) | natočení rámečku záběru |
+| 1, 2, kolečko | nástroj ve slotu 1 / 2 (výměna ve stanici NÁSTROJE) |
+| E | stanice, garáž, vysypat prach do kontejneru, nasednout a vystoupit z vozidla |
+| Tab | menu Stavět (pás, lis, kontejner, robot) |
+| X | tanker (5 kg) v náručí, LMB ho položí na pás |
+| M | mapa (pohled shora, celý Měsíc) |
+| ~ | konzole: `lunar.add`, `lunar.belttest`, `lunar.fleettest`, `lunar.zonetest`, `lunar.cleanall`, `lunar.pshot base/fleet/arrows` … |
 
-## Sestavení
+## Pro vývojáře
+
+### Sestavení
 
 Potřebujeme Unreal Engine 5.8, Visual Studio 2022 (Game development with C++, .NET Framework 4.8 SDK), Git a Git LFS.
 Projekt nedávat do složky OneDrive. Postup: `git lfs install`, `git clone`, dvojklik na `MyProject.uproject`.
@@ -38,15 +114,20 @@ Podrobně v technické dokumentaci.
 
 | Třída | Role |
 |---|---|
-| `ULunarEconomySubsystem` | kredity, úrovně, příjem, svět a jeho vznik |
-| `ULunarEconomySettings`, `FLunarUpgradeDef` | tabulka vyvážení a strom vylepšení |
-| `ALunarTerrain` | voxelová půda (2,5 cm), vrtání, sedimentace po buňkách 25 cm |
-| `ADustZone`, `ADustDepot`, `AAutomationUnit` | zóny s prachem, depo, drony a roboti |
-| `ADayNightDirector`, `AEnemyUnit`, `ATurret` | den a noc, vlny, obrana |
-| `AQuestGiver` | NPC s úkoly |
-| `AEventDirector` | náhodné události |
-| `ALunarHUD` | HUD a obchod |
-| `ULunarSaveGame` | ukládání a offline příjem |
+| `ULunarEconomySubsystem` | kredity, nástroje a sloty, vozidlo, ukládání, vznik světa |
+| `ALunarPlanet` | kulatý Měsíc (krychle → koule), prach jako textura, zóny, odměny, uložení prachu |
+| `ALunarStation` | budova základny, stanice Nástroje / Vylepšení / Přijímač prachu, garáž |
+| `ALunarBelts` | pásy bez mřížky, zatáčky, lis, prachové kontejnery, tankery |
+| `ALunarRobots` | uklízecí roboti u kontejnerů |
+| `ALunarVehicle` | zaparkované vozidlo (řízení je v `AMyProjectCharacter`) |
+| `ALunarHUD` | HUD a menu (ikony z `UI/Icons`, generuje `Tools/make_ui_icons.py`) |
+| `ULunarSaveGame` | uložená hra (3 pozice) |
+| `LunarTools.h` | tabulky nástrojů a vozidel (ceny, kapacity) |
+
+Starší plochá aréna (voxelový terén, drony, noční vlny) zůstává v kódu, zapne se `lunar.flat 1`.
+
+Modely a materiály se generují skripty v `Tools/` (Blender: `make_models_v3_blender.py`, `make_vehicles_blender.py`; Unreal:
+`make_moon_material.py`, `import_models_v3.py`).
 
 ## Dokumentace
 
