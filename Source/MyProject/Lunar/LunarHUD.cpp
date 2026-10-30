@@ -300,8 +300,9 @@ void ALunarHUD::DrawHUD()
 		{
 			if (UTexture2D* B = UiTex(TEXT("title_banner")))
 			{
-				const float BW = FMath::Min(VW * 0.86f, 1060.f);
-				BH = BW * B->GetSizeY() / FMath::Max(1, B->GetSizeX());
+				const float Asp = static_cast<float>(B->GetSizeX()) / FMath::Max(1, B->GetSizeY());
+				const float BW = FMath::Min(VW * 0.86f, 400.f * Asp);                                         // max 400 jednotek na výšku, pod ním volby
+				BH = BW / Asp;
 				const float BX = (VW - BW) * 0.5f, BY = 26.f;
 				const float On = FMath::Clamp(static_cast<float>(T - TBanner) / 0.32f, 0.f, 1.f);       // CRT zapnutí: svislé rozevření ze svítící čáry
 				const float Kh = FMath::Max(0.012f, On * On);
