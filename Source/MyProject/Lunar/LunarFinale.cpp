@@ -758,6 +758,7 @@ bool ALunarFinale::Draw(ALunarHUD* H)
 // lunar.endtest [shots]: celý konec hry bez hráče. Vysaje Měsíc, stiskne BATSIGNAL, počká na dopad, spustí rozhovor (řádky jedou samy),
 // vybere Ascend a dojede na KONEC HRY (save nesmaže). S "shots" (potřebuje grafiku) navíc fotí obrazovku i s překryvem.
 #include "UnrealClient.h"
+#include "Misc/Paths.h"
 static FAutoConsoleCommandWithWorldAndArgs GEndTest(TEXT("lunar.endtest"), TEXT("Headless test of the ending: BATSIGNAL, asteroid, cutscene, ascend"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* W)
 	{
@@ -772,7 +773,7 @@ static FAutoConsoleCommandWithWorldAndArgs GEndTest(TEXT("lunar.endtest"), TEXT(
 			ALunarFinale* F = ALunarFinale::Get(W);
 			ALunarPlanet* P = TActorIterator<ALunarPlanet>(W) ? *TActorIterator<ALunarPlanet>(W) : nullptr;
 			auto Log = [&](const TCHAR* What) { UE_LOG(LogTemp, Display, TEXT("Lunar: endtest t=%.1f %s phase=%d cam=%d"), T, What, F ? static_cast<int32>(F->Phase) : -1, F ? F->bCam : 0); };
-			auto Shot = [&]() { if (bShots) { FScreenshotRequest::RequestScreenshot(FString(), true, false); } };
+			auto Shot = [&]() { static int32 ShotN = 0; if (bShots) { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Screenshots/end_%02d.png"), ShotN++), true, false); } };
 			if (T < 8.f || !F || !P) { if (T > 30.f) { Log(TEXT("no finale")); FPlatformMisc::RequestExit(false); } return; }
 			const float Since = T - Mark;
 			switch (Stage)
