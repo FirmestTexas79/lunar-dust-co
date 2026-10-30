@@ -34,11 +34,14 @@ void ADayNightDirector::BeginPlay()
 	{
 		if (USoundWave* W = LoadObject<USoundWave>(nullptr, *FString::Printf(TEXT("/Game/Audio/%s.%s"), Names[i], Names[i]))) { W->bLooping = true; Comps[i]->SetSound(W); }
 	}
+	LunarAudio::Track(MusicDay, 1.f, 0); LunarAudio::Track(MusicNight, 1.f, 0); // hlasitost hudby z nastavení
 	SetMusic(false);
 }
 
 void ADayNightDirector::SetMusic(bool bNightTrack)
 {
+	const ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>();
+	if (Eco && Eco->IsMenuOpen()) { return; } // v hlavním menu hraje vlastní hudba menu (HUD); hra pustí svoji po výběru pozice
 	UAudioComponent* On = bNightTrack ? MusicNight : MusicDay;
 	UAudioComponent* Off = bNightTrack ? MusicDay : MusicNight;
 	if (Off && Off->IsPlaying()) { Off->FadeOut(2.f, 0.f); }
@@ -72,6 +75,7 @@ void ADayNightDirector::Tick(float DeltaSeconds)
 	if (BaseHealth < 0.f) { BaseHealth = GetMaxBaseHealth(); TimeLeft = DayLength; }
 	BaseHealth = FMath::Min(BaseHealth, GetMaxBaseHealth());
 
+	if (!Eco->IsMenuOpen() && MusicDay && MusicNight && !MusicDay->IsPlaying() && !MusicNight->IsPlaying()) { SetMusic(bNight); } // po hlavním menu
 	SyncTurrets(*Eco);
 	UpdateSun(DeltaSeconds);
 

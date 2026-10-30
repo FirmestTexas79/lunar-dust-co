@@ -17,6 +17,7 @@
 #include "Lunar/LunarBelts.h"
 #include "Lunar/LunarRobots.h"
 #include "Lunar/LunarFinale.h"
+#include "Lunar/LunarSettings.h"
 #include "Lunar/LunarBasement.h"
 #include "Lunar/LunarVehicle.h"
 #include "MyProjectCharacter.h"
@@ -49,6 +50,8 @@ void ULunarEconomySubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	if (IConsoleVariable* V = IConsoleManager::Get().FindConsoleVariable(TEXT("r.Shadow.Virtual.AllowScreenOverflowMessages"))) { V->Set(0); } // žlutá hláška o přetečení VSM
 	bMenu = InWorld.IsGameWorld() && FApp::CanEverRender() && !FParse::Param(FCommandLine::Get(), TEXT("nomenu"));
 	bSkipSave = InWorld.IsGameWorld() && !bMenu; // test runs (-nomenu, no rendering) read slot 1 but never write it
+	if (InWorld.IsGameWorld() && bMenu && PendingSlot() > 0) { Slot = PendingSlot(); PendingSlot() = 0; bMenu = false; } // Načíst hru z pauzy: rovnou do zvolené pozice
+	LunarSettings::Load(); LunarSettings::Apply(&InWorld);
 	RefreshSlots();
 	if (!InWorld.IsGameWorld())
 	{

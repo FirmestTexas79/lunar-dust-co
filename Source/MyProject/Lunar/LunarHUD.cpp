@@ -1,4 +1,7 @@
 #include "Lunar/LunarHUD.h"
+#include "Lunar/LunarAudio.h"
+#include "Kismet/KismetSystemLibrary.h"
+#include "Lunar/LunarSettings.h"
 #include "Lunar/LunarRobots.h"
 #include "Lunar/LunarFinale.h"
 #include "Lunar/LunarBasement.h"
@@ -161,7 +164,7 @@ void ALunarHUD::DrawHUD()
 
 	float MX = 0.f, MY = 0.f;
 	PC->GetMousePosition(MX, MY);
-	const bool bClick = (Eco->IsShopOpen() || Eco->IsMenuOpen() || Eco->StationMenu != 0) && PC->WasInputKeyJustPressed(EKeys::LeftMouseButton);
+	const bool bClick = (bPause || Eco->IsShopOpen() || Eco->IsMenuOpen() || Eco->StationMenu != 0) && PC->WasInputKeyJustPressed(EKeys::LeftMouseButton);
 	auto Button = [&](float X, float Y, float W, float H, const FString& Label, bool bOn, const FLinearColor& Fill) -> bool
 	{
 		const bool bHover = MX >= X * S && MX <= (X + W) * S && MY >= Y * S && MY <= (Y + H) * S;
@@ -177,12 +180,98 @@ void ALunarHUD::DrawHUD()
 		return bOn && bClick && bHover;
 	};
 
-	// Main menu: 3 save slots. The world is paused until a slot is chosen.
+	// ---------- menu: hlavní (při startu, CRT úvod), pauza (ESC nebo P) a společná stránka Nastavení ----------
+	const float VW = Canvas->SizeX / S;                                  // šířka plátna v jednotkách 720p
+	const bool bDown = PC->IsInputKeyDown(EKeys::LeftMouseButton);
+	const double Now = GetWorld()->GetRealTimeSeconds();
+	auto MTextW = [&](const FString& T, float Sc) { float W = 0.f, H = 0.f; GetTextSize(T, W, H, Font, Sc * S); return W / S; };
+	auto Center = [&](const FString& T, float Y, const FLinearColor& C, float Sc) { Text(T, (VW - MTextW(T, Sc)) * 0.5f, Y, C, Sc); };
+	auto Scanlines = [&](float A) { for (float Yp = 0.f; Yp < Canvas->SizeY; Yp += 3.f) { DrawRect(FLinearColor(0.f, 0.f, 0.f, A), 0.f, Yp, Canvas->SizeX, 1.f); } };
+	auto Big = [&](float X, float Y, float W, const FString& Label) { return Button(X, Y, W, 46, Label, true, Orange); };
+	auto Quit = [&]() { Eco->SaveToSlot(); UKismetSystemLibrary::QuitGame(GetWorld(), PC, EQuitPreference::Quit, false); };
+	auto CloseMenus = [&]()
+	{
+		UGameplayStatics::SetGamePaused(GetWorld(), false);
+		PC->bShowMouseCursor = false;
+		PC->SetInputMode(FInputModeGameOnly());
+		LunarSettings::Apply(GetWorld());
+	};
+	// Nastavení (hlavní menu i pauza); vrací true, když se kliklo na ZPĚT
+	auto SettingsPage = [&](float X0, float Y0) -> bool
+	{
+		LunarSettings::FValues& V = LunarSettings::Get();
+		bool bChanged = false;
+		Shadow(X0, Y0, 600, 470);
+		Box(Panel, X0, Y0, 600, 470, 18.f);
+		Rect(Orange, X0 + 20, Y0, 560, 4);
+		Text(TEXT("NASTAVENÍ"), X0 + 24, Y0 + 18, Light, 1.1f);
+		auto Label = [&](int32 I, const TCHAR* L) { Text(L, X0 + 28, Y0 + 82 + I * 54, Dim, 0.7f); return Y0 + 76 + I * 54; };
+		auto Slider = [&](float Y, float& Val, float Lo, float Hi, const FString& Shown)
+		{
+			const float BX = X0 + 250, BW = 230;
+			Rect(Border, BX, Y + 14, BW, 6);
+			const float K = (Val - Lo) / (Hi - Lo);
+			Rect(Orange, BX, Y + 14, BW * K, 6);
+			Rect(Light, BX + BW * K - 5, Y + 6, 10, 22);
+			Text(Shown, BX + BW + 14, Y + 6, Light, 0.65f);
+			if (bDown && MX >= (BX - 8) * S && MX <= (BX + BW + 8) * S && MY >= (Y - 2) * S && MY <= (Y + 34) * S)
+			{
+				const float NV = FMath::Lerp(Lo, Hi, FMath::Clamp((MX / S - BX) / BW, 0.f, 1.f));
+				if (!FMath::IsNearlyEqual(NV, Val, 0.001f)) { Val = NV; bChanged = true; }
+			}
+		};
+		auto Toggle = [&](float Y, bool& B, const TCHAR* On, const TCHAR* Off) { if (Button(X0 + 250, Y, 180, 36, B ? On : Off, true, B ? Orange : Dim)) { B = !B; bChanged = true; } };
+		{
+			const float Y = Label(0, TEXT("Rozlišení"));
+			const FIntPoint R = LunarSettings::Resolutions()[V.Res];
+			if (Button(X0 + 250, Y, 36, 36, TEXT("<"), true, Dim)) { V.Res = (V.Res + LunarSettings::Resolutions().Num() - 1) % LunarSettings::Resolutions().Num(); bChanged = true; }
+			Text(FString::Printf(TEXT("%d × %d"), R.X, R.Y), X0 + 300, Y + 6, Light, 0.65f);
+			if (Button(X0 + 420, Y, 36, 36, TEXT(">"), true, Dim)) { V.Res = (V.Res + 1) % LunarSettings::Resolutions().Num(); bChanged = true; }
+		}
+		Toggle(Label(1, TEXT("Režim okna")), V.bFullscreen, TEXT("CELÁ OBRAZOVKA"), TEXT("OKNO"));
+		Slider(Label(2, TEXT("Zorné pole (FOV)")), V.Fov, 60.f, 120.f, FString::Printf(TEXT("%.0f°"), V.Fov));
+		Slider(Label(3, TEXT("Citlivost myši")), V.Sens, 0.2f, 3.f, FString::Printf(TEXT("%.1f×"), V.Sens));
+		Toggle(Label(4, TEXT("Ambientní zvuky")), V.bAmbient, TEXT("ZAPNUTO"), TEXT("VYPNUTO"));
+		Slider(Label(5, TEXT("Hudba")), V.Music, 0.f, 1.f, FString::Printf(TEXT("%.0f %%"), V.Music * 100.f));
+		Slider(Label(6, TEXT("Zvukové efekty")), V.Sfx, 0.f, 1.f, FString::Printf(TEXT("%.0f %%"), V.Sfx * 100.f));
+		if (GIsEditor) { Text(TEXT("rozlišení a režim okna platí až ve spuštěné hře, ne v editoru"), X0 + 28, Y0 + 446, Dim, 0.45f); }
+		if (bChanged) { LunarSettings::Save(); LunarSettings::Apply(GetWorld()); }
+		return Button(X0 + 440, Y0 + 404, 136, 40, TEXT("ZPĚT"), true, Orange);
+	};
+	// tři pozice uložení; Load = jen načítání (pauza), jinak hlavní menu (nová hra, mazání)
+	auto SlotsPage = [&](float X0, float Y0, bool bLoad) -> int32 // vrací zvolenou pozici, -1 = zpět, 0 = nic
+	{
+		Shadow(X0, Y0, 560, 440);
+		Box(Panel, X0, Y0, 560, 440, 18.f);
+		Rect(Orange, X0 + 20, Y0, 520, 4);
+		Text(bLoad ? TEXT("NAČÍST HRU") : TEXT("HRÁT"), X0 + 24, Y0 + 18, Light, 1.1f);
+		Text(bLoad ? TEXT("Neuložený postup od posledního uložení se ztratí.") : TEXT("Vyber pozici uložení (myš nebo klávesy 1-3)"), X0 + 24, Y0 + 62, Dim, 0.6f);
+		static const FKey Num[3] = { EKeys::One, EKeys::Two, EKeys::Three };
+		int32 Picked = 0;
+		for (int32 I = 0; I < 3; ++I)
+		{
+			const float Y = Y0 + 96 + I * 98;
+			const FString Info = Eco->GetSlotInfo(I + 1);
+			Box(Row, X0 + 24, Y, 512, 86, 12.f);
+			Frame(Border, X0 + 24, Y, 512, 86, 12.f);
+			Text(FString::Printf(TEXT("POZICE %d%s"), I + 1, bLoad && Eco->GetSlot() == I + 1 ? TEXT("  (právě hraješ)") : TEXT("")), X0 + 40, Y + 12, Orange, 0.7f);
+			Text(Info.IsEmpty() ? FString(TEXT("prázdná")) : Info, X0 + 40, Y + 46, Info.IsEmpty() ? Dim : Light, 0.65f);
+			if (bLoad && Info.IsEmpty()) { continue; }
+			if (Button(X0 + 290, Y + 23, 120, 40, FString::Printf(TEXT("%s [%d]"), bLoad ? TEXT("NAČÍST") : Info.IsEmpty() ? TEXT("NOVÁ HRA") : TEXT("HRÁT"), I + 1), true, Orange) || PC->WasInputKeyJustPressed(Num[I])) { Picked = I + 1; }
+			if (!bLoad && !Info.IsEmpty() && Button(X0 + 420, Y + 23, 104, 40, ArmedDelete == I + 1 ? TEXT("POTVRDIT?") : TEXT("SMAZAT"), true, Red))
+			{
+				if (ArmedDelete == I + 1) { Eco->DeleteSlot(I + 1); ArmedDelete = 0; } else { ArmedDelete = I + 1; }
+			}
+		}
+		if (Button(X0 + 400, Y0 + 392, 136, 40, TEXT("ZPĚT"), true, Dim) || PC->WasInputKeyJustPressed(EKeys::Escape)) { return -1; }
+		return Picked;
+	};
+
 	if (Eco->IsMenuOpen())
 	{
 		static int32 AutoSlot = -1; // testy a snímky: -lunarslot=9 přeskočí menu (vlastní pozice, hráčovy 1-3 nechá být)
 		if (AutoSlot < 0) { AutoSlot = 0; FParse::Value(FCommandLine::Get(), TEXT("lunarslot="), AutoSlot); }
-		if (AutoSlot > 0) { Eco->PlaySlot(AutoSlot); AutoSlot = 0; UGameplayStatics::SetGamePaused(GetWorld(), false); PC->SetInputMode(FInputModeGameOnly()); return; }
+		if (AutoSlot > 0) { Eco->PlaySlot(AutoSlot); AutoSlot = 0; CloseMenus(); return; }
 		if (!UGameplayStatics::IsGamePaused(GetWorld()))
 		{
 			UGameplayStatics::SetGamePaused(GetWorld(), true);
@@ -192,38 +281,152 @@ void ALunarHUD::DrawHUD()
 			Mode.SetHideCursorDuringCapture(false);
 			PC->SetInputMode(Mode);
 		}
-		DrawRect(FLinearColor(0.02f, 0.02f, 0.03f, 0.92f), 0, 0, Canvas->SizeX, Canvas->SizeY);
-		const float X0 = FMath::Max(16.f, (Canvas->SizeX / S - 560.f) * 0.5f);
-		Shadow(X0, 110, 560, 460);
-		Box(Panel, X0, 110, 560, 460, 18.f);
-		Rect(Orange, X0 + 20, 110, 520, 4);
-		Icon(TEXT("base"), X0 + 456, 124, 80);
-		Text(TEXT("LUNAR DUST CO."), X0 + 24, 130, Light, 1.4f);
-		Text(TEXT("Vyber pozici ulo\u017een\u00ed (my\u0161 nebo kl\u00e1vesy 1-3)"), X0 + 24, 186, Dim, 0.65f);
-		static const FKey Num[3] = { EKeys::One, EKeys::Two, EKeys::Three };
-		for (int32 I = 0; I < 3; ++I)
+		// úvod: hudba pomalu nabíhá, CRT problesknutí -> titulní obrázek, druhé problesknutí -> volby (klik/Enter úvod přeskočí)
+		constexpr double TBanner = 2.6, TFlick = 4.9, TOptions = 5.25;
+		if (MenuT0 < 0.0)
 		{
-			const float Y = 225 + I * 105;
-			const FString Info = Eco->GetSlotInfo(I + 1);
-			Box(Row, X0 + 24, Y, 512, 90, 12.f);
-			Frame(Border, X0 + 24, Y, 512, 90, 12.f);
-			Text(FString::Printf(TEXT("POZICE %d"), I + 1), X0 + 40, Y + 12, Orange, 0.7f);
-			Text(Info.IsEmpty() ? FString(TEXT("pr\u00e1zdn\u00e1")) : Info, X0 + 40, Y + 46, Info.IsEmpty() ? Dim : Light, 0.65f);
-			if (Button(X0 + 290, Y + 25, 120, 40, FString::Printf(TEXT("%s [%d]"), Info.IsEmpty() ? TEXT("NOV\u00c1 HRA") : TEXT("HR\u00c1T"), I + 1), true, Orange) || PC->WasInputKeyJustPressed(Num[I]))
+			MenuT0 = Now; MenuPage = 0;
+			if (USoundBase* M = LunarAudio::Load(TEXT("music_main")))
 			{
-				Eco->PlaySlot(I + 1);
-				ArmedDelete = 0;
-				UGameplayStatics::SetGamePaused(GetWorld(), false);
-				PC->bShowMouseCursor = false;
-				PC->SetInputMode(FInputModeGameOnly());
-				return;
-			}
-			if (!Info.IsEmpty() && Button(X0 + 420, Y + 25, 104, 40, ArmedDelete == I + 1 ? TEXT("POTVRDIT?") : TEXT("SMAZAT"), true, Red))
-			{
-				if (ArmedDelete == I + 1) { Eco->DeleteSlot(I + 1); ArmedDelete = 0; }
-				else { ArmedDelete = I + 1; }
+				MenuMusic = UGameplayStatics::CreateSound2D(this, M, 1.f, 1.f, 0.f, nullptr, true, false);
+				if (MenuMusic) { MenuMusic->bIsUISound = true; LunarAudio::Track(MenuMusic, 0.6f, 0); MenuMusic->FadeIn(6.f, 1.f); }
 			}
 		}
+		double T = Now - MenuT0;
+		if (T < TOptions && (bClick || PC->WasInputKeyJustPressed(EKeys::Enter) || PC->WasInputKeyJustPressed(EKeys::SpaceBar))) { MenuT0 = Now - TOptions; T = TOptions; }
+		DrawRect(FLinearColor(0.f, 0.f, 0.f, 1.f), 0, 0, Canvas->SizeX, Canvas->SizeY);
+		float BH = 0.f;
+		if (T >= TBanner)
+		{
+			if (UTexture2D* B = UiTex(TEXT("title_banner")))
+			{
+				const float BW = FMath::Min(VW * 0.86f, 1060.f);
+				BH = BW * B->GetSizeY() / FMath::Max(1, B->GetSizeX());
+				const float BX = (VW - BW) * 0.5f, BY = 26.f;
+				const float On = FMath::Clamp(static_cast<float>(T - TBanner) / 0.32f, 0.f, 1.f);       // CRT zapnutí: svislé rozevření ze svítící čáry
+				const float Kh = FMath::Max(0.012f, On * On);
+				const float Glitch = (T > TFlick && T < TFlick + 0.35) ? 1.f : 0.f;                          // druhé problesknutí
+				const float Off = Glitch * FMath::FRandRange(-18.f, 18.f);
+				const float Lum = 0.88f + 0.12f * FMath::FRand() - Glitch * FMath::FRandRange(0.f, 0.5f);
+				DrawTexture(B, (BX + Off) * S, (BY + BH * 0.5f * (1.f - Kh)) * S, BW * S, BH * Kh * S, 0.f, 0.f, 1.f, 1.f, FLinearColor(Lum, Lum, Lum));
+				if (On < 1.f) { Rect(FLinearColor(1.f, 1.f, 1.f, 1.f - On), BX, BY + BH * 0.5f - 2.f - BH * 0.5f * Kh, BW, 4.f + BH * Kh); }
+				if (Glitch > 0.f)
+				{
+					for (int32 K = 0; K < 6; ++K) { Rect(FLinearColor(1.f, 1.f, 1.f, FMath::FRandRange(0.05f, 0.35f)), 0, FMath::FRandRange(0.f, 720.f), VW, FMath::FRandRange(2.f, 14.f)); }
+					DrawRect(FLinearColor(1.f, 1.f, 1.f, 0.25f * FMath::FRand()), 0, 0, Canvas->SizeX, Canvas->SizeY);
+				}
+			}
+		}
+		const float OY = 26.f + BH + 24.f;
+		if (T >= TOptions)
+		{
+			if (MenuPage == 0)
+			{
+				const float W = 300, X = (VW - W) * 0.5f;
+				const float Y0 = FMath::Min(OY, 720.f - 4 * 58.f - 20.f);
+				if (Big(X, Y0, W, TEXT("HRÁT"))) { MenuPage = 1; }
+				if (Big(X, Y0 + 58, W, TEXT("NASTAVENÍ"))) { MenuPage = 2; }
+				if (Big(X, Y0 + 116, W, TEXT("TITULKY"))) { MenuPage = 3; MenuT0 = Now - TOptions; }
+				if (Big(X, Y0 + 174, W, TEXT("VYPNOUT"))) { Quit(); }
+			}
+			else if (MenuPage == 1)
+			{
+				DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.6f), 0, 0, Canvas->SizeX, Canvas->SizeY);
+				const int32 P = SlotsPage((VW - 560.f) * 0.5f, 140.f, false);
+				if (P < 0) { MenuPage = 0; ArmedDelete = 0; }
+				else if (P > 0)
+				{
+					Eco->PlaySlot(P);
+					ArmedDelete = 0; MenuT0 = -1.0;
+					if (MenuMusic) { MenuMusic->FadeOut(1.5f, 0.f); MenuMusic = nullptr; }
+					CloseMenus();
+					return;
+				}
+			}
+			else if (MenuPage == 2)
+			{
+				DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.6f), 0, 0, Canvas->SizeX, Canvas->SizeY);
+				if (SettingsPage((VW - 600.f) * 0.5f, 120.f) || PC->WasInputKeyJustPressed(EKeys::Escape)) { MenuPage = 0; }
+			}
+			else // titulky: pomalu jedou nahoru přes ztmavený titulní obrázek
+			{
+				DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.8f), 0, 0, Canvas->SizeX, Canvas->SizeY);
+				static const TCHAR* const Lines[] = {
+					TEXT("THE LAST SWEEP"), TEXT(""), TEXT("Semestrální projekt předmětu Teorie počítačových her"), TEXT("Univerzita Hradec Králové, 2026"), TEXT(""),
+					TEXT("HRA, PROGRAMOVÁNÍ, MODELY"), TEXT("Samuel Matasovský"), TEXT(""),
+					TEXT("HUDBA, ZVUKY A HLASY"), TEXT("ElevenLabs"), TEXT(""),
+					TEXT("ENGINE A NÁSTROJE"), TEXT("Unreal Engine 5.8, Blender"), TEXT(""),
+					TEXT("V HLAVNÍCH ROLÍCH"), TEXT("Astronaut z Lunar Dust Co."), TEXT("Lenka Blue"), TEXT("Elon"), TEXT("pavouci z kráterů"), TEXT(""),
+					TEXT("Děkujeme za hraní!") };
+				const float Scroll = static_cast<float>(Now - MenuT0 - TOptions) * 38.f;
+				float Y = 720.f - Scroll;
+				for (const TCHAR* L : Lines)
+				{
+					const FString Sx(L);
+					const bool bHead = Sx == Sx.ToUpper() && !Sx.IsEmpty();
+					if (Y > -40.f && Y < 740.f) { Center(Sx, Y, bHead ? Orange : Light, bHead ? 0.8f : 0.75f); }
+					Y += 40.f;
+				}
+				if (Y < 0.f) { MenuT0 = Now - TOptions; }                                                   // dojelo: znovu od začátku
+				if (Button(VW - 176.f, 660.f, 136, 40, TEXT("ZPĚT"), true, Orange) || PC->WasInputKeyJustPressed(EKeys::Escape)) { MenuPage = 0; }
+			}
+		}
+		Scanlines(0.22f);
+		return;
+	}
+	if (!bFovApplied && PC->GetPawn()) { bFovApplied = true; LunarSettings::Apply(GetWorld()); }
+
+	// pauza: ESC (v editoru ESC ukončí hru, tam funguje P)
+	if (PC->WasInputKeyJustPressed(EKeys::Escape) || PC->WasInputKeyJustPressed(EKeys::P))
+	{
+		if (!bPause && !Eco->IsShopOpen() && Eco->StationMenu == 0)
+		{
+			bPause = true; PausePage = 0;
+			UGameplayStatics::SetGamePaused(GetWorld(), true);
+			PC->bShowMouseCursor = true;
+			FInputModeGameAndUI Mode;
+			Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+			Mode.SetHideCursorDuringCapture(false);
+			PC->SetInputMode(Mode);
+		}
+		else if (bPause) { if (PausePage != 0) { PausePage = 0; } else { bPause = false; CloseMenus(); } }
+	}
+	if (bPause)
+	{
+		DrawRect(FLinearColor(0.01f, 0.01f, 0.015f, 0.75f), 0, 0, Canvas->SizeX, Canvas->SizeY);
+		if (PausePage == 0)
+		{
+			const float W = 380, X0 = (VW - W) * 0.5f, Y0 = 120;
+			Shadow(X0, Y0, W, 470);
+			Box(Panel, X0, Y0, W, 470, 18.f);
+			Rect(Orange, X0 + 20, Y0, W - 40, 4);
+			Text(TEXT("PAUZA"), X0 + 24, Y0 + 18, Light, 1.1f);
+			const float BX = X0 + 40, BW = W - 80;
+			if (Big(BX, Y0 + 80, BW, TEXT("POKRAČOVAT"))) { bPause = false; CloseMenus(); return; }
+			if (Big(BX, Y0 + 138, BW, TEXT("ULOŽIT HRU"))) { Eco->SaveToSlot(); Eco->RefreshSlots(); SavedMsgT = Now; LunarAudio::Play2D(this, TEXT("SFX_Buy")); }
+			if (Big(BX, Y0 + 196, BW, TEXT("NAČÍST HRU"))) { Eco->RefreshSlots(); PausePage = 1; }
+			if (Big(BX, Y0 + 254, BW, TEXT("NASTAVENÍ"))) { PausePage = 2; }
+			if (Big(BX, Y0 + 312, BW, TEXT("HLAVNÍ MENU")))
+			{
+				Eco->SaveToSlot(); bPause = false;
+				UGameplayStatics::OpenLevel(GetWorld(), FName(*UGameplayStatics::GetCurrentLevelName(GetWorld(), true)));
+				return;
+			}
+			if (Big(BX, Y0 + 370, BW, TEXT("VYPNOUT HRU"))) { Quit(); return; }
+			if (Now - SavedMsgT < 2.5) { Text(FString::Printf(TEXT("Uloženo do pozice %d."), Eco->GetSlot()), X0 + 24, Y0 + 434, Green, 0.6f); }
+		}
+		else if (PausePage == 1)
+		{
+			const int32 P = SlotsPage((VW - 560.f) * 0.5f, 120.f, true);
+			if (P < 0) { PausePage = 0; }
+			else if (P > 0)
+			{
+				ULunarEconomySubsystem::PendingSlot() = P; bPause = false;
+				UGameplayStatics::OpenLevel(GetWorld(), FName(*UGameplayStatics::GetCurrentLevelName(GetWorld(), true)));
+				return;
+			}
+		}
+		else if (SettingsPage((VW - 600.f) * 0.5f, 110.f)) { PausePage = 0; }
 		return;
 	}
 	// tajný sklep: značky u výtahu, bublina nad Lenkou, zatmívačka při jízdě (černo = bez zbytku HUDu)

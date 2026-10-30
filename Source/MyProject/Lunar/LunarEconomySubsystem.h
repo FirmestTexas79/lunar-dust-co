@@ -204,9 +204,13 @@ public:
 
 	/** Main menu with 3 save slots, shown at the start of a rendered game (skip with -nomenu). */
 	bool IsMenuOpen() const { return bMenu; }
+	/** Načíst hru z pauzovacího menu: pozice, kterou má příští načtení levelu rovnou spustit (bez hlavního menu). */
+	static int32& PendingSlot() { static int32 P = 0; return P; }
+	int32 GetSlot() const { return Slot; }
 	/** Plays slot 1..3 (a new game if it is empty). */
 	void PlaySlot(int32 InSlot);
 	void DeleteSlot(int32 InSlot);
+	void RefreshSlots();
 	/** "Den 5, 22281 kreditu" or empty for an empty slot. */
 	FString GetSlotInfo(int32 InSlot) const { return SlotInfo.IsValidIndex(InSlot - 1) ? SlotInfo[InSlot - 1] : FString(); }
 	static FString SlotName(int32 InSlot) { return InSlot <= 1 ? FString(TEXT("Lunar")) : FString::Printf(TEXT("Lunar%d"), InSlot); } // slot 1 keeps the old save
@@ -230,7 +234,6 @@ private:
 	bool bMenu = false;
 	int32 Slot = 1;
 	TArray<FString> SlotInfo;
-	void RefreshSlots();
 	float SaveTimer = 0.f;
 	void LoadFromSlot();
 	double Inventory = 0.0;

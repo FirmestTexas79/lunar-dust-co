@@ -9,6 +9,26 @@
 
 namespace LunarAudio
 {
+	/** Hlasitost podle druhu (menu Nastavení): 0 hudba, 1 efekty, 2 ambient (roboti, drony, stroje). */
+	inline float& Mult(int32 Cat) { static float M[3] = { 1.f, 1.f, 1.f }; return M[FMath::Clamp(Cat, 0, 2)]; }
+	inline int32 CatOf(const TCHAR* Name)
+	{
+		const FString N(Name);
+		if (N.StartsWith(TEXT("music_"))) { return 0; }
+		for (const TCHAR* K : { TEXT("Robot"), TEXT("Drone"), TEXT("Quake"), TEXT("Press"), TEXT("Pour") }) { if (N.Contains(K)) { return 2; } }
+		return 1;
+	}
+	/** Smyčky a hudba si pamatují základní hlasitost, ať jdou přepočítat, když se v nastavení pohne posuvníkem. */
+	struct FLoop { TWeakObjectPtr<UAudioComponent> C; float Base; int32 Cat; };
+	inline TArray<FLoop>& Loops() { static TArray<FLoop> L; return L; }
+	inline void Track(UAudioComponent* C, float Base, int32 Cat) { if (C) { Loops().Add({ C, Base, Cat }); C->SetVolumeMultiplier(FMath::Max(Base * Mult(Cat), 0.0001f)); } }
+	inline void SetVolumes(float Music, float Sfx, float Ambient)
+	{
+		Mult(0) = Music; Mult(1) = Sfx; Mult(2) = Ambient;
+		Loops().RemoveAll([](const FLoop& L) { return !L.C.IsValid(); });
+		for (const FLoop& L : Loops()) { L.C->SetVolumeMultiplier(FMath::Max(L.Base * Mult(L.Cat), 0.0001f)); }
+	}
+
 	inline USoundBase* Load(const TCHAR* Name)
 	{
 		return LoadObject<USoundBase>(nullptr, *FString::Printf(TEXT("/Game/Audio/%s.%s"), Name, Name));
@@ -16,7 +36,7 @@ namespace LunarAudio
 
 	inline void Play2D(const UObject* WorldContext, const TCHAR* Name, float Volume = 1.f, float Pitch = 1.f)
 	{
-		if (USoundBase* S = Load(Name)) { UGameplayStatics::PlaySound2D(WorldContext, S, Volume, Pitch); }
+		if (USoundBase* S = Load(Name); S && Mult(CatOf(Name)) > 0.001f) { UGameplayStatics::PlaySound2D(WorldContext, S, Volume * Mult(CatOf(Name)), Pitch); }
 	}
 
 	/** Útlum: plná hlasitost do Radius/10, ticho za Radius (cm). Jeden sdílený objekt na poloměr. */
@@ -39,7 +59,7 @@ namespace LunarAudio
 
 	inline void PlayAt(const UObject* WorldContext, const TCHAR* Name, const FVector& Where, float Volume = 1.f, float Radius = 3000.f)
 	{
-		if (USoundBase* S = Load(Name)) { UGameplayStatics::PlaySoundAtLocation(WorldContext, S, Where, Volume, FMath::FRandRange(0.95f, 1.05f), 0.f, Att(Radius)); }
+		if (USoundBase* S = Load(Name); S && Mult(CatOf(Name)) > 0.001f) { UGameplayStatics::PlaySoundAtLocation(WorldContext, S, Where, Volume * Mult(CatOf(Name)), FMath::FRandRange(0.95f, 1.05f), 0.f, Att(Radius)); }
 	}
 
 	/** Smyčka připnutá k Parent (zvuky *_Loop mají bLooping z importu). Radius 0 = bez prostoru (hráč sám). */
@@ -49,7 +69,7 @@ namespace LunarAudio
 		C->bAutoActivate = false;
 		C->SetupAttachment(Parent);
 		C->SetSound(Load(Name));
-		C->SetVolumeMultiplier(Volume);
+		Track(C, Volume, CatOf(Name));
 		if (Radius > 0.f) { C->AttenuationSettings = Att(Radius); }
 		C->RegisterComponent();
 		return C;

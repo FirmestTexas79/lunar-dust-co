@@ -27,5 +27,13 @@ public:
 	int32 StSel = 0; // vybraný nástroj v menu stanic
 	bool bInventory = false; // inventory panel (I)
 	int32 ArmedDelete = 0; // main menu: slot whose SMAZAT was clicked once (second click deletes)
+	// hlavní menu (CRT úvod: hudba, problesknutí, titulní obrázek, volby) a pauza (ESC / P)
+	double MenuT0 = -1.0;        // reálný čas startu úvodu; < 0 = úvod neběží
+	int32 MenuPage = 0;          // hlavní menu: 0 volby, 1 pozice, 2 nastavení, 3 titulky
+	bool bPause = false;
+	int32 PausePage = 0;         // pauza: 0 volby, 1 načíst, 2 nastavení
+	double SavedMsgT = -10.0;    // kdy se naposledy uložilo z pauzy (krátká hláška)
+	bool bFovApplied = false;    // nastavení (FOV) použité na hráče
+	UPROPERTY() class UAudioComponent* MenuMusic = nullptr;
 	UPROPERTY() TMap<FString, TObjectPtr<UTexture2D>> UiCache;
 };

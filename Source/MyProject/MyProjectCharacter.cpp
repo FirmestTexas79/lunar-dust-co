@@ -7,6 +7,7 @@
 #include "Lunar/LunarTools.h"
 #include "Lunar/LunarVehicle.h"
 #include "Lunar/LunarRobots.h"
+#include "Lunar/LunarSettings.h"
 #include "Lunar/LunarFinale.h"
 #include "Animation/AnimInstance.h"
 #include "Camera/CameraComponent.h"
@@ -870,7 +871,7 @@ void AMyProjectCharacter::LookInput(const FInputActionValue& Value)
 	FVector2D LookAxisVector = Value.Get<FVector2D>();
 
 	// pass the axis values to the aim input
-	DoAim(LookAxisVector.X, LookAxisVector.Y);
+	DoAim(LookAxisVector.X * LunarSettings::Get().Sens, LookAxisVector.Y * LunarSettings::Get().Sens); // citlivost myši z nastavení
 
 }
 
