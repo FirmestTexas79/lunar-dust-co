@@ -178,7 +178,7 @@ void ALunarFinale::BuildPedestal()
 	const FLinearColor Wood(0.22f, 0.13f, 0.07f);
 	Part(TEXT("/Engine/BasicShapes/Cube.Cube"), Scr, FVector::ZeroVector, FRotator::ZeroRotator, FVector(3.34f, 0.06f, 1.74f), &Wood);
 	Part(TEXT("/Engine/BasicShapes/Cube.Cube"), Scr, FVector(0, 6, -86), FRotator::ZeroRotator, FVector(3.0f, 0.12f, 0.04f), &Wood); // žlábek na křídy
-	if (UStaticMeshComponent* B = Part(TEXT("/Engine/BasicShapes/Plane.Plane"), Scr, FVector(0, 3.2, 0), FRotator(0.f, 0.f, -90.f), FVector(3.2f, 1.6f, 1.f), nullptr))
+	if (UStaticMeshComponent* B = Part(TEXT("/Engine/BasicShapes/Plane.Plane"), Scr, FVector(0, 3.2, 0), FRotator(0.f, 0.f, 90.f), FVector(3.2f, 1.6f, 1.f), nullptr))
 	{
 		if (UMaterialInterface* M = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_Chalkboard.M_Chalkboard"))) { BoardMat = UMaterialInstanceDynamic::Create(M, B); B->SetMaterial(0, BoardMat); }
 	}

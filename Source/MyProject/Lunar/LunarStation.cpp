@@ -230,7 +230,7 @@ void ALunarStation::BuildGarage()
 	for (int32 K = 0; K < 3; ++K)
 	{
 		B(FVector(-398, -280.f + 280.f * K, 290), FVector(0.03f, 1.34f, 1.94f), ScDark);         // rámeček
-		UStaticMeshComponent* P = Part(TEXT("Plane"), FVector(-396, -280.f + 280.f * K, 290), FVector(1.28f, 1.88f, 1.f), FLinearColor::White, FRotator(0.f, -90.f, -90.f), 0.f);
+		UStaticMeshComponent* P = Part(TEXT("Plane"), FVector(-396, -280.f + 280.f * K, 290), FVector(1.28f, 1.88f, 1.f), FLinearColor::White, FRotator(0.f, -90.f, 90.f), 0.f);
 		P->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		UTexture* T = LoadObject<UTexture>(nullptr, *FString::Printf(TEXT("/Game/Art/Textures/%s.%s"), Posters[K], Posters[K]));
 		if (PM && T) { UMaterialInstanceDynamic* M = UMaterialInstanceDynamic::Create(PM, P); M->SetTextureParameterValue(TEXT("Tex"), T); P->SetMaterial(0, M); }
