@@ -51,6 +51,18 @@ UStaticMeshComponent* ALunarStation::Part(const TCHAR* Mesh, FVector Loc, FVecto
 	return C;
 }
 
+UStaticMeshComponent* ALunarStation::Mesh(const TCHAR* Name, FVector Loc, float Yaw)
+{
+	UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(this);
+	C->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/Art/Meshes/%s.%s"), Name, Name)));
+	C->SetupAttachment(RootComponent);
+	C->SetRelativeLocationAndRotation(Loc, FRotator(0.f, Yaw, 0.f));
+	C->SetCollisionProfileName(TEXT("BlockAll"));
+	C->SetCastShadow(false);
+	C->RegisterComponent();
+	return C;
+}
+
 UStaticMeshComponent* ALunarStation::Beam(FVector2D A, FVector2D B, float Z0, float H, float T, const FLinearColor& Col, float Glow)
 {
 	const FVector2D D = B - A;
@@ -172,6 +184,33 @@ void ALunarStation::BuildHouse()
 		Part(TEXT("Cylinder"), FVector(X, HallY - 50, 25), FVector(0.4f, 0.4f, 0.5f), ScWhite);
 		Part(TEXT("Sphere"), FVector(X, HallY - 50, 78), FVector(0.6f, 0.6f, 0.7f), FLinearColor(0.15f, 0.5f, 0.2f));
 	}
+	// výzdoba (modely z Tools/make_deco_blender.py): holo stolek se svítící koulí uprostřed haly, šestiúhelník na podlaze a světlo nad ním,
+	// skříňky u zdí, větrací mřížky
+	{
+		const FVector2D HC(0, 200);                                                    // stolek kousek před místem, kde hráč začíná
+		Mesh(TEXT("SM_HoloTable"), FVector(HC, 0), 90.f);
+		Globe = Mesh(TEXT("SM_HoloGlobe"), FVector(HC, 250), 0.f);
+		Globe->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		UPointLightComponent* GL = NewObject<UPointLightComponent>(this);
+		GL->SetupAttachment(RootComponent); GL->SetRelativeLocation(FVector(HC, 250));
+		GL->SetIntensityUnits(ELightUnits::Candelas); GL->SetIntensity(8.f); GL->SetAttenuationRadius(700.f); GL->SetLightColor(FLinearColor(0.3f, 0.7f, 1.f)); GL->SetCastShadows(false);
+		GL->RegisterComponent();
+		TArray<FVector2D> H6, L6;
+		for (int32 K = 0; K < 6; ++K) { const double A = FMath::DegreesToRadians(60.0 * K); H6.Add(HC + FVector2D(FMath::Cos(A), FMath::Sin(A)) * 260.0); L6.Add(HC + FVector2D(FMath::Cos(A), FMath::Sin(A)) * 190.0); }
+		for (int32 K = 0; K < 6; ++K)
+		{
+			Beam(H6[K], H6[(K + 1) % 6], 3, 1, 10, ScOrange, 0.6f);                     // oranžový šestiúhelník na podlaze
+			Beam(HC + (H6[K] - HC) * 0.9, HC + (H6[(K + 1) % 6] - HC) * 0.9, 3, 1, 4, ScWhite, 0.4f);
+			Beam(L6[K], L6[(K + 1) % 6], 622, 16, 14, ScWhite);                         // rám světla na stropě
+		}
+		Poly(L6, 628, FLinearColor(0.9f, 0.95f, 1.f), 3.f);                             // šestiúhelníkové světlo nad stolkem
+	}
+	for (const float X : { -310.f, 310.f }) { Mesh(TEXT("SM_Locker"), FVector(X, HallY - 42, 0), -90.f); Mesh(TEXT("SM_Vent"), FVector(X * 2.1f, HallY - 12, 470), -90.f); }
+	Mesh(TEXT("SM_Locker"), FVector(305, -HallY + 42, 0), 90.f);
+	Mesh(TEXT("SM_Vent"), FVector(-250, -HallY + 12, 470), 90.f);
+	Mesh(TEXT("SM_Locker"), FVector(-HexX - HexAp + 45, 0, 0), 0.f);
+	Mesh(TEXT("SM_Locker"), FVector(HexX + HexAp - 45, 0, 0), 180.f);
+	for (const float S : { -1.f, 1.f }) { Mesh(TEXT("SM_Vent"), FVector(S * (HexX + HexAp - 14), S * 650.f, 480), S > 0 ? 180.f : 0.f); }
 	// obchod (vlevo): skříňky; dílna (vpravo): bedny a regál
 	for (const float Y : { -660.f, 660.f })
 	{
@@ -291,21 +330,18 @@ void ALunarStation::Build(int32 InKind)
 	}
 	else // PŘIJÍMAČ PRACHU: skříň s lůžkem a kupkou, trychtýř, displej, tlačítko; vzadu žlab ven z budovy na vstup pásu
 	{
-		Part(TEXT("Cube"), FVector(0, 0, 50), FVector(1.8f, 1.8f, 1.0f), ScWhite);
-		Part(TEXT("Cube"), FVector(0, 0, 102), FVector(1.9f, 1.9f, 0.06f), ScOrange);
-		Part(TEXT("Cylinder"), FVector(0, 0, 108), FVector(1.5f, 1.5f, 0.08f), ScDark);
-		Pile = Part(TEXT("Cone"), FVector(0, 0, 112), FVector(0.2f, 0.2f, 0.05f), LunarVisual::Dust);
+		// model z Blenderu (Tools/make_deco_blender.py): plošina, oranžový prstenec sání, skříň, trubka ke stropu, terminál vpravo
+		{
+			UStaticMeshComponent* D = NewObject<UStaticMeshComponent>(this);
+			D->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Art/Meshes/SM_Deposit.SM_Deposit")));
+			D->SetupAttachment(RootComponent); D->SetCollisionProfileName(TEXT("BlockAll")); D->SetCastShadow(false); D->RegisterComponent();
+		}
+		Pile = Part(TEXT("Cone"), FVector(70, 0, 40), FVector(0.2f, 0.2f, 0.05f), LunarVisual::Dust); // kupka prachu v žlabu pod sáním
 		Pile->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		for (int32 K = 0; K < 8; ++K) { Part(TEXT("Cube"), FVector(91, -70.f + 20.f * K, 9), FVector(0.02f, 0.1f, 0.16f), K % 2 ? ScDark : FLinearColor(1.f, 0.8f, 0.05f)); } // výstražné pruhy
-		Part(TEXT("Cube"), FVector(-80, 0, 175), FVector(0.25f, 0.45f, 2.5f), ScWhite);
-		Part(TEXT("Cone"), FVector(0, 0, 250), FVector(1.3f, 1.3f, 0.9f), ScOrange, FRotator(180, 0, 0));
-		Part(TEXT("Cylinder"), FVector(0, 0, 296), FVector(1.34f, 1.34f, 0.04f), ScWhite);
-		Part(TEXT("Cube"), FVector(91, 0, 70), FVector(0.04f, 1.2f, 0.45f), ScDark);
-		Screen = Text(FVector(97, 0, 72), 10.f, FLinearColor(0.4f, 1.f, 0.5f), TEXT("0.0 kg"));
-		Part(TEXT("Cylinder"), FVector(91, 0, 27), FVector(0.38f, 0.38f, 0.04f), ScDark, FRotator(90, 0, 0));
-		Button = Part(TEXT("Cylinder"), FVector(94, 0, 27), FVector(0.28f, 0.28f, 0.06f), ScRed, FRotator(90, 0, 0)); // tlačítko PRODAT (musí blokovat kvůli E)
-		LunarVisual::Tint(Button, ScRed, 1.2f);
-		Text(FVector(98, 0, 44), 7.f, ScWhite, TEXT("PRODAT"));
+		Screen = Text(FVector(88, -100, 98), 8.f, FLinearColor(0.4f, 1.f, 0.5f), TEXT("0.0 kg"));
+		Button = Part(TEXT("Cylinder"), FVector(87, -100, 55), FVector(0.22f, 0.22f, 0.06f), ScOrange, FRotator(90, 0, 0)); // tlačítko PRODAT (musí blokovat kvůli E)
+		LunarVisual::Tint(Button, ScOrange, 1.2f);
+		Text(FVector(90, -100, 72), 7.f, ScWhite, TEXT("PRODAT"));
 		Part(TEXT("Cube"), FVector(-140, 0, 40), FVector(1.0f, 0.7f, 0.45f), ScWhite);                       // žlab skrz zadní zeď ven
 		Part(TEXT("Cube"), FVector(-140, 0, 64), FVector(1.0f, 0.72f, 0.04f), ScOrange);
 		Part(TEXT("Cube"), FVector(-205, 0, 45), FVector(0.3f, 1.1f, 0.9f), ScOrange);                        // vstup pásu venku
@@ -317,10 +353,14 @@ void ALunarStation::Build(int32 InKind)
 		Part(TEXT("Cube"), FVector(1125, -190, 45), FVector(0.3f, 1.1f, 0.9f), ScOrange);
 		Part(TEXT("Cube"), FVector(1141, -190, 40), FVector(0.04f, 0.8f, 0.5f), ScDark);
 		Text(FVector(1170, -190, 112), 12.f, ScOrange, TEXT("VSTUP PÁSU"));
-		Part(TEXT("Cube"), FVector(510, -190, 15), FVector(10.2f, 0.6f, 0.3f), ScWhite, FRotator::ZeroRotator, 0.02f);   // žlab uvnitř haly až k přijímači
-		Part(TEXT("Cube"), FVector(510, -190, 31), FVector(10.2f, 0.64f, 0.04f), ScOrange, FRotator::ZeroRotator, 0.02f);
-		Part(TEXT("Cube"), FVector(0, -140, 15), FVector(0.6f, 1.0f, 0.3f), ScWhite, FRotator::ZeroRotator, 0.02f);
-		Part(TEXT("Cube"), FVector(0, -140, 31), FVector(0.64f, 1.0f, 0.04f), ScOrange, FRotator::ZeroRotator, 0.02f);
+		// přívod z předního vstupu: skrz přední zeď, nahoru po zdi, pod stropem haly k trubce přijímače (nic na podlaze)
+		Part(TEXT("Cube"), FVector(1000, -190, 40), FVector(0.4f, 0.5f, 0.45f), ScWhite);                     // průchod zdí
+		Part(TEXT("Cube"), FVector(980, -190, 320), FVector(0.45f, 0.45f, 6.0f), ScWhite);                    // nahoru po přední zdi
+		Part(TEXT("Cube"), FVector(955, -190, 320), FVector(0.04f, 0.47f, 6.0f), ScOrange, FRotator::ZeroRotator, 0.3f);
+		Part(TEXT("Cube"), FVector(470, -190, 600), FVector(10.6f, 0.45f, 0.45f), ScWhite);                   // pod stropem k přijímači
+		Part(TEXT("Cube"), FVector(470, -190, 576), FVector(10.6f, 0.47f, 0.04f), ScOrange, FRotator::ZeroRotator, 0.3f);
+		Part(TEXT("Cube"), FVector(-45, -95, 600), FVector(0.45f, 2.35f, 0.45f), ScWhite);                    // nad trubku přijímače
+		for (const float X : { 980.f, 700.f, 400.f, 100.f }) { Part(TEXT("Cube"), FVector(X, -190, 628), FVector(0.06f, 0.55f, 0.24f), ScSteel); } // úchyty ke stropu
 		for (ALunarBelts* B : TActorRange<ALunarBelts>(GetWorld()))
 		{
 			B->AddSink(GetActorLocation() - GetActorForwardVector() * 230.0, this, -GetActorForwardVector());      // sem pás doveze tankery (zadní vstup)
@@ -356,6 +396,7 @@ void ALunarStation::Tick(float Dt)
 	Super::Tick(Dt);
 	ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>();
 	if (Kind == 2 && Eco && AutoSell > 0.f) { AutoSell -= Dt; if (AutoSell <= 0.f) { Eco->SellMachine(); } }
+	if (Globe) { Globe->AddLocalRotation(FRotator(0.f, 14.f * Dt, 0.f)); Globe->SetRelativeLocation(FVector(0, 200, 250.f + 6.f * FMath::Sin(GetWorld()->GetTimeSeconds() * 1.3f))); } // holo koule se otáčí a vznáší
 	if (Kind == 4 && Door && Eco) // vrata: otevřou se, když přijede vozidlo (do 12 m před vraty) nebo když je hráč uvnitř
 	{
 		bool bOpen = false;
@@ -379,7 +420,7 @@ void ALunarStation::Tick(float Dt)
 	const float Fill = 1.f - FMath::Exp(-ShownKg / 25.f);
 	const float H = 3.f + 90.f * Fill, R = 14.f + 62.f * Fill;
 	Pile->SetVisibility(ShownKg > 0.02f);
-	Pile->SetRelativeScale3D(FVector(R * 2.f / 100.f, R * 2.f / 100.f, H / 100.f));
-	Pile->SetRelativeLocation(FVector(0, 0, 110.f + H * 0.5f));
+	Pile->SetRelativeScale3D(FVector(R * 1.1f / 100.f, R * 1.1f / 100.f, H * 0.55f / 100.f));
+	Pile->SetRelativeLocation(FVector(70, 0, 38.f + H * 0.275f));
 	if (Labels.IsValidIndex(Screen)) { Labels[Screen].S = FString::Printf(TEXT("%.2f kg = %.0f kr"), Target, Target * LunarTools::KrPerKg); }
 }

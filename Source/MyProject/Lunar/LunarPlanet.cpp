@@ -709,7 +709,7 @@ static FAutoConsoleCommandWithWorldAndArgs GPShot(TEXT("lunar.pshot"), TEXT("Tak
 			if (bHall) // 2x větší základna: tabule BATSIGNAL, výtah, NÁSTROJE s Pavlem, garáž zvenku a plakáty uvnitř, celek zvenku
 			{
 				struct FPose { double X, Y, Yaw; float Pitch; };
-				static const FPose Poses[] = { { -560, 150, -90, 4 }, { 540, 120, -90, 4 }, { -1000, -150, 180, 4 }, { 2000, 3500, -90, 6 }, { 2000, 2180, -90, 2 }, { 0, 6200, -90, 10 } };
+				static const FPose Poses[] = { { 0, 520, -90, 2 }, { -650, 450, -55, -10 }, { -560, 150, -90, 4 }, { 540, 120, -90, 4 }, { -1000, -150, 180, 4 }, { 2000, 3500, -90, 6 }, { 2000, 2180, -90, 2 } };
 				const int32 K = (Step - 60) / 30, T = (Step - 60) % 30;
 				if (Step < 60) { return; }
 				if (K >= static_cast<int32>(UE_ARRAY_COUNT(Poses))) { FPlatformMisc::RequestExit(false); return; }

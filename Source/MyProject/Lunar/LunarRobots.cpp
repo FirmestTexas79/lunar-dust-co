@@ -60,28 +60,92 @@ bool ALunarRobots::Blocked(const FVector& P) const
 	return GetWorld()->OverlapAnyTestByChannel(P + Up * 50.0, FQuat::Identity, ECC_WorldStatic, FCollisionShape::MakeSphere(35.f), Q); // stanice, garáž, depo
 }
 
-// ponytail: místní objíždění (tykadla), ne hledání cesty; na hluboké kouty U by bylo potřeba A* po mřížce
-FVector ALunarRobots::Move(FBot& B, const FVector& To, float Dist) const
+// A* po mřížce 50 cm v tečné rovině mezi startem a cílem (gnómonická projekce, jako Spiral); překážky zjišťuje Blocked() líně.
+// ponytail: max 4000 rozvinutých buněk; dál se jede k nejbližší dosažené buňce a za chvíli se hledá znovu
+bool ALunarRobots::FindPath(const FVector& From, const FVector& To, TArray<FVector>& Out) const
 {
+	Out.Reset();
 	const ALunarPlanet* Pl = Planet.Get();
-	const FVector Direct = StepTo(B.Pos, To, Dist);
-	if (!Pl || !Blocked(Direct) || Blocked(B.Pos)) { return Direct; }                            // volno (nebo už stojí v překážce: ať z ní vyjede)
-	const FVector Up = UpAt(B.Pos), Dir = (Direct - B.Pos).GetSafeNormal();
-	for (const float A : { 35.f, 70.f, 105.f, 140.f })
+	if (!Pl) { return false; }
+	const FVector C = Pl->Center(), Hm = ((From - C).GetSafeNormal() + (To - C).GetSafeNormal()).GetSafeNormal();
+	FVector T1 = FVector::CrossProduct(Hm, FVector::ForwardVector);
+	if (T1.SizeSquared() < 1e-4) { T1 = FVector::CrossProduct(Hm, FVector::RightVector); }
+	T1.Normalize();
+	const FVector T2 = FVector::CrossProduct(Hm, T1);
+	const double R = Pl->Radius, Cell = 50.0;
+	auto ToXY = [&](const FVector& P) { const FVector V = (P - C).GetSafeNormal(); const double D = FMath::Max(FVector::DotProduct(V, Hm), 0.2); return FVector2D(R * FVector::DotProduct(V, T1) / D, R * FVector::DotProduct(V, T2) / D); };
+	const FVector2D A = ToXY(From), B = ToXY(To);
+	const FVector2D Lo(FMath::Min(A.X, B.X) - 1000.0, FMath::Min(A.Y, B.Y) - 1000.0);
+	const int32 W = FMath::Clamp(FMath::CeilToInt((FMath::Abs(A.X - B.X) + 2000.0) / Cell), 4, 200), H = FMath::Clamp(FMath::CeilToInt((FMath::Abs(A.Y - B.Y) + 2000.0) / Cell), 4, 200);
+	auto Idx = [&](const FVector2D& P) { return FIntPoint(FMath::Clamp(FMath::RoundToInt((P.X - Lo.X) / Cell), 0, W - 1), FMath::Clamp(FMath::RoundToInt((P.Y - Lo.Y) / Cell), 0, H - 1)); };
+	auto World = [&](int32 X, int32 Y) { return Pl->SurfacePoint(Hm * R + T1 * (Lo.X + X * Cell) + T2 * (Lo.Y + Y * Cell)); };
+	const FIntPoint S = Idx(A), G = Idx(B);
+	TArray<float> Cost; Cost.Init(1e30f, W * H);
+	TArray<int32> Par; Par.Init(-1, W * H);
+	TArray<int8> Blk; Blk.Init(-1, W * H);
+	struct FNode { int32 I; float F; };
+	TArray<FNode> Open;
+	auto Less = [](const FNode& X, const FNode& Y) { return X.F < Y.F; };
+	auto Hd = [&](int32 I) { return Cell * FVector2D(I % W - G.X, I / W - G.Y).Size(); };
+	const int32 SI = S.X + S.Y * W, GI = G.X + G.Y * W;
+	Cost[SI] = 0.f; Open.HeapPush({ SI, static_cast<float>(Hd(SI)) }, Less);
+	int32 Best = SI, N = 0;
+	while (Open.Num() > 0 && N < 4000)
 	{
-		for (const float S : { B.Side, -B.Side })
+		FNode Cur; Open.HeapPop(Cur, Less);
+		if (Cur.F > Cost[Cur.I] + Hd(Cur.I) + 1.f) { continue; }
+		++N;
+		if (Hd(Cur.I) < Hd(Best)) { Best = Cur.I; }
+		if (Cur.I == GI) { break; }
+		const int32 X = Cur.I % W, Y = Cur.I / W;
+		for (int32 D = 0; D < 8; ++D)
 		{
-			const FVector C = Pl->SurfacePoint(B.Pos + Dir.RotateAngleAxis(A * S, Up) * Dist - Pl->Center());
-			if (!Blocked(C)) { B.Side = S; return C; }
+			static const int32 DX[8] = { 1, -1, 0, 0, 1, 1, -1, -1 }, DY[8] = { 0, 0, 1, -1, 1, -1, 1, -1 };
+			const int32 NX = X + DX[D], NY = Y + DY[D];
+			if (NX < 0 || NY < 0 || NX >= W || NY >= H) { continue; }
+			const int32 NI = NX + NY * W;
+			if (Blk[NI] < 0) { Blk[NI] = Blocked(World(NX, NY)) ? 1 : 0; }
+			if (Blk[NI]) { continue; }
+			if (D >= 4) // úhlopříčně jen když nejsou zablokované obě sousední hrany (žádné řezání rohů)
+			{
+				const int32 A1 = NX + Y * W, A2 = X + NY * W;
+				if (Blk[A1] < 0) { Blk[A1] = Blocked(World(NX, Y)) ? 1 : 0; }
+				if (Blk[A2] < 0) { Blk[A2] = Blocked(World(X, NY)) ? 1 : 0; }
+				if (Blk[A1] || Blk[A2]) { continue; }
+			}
+			const float NC = Cost[Cur.I] + (D < 4 ? Cell : Cell * 1.4142f);
+			if (NC < Cost[NI]) { Cost[NI] = NC; Par[NI] = Cur.I; Open.HeapPush({ NI, NC + static_cast<float>(Hd(NI)) }, Less); }
 		}
 	}
-	return B.Pos; // zaseknutý: počká
+	const int32 End = Cost[GI] < 1e29f ? GI : Best;
+	for (int32 I = End; I >= 0 && I != SI; I = Par[I]) { Out.Insert(World(I % W, I / W), 0); }
+	if (End == GI) { Out.Add(To); }
+	return End == GI;
+}
+
+FVector ALunarRobots::Move(FBot& B, const FVector& To, float Dist) const
+{
+	B.Repath -= GetWorld()->GetDeltaSeconds();
+	if (B.Path.Num() == 0 || FVector::Dist(B.PathGoal, To) > 60.0 || (B.PathI >= B.Path.Num() && FVector::Dist(B.Pos, To) > 150.0 && B.Repath <= 0.f))
+	{
+		FindPath(B.Pos, To, B.Path); B.PathI = 0; B.PathGoal = To; B.Repath = 1.5f;
+	}
+	FVector P = B.Pos; float Left = Dist;
+	while (Left > 0.f && B.PathI < B.Path.Num())
+	{
+		const FVector T = B.Path[B.PathI];
+		const float D = static_cast<float>(FVector::Dist(P, T));
+		if (D <= Left) { P = T; Left -= D; ++B.PathI; continue; }
+		P = StepTo(P, T, Left); Left = 0.f;
+	}
+	return P;
 }
 
 void ALunarRobots::Add(const FVector& Home, float Theta)
 {
 	FBot B;
 	B.Home = Home; B.Theta = Theta;
+	if (const ALunarBelts* Bl = Belts.Get()) { const int32 Id = Bl->ContainerNear(Home, 800.f); if (Id >= 0) { B.Home = Bl->ContainerPos(Id); } } // domov = skutečná poloha kontejneru (po načtení savu se mohla posunout)
 	B.Pos = Planet.IsValid() ? StepTo(Home, Spiral(B, 0.f), 120.f) : Home; // vyjede od kontejneru
 	B.Fwd = FVector::ForwardVector;
 	B.State = EState::Back;
@@ -109,6 +173,29 @@ int32 ALunarRobots::RemoveAt(const FVector& Home, int32 Max, double& OutKg)
 		Bots.RemoveAt(I); ++N;
 	}
 	return N;
+}
+
+int32 ALunarRobots::Aimed(const FVector& From, const FVector& Dir, float MaxDist) const
+{
+	int32 Best = -1; float BestD = MaxDist;
+	for (int32 I = 0; I < Bots.Num(); ++I)
+	{
+		const FVector To = Bots[I].Pos + UpAt(Bots[I].Pos) * 45.0 - From;
+		const float D = static_cast<float>(To.Size());
+		if (D < BestD && FVector::DotProduct(To / FMath::Max(D, 1.f), Dir) > 0.93f) { Best = I; BestD = D; }
+	}
+	return Best;
+}
+
+double ALunarRobots::Pick(int32 Index)
+{
+	if (!Bots.IsValidIndex(Index)) { return 0.0; }
+	double Kg = 0.0;
+	FBot& B = Bots[Index];
+	Kg = B.Kg;
+	for (UActorComponent* C : { static_cast<UActorComponent*>(B.Servo), static_cast<UActorComponent*>(B.Suck), static_cast<UActorComponent*>(B.Mesh) }) { if (C) { C->DestroyComponent(); } }
+	Bots.RemoveAt(Index);
+	return Kg;
 }
 
 void ALunarRobots::Export(TArray<FVector>& OutHome, TArray<float>& OutTheta) const

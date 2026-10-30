@@ -772,6 +772,7 @@ void ULunarEconomySubsystem::LoadFromSlot()
 	Inventory = Save->Inventory;
 	CapLevel = Save->CapLevel;
 	RobotReachLevel = FMath::Clamp(Save->RobotReachLevel, 0, LunarRobot::ReachMax);
+	RobotStock = FMath::Max(0, Save->RobotStock);
 	FinaleStage = Save->FinaleStage;
 	if (Save->ToolLevel.Num() == LunarTools::Count) { for (int32 I = 0; I < LunarTools::Count; ++I) { ToolLevel[I] = Save->ToolLevel[I]; ToolOwned[I] = Save->ToolOwned[I] != 0; ToolKg[I] = Save->ToolKg[I]; } ActiveTool = FMath::Clamp(Save->ActiveTool, 0, LunarTools::Count - 1); MachineKg = Save->MachineKg; }
 	PendBeltPos = Save->BeltPos; PendBeltDir = Save->BeltDir; PendBeltCurve = Save->BeltCurve; PendBeltStore = Save->BeltStore;
@@ -839,6 +840,7 @@ void ULunarEconomySubsystem::SaveToSlot()
 	for (const ALunarRobots* R : TActorRange<ALunarRobots>(GetWorld())) { R->Export(Save->RobotHome, Save->RobotTheta); break; }
 	Save->CapLevel = CapLevel;
 	Save->RobotReachLevel = RobotReachLevel;
+	Save->RobotStock = RobotStock;
 	Save->FinaleStage = FinaleStage;
 	Save->ActiveTool = ActiveTool; Save->MachineKg = MachineKg;
 	for (const ALunarBelts* Bl : TActorRange<ALunarBelts>(GetWorld())) { Bl->Export(Save->BeltPos, Save->BeltDir, Save->BeltCurve, Save->BeltStore); break; }

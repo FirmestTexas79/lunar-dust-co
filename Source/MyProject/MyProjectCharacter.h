@@ -100,6 +100,8 @@ class AMyProjectCharacter : public ACharacter
 	UPROPERTY()
 	UPointLightComponent* Headlamp; // switched on underground
 	float FireCooldown = 0.f; // blaster (right mouse button)
+public:
+	float RobotPickT = 0.f;   // podržení PMB na robotovi (0..1): HUD kreslí kroužek kolem kurzoru
 
 protected:
 

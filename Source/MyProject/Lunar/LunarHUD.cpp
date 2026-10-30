@@ -70,6 +70,16 @@ void ALunarHUD::DrawHUD()
 	{
 		return;
 	}
+	if (const AMyProjectCharacter* RP = Cast<AMyProjectCharacter>(PC->GetPawn()); RP && RP->RobotPickT > 0.f) // podržení PMB na robotovi: kroužek kolem kurzoru
+	{
+		const float CX = Canvas->SizeX * 0.5f, CY = Canvas->SizeY * 0.5f, Rr = 26.f * Canvas->SizeY / 720.f;
+		for (int32 K = 0; K < 40; ++K)
+		{
+			const float A0 = 2.f * PI * K / 40.f - PI * 0.5f, A1 = 2.f * PI * (K + 1) / 40.f - PI * 0.5f;
+			const bool bOn = K < RP->RobotPickT * 40.f;
+			DrawLine(CX + Rr * FMath::Cos(A0), CY + Rr * FMath::Sin(A0), CX + Rr * FMath::Cos(A1), CY + Rr * FMath::Sin(A1), bOn ? FLinearColor(1.f, 0.55f, 0.1f) : FLinearColor(1.f, 1.f, 1.f, 0.25f), bOn ? 4.f : 2.f);
+		}
+	}
 	// J: seznam achievementů (jako v Factoriu, ale se čtvercovými obrázky); odemčené zeleně, zamčené šedě
 	static bool bAchList = false;
 	if (PC->WasInputKeyJustPressed(EKeys::J)) { bAchList = !bAchList; }
@@ -366,7 +376,7 @@ void ALunarHUD::DrawHUD()
 				const float BW = 6 * 118 + 12;
 				Box(Panel, PX, 586, BW, 34, 10.f);
 				Rect(Orange, PX + 10, 594, 4, 18);
-				Text(Eco->BuildItem == 4 ? FString::Printf(TEXT("Robot (%.0f kr): zami\u0159 na prachov\u00fd kontejner, LMB p\u0159idat, PMB odebrat   Q konec"), LunarRobot::Price) : FString(TEXT("LMB polo\u017eit (dr\u017e a t\u00e1hni)   R oto\u010dit   PMB zbourat   Q konec")), PX + 24, 594, Light, 0.5f);
+				Text(Eco->BuildItem == 4 ? (Eco->RobotStock > 0 ? FString::Printf(TEXT("Robot (v invent\u00e1\u0159i %d, zdarma): zami\u0159 na prachov\u00fd kontejner, LMB p\u0159idat, PMB odebrat   Q konec"), Eco->RobotStock) : FString::Printf(TEXT("Robot (%.0f kr): zami\u0159 na prachov\u00fd kontejner, LMB p\u0159idat, PMB odebrat   Q konec"), LunarRobot::Price)) : FString(TEXT("LMB polo\u017eit (dr\u017e a t\u00e1hni)   R oto\u010dit   PMB zbourat   Q konec")), PX + 24, 594, Light, 0.5f);
 				if (Eco->BuildCount > 0) // součet ceny nad ukazatelem
 				{
 					const FString Info = FString::Printf(TEXT("%d ks = %.0f kr%s"), Eco->BuildCount, Eco->BuildCost, Eco->BuildNote.IsEmpty() ? TEXT("") : *(FString(TEXT("  -  ")) + Eco->BuildNote));

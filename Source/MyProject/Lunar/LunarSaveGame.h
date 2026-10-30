@@ -15,6 +15,7 @@ public:
 	UPROPERTY() double Inventory = 0.0;
 	UPROPERTY() int32 CapLevel = 0; // celkový upgrade kapacity
 	UPROPERTY() int32 RobotReachLevel = 0; // dosah robotů
+	UPROPERTY() int32 RobotStock = 0;      // sebraní roboti v inventáři (položí se zdarma)
 	UPROPERTY() int32 FinaleStage = 0;     // konec hry: 1 = auto dopadlo
 	UPROPERTY() int32 ActiveTool = 0;
 	UPROPERTY() double MachineKg = 0.0;

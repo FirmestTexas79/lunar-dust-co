@@ -47,6 +47,8 @@ private:
 	float ShownKg = 0.f;
 	float AutoSell = 0.f; // sekundy do automatického prodeje po dodávce z pásu
 	UStaticMeshComponent* Door = nullptr; // garáž: rolovací vrata (otevřou se před vozidlem)
+	UStaticMeshComponent* Globe = nullptr; // hala: svítící drátěná koule nad holo stolkem (otáčí se)
+	UStaticMeshComponent* Mesh(const TCHAR* Name, FVector Loc, float Yaw);
 	float DoorOpen = 0.f;
 	void BuildGarage();
 };

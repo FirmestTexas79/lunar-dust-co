@@ -41,6 +41,11 @@ public:
 	int32 CountAt(const FVector& Home) const;
 	/** Odebere roboty od kontejneru na Home (Max = kolik, -1 = všechny). Vrátí počet; jejich náklad přičte do OutKg. */
 	int32 RemoveAt(const FVector& Home, int32 Max, double& OutKg);
+	/** Robot, na kterého hráč míří (do MaxDist cm, v kuželu kolem pohledu), nebo -1. */
+	int32 Aimed(const FVector& From, const FVector& Dir, float MaxDist) const;
+	/** Sebere robota (zmizí); vrátí jeho náklad v kg. */
+	double Pick(int32 Index);
+	FVector BotPos(int32 Index) const { return Bots.IsValidIndex(Index) ? Bots[Index].Pos : FVector::ZeroVector; }
 
 private:
 	enum class EState : uint8 { Sweep, Return, Back, Idle };
@@ -50,7 +55,7 @@ private:
 		float Theta = 0.f, Wait = 0.f;
 		double Kg = 0.0, Carry = 0.0, PassKg = 0.0;
 		EState State = EState::Sweep;
-		float Side = 1.f;                      // objíždění: na kterou stranu se naposledy uhnulo (drží se ho, ať robot nekmitá)
+		TArray<FVector> Path; int32 PathI = 0; FVector PathGoal = FVector::ZeroVector; float Repath = 0.f; // cesta z A* (body na povrchu)
 		UStaticMeshComponent* Mesh = nullptr;
 		class UAudioComponent* Servo = nullptr;
 		class UAudioComponent* Suck = nullptr;
@@ -60,7 +65,8 @@ private:
 	FVector StepTo(const FVector& From, const FVector& To, float Dist) const;
 	/** Je bod obsazený? Budova základny, pás (ne kontejner) nebo pevná věc (stanice, garáž, depo, lis). */
 	bool Blocked(const FVector& P) const;
-	/** Krok k cíli s objížděním: přímo, jinak natočit směr o 35..140° (nejdřív na stranu B.Side). */
+	/** Krok k cíli po cestě z A* (mřížka 50 cm v tečné rovině); když je cíl zablokovaný (kontejner), dojede k nejbližšímu volnému místu. */
 	FVector Move(FBot& B, const FVector& To, float Dist) const;
+	bool FindPath(const FVector& From, const FVector& To, TArray<FVector>& Out) const;
 	FVector UpAt(const FVector& P) const;
 };

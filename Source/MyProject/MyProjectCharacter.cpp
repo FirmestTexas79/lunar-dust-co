@@ -374,10 +374,10 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 						const int32 Ct = GetWorld()->LineTraceSingleByChannel(RH, RL, RL + RR.Vector() * 800.f, ECC_Visibility, RQ) && RH.GetActor() == Bl ? Bl->ContainerOf(RH.GetComponent()) : -1;
 						ALunarRobots* Rb = TActorIterator<ALunarRobots>(GetWorld()) ? *TActorIterator<ALunarRobots>(GetWorld()) : nullptr;
 						if (Ct < 0 || !Rb) { LockedMsg(TEXT("Zamiř na prachový kontejner: robot k němu bude vozit prach.")); }
-						else if (Eco->GetCredits() < LunarRobot::Price) { LockedMsg(TEXT("Na robota nemáš dost kreditů.")); }
+						else if (Eco->RobotStock <= 0 && Eco->GetCredits() < LunarRobot::Price) { LockedMsg(TEXT("Na robota nemáš dost kreditů.")); }
 						else
 						{
-							Eco->AddCredits(-LunarRobot::Price);
+							if (Eco->RobotStock > 0) { --Eco->RobotStock; } else { Eco->AddCredits(-LunarRobot::Price); } // nejdřív sebraní roboti z inventáře
 							LunarAudio::Play2D(this, TEXT("SFX_Buy"));
 							Rb->Add(Bl->ContainerPos(Ct));
 							Eco->ShowMessage(FText::FromString(FString::Printf(TEXT("Robot vyjel. U tohoto kontejneru uklízí %d robotů."), Rb->CountAt(Bl->ContainerPos(Ct)))), 4.f);
@@ -618,8 +618,33 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 			else { Fx[i]->SetVisibility(false); }
 		}
 		// Blaster: right mouse button, instant hit, no ammo. ponytail: the vacuum doubles as the gun; 20 damage, 0.35 s between shots.
+		// sebrání robota: podržet PMB, když míříš na robota do 3 m; kolem kurzoru se plní kroužek a robot jde do inventáře
+		bool bAimRobot = false;
+		if (bFree && !bBuild && Eco->bPlanetTools && PC->IsInputKeyDown(EKeys::RightMouseButton))
+		{
+			FVector VL; FRotator VR;
+			PC->GetPlayerViewPoint(VL, VR);
+			for (ALunarRobots* R : TActorRange<ALunarRobots>(GetWorld()))
+			{
+				const int32 Id = R->Aimed(VL, VR.Vector(), 300.f);
+				if (Id < 0) { break; }
+				bAimRobot = true;
+				RobotPickT += DeltaSeconds / 0.8f;
+				if (RobotPickT >= 1.f)
+				{
+					RobotPickT = 0.f;
+					const double Kg = R->Pick(Id);
+					++Eco->RobotStock;
+					Eco->AddDust(Kg);
+					LunarAudio::Play2D(this, TEXT("SFX_Clunk"));
+					Eco->ShowMessage(FText::FromString(FString::Printf(TEXT("Robot sebrán. V inventáři máš %d (polož ho v Stavět > Robot zdarma)."), Eco->RobotStock)), 4.f);
+				}
+				break;
+			}
+		}
+		if (!bAimRobot) { RobotPickT = 0.f; }
 		FireCooldown -= DeltaSeconds;
-		if (bFree && !bBuild && FireCooldown <= 0.f && PC->IsInputKeyDown(EKeys::RightMouseButton))
+		if (bFree && !bBuild && !bAimRobot && FireCooldown <= 0.f && PC->IsInputKeyDown(EKeys::RightMouseButton))
 		{
 			FireCooldown = 0.35f;
 			FVector ViewLoc; FRotator ViewRot;
