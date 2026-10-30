@@ -2,10 +2,12 @@
 // dveře tajného výtahu. Výtah veze do sklepa (pokoj 7 x 5 m hluboko pod základnou) v PS1 stylu: nízké rozlišení, textury 64-128 px bez
 // vyhlazení. V kleci tam stojí Lenka Blue (kvádrový panák s texturou z fotky, modré flitrové šaty), dýchá, občas pohne hlavou
 // a nad hlavou jí vyskočí bublina "Tomáš mě tady zavřel". Cesta zpátky je stejný výtah.
+// Poprvé (po odemčení) běží cutscéna: hráč nastoupí, sjede dolů, Lenka promluví, hráč uteče zpátky do výtahu. Kamera = ULunarBsCam.
 #pragma once
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "Camera/CameraModifier.h"
 #include "LunarBasement.generated.h"
 
 class ALunarPlanet;
@@ -14,6 +16,16 @@ class UStaticMeshComponent;
 class UPointLightComponent;
 class UAudioComponent;
 class UMaterialInstanceDynamic;
+
+UCLASS()
+class MYPROJECT_API ULunarBsCam : public UCameraModifier
+{
+	GENERATED_BODY()
+public:
+	TWeakObjectPtr<class ALunarBasement> Bs;
+	virtual bool ModifyCamera(float DeltaTime, FMinimalViewInfo& InOutPOV) override;
+	virtual void ModifyPostProcess(float DeltaTime, float& PostProcessBlendWeight, FPostProcessSettings& PostProcessSettings) override;
+};
 
 UCLASS()
 class MYPROJECT_API ALunarBasement : public AActor
@@ -41,6 +53,13 @@ public:
 	FVector LenkaPos() const;
 	bool bUnlocked = false;
 	float HeadYaw() const { return CurYaw; }
+	bool InCut() const { return Cut >= 0.f; }
+	bool bRec = false;          // lunar.cellarcut rec: každý snímek cutscény jako PNG (Saved/Screenshots/Cut)
+	// kamera cutscény pro ULunarBsCam
+	bool bCam = false;
+	FVector CamLoc = FVector::ZeroVector;
+	FRotator CamRot = FRotator::ZeroRotator;
+	float CamFov = 55.f;
 
 private:
 	struct FLift
@@ -74,6 +93,12 @@ private:
 	UPROPERTY() UMaterialInstanceDynamic* DressB = nullptr;
 	UPROPERTY() UPointLightComponent* Bulb = nullptr;
 	float BulbFlick = 0.f, SparkleT = 0.f, HeadT = 0.f, BubT = 0.f;
+	float Cut = -1.f, PupTurn = 0.f, Talk = 0.f;
+	int32 RecFrame = 0;
+	FString Say;
+	void StartCut();
+	void TickCut(float Dt);
+	void CutSnd(const TCHAR* Name, float Vol);
 	float TgtYaw = 0.f, TgtPitch = 0.f, TgtRoll = 0.f, CurYaw = 0.f, CurPitch = 0.f, CurRoll = 0.f, Sparkle = 0.2f;
 
 	UStaticMeshComponent* Part(const TCHAR* Mesh, USceneComponent* Parent, FVector Loc, FRotator Rot, FVector Scale, const FLinearColor* Col = nullptr, float Glow = 0.f, bool bComplexCollide = false);
