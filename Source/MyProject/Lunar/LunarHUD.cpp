@@ -307,7 +307,7 @@ void ALunarHUD::DrawHUD()
 				const float Asp = static_cast<float>(B->GetSizeX()) / FMath::Max(1, B->GetSizeY());
 				const float BW = FMath::Max(VW, 720.f * Asp);                                                 // přes celou obrazovku (přebytek se ořízne)
 				BH = BW / Asp;
-				const float BX = (VW - BW) * 0.5f, BY = (720.f - BH) * 0.5f;
+				const float BX = 0.f, BY = (720.f - BH) * 0.5f;                                             // ořezává se zprava, nadpis vlevo zůstane celý
 				const float On = FMath::Clamp(static_cast<float>(T - TBanner) / 0.32f, 0.f, 1.f);       // CRT zapnutí: svislé rozevření ze svítící čáry
 				const float Kh = FMath::Max(0.012f, On * On);
 				const float Glitch = (T > TFlick && T < TFlick + 0.35) ? 1.f : 0.f;                          // druhé problesknutí
@@ -333,8 +333,8 @@ void ALunarHUD::DrawHUD()
 					const FString Id(Ids[I]);
 					UTexture2D* N = UiTex(*(TEXT("menu_") + Id));
 					if (!N) { continue; }
-					const float H = 50.f, W = H * N->GetSizeX() / FMath::Max(1, N->GetSizeY());
-					const float X = VW - 70.f - W, Y = 720.f - 60.f - (4 - I) * 62.f;
+					const float H = N->GetSizeY() * 0.48f, W = N->GetSizeX() * 0.48f;                    // stejné měřítko pro všechny, zarovnané dolní hranou
+					const float X = VW - 70.f - W, Y = 720.f - 50.f - (3 - I) * 66.f - H;
 					const bool bHover = MX >= X * S && MX <= (X + W) * S && MY >= Y * S && MY <= (Y + H) * S;
 					UTexture2D* Tx = bHover ? UiTex(*(TEXT("menu_") + Id + TEXT("_hover"))) : N;
 					DrawTexture(Tx ? Tx : N, (X - (bHover ? 10.f : 0.f)) * S, Y * S, W * S, H * S, 0.f, 0.f, 1.f, 1.f, FLinearColor(1.f, 1.f, 1.f, Fade));
