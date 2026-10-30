@@ -1,4 +1,7 @@
 #include "Lunar/LunarStation.h"
+#include "Lunar/LunarAudio.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Kismet/GameplayStatics.h"
 #include "Lunar/LunarEconomySubsystem.h"
 #include "Lunar/LunarBasement.h"
 #include "Lunar/LunarTools.h"
@@ -77,7 +80,7 @@ void ALunarStation::Poly(const TArray<FVector2D>& Pts, float Z, const FLinearCol
 			if (Side) { Tr.Append({ Base, I1, I0 }); } else { Tr.Append({ Base, I0, I1 }); } // UE: přední strana = po směru hodin při pohledu zvenku
 		}
 	}
-	M->CreateMeshSection(0, V, Tr, Nr, Uv, TArray<FColor>(), TArray<FProcMeshTangent>(), false);
+	M->CreateMeshSection(0, V, Tr, Nr, Uv, TArray<FColor>(), TArray<FProcMeshTangent>(), true); // s kolizí: po střeše šestiúhelníků se dá chodit
 	M->RegisterComponent();
 	LunarVisual::Tint(M, Col, Glow);
 }
@@ -122,23 +125,23 @@ void ALunarStation::BuildHouse()
 		Beam(FVector2D(Jx, -HexR * 0.5), FVector2D(Jx, HexR * 0.5), 640, 60, 20, ScWhite); // nad střechou haly
 		Poly(P, 3, ScFloor);
 		Poly(P, 700, ScWhite);
-		Part(TEXT("Cylinder"), FVector(Cx, 0, 715), FVector(3.6f, 3.6f, 0.3f), ScSteel);                       // kopule na střeše
-		Part(TEXT("Cylinder"), FVector(Cx, 0, 692), FVector(1.8f, 1.8f, 0.03f), ScWhite, FRotator::ZeroRotator, 0.8f); // světelný kruh na stropě
+		Part(TEXT("Cylinder"), FVector(Cx, 0, 715), FVector(7.2f, 7.2f, 0.3f), ScSteel);                       // kopule na střeše
+		Part(TEXT("Cylinder"), FVector(Cx, 0, 692), FVector(3.6f, 3.6f, 0.03f), ScWhite, FRotator::ZeroRotator, 0.8f); // světelný kruh na stropě
 		UPointLightComponent* L = NewObject<UPointLightComponent>(this);
 		L->SetupAttachment(RootComponent); L->SetRelativeLocation(FVector(Cx, 0, 560));
-		L->SetIntensityUnits(ELightUnits::Candelas); L->SetIntensity(14.f); L->SetAttenuationRadius(1400.f); L->SetCastShadows(false);
+		L->SetIntensityUnits(ELightUnits::Candelas); L->SetIntensity(30.f); L->SetAttenuationRadius(2600.f); L->SetCastShadows(false);
 		L->RegisterComponent();
 	}
 	// hala: zadní zeď (vstup pásu přijímače prochází ven), přední zeď s dveřmi uprostřed
-	// zadní zeď má otvor pro tajný výtah (střed x = 270, šířka 134 cm, výška 255 cm); kabina stojí venku za zdí, dveře jsou v rovině zdi
-	Wall(FVector2D(-HallX, -HallY), FVector2D(203, -HallY), 640, FVector2D(0, -1), false);
-	Wall(FVector2D(337, -HallY), FVector2D(HallX, -HallY), 640, FVector2D(0, -1), false);
-	Beam(FVector2D(203, -HallY), FVector2D(337, -HallY), 255, 385, 20, ScWhite);
+	// zadní zeď má otvor pro tajný výtah (střed x = LiftX, šířka 134 cm, výška 255 cm); kabina stojí venku za zdí, dveře jsou v rovině zdi
+	Wall(FVector2D(-HallX, -HallY), FVector2D(LiftX - 67, -HallY), 640, FVector2D(0, -1), false);
+	Wall(FVector2D(LiftX + 67, -HallY), FVector2D(HallX, -HallY), 640, FVector2D(0, -1), false);
+	Beam(FVector2D(LiftX - 67, -HallY), FVector2D(LiftX + 67, -HallY), 255, 385, 20, ScWhite);
 	Wall(FVector2D(-HallX, HallY), FVector2D(-100, HallY), 640, FVector2D(0, 1), false);
 	Wall(FVector2D(100, HallY), FVector2D(HallX, HallY), 640, FVector2D(0, 1), false);
 	Beam(FVector2D(-100, HallY), FVector2D(100, HallY), 260, 380, 20, ScWhite);
-	for (const FVector2D Wn : { FVector2D(-260, 500), FVector2D(260, 500), FVector2D(0, 500) }) { Part(TEXT("Cube"), FVector(Wn.X, HallY, Wn.Y), FVector(1.5f, 0.26f, 0.9f), ScGlass, FRotator::ZeroRotator, 0.5f); } // okna 2. patra
-	for (const float X : { -260.f, 260.f }) { Part(TEXT("Cube"), FVector(X, HallY, 175), FVector(1.5f, 0.26f, 0.9f), ScGlass, FRotator::ZeroRotator, 0.5f); } // okna u dveří
+	for (const FVector2D Wn : { FVector2D(-520, 500), FVector2D(520, 500), FVector2D(0, 500) }) { Part(TEXT("Cube"), FVector(Wn.X, HallY, Wn.Y), FVector(1.5f, 0.26f, 0.9f), ScGlass, FRotator::ZeroRotator, 0.5f); } // okna 2. patra
+	for (const float X : { -520.f, 520.f }) { Part(TEXT("Cube"), FVector(X, HallY, 175), FVector(1.5f, 0.26f, 0.9f), ScGlass, FRotator::ZeroRotator, 0.5f); } // okna u dveří
 	Part(TEXT("Cube"), FVector(-108, HallY + 12, 130), FVector(0.12f, 0.1f, 2.6f), ScOrange, FRotator::ZeroRotator, 0.3f); // rám dveří
 	Part(TEXT("Cube"), FVector(108, HallY + 12, 130), FVector(0.12f, 0.1f, 2.6f), ScOrange, FRotator::ZeroRotator, 0.3f);
 	Part(TEXT("Cube"), FVector(0, HallY + 12, 264), FVector(2.3f, 0.1f, 0.1f), ScOrange, FRotator::ZeroRotator, 0.3f);
@@ -146,12 +149,12 @@ void ALunarStation::BuildHouse()
 	Text(FVector(0, HallY + 25, 340), 34.f, ScOrange, TEXT("ZÁKLADNA"));
 	Part(TEXT("Cube"), FVector(0, 0, 2), FVector(2 * HallX / 100.f, 2 * HallY / 100.f, 0.04f), ScFloor);
 	Part(TEXT("Cube"), FVector(0, 0, 650), FVector(2 * HallX / 100.f + 0.2f, 2 * HallY / 100.f + 0.4f, 0.2f), ScWhite); // střecha haly
-	for (const float X : { -200.f, 200.f })
+	for (const float X : { -400.f, 400.f })
 	{
 		Part(TEXT("Cube"), FVector(X, 0, 637), FVector(1.6f, 0.5f, 0.03f), ScWhite, FRotator::ZeroRotator, 0.8f); // stropní světlo
 		UPointLightComponent* L = NewObject<UPointLightComponent>(this);
 		L->SetupAttachment(RootComponent); L->SetRelativeLocation(FVector(X, 0, 520));
-		L->SetIntensityUnits(ELightUnits::Candelas); L->SetIntensity(10.f); L->SetAttenuationRadius(1100.f); L->SetCastShadows(false);
+		L->SetIntensityUnits(ELightUnits::Candelas); L->SetIntensity(16.f); L->SetAttenuationRadius(1700.f); L->SetCastShadows(false);
 		L->RegisterComponent();
 		Part(TEXT("Cube"), FVector(X, 0, 685), FVector(3.0f, 1.8f, 0.05f), FLinearColor(0.05f, 0.1f, 0.3f), FRotator(0, 0, 18)); // solární panel
 		Part(TEXT("Cube"), FVector(X, 0, 668), FVector(0.1f, 0.1f, 0.3f), ScSteel);
@@ -162,57 +165,92 @@ void ALunarStation::BuildHouse()
 		L->SetIntensityUnits(ELightUnits::Candelas); L->SetIntensity(20.f); L->SetAttenuationRadius(700.f); L->SetCastShadows(false);
 		L->RegisterComponent();
 	}
-	// interiér haly: lavičky, obrazovky na zadní stěně, květiny
-	for (const float X : { -270.f, 270.f })
+	// interiér haly: lavičky u přední zdi, květiny v rozích (zadní zeď je volná: tabule BATSIGNAL a výtah)
+	for (const float X : { -600.f, 600.f }) { Part(TEXT("Cube"), FVector(X, HallY - 65, 22), FVector(1.0f, 0.45f, 0.44f), ScOrange); }
+	for (const float X : { -HallX + 30, HallX - 30 })
 	{
-		Part(TEXT("Cube"), FVector(X * 1.12f, 215, 22), FVector(1.0f, 0.45f, 0.44f), ScOrange);
-		Part(TEXT("Cube"), FVector(X, -266, 175), FVector(1.3f, 0.04f, 0.75f), ScDark);
-		Part(TEXT("Cube"), FVector(X, -262, 175), FVector(1.2f, 0.02f, 0.65f), ScBlue, FRotator::ZeroRotator, 2.f);
+		Part(TEXT("Cylinder"), FVector(X, HallY - 50, 25), FVector(0.4f, 0.4f, 0.5f), ScWhite);
+		Part(TEXT("Sphere"), FVector(X, HallY - 50, 78), FVector(0.6f, 0.6f, 0.7f), FLinearColor(0.15f, 0.5f, 0.2f));
 	}
-	Part(TEXT("Cylinder"), FVector(-385, 230, 25), FVector(0.4f, 0.4f, 0.5f), ScWhite);
-	Part(TEXT("Sphere"), FVector(-385, 230, 78), FVector(0.6f, 0.6f, 0.7f), FLinearColor(0.15f, 0.5f, 0.2f));
-	Part(TEXT("Cylinder"), FVector(385, 230, 25), FVector(0.4f, 0.4f, 0.5f), ScWhite);
-	Part(TEXT("Sphere"), FVector(385, 230, 78), FVector(0.6f, 0.6f, 0.7f), FLinearColor(0.15f, 0.5f, 0.2f));
 	// obchod (vlevo): skříňky; dílna (vpravo): bedny a regál
-	for (const float Y : { -330.f, 330.f })
+	for (const float Y : { -660.f, 660.f })
 	{
-		Part(TEXT("Cube"), FVector(-1290, Y, 100), FVector(0.5f, 0.9f, 2.0f), ScWhite);
-		Part(TEXT("Cube"), FVector(-1263, Y, 100), FVector(0.02f, 0.06f, 1.9f), ScOrange, FRotator::ZeroRotator, 0.3f);
-		Part(TEXT("Cube"), FVector(1260, Y, 40), FVector(0.8f, 0.8f, 0.8f), ScOrange);
-		Part(TEXT("Cube"), FVector(1260, Y, 100), FVector(0.6f, 0.6f, 0.4f), ScWhite);
+		Part(TEXT("Cube"), FVector(-HexX - 740, Y, 100), FVector(0.5f, 0.9f, 2.0f), ScWhite);
+		Part(TEXT("Cube"), FVector(-HexX - 713, Y, 100), FVector(0.02f, 0.06f, 1.9f), ScOrange, FRotator::ZeroRotator, 0.3f);
+		Part(TEXT("Cube"), FVector(HexX + 740, Y, 40), FVector(0.8f, 0.8f, 0.8f), ScOrange);
+		Part(TEXT("Cube"), FVector(HexX + 740, Y, 100), FVector(0.6f, 0.6f, 0.4f), ScWhite);
 	}
 	// střecha: parabolická anténa vlevo, stožár s majákem a menší anténa vpravo
-	Part(TEXT("Cylinder"), FVector(-HexX, -200, 770), FVector(0.2f, 0.2f, 1.1f), ScSteel);
-	Part(TEXT("Cone"), FVector(-HexX, -200, 850), FVector(1.9f, 1.9f, 0.45f), ScWhite, FRotator(150, 30, 0));
-	Part(TEXT("Cylinder"), FVector(-HexX, -200, 850), FVector(0.06f, 0.06f, 1.0f), ScSteel, FRotator(-30, 30, 0));
-	Part(TEXT("Sphere"), FVector(-HexX + 20, -188, 895), FVector(0.14f, 0.14f, 0.14f), ScOrange, FRotator::ZeroRotator, 1.f);
-	Part(TEXT("Cylinder"), FVector(HexX, 220, 930), FVector(0.14f, 0.14f, 4.4f), ScWhite);
-	Part(TEXT("Cube"), FVector(HexX, 220, 1040), FVector(1.2f, 0.06f, 0.06f), ScSteel);
-	Part(TEXT("Cube"), FVector(HexX, 220, 960), FVector(0.8f, 0.06f, 0.06f), ScSteel);
-	Part(TEXT("Sphere"), FVector(HexX, 220, 1155), FVector(0.24f, 0.24f, 0.24f), ScRed, FRotator::ZeroRotator, 6.f);
+	Part(TEXT("Cylinder"), FVector(-HexX, -400, 770), FVector(0.2f, 0.2f, 1.1f), ScSteel);
+	Part(TEXT("Cone"), FVector(-HexX, -400, 850), FVector(1.9f, 1.9f, 0.45f), ScWhite, FRotator(150, 30, 0));
+	Part(TEXT("Cylinder"), FVector(-HexX, -400, 850), FVector(0.06f, 0.06f, 1.0f), ScSteel, FRotator(-30, 30, 0));
+	Part(TEXT("Sphere"), FVector(-HexX + 20, -388, 895), FVector(0.14f, 0.14f, 0.14f), ScOrange, FRotator::ZeroRotator, 1.f);
+	Part(TEXT("Cylinder"), FVector(HexX, 440, 930), FVector(0.14f, 0.14f, 4.4f), ScWhite);
+	Part(TEXT("Cube"), FVector(HexX, 440, 1040), FVector(1.2f, 0.06f, 0.06f), ScSteel);
+	Part(TEXT("Cube"), FVector(HexX, 440, 960), FVector(0.8f, 0.06f, 0.06f), ScSteel);
+	Part(TEXT("Sphere"), FVector(HexX, 440, 1155), FVector(0.24f, 0.24f, 0.24f), ScRed, FRotator::ZeroRotator, 6.f);
 	Part(TEXT("Cylinder"), FVector(HexX, -230, 750), FVector(0.12f, 0.12f, 0.6f), ScSteel);
-	Part(TEXT("Cone"), FVector(HexX, -230, 790), FVector(1.1f, 1.1f, 0.3f), ScWhite, FRotator(140, 200, 0));
+	Part(TEXT("Cone"), FVector(HexX, -460, 790), FVector(1.1f, 1.1f, 0.3f), ScWhite, FRotator(140, 200, 0));
+}
+
+// GARÁŽ (2x větší než model SM_Garage, stejné tvary z kvádrů): vrata k +X se otevřou před vozidlem, terminál vpravo před vraty,
+// uvnitř plakáty (Tools/make_boards.py). Vozidlo, které zajede dovnitř, se vyprázdní a prach se prodá (AMyProjectCharacter).
+void ALunarStation::BuildGarage()
+{
+	auto B = [&](FVector C, FVector S, const FLinearColor& Col, float Glow = 0.f) { return Part(TEXT("Cube"), C, S, Col, FRotator::ZeroRotator, Glow); };
+	const FLinearColor Grey(0.32f, 0.33f, 0.36f);
+	B(FVector(0, 0, 8), FVector(9.2f, 10.4f, 0.16f), Grey);                                   // podlaha
+	B(FVector(-420, 0, 280), FVector(0.4f, 10.f, 5.6f), ScWhite);                             // zadní stěna
+	B(FVector(-442, 0, 460), FVector(0.04f, 10.f, 0.36f), ScOrange, 0.3f);
+	for (const float Y : { -480.f, 480.f })
+	{
+		B(FVector(0, Y, 280), FVector(8.8f, 0.4f, 5.6f), ScWhite);                            // boční stěny s pruhem a oknem
+		B(FVector(0, Y * 1.046f, 460), FVector(8.8f, 0.04f, 0.36f), ScOrange, 0.3f);
+		B(FVector(80, Y * 1.046f, 320), FVector(2.8f, 0.04f, 1.1f), ScGlass, 0.5f);
+	}
+	for (const float Y : { -400.f, 400.f })
+	{
+		B(FVector(420, Y, 280), FVector(0.4f, 2.f, 5.6f), ScWhite);                            // sloupy vedle vrat
+		B(FVector(442, Y, 460), FVector(0.04f, 2.f, 0.36f), ScOrange, 0.3f);
+		B(FVector(442, Y * 0.76f, 240), FVector(0.16f, 0.12f, 4.8f), ScOrange, 0.3f);         // rám vrat
+	}
+	B(FVector(420, 0, 520), FVector(0.4f, 6.f, 0.8f), ScWhite);                                 // nadpraží
+	B(FVector(444, 0, 524), FVector(0.06f, 4.8f, 0.52f), ScOrange, 0.3f);                       // cedule
+	Door = B(FVector(424, 0, 240), FVector(0.16f, 5.92f, 4.8f), Grey);                         // rolovací vrata (Tick)
+	B(FVector(0, 0, 570), FVector(9.2f, 10.4f, 0.2f), ScWhite);                                 // střecha, lem, klimatizace, maják
+	B(FVector(0, 0, 586), FVector(9.4f, 10.6f, 0.12f), ScOrange);
+	B(FVector(-200, 240, 630), FVector(2.f, 1.6f, 0.8f), Grey);
+	Part(TEXT("Cylinder"), FVector(400, 0, 610), FVector(0.18f, 0.18f, 0.24f), ScOrange, FRotator::ZeroRotator, 3.f);
+	B(FVector(500, 410, 120), FVector(0.6f, 1.f, 2.4f), ScWhite);                              // terminál vpravo od vrat
+	B(FVector(532, 410, 210), FVector(0.04f, 0.8f, 0.6f), ScBlue, 2.f);
+	B(FVector(532, 410, 150), FVector(0.04f, 0.72f, 0.12f), ScOrange);
+	// plakáty na zadní stěně uvnitř (rovina z enginu natočená k +X, U doprava, V dolů)
+	const TCHAR* Posters[3] = { TEXT("T_Poster_Game"), TEXT("T_Poster_HM"), TEXT("T_Poster_Spider") };
+	UMaterialInterface* PM = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_Poster.M_Poster"));
+	for (int32 K = 0; K < 3; ++K)
+	{
+		B(FVector(-398, -280.f + 280.f * K, 290), FVector(0.03f, 1.34f, 1.94f), ScDark);         // rámeček
+		UStaticMeshComponent* P = Part(TEXT("Plane"), FVector(-396, -280.f + 280.f * K, 290), FVector(1.28f, 1.88f, 1.f), FLinearColor::White, FRotator(0.f, -90.f, -90.f), 0.f);
+		P->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		UTexture* T = LoadObject<UTexture>(nullptr, *FString::Printf(TEXT("/Game/Art/Textures/%s.%s"), Posters[K], Posters[K]));
+		if (PM && T) { UMaterialInstanceDynamic* M = UMaterialInstanceDynamic::Create(PM, P); M->SetTextureParameterValue(TEXT("Tex"), T); P->SetMaterial(0, M); }
+	}
+	for (const FVector& At : { FVector(660, 0, 600), FVector(0, 0, 500) })                       // světlo nad vraty a uvnitř
+	{
+		UPointLightComponent* L = NewObject<UPointLightComponent>(this);
+		L->SetupAttachment(RootComponent); L->SetRelativeLocation(At);
+		L->SetIntensityUnits(ELightUnits::Candelas); L->SetIntensity(15.f); L->SetAttenuationRadius(1500.f); L->SetCastShadows(false);
+		L->RegisterComponent();
+	}
+	Text(FVector(520, 0, 690), 40.f, ScOrange, TEXT("GARÁŽ"));
+	Text(FVector(550, 410, 300), 12.f, ScOrange, TEXT("[E] Garáž: vozidla a vylepšení"));
 }
 
 void ALunarStation::Build(int32 InKind)
 {
 	Kind = InKind;
 	if (Kind == 3) { BuildHouse(); return; }
-	if (Kind == 4) // GARÁŽ: model z Blenderu (vrata k +X, terminál vpravo od vrat), menu vozidel a vylepšení
-	{
-		UStaticMeshComponent* G = NewObject<UStaticMeshComponent>(this);
-		G->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Art/Meshes/SM_Garage.SM_Garage")));
-		G->SetupAttachment(RootComponent);
-		G->SetCollisionProfileName(TEXT("BlockAll"));
-		G->SetCastShadow(false);
-		G->RegisterComponent();
-		UPointLightComponent* L = NewObject<UPointLightComponent>(this); // světlo nad vraty
-		L->SetupAttachment(RootComponent); L->SetRelativeLocation(FVector(330, 0, 300));
-		L->SetIntensityUnits(ELightUnits::Candelas); L->SetIntensity(15.f); L->SetAttenuationRadius(900.f); L->SetCastShadows(false);
-		L->RegisterComponent();
-		Text(FVector(260, 0, 345), 30.f, ScOrange, TEXT("GARÁŽ"));
-		Text(FVector(275, 205, 150), 12.f, ScOrange, TEXT("[E] Garáž: vozidla a vylepšení")); // FBX z Blenderu má zrcadlené Y: terminál je u +Y
-		return;
+	if (Kind == 4) { BuildGarage(); return; }
 	}
 	if (Kind == 0) // NÁSTROJE: pult, nástěnka s nástroji, obrazovka, cedule
 	{
@@ -275,19 +313,19 @@ void ALunarStation::Build(int32 InKind)
 		Part(TEXT("Cube"), FVector(-221, 0, 40), FVector(0.04f, 0.8f, 0.5f), ScDark);
 		Text(FVector(-250, 0, 112), 12.f, ScOrange, TEXT("VSTUP PÁSU"));
 		// druhý vstup vedle hlavních dveří (přední zeď): osy stanice jsou otočené o 90°, takže lx = y domu + 180, ly = -x domu
-		Part(TEXT("Cube"), FVector(500, -190, 40), FVector(1.0f, 0.7f, 0.45f), ScWhite);
-		Part(TEXT("Cube"), FVector(500, -190, 64), FVector(1.0f, 0.72f, 0.04f), ScOrange);
-		Part(TEXT("Cube"), FVector(565, -190, 45), FVector(0.3f, 1.1f, 0.9f), ScOrange);
-		Part(TEXT("Cube"), FVector(581, -190, 40), FVector(0.04f, 0.8f, 0.5f), ScDark);
-		Text(FVector(610, -190, 112), 12.f, ScOrange, TEXT("VSTUP PÁSU"));
-		Part(TEXT("Cube"), FVector(225, -190, 15), FVector(4.5f, 0.6f, 0.3f), ScWhite, FRotator::ZeroRotator, 0.02f);   // žlab uvnitř haly až k přijímači
-		Part(TEXT("Cube"), FVector(225, -190, 31), FVector(4.5f, 0.64f, 0.04f), ScOrange, FRotator::ZeroRotator, 0.02f);
+		Part(TEXT("Cube"), FVector(1060, -190, 40), FVector(1.0f, 0.7f, 0.45f), ScWhite);
+		Part(TEXT("Cube"), FVector(1060, -190, 64), FVector(1.0f, 0.72f, 0.04f), ScOrange);
+		Part(TEXT("Cube"), FVector(1125, -190, 45), FVector(0.3f, 1.1f, 0.9f), ScOrange);
+		Part(TEXT("Cube"), FVector(1141, -190, 40), FVector(0.04f, 0.8f, 0.5f), ScDark);
+		Text(FVector(1170, -190, 112), 12.f, ScOrange, TEXT("VSTUP PÁSU"));
+		Part(TEXT("Cube"), FVector(510, -190, 15), FVector(10.2f, 0.6f, 0.3f), ScWhite, FRotator::ZeroRotator, 0.02f);   // žlab uvnitř haly až k přijímači
+		Part(TEXT("Cube"), FVector(510, -190, 31), FVector(10.2f, 0.64f, 0.04f), ScOrange, FRotator::ZeroRotator, 0.02f);
 		Part(TEXT("Cube"), FVector(0, -140, 15), FVector(0.6f, 1.0f, 0.3f), ScWhite, FRotator::ZeroRotator, 0.02f);
 		Part(TEXT("Cube"), FVector(0, -140, 31), FVector(0.64f, 1.0f, 0.04f), ScOrange, FRotator::ZeroRotator, 0.02f);
 		for (ALunarBelts* B : TActorRange<ALunarBelts>(GetWorld()))
 		{
 			B->AddSink(GetActorLocation() - GetActorForwardVector() * 230.0, this, -GetActorForwardVector());      // sem pás doveze tankery (zadní vstup)
-			B->AddSink(GetActorLocation() + FVector(190, 590, 0), this, FVector(0, 1, 0));                          // a sem druhý, vedle hlavních dveří
+			B->AddSink(GetActorLocation() + LunarBase::FrontSink, this, FVector(0, 1, 0));                          // a sem druhý, vedle hlavních dveří
 			break;
 		}
 		Text(FVector(0, 0, 345), 22.f, ScOrange, TEXT("PŘIJÍMAČ PRACHU"));
@@ -319,6 +357,23 @@ void ALunarStation::Tick(float Dt)
 	Super::Tick(Dt);
 	ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>();
 	if (Kind == 2 && Eco && AutoSell > 0.f) { AutoSell -= Dt; if (AutoSell <= 0.f) { Eco->SellMachine(); } }
+	if (Kind == 4 && Door && Eco) // vrata: otevřou se, když přijede vozidlo (do 12 m před vraty) nebo když je hráč uvnitř
+	{
+		bool bOpen = false;
+		if (const APawn* P = UGameplayStatics::GetPlayerPawn(this, 0))
+		{
+			const FVector L = GetActorTransform().InverseTransformPosition(P->GetActorLocation());
+			bOpen = (Eco->bDriving && L.X > -400.f && L.X < 1600.f && FMath::Abs(L.Y) < 700.f) || (L.X > -420.f && L.X < 420.f && FMath::Abs(L.Y) < 460.f && FMath::Abs(L.Z) < 600.f);
+		}
+		const float Prev = DoorOpen;
+		DoorOpen = FMath::FInterpConstantTo(DoorOpen, bOpen ? 1.f : 0.f, Dt, 0.8f);
+		if (DoorOpen != Prev)
+		{
+			const float H = FMath::Lerp(4.8f, 0.3f, DoorOpen);                                   // vrata se srolují nahoru pod nadpraží
+			Door->SetRelativeScale3D(FVector(0.16f, 5.92f, H)); Door->SetRelativeLocation(FVector(424, 0, 480.f - H * 50.f));
+			if (Prev == 0.f || Prev == 1.f) { LunarAudio::PlayAt(this, TEXT("SFX_Door_Open"), Door->GetComponentLocation(), 0.8f, 2500.f); }
+		}
+	}
 	if (Kind != 2 || !Eco || !Pile) { return; }
 	const float Target = static_cast<float>(Eco->MachineKg);
 	ShownKg = FMath::FInterpTo(ShownKg, Target, Dt, Target < ShownKg ? 6.f : 3.f); // kupka roste pozvolna, při prodeji se rychle vysaje

@@ -18,6 +18,8 @@
 #include "Engine/Engine.h"
 #include "Engine/StaticMesh.h"
 #include "EngineUtils.h"
+#include "Components/TextRenderComponent.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Kismet/GameplayStatics.h"
 #include "HAL/IConsoleManager.h"
 
@@ -37,8 +39,8 @@ namespace
 	const TCHAR* const FinSpeaker = TEXT("???");
 	constexpr float FinCharsPerS = 30.f;
 	constexpr float FinDialogStart = 12.6f;           // v cutscéně: kdy začne mluvit (dřív záběry na auto a dveře)
-	const FVector FinPedSpot(-290.0, -238.0, 0.0);    // podstavec u zadní zdi haly (od PoleTop), čelem do haly (+Y)
-	constexpr double FinPedYaw = 90.0;
+	const FVector FinPedSpot(-LunarBase::HallX + 240.0, -LunarBase::HallY + 42.0, 0.0); // podstavec u zadní zdi haly vlevo (od PoleTop)
+	constexpr double FinPedYaw = -90.0;                // model má tlačítko natočené k -X: takhle míří do haly (+Y)
 	constexpr double FinSiteDeg = 26.0;               // místo dopadu: 26° od pólu směrem před základnu (+Y), ~68 m
 	const FVector2D FinPupSpot(-150.0, -195.0), FinStand(230.0, -430.0); // loutka a hráč v rámci auta (x dopředu, y doprava)
 
@@ -169,13 +171,22 @@ void ALunarFinale::BuildPedestal()
 	}
 	Part(TEXT("/Engine/BasicShapes/Cube.Cube"), Lid, FVector(-27, 0, 33), FRotator::ZeroRotator, FVector(0.52f, 0.52f, 0.02f), &FinSteel);
 	Alarm = FinLight(this, Ped, FVector(-60, 0, 160), FLinearColor(1.f, 0.1f, 0.05f), 0.f, 900.f);
-	// displej na zdi nad podstavcem (střed 240 cm nad podlahou, 3 cm před vnitřní stranou zdi); číslo zón kreslí HUD
+	// školní tabule na zadní zdi nad podstavcem (320 x 160 cm, střed 260 cm nad podlahou): nápisy a kresba křídou jsou textura
+	// (Tools/make_boards.py), počet hotových zón píše TextRender vlevo uprostřed; zeď má vnitřní líc v y = -HallY + 10
 	Scr = FinPivot(this, RootComponent, FVector::ZeroVector);
-	Scr->SetWorldLocation(Pl->PoleTop() + FVector(FinPedSpot.X, -265.0, 240.0));
-	const FLinearColor ScrCol(0.03f, 0.05f, 0.04f), ScrEdge(0.2f, 1.f, 0.4f);
-	Part(TEXT("/Engine/BasicShapes/Cube.Cube"), Scr, FVector::ZeroVector, FRotator::ZeroRotator, FVector(2.3f, 0.05f, 1.0f), &FinSteel);
-	Part(TEXT("/Engine/BasicShapes/Cube.Cube"), Scr, FVector(0, 3, 0), FRotator::ZeroRotator, FVector(2.15f, 0.02f, 0.85f), &ScrCol, 0.6f);
-	for (const float Z : { -47.f, 47.f }) { Part(TEXT("/Engine/BasicShapes/Cube.Cube"), Scr, FVector(0, 4, Z), FRotator::ZeroRotator, FVector(2.15f, 0.02f, 0.02f), &ScrEdge, 1.5f); }
+	Scr->SetWorldLocation(Pl->PoleTop() + FVector(FinPedSpot.X, -LunarBase::HallY + 14.0, 260.0));
+	const FLinearColor Wood(0.22f, 0.13f, 0.07f);
+	Part(TEXT("/Engine/BasicShapes/Cube.Cube"), Scr, FVector::ZeroVector, FRotator::ZeroRotator, FVector(3.34f, 0.06f, 1.74f), &Wood);
+	Part(TEXT("/Engine/BasicShapes/Cube.Cube"), Scr, FVector(0, 6, -86), FRotator::ZeroRotator, FVector(3.0f, 0.12f, 0.04f), &Wood); // žlábek na křídy
+	if (UStaticMeshComponent* B = Part(TEXT("/Engine/BasicShapes/Plane.Plane"), Scr, FVector(0, 3.2, 0), FRotator(0.f, 0.f, -90.f), FVector(3.2f, 1.6f, 1.f), nullptr))
+	{
+		if (UMaterialInterface* M = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_Chalkboard.M_Chalkboard"))) { BoardMat = UMaterialInstanceDynamic::Create(M, B); B->SetMaterial(0, BoardMat); }
+	}
+	BoardNum = NewObject<UTextRenderComponent>(this);
+	BoardNum->SetupAttachment(Scr); BoardNum->SetRelativeLocationAndRotation(FVector(-83, 4.5, 2), FRotator(0.f, 90.f, 0.f));
+	BoardNum->SetHorizontalAlignment(EHTA_Center); BoardNum->SetVerticalAlignment(EVRTA_TextCenter);
+	BoardNum->SetWorldSize(34.f); BoardNum->SetTextRenderColor(FColor(232, 234, 226));
+	BoardNum->RegisterComponent();
 }
 
 void ALunarFinale::BuildSite()
@@ -335,6 +346,16 @@ void ALunarFinale::Tick(float Dt)
 	ALunarPlanet* Pl = Planet.Get();
 	ULunarEconomySubsystem* E = Eco();
 	if (!Pl || !E || !Ped) { return; }
+	if (BoardNum) // tabule: počet hotových zón křídou, po vyčištění Měsíce jiný nápis (textura)
+	{
+		const int32 Done = Pl->GetDoneCount(), All = Pl->GetLiveSectors(), Key = Done * 2 + (Phase == EPhase::Locked ? 0 : 1);
+		if (Key != BoardShown)
+		{
+			BoardShown = Key;
+			BoardNum->SetText(FText::FromString(FString::Printf(TEXT("%d / %d"), Done, All)));
+			if (BoardMat) { if (UTexture* T = LoadObject<UTexture>(nullptr, Phase == EPhase::Locked ? TEXT("/Game/Art/Textures/T_Chalk_Locked.T_Chalk_Locked") : TEXT("/Game/Art/Textures/T_Chalk_Ready.T_Chalk_Ready"))) { BoardMat->SetTextureParameterValue(TEXT("Tex"), T); } }
+		}
+	}
 	const float Prev = PT;
 	PT += Dt;
 	Flash = FMath::Max(0.f, Flash - Dt * 1.6f);
@@ -625,19 +646,10 @@ bool ALunarFinale::Draw(ALunarHUD* H)
 			const FVector P = C->Project(W);
 			if (P.Z > 0.f) { Txt(T, P.X - TW(T, Sc) * 0.5f, P.Y, Col, Sc); }
 		};
-		if (Scr && FVector::Dist(Me->GetActorLocation(), Scr->GetComponentLocation()) < 1400.f)
-		{
-			int32 Done = 0, All = 0;
-			if (const ALunarPlanet* Pl = Planet.Get()) { Done = Pl->GetDoneCount(); All = Pl->GetLiveSectors(); }
-			const FLinearColor Col = (All > 0 && Done >= All) ? FLinearColor(0.4f, 1.f, 0.5f) : FLinearColor(0.75f, 0.95f, 0.8f);
-			Mark(Scr->GetComponentLocation() + FVector(0, 0, 22), TEXT("HOTOVÉ ZÓNY"), FLinearColor(0.5f, 0.7f, 0.55f), 0.5f);
-			Mark(Scr->GetComponentLocation() + FVector(0, 0, -6), FString::Printf(TEXT("%d / %d"), Done, All), Col, 1.1f);
-		}
 		const float DPed = FVector::Dist(Me->GetActorLocation(), Ped->GetComponentLocation());
 		if (DPed < 1100.f)
 		{
-			Mark(Ped->GetComponentLocation() + FVector(0, 0, 175), TEXT("BATSIGNAL"), FLinearColor(1.f, 0.72f, 0.2f), 0.9f);
-			if (DPed < 300.f) { Mark(Ped->GetComponentLocation() + FVector(0, 0, 150), Phase == EPhase::Locked ? TEXT("pod sklem: nejdřív ukliď celý Měsíc") : Phase == EPhase::Ready ? TEXT("[E] Stisknout") : TEXT("signál vyslán"), FLinearColor(0.9f, 0.9f, 0.9f), 0.55f); }
+			if (DPed < 300.f && Phase == EPhase::Ready) { Mark(Ped->GetComponentLocation() + FVector(0, 0, 150), TEXT("[E] Stisknout"), FLinearColor(0.9f, 0.9f, 0.9f), 0.55f); } // ostatní nápisy jsou křídou na tabuli
 		}
 		if (Phase == EPhase::Landed && CarRoot)
 		{

@@ -46,6 +46,9 @@ private:
 	int32 Screen = -1;
 	float ShownKg = 0.f;
 	float AutoSell = 0.f; // sekundy do automatického prodeje po dodávce z pásu
+	UStaticMeshComponent* Door = nullptr; // garáž: rolovací vrata (otevřou se před vozidlem)
+	float DoorOpen = 0.f;
+	void BuildGarage();
 };
 
 namespace LunarStationUi

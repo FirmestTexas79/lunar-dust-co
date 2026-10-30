@@ -81,7 +81,10 @@ private:
 	FVector L(double X, double Y, double Z) const { return Site + SF * X + SR * Y + SU * Z; }
 
 	UPROPERTY() USceneComponent* Ped = nullptr;
-	UPROPERTY() USceneComponent* Scr = nullptr; // displej nad podstavcem: kolik zón je hotových (text kreslí HUD)
+	UPROPERTY() USceneComponent* Scr = nullptr;                    // tabule nad podstavcem (rám, křídová textura, číslo zón)
+	UPROPERTY() class UMaterialInstanceDynamic* BoardMat = nullptr; // textura tabule: zamčeno / připraveno
+	UPROPERTY() class UTextRenderComponent* BoardNum = nullptr;     // "7 / 1999" křídou
+	int32 BoardShown = -1;
 	UPROPERTY() USceneComponent* Lid = nullptr;
 	UPROPERTY() UStaticMeshComponent* Button = nullptr;
 	UPROPERTY() UStaticMeshComponent* PedMesh = nullptr;

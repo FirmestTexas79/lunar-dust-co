@@ -48,6 +48,7 @@ private:
 		float Theta = 0.f, Wait = 0.f;
 		double Kg = 0.0, Carry = 0.0, PassKg = 0.0;
 		EState State = EState::Sweep;
+		float Side = 1.f;                      // objíždění: na kterou stranu se naposledy uhnulo (drží se ho, ať robot nekmitá)
 		UStaticMeshComponent* Mesh = nullptr;
 		class UAudioComponent* Servo = nullptr;
 		class UAudioComponent* Suck = nullptr;
@@ -55,5 +56,9 @@ private:
 	TArray<FBot> Bots;
 	FVector Spiral(const FBot& B, float Theta) const;
 	FVector StepTo(const FVector& From, const FVector& To, float Dist) const;
+	/** Je bod obsazený? Budova základny, pás (ne kontejner) nebo pevná věc (stanice, garáž, depo, lis). */
+	bool Blocked(const FVector& P) const;
+	/** Krok k cíli s objížděním: přímo, jinak natočit směr o 35..140° (nejdřív na stranu B.Side). */
+	FVector Move(FBot& B, const FVector& To, float Dist) const;
 	FVector UpAt(const FVector& P) const;
 };

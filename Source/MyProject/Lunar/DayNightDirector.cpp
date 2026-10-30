@@ -155,8 +155,8 @@ void ADayNightDirector::SpawnEnemy()
 	// Out of the east/south of the base (the world edge is just behind it). ponytail: straight-line walk, no pathfinding.
 	if (ALunarPlanet* Pl = TActorIterator<ALunarPlanet>(GetWorld()) ? *TActorIterator<ALunarPlanet>(GetWorld()) : nullptr; Pl && Eco && Eco->bPlanetTools)
 	{
-		// kulatý Měsíc: pavouk vyleze 40-60 m od základny (za plošinou) z náhodného směru a jde po povrchu k ní
-		const double A = FMath::FRandRange(0.0, 2.0 * PI), Th = FMath::FRandRange(4000.0, 6000.0) / Pl->Radius;
+		// kulatý Měsíc: pavouk vyleze 60-80 m od základny (za plošinou) z náhodného směru a jde po povrchu k ní
+		const double A = FMath::FRandRange(0.0, 2.0 * PI), Th = FMath::FRandRange(6000.0, 8000.0) / Pl->Radius;
 		const FVector D(FMath::Sin(Th) * FMath::Cos(A), FMath::Sin(Th) * FMath::Sin(A), FMath::Cos(Th));
 		if (AEnemyUnit* E = GetWorld()->SpawnActor<AEnemyUnit>(Pl->Center() + D * Pl->Radius, FRotator::ZeroRotator))
 		{

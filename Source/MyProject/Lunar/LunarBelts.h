@@ -62,6 +62,8 @@ public:
 	FVector ContainerUp(int32 Id) const { return Segs.IsValidIndex(Id) ? Segs[Id].Up : FVector::UpVector; }
 	/** Popisky kontejnerů pro HUD (bod nad kontejnerem, text). */
 	void ContainerLabels(TArray<TPair<FVector, FString>>& Out) const;
+	/** Bod je do R cm od pásu nebo lisu (kontejnery ne: kolem nich roboti uklízejí). Pro objíždění robotů. */
+	bool NearBelt(const FVector& P, float R) const { for (const FSeg& S : Segs) { if (S.bAlive && !IsContainer(S) && FVector::Dist(P, S.Pos) < R + S.Len * 0.5f) { const FVector D = P - S.Pos; if (FMath::Abs(FVector::DotProduct(D, S.Dir)) < S.Len * 0.5f + R && FMath::Abs(FVector::DotProduct(D, FVector::CrossProduct(S.Up, S.Dir).GetSafeNormal())) < 45.f + R) { return true; } } } return false; }
 	int32 Count() const { int32 N = 0; for (const FSeg& S : Segs) { N += S.bAlive ? 1 : 0; } return N; }
 
 private:

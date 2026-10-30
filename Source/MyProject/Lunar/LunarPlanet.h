@@ -11,9 +11,13 @@ class UProceduralMeshComponent;
 // Půdorys základny na plošině (cm, osy jako svět, počátek = PoleTop): dva šestiúhelníky (hrot k ±Y) spojené halou, kolem šestiúhelník bez prachu.
 namespace LunarBase
 {
-	constexpr double HexR = 600.0, HexAp = 519.6, HexX = 919.6, HallX = 400.0, HallY = 280.0, PadR = 1800.0;
-	inline const FVector Garage(1000.0, 1000.0, 0.0);      // garáž vpravo před základnou (vrata k +Y)
-	inline const FVector GarageExit(1000.0, 1390.0, 0.0);  // kde čeká nové vozidlo
+	// půdorys je 2x větší než původně (stanice a nábytek mají pořád lidskou velikost); výšky zdí zůstaly
+	constexpr double HexR = 1200.0, HexAp = 1039.2, HexX = 1839.2, HallX = 800.0, HallY = 560.0, PadR = 4000.0;
+	constexpr double LiftX = 540.0;                            // tajný výtah: otvor v zadní zdi haly (střed x, šířka 134 cm)
+	inline const FVector Receiver(0.0, -460.0, 0.0);           // PŘIJÍMAČ PRACHU u zadní zdi haly
+	inline const FVector FrontSink(190.0, 1150.0, 0.0);         // přední vstup pásu přijímače (od přijímače, osy světa)
+	inline const FVector Garage(2000.0, 1900.0, 0.0);      // garáž vpravo před základnou (vrata k +Y), 2x větší model z kvádrů
+	inline const FVector GarageExit(2000.0, 2900.0, 0.0);  // kde čeká nové vozidlo (před vraty)
 	inline bool InHex(double X, double Y, double R) { X = FMath::Abs(X); Y = FMath::Abs(Y); return X <= 0.866 * R && 0.5 * X + 0.866 * Y <= 0.866 * R; }
 	/** Uvnitř budovy (M = okraj navíc). */
 	inline bool Inside(double X, double Y, double M) { return (FMath::Abs(X) <= HallX + M && FMath::Abs(Y) <= HallY + M) || InHex(X - HexX, Y, HexR + M) || InHex(X + HexX, Y, HexR + M); }
@@ -68,7 +72,7 @@ public:
 	/** Vrchol plošiny (kam patří základna). */
 	FVector PoleTop() const { return GetActorLocation() + FVector(0, 0, Radius); }
 	/** Je bod (světový) nad plošinou základny, kde se nevysává? */
-	bool IsOnPlatform(const FVector& WorldPos) const { const FVector R = (WorldPos - GetActorLocation()).GetSafeNormal(); return R.Z > FMath::Cos(25.0 * 100.0 / Radius * 1.1); }
+	bool IsOnPlatform(const FVector& WorldPos) const { const FVector R = (WorldPos - GetActorLocation()).GetSafeNormal(); return R.Z > FMath::Cos(50.0 * 100.0 / Radius * 1.1); }
 	/** Je bod na šestiúhelníku kolem základny (tam prach není)? */
 	bool IsOnPad(const FVector& WorldPos) const { const FVector L = WorldPos - PoleTop(); return FMath::Abs(L.Z) < 2000.0 && LunarBase::PadDist(L.X, L.Y) < 0.0; }
 	/** Je bod uvnitř budovy základny (tam se nestaví)? */

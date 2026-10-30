@@ -608,7 +608,7 @@ static FAutoConsoleCommandWithWorld GBeltTest(TEXT("lunar.belttest"), TEXT("Head
 			for (int32 K = 2; K >= 0; --K) { B->AddSeg(L(250, 100 + 100 * K), -Side); }
 			B->AddSeg(L(650, 100), -Side, 0);  // rovný kus před zatáčkou
 			B->AddSeg(L(650, 0), -Side, -1);   // zatáčka -Y -> -X, výstup přesně na zadní konec hlavního pásu
-			const FVector M2 = St->GetActorLocation() + FVector(190, 590, 0); // druhý vstup (přední zeď): pás jede po -Y
+			const FVector M2 = St->GetActorLocation() + LunarBase::FrontSink; // druhý vstup (přední zeď): pás jede po -Y
 			for (int32 K = 1; K >= 0; --K) { B->AddSeg(M2 + FVector(0, 50 + 100 * K, 0), FVector(0, -1, 0), K == 0 ? 2 : 0); } // poslední kus před vstupem je lis
 			const bool b4 = B->PutCanister(M2 + FVector(0, 150, 0));
 			const int32 Ct = B->AddSeg(M2 + FVector(0, 250, 0), FVector(0, -1, 0), 3); // kontejner před pásem k druhému vstupu: 12 kg = tankery 5 + 5 + 2
@@ -648,7 +648,7 @@ static FAutoConsoleCommandWithWorld GFrontTest(TEXT("lunar.fronttest"), TEXT("He
 			ULunarEconomySubsystem* Eco = W->GetSubsystem<ULunarEconomySubsystem>();
 			if (!B || !St || !Eco) { UE_LOG(LogTemp, Display, TEXT("Lunar: fronttest missing belts/station")); return; }
 			B->Clear();
-			const FVector M2 = St->GetActorLocation() + FVector(190, 590, 0);
+			const FVector M2 = St->GetActorLocation() + LunarBase::FrontSink;
 			B->TestBuild(M2 + FVector(0, 600, 0), FVector(0, -1, 0), M2);
 			const bool bPut = B->PutCanister(M2 + FVector(0, 450, 0), 1.0);
 			const bool bPut2 = B->PutCanister(M2 + FVector(0, 300, 0), 1.0);

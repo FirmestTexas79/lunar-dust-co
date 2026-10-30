@@ -23,7 +23,7 @@
 
 namespace
 {
-	const FVector BsHallLiftAt(270.0, -328.0, 0.0);      // výtah za zadní zdí haly (od PoleTop): dveře kabiny v rovině zdi, otevřený k +Y
+	const FVector BsHallLiftAt(LunarBase::LiftX, -LunarBase::HallY - 48.0, 0.0);      // výtah za zadní zdí haly (od PoleTop): dveře kabiny v rovině zdi, otevřený k +Y
 	const FVector BsCelLiftAt(-305.0, 0.0, 0.0);         // výtah ve sklepě u zadní zdi (od středu podlahy), otevřený k +X
 	const FVector BsLenkaAt(215.0, 60.0, 0.0);           // Lenka v kleci
 	constexpr double BsCellarDepth = 1800.0;             // sklep leží 18 m pod plošinou (pořád v IsInBase: |z| < 2000)

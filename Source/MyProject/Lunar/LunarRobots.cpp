@@ -44,6 +44,36 @@ FVector ALunarRobots::StepTo(const FVector& From, const FVector& To, float Dist)
 	return Pl->SurfacePoint(A.RotateAngleAxis(FMath::RadiansToDegrees(Ang * Dist / Arc), Axis));
 }
 
+bool ALunarRobots::Blocked(const FVector& P) const
+{
+	const ALunarPlanet* Pl = Planet.Get();
+	if (!Pl) { return false; }
+	const FVector L = P - Pl->PoleTop();
+	if (FMath::Abs(L.Z) < 2000.0 && LunarBase::Inside(L.X, L.Y, 60.0)) { return true; }          // budova základny
+	if (const ALunarBelts* Bl = Belts.Get(); Bl && Bl->NearBelt(P, 40.f)) { return true; }         // pásy a lisy (bez kolize, jen výpočtem)
+	FCollisionQueryParams Q(SCENE_QUERY_STAT(RobotAvoid), false);
+	const FVector Up = UpAt(P);
+	return GetWorld()->OverlapAnyTestByChannel(P + Up * 50.0, FQuat::Identity, ECC_WorldStatic, FCollisionShape::MakeSphere(35.f), Q); // stanice, garáž, depo
+}
+
+// ponytail: místní objíždění (tykadla), ne hledání cesty; na hluboké kouty U by bylo potřeba A* po mřížce
+FVector ALunarRobots::Move(FBot& B, const FVector& To, float Dist) const
+{
+	const ALunarPlanet* Pl = Planet.Get();
+	const FVector Direct = StepTo(B.Pos, To, Dist);
+	if (!Pl || !Blocked(Direct) || Blocked(B.Pos)) { return Direct; }                            // volno (nebo už stojí v překážce: ať z ní vyjede)
+	const FVector Up = UpAt(B.Pos), Dir = (Direct - B.Pos).GetSafeNormal();
+	for (const float A : { 35.f, 70.f, 105.f, 140.f })
+	{
+		for (const float S : { B.Side, -B.Side })
+		{
+			const FVector C = Pl->SurfacePoint(B.Pos + Dir.RotateAngleAxis(A * S, Up) * Dist - Pl->Center());
+			if (!Blocked(C)) { B.Side = S; return C; }
+		}
+	}
+	return B.Pos; // zaseknutý: počká
+}
+
 void ALunarRobots::Add(const FVector& Home, float Theta)
 {
 	FBot B;
@@ -54,12 +84,12 @@ void ALunarRobots::Add(const FVector& Home, float Theta)
 	B.Mesh = NewObject<UStaticMeshComponent>(this);
 	B.Mesh->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Art/Meshes/SM_Robot.SM_Robot")));
 	B.Mesh->SetupAttachment(RootComponent);
-	B.Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision); // ponytail: roboti projíždějí vším; objíždění překážek až bude potřeba
+	B.Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision); // robot sám nikoho neblokuje; překážky objíždí (Move)
 	B.Mesh->SetCastShadow(false);
 	B.Mesh->SetWorldScale3D(FVector(1.2f)); // stejné měřítko jako starý pozemní robot
 	B.Mesh->RegisterComponent();
-	B.Servo = LunarAudio::MakeLoop(B.Mesh, TEXT("SFX_Robot_Servo_Loop"), 0.45f, 1800.f); // jízda: servo a pípání
-	B.Suck = LunarAudio::MakeLoop(B.Mesh, TEXT("SFX_Robot_Suction_Loop"), 0.5f, 1800.f); // sání jen při zametání
+	B.Servo = LunarAudio::MakeLoop(B.Mesh, TEXT("SFX_Robot_Servo_Loop"), 0.1f, 900.f); // jízda: servo a pípání (potichu, je jich hodně)
+	B.Suck = LunarAudio::MakeLoop(B.Mesh, TEXT("SFX_Robot_Suction_Loop"), 0.08f, 900.f); // sání jen při zametání
 	Bots.Add(B);
 }
 
@@ -100,6 +130,12 @@ void ALunarRobots::Tick(float Dt)
 				break;
 			}
 			B.Pos = Spiral(B, B.Theta);
+			if (Blocked(B.Pos)) // spirála vede přes překážku: přeskočit ten kus spirály a k dalšímu volnému místu dojet objížděním
+			{
+				for (int32 K = 0; K < 400 && Blocked(Spiral(B, B.Theta)); ++K) { B.Theta += 30.f / FMath::Max(R, 50.0); }
+				B.Pos = Old; B.State = EState::Back;
+				break;
+			}
 			double Got = 0.0;
 			const FVector Up = UpAt(B.Pos), Fwd = (B.Pos - Old).GetSafeNormal();
 			if (Pl->VacuumStroke(Old, B.Pos, FVector::CrossProduct(Up, Fwd), LunarRobot::Width, 30.0, LunarRobot::Cap - B.Kg, Got, B.Carry)) { B.Kg += Got; B.PassKg += Got; }
@@ -107,7 +143,7 @@ void ALunarRobots::Tick(float Dt)
 			break;
 		}
 		case EState::Return: // plný: k domovskému kontejneru a vysypat
-			B.Pos = StepTo(B.Pos, B.Home, Step * 1.5f);
+			B.Pos = Move(B, B.Home, Step * 1.5f);
 			if (FVector::Dist(B.Pos, B.Home) < 140.0)
 			{
 				B.Pos = Old;
@@ -121,8 +157,8 @@ void ALunarRobots::Tick(float Dt)
 		case EState::Back:
 		{
 			const FVector T = Spiral(B, B.Theta);
-			B.Pos = StepTo(B.Pos, T, Step * 1.5f);
-			if (FVector::Dist(B.Pos, T) < 30.0) { B.State = EState::Sweep; }
+			B.Pos = Move(B, T, Step * 1.5f);
+			if (FVector::Dist(B.Pos, T) < 40.0) { B.State = EState::Sweep; }
 			break;
 		}
 		case EState::Idle:

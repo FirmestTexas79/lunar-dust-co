@@ -655,7 +655,7 @@ void ULunarEconomySubsystem::Tick(float DeltaTime)
 				for (AActor* B : TActorRange<AActor>(GetWorld())) { if (B->ActorHasTag(TEXT("PlanetBase"))) { Old.Add(B); } }
 				for (AActor* B : Old)
 				{
-					if (Cast<AQuestGiver>(B)) { B->SetActorLocation(Pl->PoleTop() + FVector(-250, -110, B->GetActorLocation().Z - LunarArena::Floor.Z)); }
+					if (Cast<AQuestGiver>(B)) { B->SetActorLocation(Pl->PoleTop() + FVector(-LunarBase::HexX + 60.0, -380, B->GetActorLocation().Z - LunarArena::Floor.Z)); // Pavel: vpravo od NÁSTROJŮ }
 					else { B->Destroy(); }
 				}
 				C->EnterPlanet(Pl, FVector(0, 0, 1), FVector(1, 0, 0));
@@ -667,7 +667,7 @@ void ULunarEconomySubsystem::Tick(float DeltaTime)
 				{
 					// budova základny uprostřed plošiny (hráč začíná v hale): vlevo NÁSTROJE, vpravo VYLEPŠENÍ, vzadu PŘIJÍMAČ se vstupem pásu venku
 					if (ALunarStation* H = GetWorld()->SpawnActor<ALunarStation>(Pl->PoleTop(), FRotator::ZeroRotator)) { H->Build(3); }
-					const FVector Spots[3] = { FVector(-LunarBase::HexX - 150.0, 0, 0), FVector(LunarBase::HexX + 150.0, 0, 0), FVector(0, -180, 0) };
+					const FVector Spots[3] = { FVector(-LunarBase::HexX - 150.0, 0, 0), FVector(LunarBase::HexX + 150.0, 0, 0), LunarBase::Receiver };
 					const double Yaws[3] = { 0, 180, 90 };
 					for (int32 K = 0; K < 3; ++K)
 					{

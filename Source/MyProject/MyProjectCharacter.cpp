@@ -453,7 +453,7 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 			if (bDrive && Planet.IsValid() && Eco->GetInventory() > 0.01) // garáž: vozidlo, které do ní zajede, se samo vyprázdní a prach se prodá
 			{
 				const FVector Loc = FRotator(0, 90, 0).UnrotateVector(GetActorLocation() - (Planet->PoleTop() + LunarBase::Garage)); // osy garáže: x k vratům, y vpravo od nich
-				if (Loc.X > -250.0 && Loc.X < 190.0 && FMath::Abs(Loc.Y) < 200.0 && FMath::Abs(Loc.Z) < 300.0) { Eco->MachineKg += Eco->TakeDust(Eco->GetInventory()); Eco->SellMachine(); }
+				if (Loc.X > -400.0 && Loc.X < 380.0 && FMath::Abs(Loc.Y) < 440.0 && FMath::Abs(Loc.Z) < 400.0) { Eco->MachineKg += Eco->TakeDust(Eco->GetInventory()); Eco->SellMachine(); }
 			}
 			if (bDrive && Planet.IsValid()) // jízda: sání pod předkem vozidla (LMB), poloha pro uložení
 			{

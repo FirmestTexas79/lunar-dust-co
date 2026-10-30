@@ -59,7 +59,7 @@ ALunarPlanet::ALunarPlanet()
 
 double ALunarPlanet::SurfaceRadius(const FVector& Dir) const
 {
-	const double Th0 = 25.0 * 100.0 / Radius, Th1 = 2.2 * Th0; // plochá plošina ~25 m, přechod do koule
+	const double Th0 = 50.0 * 100.0 / Radius, Th1 = Th0 + 3000.0 / Radius; // plochá plošina ~50 m (2x větší základna), 30 m přechod do koule
 	const double Th = FMath::Acos(FMath::Clamp(Dir.Z, -1.0, 1.0));
 	if (Th >= Th1) { return Radius; }
 	const double Flat = Radius / FMath::Cos(Th);
@@ -696,8 +696,9 @@ static FAutoConsoleCommandWithWorldAndArgs GPShot(TEXT("lunar.pshot"), TEXT("Tak
 		static FTimerHandle H;
 		static int32 Step = 0;
 		const bool bBase = Args.Num() > 0 && Args[0] == TEXT("base"), bArrows = Args.Num() > 0 && Args[0] == TEXT("arrows"), bFleet = Args.Num() > 0 && Args[0] == TEXT("fleet");
+		const bool bHall = Args.Num() > 0 && Args[0] == TEXT("hall");
 		Step = 0;
-		W->GetTimerManager().SetTimer(H, FTimerDelegate::CreateLambda([W, bBase, bArrows, bFleet]()
+		W->GetTimerManager().SetTimer(H, FTimerDelegate::CreateLambda([W, bBase, bArrows, bFleet, bHall]()
 		{
 			++Step;
 			AMyProjectCharacter* C = Cast<AMyProjectCharacter>(UGameplayStatics::GetPlayerPawn(W, 0));
@@ -705,6 +706,22 @@ static FAutoConsoleCommandWithWorldAndArgs GPShot(TEXT("lunar.pshot"), TEXT("Tak
 			APlayerController* PC = UGameplayStatics::GetPlayerController(W, 0);
 			if (!C || !P || !PC) { return; }
 			auto Shot = [PC]() { PC->ConsoleCommand(TEXT("HighResShot 1600x900")); }; // přes viewport, jinak se snímek neuloží
+			if (bHall) // 2x větší základna: tabule BATSIGNAL, výtah, NÁSTROJE s Pavlem, garáž zvenku a plakáty uvnitř, celek zvenku
+			{
+				struct FPose { double X, Y, Yaw; float Pitch; };
+				static const FPose Poses[] = { { -560, 150, -90, 4 }, { 540, 120, -90, 4 }, { -1000, -150, 180, 4 }, { 2000, 3500, -90, 6 }, { 2000, 2180, -90, 2 }, { 0, 6200, -90, 10 } };
+				const int32 K = (Step - 60) / 30, T = (Step - 60) % 30;
+				if (Step < 60) { return; }
+				if (K >= static_cast<int32>(UE_ARRAY_COUNT(Poses))) { FPlatformMisc::RequestExit(false); return; }
+				if (T == 0)
+				{
+					C->SetActorLocationAndRotation(P->PoleTop() + FVector(Poses[K].X, Poses[K].Y, 100), FRotator(0, Poses[K].Yaw, 0));
+					C->GetCharacterMovement()->Velocity = FVector::ZeroVector;
+					C->PlanetLookDown(Poses[K].Pitch);
+				}
+				if (T == 20) { Shot(); }
+				return;
+			}
 			if (bFleet) // garáž s vozidlem, kontejner s pásem k přednímu vstupu a robotem, bliknutí hotové zóny, pohled z vozidla
 			{
 				struct FPose { double X, Y, Yaw; float Pitch; };
