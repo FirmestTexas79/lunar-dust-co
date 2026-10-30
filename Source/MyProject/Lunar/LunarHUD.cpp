@@ -42,7 +42,7 @@ UTexture2D* ALunarHUD::UiTex(const TCHAR* Name)
 // ponytail: achievementy = bitová maska v ini + jedno vyskakovací okno; seznam/obrazovka achievementů až bude potřeba
 namespace { double GAchT = -1.0; int32 GAchId = 0; const TCHAR* const GAchIcon[2] = { TEXT("ach_musk"), TEXT("ach_lenka") };
 	const TCHAR* const GAchName[2] = { TEXT("Odlet s Elonem"), TEXT("Objevila jsi Lenku Blue") };
-	const TCHAR* const GAchText[2] = { TEXT("Dokončil jsi hru."), TEXT("Tajný sklep pod základnou.") }; }
+	const TCHAR* const GAchText[2] = { TEXT("Dokonči hru: odleť s Elonem."), TEXT("Najdi tajný sklep pod základnou.") }; }
 
 void ALunarHUD::Achieve(int32 Id)
 {
@@ -69,6 +69,32 @@ void ALunarHUD::DrawHUD()
 	if (!Eco || !PC || !GEngine || !Canvas)
 	{
 		return;
+	}
+	// J: seznam achievementů (jako v Factoriu, ale se čtvercovými obrázky); odemčené zeleně, zamčené šedě
+	static bool bAchList = false;
+	if (PC->WasInputKeyJustPressed(EKeys::J)) { bAchList = !bAchList; }
+	if (bAchList)
+	{
+		int32 Mask = 0; GConfig->GetInt(TEXT("Lunar"), TEXT("Ach"), Mask, GGameUserSettingsIni);
+		const float S = Canvas->SizeY / 720.f, W = 520.f * S, RowH = 120.f * S, Hh = 100.f * S + RowH * 2, X = (Canvas->SizeX - W) * 0.5f, Y = (Canvas->SizeY - Hh) * 0.5f;
+		UFont* F = GEngine->GetLargeFont();
+		const int32 Got = ((Mask & 1) ? 1 : 0) + ((Mask & 2) ? 1 : 0);
+		DrawRect(FLinearColor(0.02f, 0.02f, 0.03f, 0.96f), X - 4.f * S, Y - 4.f * S, W + 8.f * S, Hh + 8.f * S);
+		DrawRect(FLinearColor(0.16f, 0.17f, 0.18f, 1.f), X, Y, W, Hh);
+		DrawText(TEXT("Achievementy"), FLinearColor(1, 1, 1), X + 16.f * S, Y + 8.f * S, F, 0.85f * S);
+		DrawText(TEXT("[J] zavřít"), FLinearColor(0.6f, 0.6f, 0.6f), X + W - 110.f * S, Y + 14.f * S, F, 0.45f * S);
+		DrawText(FString::Printf(TEXT("Získáno %d z 2  %d %%"), Got, Got * 50), FLinearColor(0.75f, 0.95f, 0.6f), X + W - 210.f * S, Y + 44.f * S, F, 0.5f * S);
+		DrawRect(FLinearColor(0.05f, 0.05f, 0.06f), X + 16.f * S, Y + 72.f * S, W - 32.f * S, 14.f * S);
+		DrawRect(FLinearColor(0.2f, 0.85f, 0.2f), X + 18.f * S, Y + 74.f * S, (W - 36.f * S) * Got * 0.5f, 10.f * S);
+		for (int32 I = 0; I < 2; ++I)
+		{
+			const bool bOwn = (Mask & (1 << I)) != 0;
+			const float RY = Y + 100.f * S + RowH * I;
+			DrawRect(bOwn ? FLinearColor(0.16f, 0.32f, 0.16f) : FLinearColor(0.1f, 0.1f, 0.11f), X + 10.f * S, RY, W - 20.f * S, RowH - 8.f * S);
+			if (UTexture2D* T = UiTex(GAchIcon[I])) { DrawTexture(T, X + 18.f * S, RY + 8.f * S, 96.f * S, 96.f * S, 0.f, 0.f, 1.f, 1.f, bOwn ? FLinearColor(1, 1, 1) : FLinearColor(0.25f, 0.25f, 0.25f)); }
+			DrawText(GAchName[I], bOwn ? FLinearColor(0.75f, 0.95f, 0.6f) : FLinearColor(0.55f, 0.55f, 0.55f), X + 128.f * S, RY + 14.f * S, F, 0.7f * S);
+			DrawText(GAchText[I], bOwn ? FLinearColor(1, 1, 1) : FLinearColor(0.5f, 0.5f, 0.5f), X + 128.f * S, RY + 52.f * S, F, 0.5f * S);
+		}
 	}
 	if (const double Age = FPlatformTime::Seconds() - GAchT; GAchT > 0.0 && Age < 6.0) // achievement vpravo nahoře, před ostatními překryvy
 	{
