@@ -19,14 +19,14 @@
 
 namespace
 {
-	const FVector HallLiftAt(270.0, -215.0, 0.0);      // výtah v hale u zadní zdi (od PoleTop), otevřený k +Y
-	const FVector CelLiftAt(-305.0, 0.0, 0.0);         // výtah ve sklepě u zadní zdi (od středu podlahy), otevřený k +X
-	const FVector LenkaAt(215.0, 60.0, 0.0);           // Lenka v kleci
-	constexpr double CellarDepth = 1800.0;             // sklep leží 18 m pod plošinou (pořád v IsInBase: |z| < 2000)
-	const TCHAR* const Cube = TEXT("/Engine/BasicShapes/Cube.Cube");
-	const FLinearColor Steel(0.09f, 0.10f, 0.12f), Rusty(0.17f, 0.09f, 0.06f), Orange(1.f, 0.38f, 0.04f);
-	float Ease(float T) { T = FMath::Clamp(T, 0.f, 1.f); return T * T * (3.f - 2.f * T); }
-	float Pop(float T) { T = FMath::Clamp(T, 0.f, 1.f) - 1.f; return 1.f + 2.70158f * T * T * T + 1.70158f * T * T; } // vyskočení s přesahem
+	const FVector BsHallLiftAt(270.0, -215.0, 0.0);      // výtah v hale u zadní zdi (od PoleTop), otevřený k +Y
+	const FVector BsCelLiftAt(-305.0, 0.0, 0.0);         // výtah ve sklepě u zadní zdi (od středu podlahy), otevřený k +X
+	const FVector BsLenkaAt(215.0, 60.0, 0.0);           // Lenka v kleci
+	constexpr double BsCellarDepth = 1800.0;             // sklep leží 18 m pod plošinou (pořád v IsInBase: |z| < 2000)
+	const TCHAR* const BsCube = TEXT("/Engine/BasicShapes/BsCube.BsCube");
+	const FLinearColor BsSteel(0.09f, 0.10f, 0.12f), BsRusty(0.17f, 0.09f, 0.06f), BsOrange(1.f, 0.38f, 0.04f);
+	float BsEase(float T) { T = FMath::Clamp(T, 0.f, 1.f); return T * T * (3.f - 2.f * T); }
+	float BsPop(float T) { T = FMath::Clamp(T, 0.f, 1.f) - 1.f; return 1.f + 2.70158f * T * T * T + 1.70158f * T * T; } // vyskočení s přesahem
 }
 
 ALunarBasement::ALunarBasement()
@@ -45,16 +45,16 @@ ALunarBasement* ALunarBasement::Get(const UWorld* W)
 APlayerController* ALunarBasement::PC() const { return UGameplayStatics::GetPlayerController(this, 0); }
 AMyProjectCharacter* ALunarBasement::Player() const { return Cast<AMyProjectCharacter>(UGameplayStatics::GetPlayerPawn(this, 0)); }
 ULunarEconomySubsystem* ALunarBasement::Eco() const { return GetWorld()->GetSubsystem<ULunarEconomySubsystem>(); }
-FVector ALunarBasement::HallLiftPos() const { return Hall + HallLiftAt; }
-FVector ALunarBasement::CellarLiftPos() const { return Cel + CelLiftAt; }
-FVector ALunarBasement::LenkaPos() const { return Cel + LenkaAt; }
+FVector ALunarBasement::HallLiftPos() const { return Hall + BsHallLiftAt; }
+FVector ALunarBasement::CellarLiftPos() const { return Cel + BsCelLiftAt; }
+FVector ALunarBasement::LenkaPos() const { return Cel + BsLenkaAt; }
 
 UStaticMeshComponent* ALunarBasement::Part(const TCHAR* Mesh, USceneComponent* Parent, FVector Loc, FRotator Rot, FVector Scale, const FLinearColor* Col, float Glow, bool bCollide)
 {
 	const FString Path = FString(Mesh).Contains(TEXT("/")) ? FString(Mesh) : FString::Printf(TEXT("/Game/Art/Meshes/%s.%s"), Mesh, Mesh);
 	UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(this);
 	C->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, *Path));
-	C->SetupAttachment(Parent ? Parent : RootComponent);
+	C->SetupAttachment(Parent ? Parent : RootComponent.Get());
 	C->SetRelativeLocationAndRotation(Loc, Rot);
 	C->SetRelativeScale3D(Scale);
 	C->SetCollisionProfileName(bCollide ? TEXT("BlockAll") : TEXT("NoCollision"));
@@ -64,7 +64,7 @@ UStaticMeshComponent* ALunarBasement::Part(const TCHAR* Mesh, USceneComponent* P
 	return C;
 }
 
-static UPointLightComponent* MakeLight(AActor* Owner, USceneComponent* Parent, FVector Loc, FLinearColor Col, float Cd, float Radius)
+static UPointLightComponent* BsMakeLight(AActor* Owner, USceneComponent* Parent, FVector Loc, FLinearColor Col, float Cd, float Radius)
 {
 	UPointLightComponent* L = NewObject<UPointLightComponent>(Owner);
 	L->SetupAttachment(Parent); L->SetRelativeLocation(Loc);
@@ -80,8 +80,8 @@ void ALunarBasement::Init(ALunarPlanet* InPlanet)
 	Planet = InPlanet;
 	if (!InPlanet) { return; }
 	Hall = InPlanet->PoleTop();
-	Cel = Hall - FVector(0, 0, CellarDepth);
-	BuildLift(HallLift, HallLiftAt + Hall, 0.0, Steel, true);
+	Cel = Hall - FVector(0, 0, BsCellarDepth);
+	BuildLift(HallLift, BsHallLiftAt + Hall, 0.0, BsSteel, true);
 	BuildCellar();
 }
 
@@ -91,19 +91,19 @@ void ALunarBasement::BuildLift(FLift& L, const FVector& Where, double Yaw, const
 	USceneComponent* R = NewObject<USceneComponent>(this);
 	R->SetupAttachment(RootComponent); R->SetRelativeLocationAndRotation(Where, FRotator(0, Yaw, 0)); R->RegisterComponent();
 	L.Root = R;
-	Part(Cube, R, FVector(0, -53, 120), FRotator::ZeroRotator, FVector(1.14f, 0.06f, 2.4f), &Col, 0.f, true);
-	for (const float X : { -58.f, 58.f }) { Part(Cube, R, FVector(X, 0, 120), FRotator::ZeroRotator, FVector(0.06f, 1.12f, 2.4f), &Col, 0.f, true); }
-	Part(Cube, R, FVector(0, 0, 245), FRotator::ZeroRotator, FVector(1.22f, 1.16f, 0.1f), &Col, 0.f, true);
-	Part(Cube, R, FVector(0, 55, 222), FRotator::ZeroRotator, FVector(1.22f, 0.1f, 0.45f), &Col, 0.f, true);
-	const FLinearColor Stripe = bHall ? Orange : FLinearColor(0.5f, 0.25f, 0.05f);
-	Part(Cube, R, FVector(0, 60.5f, 210), FRotator::ZeroRotator, FVector(1.22f, 0.02f, 0.05f), &Stripe, bHall ? 0.4f : 0.f);
+	Part(BsCube, R, FVector(0, -53, 120), FRotator::ZeroRotator, FVector(1.14f, 0.06f, 2.4f), &Col, 0.f, true);
+	for (const float X : { -58.f, 58.f }) { Part(BsCube, R, FVector(X, 0, 120), FRotator::ZeroRotator, FVector(0.06f, 1.12f, 2.4f), &Col, 0.f, true); }
+	Part(BsCube, R, FVector(0, 0, 245), FRotator::ZeroRotator, FVector(1.22f, 1.16f, 0.1f), &Col, 0.f, true);
+	Part(BsCube, R, FVector(0, 55, 222), FRotator::ZeroRotator, FVector(1.22f, 0.1f, 0.45f), &Col, 0.f, true);
+	const FLinearColor Stripe = bHall ? BsOrange : FLinearColor(0.5f, 0.25f, 0.05f);
+	Part(BsCube, R, FVector(0, 60.5f, 210), FRotator::ZeroRotator, FVector(1.22f, 0.02f, 0.05f), &Stripe, bHall ? 0.4f : 0.f);
 	const FLinearColor Floor = bHall ? FLinearColor(0.2f, 0.2f, 0.22f) : FLinearColor(0.1f, 0.07f, 0.05f);
-	Part(Cube, R, FVector(0, 0, 4), FRotator::ZeroRotator, FVector(1.1f, 1.0f, 0.02f), &Floor);
+	Part(BsCube, R, FVector(0, 0, 4), FRotator::ZeroRotator, FVector(1.1f, 1.0f, 0.02f), &Floor);
 	const FLinearColor DoorC = bHall ? FLinearColor(0.2f, 0.21f, 0.24f) : FLinearColor(0.22f, 0.12f, 0.08f);
-	L.Door = Part(Cube, R, FVector(0, 49, 100), FRotator::ZeroRotator, FVector(1.1f, 0.04f, 2.f), &DoorC, 0.f, true);
-	const FLinearColor DoorStripe = Orange;
-	if (bHall) { Part(Cube, L.Door, FVector(0, 0.6f, 0), FRotator::ZeroRotator, FVector(1.f, 1.5f, 0.03f), &DoorStripe, 0.4f); }
-	L.Lamp = MakeLight(this, R, FVector(0, 0, 215), bHall ? FLinearColor(1.f, 0.85f, 0.6f) : FLinearColor(1.f, 0.55f, 0.25f), 6.f, 420.f);
+	L.Door = Part(BsCube, R, FVector(0, 49, 100), FRotator::ZeroRotator, FVector(1.1f, 0.04f, 2.f), &DoorC, 0.f, true);
+	const FLinearColor DoorStripe = BsOrange;
+	if (bHall) { Part(BsCube, L.Door, FVector(0, 0.6f, 0), FRotator::ZeroRotator, FVector(1.f, 1.5f, 0.03f), &DoorStripe, 0.4f); }
+	L.Lamp = BsMakeLight(this, R, FVector(0, 0, 215), bHall ? FLinearColor(1.f, 0.85f, 0.6f) : FLinearColor(1.f, 0.55f, 0.25f), 6.f, 420.f);
 	L.Lamp->SetVisibility(false);
 	L.Open = L.Target = 0.f;
 }
@@ -119,15 +119,15 @@ void ALunarBasement::BuildCellar()
 		UStaticMeshComponent* C = Part(Ms[I], CelRoot, FVector::ZeroVector, FRotator::ZeroRotator, FVector(1.f), nullptr, 0.f, true);
 		if (UMaterialInstanceDynamic* M = C->CreateAndSetMaterialInstanceDynamic(0)) { M->SetScalarParameterValue(TEXT("Glow"), G[I]); }
 	}
-	BuildLift(CelLift, Cel + CelLiftAt, -90.0, Rusty, false);
+	BuildLift(CelLift, Cel + BsCelLiftAt, -90.0, BsRusty, false);
 	CelLift.Open = CelLift.Target = 1.f;       // dole je výtah otevřený, dokud na něj hráč nenastoupí
 	CelLift.Lamp->SetVisibility(true);
-	Bulb = MakeLight(this, CelRoot, FVector(0, 0, 225), FLinearColor(1.f, 0.78f, 0.45f), 55.f, 1000.f);
-	MakeLight(this, CelRoot, FVector(120, 0, 235), FLinearColor(0.45f, 0.7f, 1.f), 14.f, 420.f);   // modrá signálka nad klecí
+	Bulb = BsMakeLight(this, CelRoot, FVector(0, 0, 225), FLinearColor(1.f, 0.78f, 0.45f), 55.f, 1000.f);
+	BsMakeLight(this, CelRoot, FVector(120, 0, 235), FLinearColor(0.45f, 0.7f, 1.f), 14.f, 420.f);   // modrá signálka nad klecí
 
 	// Lenka: nohy a sukně, trup s rukama (dýchá), hlava (otáčí se) kolem krku
 	Pup = NewObject<USceneComponent>(this);
-	Pup->SetupAttachment(CelRoot); Pup->SetRelativeLocationAndRotation(LenkaAt, FRotator(0, 180, 0)); Pup->RegisterComponent();
+	Pup->SetupAttachment(CelRoot); Pup->SetRelativeLocationAndRotation(BsLenkaAt, FRotator(0, 180, 0)); Pup->RegisterComponent();
 	Body = Part(TEXT("SM_Lenka_Body"), Pup, FVector::ZeroVector, FRotator::ZeroRotator, FVector(1.f));
 	Torso = Part(TEXT("SM_Lenka_Torso"), Pup, FVector(0, 0, 94), FRotator::ZeroRotator, FVector(1.f));
 	Head = Part(TEXT("SM_Lenka_Head"), Torso, FVector(0, 0, 40), FRotator::ZeroRotator, FVector(1.f));
@@ -164,7 +164,7 @@ void ALunarBasement::TickLift(FLift& L, float Dt)
 {
 	if (!L.Door) { return; }
 	L.Open = FMath::FInterpConstantTo(L.Open, L.Target, Dt, 1.f / 1.1f);
-	const float Hgt = 200.f * (1.f - 0.97f * Ease(L.Open));              // rolovací dveře: svinou se nahoru
+	const float Hgt = 200.f * (1.f - 0.97f * BsEase(L.Open));              // rolovací dveře: svinou se nahoru
 	L.Door->SetRelativeScale3D(FVector(1.1f, 0.04f, Hgt / 100.f));
 	L.Door->SetRelativeLocation(FVector(0, 49, 200.f - Hgt * 0.5f));
 	L.Door->SetCollisionEnabled(L.Open > 0.5f ? ECollisionEnabled::NoCollision : ECollisionEnabled::QueryAndPhysics);
@@ -185,7 +185,7 @@ void ALunarBasement::TickRide(float Dt)
 	const bool bDown = Ride == ERide::Down;
 	FLift& Dst = bDown ? CelLift : HallLift;
 	if (RT > 1.3f && !RideSnd) { if (USoundBase* S = LunarAudio::Load(TEXT("SFX_Quake_Loop"))) { RideSnd = UGameplayStatics::SpawnSound2D(this, S, 0.35f); } }
-	Black = RT < 2.5f ? Ease((RT - 1.3f) / 1.0f) : 1.f - Ease((RT - 2.7f) / 1.1f);
+	Black = RT < 2.5f ? BsEase((RT - 1.3f) / 1.0f) : 1.f - BsEase((RT - 2.7f) / 1.1f);
 	if (RT >= 2.5f && !bMoved)
 	{
 		bMoved = true;
@@ -314,7 +314,7 @@ void ALunarBasement::EndPlay(const EEndPlayReason::Type Reason)
 
 bool ALunarBasement::Draw(ALunarHUD* H)
 {
-	UCanvas* C = H ? H->Canvas.Get() : nullptr;
+	UCanvas* C = H ? H->GetCv() : nullptr;
 	if (!C || !GEngine) { return false; }
 	UFont* Font = GEngine->GetLargeFont();
 	const float SX = C->SizeX, SY = C->SizeY, S = SY / 720.f;
@@ -337,7 +337,7 @@ bool ALunarBasement::Draw(ALunarHUD* H)
 		if (Pr.Z > 0.f)
 		{
 			const FString Msg = TEXT("Tomáš mě tady zavřel");
-			const float Sc = Pop(BubT), Ts = 0.62f * Sc;
+			const float Sc = BsPop(BubT), Ts = 0.62f * Sc;
 			const float W = TW(Msg, 0.62f) * Sc + 34.f * S * Sc, Hh = 46.f * S * Sc;
 			const float X = Pr.X - W * 0.5f, Y = Pr.Y - Hh - 22.f * S * Sc + 2.f * S * FMath::Sin(GetWorld()->GetRealTimeSeconds() * 3.f);
 			const FLinearColor Ink(0.02f, 0.02f, 0.03f), Paper(0.97f, 0.97f, 0.9f);

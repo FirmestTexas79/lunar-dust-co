@@ -22,27 +22,27 @@
 
 namespace
 {
-	const FLinearColor Gold(1.f, 0.62f, 0.12f), CarRed(0.55f, 0.015f, 0.01f), Tyre(0.02f, 0.02f, 0.022f), Chrome(0.55f, 0.56f, 0.6f), RockC(0.12f, 0.11f, 0.1f), Lava(1.f, 0.35f, 0.05f);
+	const FLinearColor FinGold(1.f, 0.62f, 0.12f), FinCarRed(0.55f, 0.015f, 0.01f), FinTyre(0.02f, 0.02f, 0.022f), FinChrome(0.55f, 0.56f, 0.6f), FinRockC(0.12f, 0.11f, 0.1f), FinLava(1.f, 0.35f, 0.05f);
 
 	// rozhovor (titulky = text, VO_* = nahrané repliky z ElevenLabs zkreslené do brblání)
-	const TCHAR* const Lines[] = {
+	const TCHAR* const FinLines[] = {
 		TEXT("Zdravím, Měsíčníku. Vidím, že sis tady s tím dal dost práce."),
 		TEXT("Všechen prach šel na stavbu nové továrny na čipy."),
 		TEXT("Zjistil jsem ale, že na Marsu je ještě více prachu a je v něm o dost více zajímavých minerálů."),
 		TEXT("Co říkáš na to, že bych tě povýšil na Marsana?"),
 		TEXT("Rozmysli si to. Budu tady čekat."),
 	};
-	const TCHAR* const Voices[] = { TEXT("VO_Fin1"), TEXT("VO_Fin2"), TEXT("VO_Fin3"), TEXT("VO_Fin4"), TEXT("VO_FinNo") };
-	const TCHAR* const Speaker = TEXT("???");
-	constexpr float CharsPerS = 30.f;
-	constexpr float DialogStart = 12.6f;           // v cutscéně: kdy začne mluvit (dřív záběry na auto a dveře)
-	const FVector PedSpot(290.0, 40.0, 0.0);       // podstavec v hale základny (od PoleTop), čelem k hale
-	constexpr double PedYaw = -21.0;
-	constexpr double SiteDeg = 26.0;               // místo dopadu: 26° od pólu směrem před základnu (+Y), ~68 m
-	const FVector2D PupSpot(-150.0, -195.0), Stand(230.0, -430.0); // loutka a hráč v rámci auta (x dopředu, y doprava)
+	const TCHAR* const FinVoices[] = { TEXT("VO_Fin1"), TEXT("VO_Fin2"), TEXT("VO_Fin3"), TEXT("VO_Fin4"), TEXT("VO_FinNo") };
+	const TCHAR* const FinSpeaker = TEXT("???");
+	constexpr float FinCharsPerS = 30.f;
+	constexpr float FinDialogStart = 12.6f;           // v cutscéně: kdy začne mluvit (dřív záběry na auto a dveře)
+	const FVector FinPedSpot(290.0, 40.0, 0.0);       // podstavec v hale základny (od PoleTop), čelem k hale
+	constexpr double FinPedYaw = -21.0;
+	constexpr double FinSiteDeg = 26.0;               // místo dopadu: 26° od pólu směrem před základnu (+Y), ~68 m
+	const FVector2D FinPupSpot(-150.0, -195.0), FinStand(230.0, -430.0); // loutka a hráč v rámci auta (x dopředu, y doprava)
 
-	float Ease(float T) { T = FMath::Clamp(T, 0.f, 1.f); return T * T * (3.f - 2.f * T); }
-	bool Crossed(float Prev, float Now, float At) { return Prev < At && Now >= At; }
+	float FinEase(float T) { T = FMath::Clamp(T, 0.f, 1.f); return T * T * (3.f - 2.f * T); }
+	bool FinCrossed(float Prev, float Now, float At) { return Prev < At && Now >= At; }
 }
 
 // ---------- kamera ----------
@@ -98,7 +98,7 @@ UStaticMeshComponent* ALunarFinale::Part(const TCHAR* Mesh, USceneComponent* Par
 	const FString Path = FString(Mesh).Contains(TEXT("/")) ? FString(Mesh) : FString::Printf(TEXT("/Game/Art/Meshes/%s.%s"), Mesh, Mesh);
 	UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(this);
 	C->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, *Path));
-	C->SetupAttachment(Parent ? Parent : RootComponent);
+	C->SetupAttachment(Parent ? Parent : RootComponent.Get());
 	C->SetRelativeLocationAndRotation(Loc, Rot);
 	C->SetRelativeScale3D(Scale);
 	C->SetCollisionProfileName(bCollide ? TEXT("BlockAll") : TEXT("NoCollision"));
@@ -108,7 +108,7 @@ UStaticMeshComponent* ALunarFinale::Part(const TCHAR* Mesh, USceneComponent* Par
 	return C;
 }
 
-static USceneComponent* Pivot(AActor* Owner, USceneComponent* Parent, FVector Loc, FRotator Rot = FRotator::ZeroRotator)
+static USceneComponent* FinPivot(AActor* Owner, USceneComponent* Parent, FVector Loc, FRotator Rot = FRotator::ZeroRotator)
 {
 	USceneComponent* C = NewObject<USceneComponent>(Owner);
 	C->SetupAttachment(Parent);
@@ -117,7 +117,7 @@ static USceneComponent* Pivot(AActor* Owner, USceneComponent* Parent, FVector Lo
 	return C;
 }
 
-static UPointLightComponent* Light(AActor* Owner, USceneComponent* Parent, FVector Loc, FLinearColor Col, float Cd, float Radius)
+static UPointLightComponent* FinLight(AActor* Owner, USceneComponent* Parent, FVector Loc, FLinearColor Col, float Cd, float Radius)
 {
 	UPointLightComponent* L = NewObject<UPointLightComponent>(Owner);
 	L->SetupAttachment(Parent); L->SetRelativeLocation(Loc);
@@ -130,7 +130,7 @@ void ALunarFinale::Init(ALunarPlanet* InPlanet)
 {
 	Planet = InPlanet;
 	if (!InPlanet) { return; }
-	const double A = FMath::DegreesToRadians(SiteDeg);
+	const double A = FMath::DegreesToRadians(FinSiteDeg);
 	const FVector D(0.0, FMath::Sin(A), FMath::Cos(A));
 	Site = InPlanet->SurfacePoint(D);
 	SU = D;
@@ -147,12 +147,12 @@ void ALunarFinale::Init(ALunarPlanet* InPlanet)
 void ALunarFinale::BuildPedestal()
 {
 	const ALunarPlanet* Pl = Planet.Get();
-	Ped = Pivot(this, RootComponent, FVector::ZeroVector);
-	Ped->SetWorldLocationAndRotation(Pl->PoleTop() + PedSpot, FRotator(0.0, PedYaw, 0.0));
+	Ped = FinPivot(this, RootComponent, FVector::ZeroVector);
+	Ped->SetWorldLocationAndRotation(Pl->PoleTop() + FinPedSpot, FRotator(0.0, FinPedYaw, 0.0));
 	PedMesh = Part(TEXT("SM_Fin_Pedestal"), Ped, FVector::ZeroVector, FRotator::ZeroRotator, FVector(1.f), nullptr, 0.f, true);
-	Button = Part(TEXT("SM_Fin_Button"), Ped, FVector(0, 0, 112), FRotator(15, 0, 0), FVector(1.f), &Gold, 0.f, true);
+	Button = Part(TEXT("SM_Fin_Button"), Ped, FVector(0, 0, 112), FRotator(15, 0, 0), FVector(1.f), &FinGold, 0.f, true);
 	// skleněný kryt na pantu vzadu (deska je skloněná k hráči, k -X)
-	Lid = Pivot(this, Ped, FVector(27, 0, 105), FRotator(15, 0, 0));
+	Lid = FinPivot(this, Ped, FVector(27, 0, 105), FRotator(15, 0, 0));
 	LidGlass = Part(TEXT("/Engine/BasicShapes/Cube.Cube"), Lid, FVector(-27, 0, 18), FRotator::ZeroRotator, FVector(0.5f, 0.5f, 0.3f), nullptr, 0.f, true);
 	if (UMaterialInterface* GM = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_LunarGlass.M_LunarGlass")))
 	{
@@ -160,26 +160,26 @@ void ALunarFinale::BuildPedestal()
 		M->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.6f, 0.85f, 1.f)); M->SetScalarParameterValue(TEXT("Opacity"), 0.25f);
 		LidGlass->SetMaterial(0, M);
 	}
-	const FLinearColor Steel(0.35f, 0.37f, 0.42f);
+	const FLinearColor FinSteel(0.35f, 0.37f, 0.42f);
 	for (int32 K = 0; K < 4; ++K) // rám krytu
 	{
 		const float X = K % 2 ? 24.f : -24.f, Y = K / 2 ? 24.f : -24.f;
-		Part(TEXT("/Engine/BasicShapes/Cube.Cube"), Lid, FVector(X - 27, Y, 18), FRotator::ZeroRotator, FVector(0.03f, 0.03f, 0.31f), &Steel);
+		Part(TEXT("/Engine/BasicShapes/Cube.Cube"), Lid, FVector(X - 27, Y, 18), FRotator::ZeroRotator, FVector(0.03f, 0.03f, 0.31f), &FinSteel);
 	}
-	Part(TEXT("/Engine/BasicShapes/Cube.Cube"), Lid, FVector(-27, 0, 33), FRotator::ZeroRotator, FVector(0.52f, 0.52f, 0.02f), &Steel);
-	Alarm = Light(this, Ped, FVector(-60, 0, 160), FLinearColor(1.f, 0.1f, 0.05f), 0.f, 900.f);
+	Part(TEXT("/Engine/BasicShapes/Cube.Cube"), Lid, FVector(-27, 0, 33), FRotator::ZeroRotator, FVector(0.52f, 0.52f, 0.02f), &FinSteel);
+	Alarm = FinLight(this, Ped, FVector(-60, 0, 160), FLinearColor(1.f, 0.1f, 0.05f), 0.f, 900.f);
 }
 
 void ALunarFinale::BuildSite()
 {
-	SiteRoot = Pivot(this, RootComponent, FVector::ZeroVector);
+	SiteRoot = FinPivot(this, RootComponent, FVector::ZeroVector);
 	SiteRoot->SetWorldLocationAndRotation(Site, FRotationMatrix::MakeFromXZ(SF, SU).Rotator());
 	Part(TEXT("SM_Fin_Crater"), SiteRoot, FVector(0, 0, -5), FRotator(0, 17, 0), FVector(1.f));
-	CarRoot = Pivot(this, SiteRoot, FVector::ZeroVector);
-	CarBody = Part(TEXT("SM_Roadster_Body"), CarRoot, FVector::ZeroVector, FRotator::ZeroRotator, FVector(1.f), &CarRed, 0.f, true);
-	Part(TEXT("SM_Roadster_Trim"), CarRoot, FVector::ZeroVector, FRotator::ZeroRotator, FVector(1.f), &Tyre);
-	Part(TEXT("SM_Roadster_Chrome"), CarRoot, FVector::ZeroVector, FRotator::ZeroRotator, FVector(1.f), &Chrome);
-	Part(TEXT("SM_Roadster_Shield"), CarRoot, FVector::ZeroVector, FRotator::ZeroRotator, FVector(1.f), &Tyre);
+	CarRoot = FinPivot(this, SiteRoot, FVector::ZeroVector);
+	CarBody = Part(TEXT("SM_Roadster_Body"), CarRoot, FVector::ZeroVector, FRotator::ZeroRotator, FVector(1.f), &FinCarRed, 0.f, true);
+	Part(TEXT("SM_Roadster_Trim"), CarRoot, FVector::ZeroVector, FRotator::ZeroRotator, FVector(1.f), &FinTyre);
+	Part(TEXT("SM_Roadster_Chrome"), CarRoot, FVector::ZeroVector, FRotator::ZeroRotator, FVector(1.f), &FinChrome);
+	Part(TEXT("SM_Roadster_Shield"), CarRoot, FVector::ZeroVector, FRotator::ZeroRotator, FVector(1.f), &FinTyre);
 	if (UStaticMeshComponent* G = Part(TEXT("SM_Roadster_Glass"), CarRoot, FVector::ZeroVector, FRotator::ZeroRotator, FVector(1.f)))
 	{
 		if (UMaterialInterface* GM = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_LunarGlass.M_LunarGlass")))
@@ -189,8 +189,8 @@ void ALunarFinale::BuildSite()
 			G->SetMaterial(0, M);
 		}
 	}
-	DoorPivot = Pivot(this, CarRoot, FVector(45, -95, 55));
-	Part(TEXT("SM_Roadster_DoorL"), DoorPivot, FVector::ZeroVector, FRotator::ZeroRotator, FVector(1.f), &CarRed);
+	DoorPivot = FinPivot(this, CarRoot, FVector(45, -95, 55));
+	Part(TEXT("SM_Roadster_DoorL"), DoorPivot, FVector::ZeroVector, FRotator::ZeroRotator, FVector(1.f), &FinCarRed);
 	const FLinearColor HeadL(1.f, 0.95f, 0.8f), TailL(1.f, 0.02f, 0.02f);
 	for (const float Y : { -62.f, 62.f })
 	{
@@ -198,8 +198,8 @@ void ALunarFinale::BuildSite()
 		Part(TEXT("/Engine/BasicShapes/Cube.Cube"), CarRoot, FVector(-197, Y, 70), FRotator::ZeroRotator, FVector(0.04f, 0.32f, 0.06f), &TailL, 5.f);
 	}
 	// loutka: stojí za otevřenými dveřmi, kouká na místo, kam se postaví hráč
-	const FVector2D ToMe = Stand - PupSpot;
-	Pup = Pivot(this, SiteRoot, FVector(PupSpot, 0.0), FRotator(0.0, FMath::RadiansToDegrees(FMath::Atan2(ToMe.Y, ToMe.X)), 0.0));
+	const FVector2D ToMe = FinStand - FinPupSpot;
+	Pup = FinPivot(this, SiteRoot, FVector(FinPupSpot, 0.0), FRotator(0.0, FMath::RadiansToDegrees(FMath::Atan2(ToMe.Y, ToMe.X)), 0.0));
 	// "Elon Musk 2.0": PS1 panák potažený atlasem T_Elon (materiál M_Elon z importu, nebarví se); hlava a čelist zvlášť
 	Part(TEXT("SM_Elon_Body"), Pup, FVector::ZeroVector, FRotator::ZeroRotator, FVector(1.f));
 	PupHead = Part(TEXT("SM_Elon_Head"), Pup, FVector(0, 0, 167), FRotator::ZeroRotator, FVector(1.f));
@@ -208,11 +208,11 @@ void ALunarFinale::BuildSite()
 	struct FChunk { const TCHAR* M; FVector P; float S; };
 	const FChunk Cs[] = { { TEXT("SM_Rock_01"), FVector(640, 20, 20), 2.6f }, { TEXT("SM_Rock_02"), FVector(-260, 390, 10), 1.4f },
 		{ TEXT("SM_Rock_03"), FVector(160, 430, 0), 1.0f }, { TEXT("SM_Rock_04"), FVector(-470, -60, 0), 1.2f } };
-	for (const FChunk& C : Cs) { Chunks.Add(Part(C.M, SiteRoot, C.P, FRotator(0, C.S * 70.f, 10), FVector(C.S), &RockC, 3.f, true)); }
-	SiteLight = Light(this, SiteRoot, FVector(0, 0, 500), Lava, 0.f, 3500.f);
+	for (const FChunk& C : Cs) { Chunks.Add(Part(C.M, SiteRoot, C.P, FRotator(0, C.S * 70.f, 10), FVector(C.S), &FinRockC, 3.f, true)); }
+	SiteLight = FinLight(this, SiteRoot, FVector(0, 0, 500), FinLava, 0.f, 3500.f);
 	// padající asteroid (ve světě) se žhnoucím ohonem
-	Rock = Part(TEXT("SM_Rock_01"), RootComponent, FVector::ZeroVector, FRotator::ZeroRotator, FVector(3.5f), &RockC, 4.f);
-	Trail = Part(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"), Rock, FVector(0, 0, 0), FRotator::ZeroRotator, FVector(0.5f, 0.5f, 6.f), &Lava, 8.f);
+	Rock = Part(TEXT("SM_Rock_01"), RootComponent, FVector::ZeroVector, FRotator::ZeroRotator, FVector(3.5f), &FinRockC, 4.f);
+	Trail = Part(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"), Rock, FVector(0, 0, 0), FRotator::ZeroRotator, FVector(0.5f, 0.5f, 6.f), &FinLava, 8.f);
 	Rock->SetVisibility(false, true);
 	SiteRoot->SetVisibility(false, true);
 }
@@ -226,10 +226,10 @@ void ALunarFinale::ShowSite(bool bFx)
 	SiteLight->SetIntensity(bFx ? 400.f : 25.f);
 	if (bFx)
 	{
-		LunarFx::Burst(GetWorld(), L(0, 0, 150), Lava, 14);
-		LunarFx::Burst(GetWorld(), L(0, 0, 100), RockC, 14);
+		LunarFx::Burst(GetWorld(), L(0, 0, 150), FinLava, 14);
+		LunarFx::Burst(GetWorld(), L(0, 0, 100), FinRockC, 14);
 	}
-	else { for (UStaticMeshComponent* C : Chunks) { LunarVisual::Tint(C, RockC, 0.25f); } }
+	else { for (UStaticMeshComponent* C : Chunks) { LunarVisual::Tint(C, FinRockC, 0.25f); } }
 }
 
 void ALunarFinale::EndPlay(const EEndPlayReason::Type Reason)
@@ -343,7 +343,7 @@ void ALunarFinale::Tick(float Dt)
 	}
 	// kryt a tlačítko
 	if (Phase != EPhase::Locked) { LidT = FMath::Min(1.f, LidT + Dt / 1.4f); }
-	Lid->SetRelativeRotation(FRotator(15.f - 105.f * Ease(LidT), 0.f, 0.f));
+	Lid->SetRelativeRotation(FRotator(15.f - 105.f * FinEase(LidT), 0.f, 0.f));
 	PressT = FMath::Max(0.f, PressT - Dt);
 	Button->SetRelativeLocation(FVector(0, 0, PressT > 0.f ? 108.f : 112.f));
 	const float Pulse = Phase == EPhase::Ready ? 0.4f + 0.4f * FMath::Sin(GetWorld()->GetTimeSeconds() * 3.f) : 0.05f;
@@ -373,10 +373,10 @@ void ALunarFinale::TickQuake(float Dt)
 	const float T = PT, Prev = PT - Dt;
 	Shake = T < 6.f ? FMath::Min(1.f, T / 2.f) : FMath::Max(0.f, 2.5f - (T - 6.f) * 0.7f);
 	const FVector From = L(-6500, 4200, 9500);
-	if (Crossed(Prev, T, 2.4f)) { SetCine(true, false); Static = 1.f; LunarAudio::Play2D(this, TEXT("SFX_Static_Burst"), 0.5f); Rock->SetVisibility(true, true); LunarAudio::Play2D(this, TEXT("SFX_Asteroid_Incoming")); }
+	if (FinCrossed(Prev, T, 2.4f)) { SetCine(true, false); Static = 1.f; LunarAudio::Play2D(this, TEXT("SFX_Static_Burst"), 0.5f); Rock->SetVisibility(true, true); LunarAudio::Play2D(this, TEXT("SFX_Asteroid_Incoming")); }
 	if (T >= 2.4f && T < 8.4f) // záběr z okraje plošiny na místo dopadu, kamera sjede s asteroidem dolů
 	{
-		const float K = Ease((T - 2.4f) / 3.6f);
+		const float K = FinEase((T - 2.4f) / 3.6f);
 		Look(L(3300, -1500, 320), L(0, 0, FMath::Lerp(2600.f, 120.f, K)), 62.f, 2.f);
 		if (T < 6.f)
 		{
@@ -386,15 +386,15 @@ void ALunarFinale::TickQuake(float Dt)
 			Trail->SetRelativeLocation(FVector(0, 0, 260)); // ohon za asteroidem (osa Z míří tam, odkud letí)
 		}
 	}
-	if (Crossed(Prev, T, 6.f))
+	if (FinCrossed(Prev, T, 6.f))
 	{
 		Rock->SetVisibility(false, true);
 		ShowSite(true);
 		Flash = 1.f;
 		LunarAudio::Play2D(this, TEXT("SFX_Asteroid_Impact"));
 	}
-	if (Crossed(Prev, T, 8.4f)) { SetCine(false, false); Static = 0.6f; }
-	if (Crossed(Prev, T, 9.f) && QuakeSnd) { QuakeSnd->FadeOut(2.f, 0.f); QuakeSnd = nullptr; }
+	if (FinCrossed(Prev, T, 8.4f)) { SetCine(false, false); Static = 0.6f; }
+	if (FinCrossed(Prev, T, 9.f) && QuakeSnd) { QuakeSnd->FadeOut(2.f, 0.f); QuakeSnd = nullptr; }
 	if (T >= 10.f)
 	{
 		SetPhase(EPhase::Landed);
@@ -407,7 +407,7 @@ void ALunarFinale::TickQuake(float Dt)
 void ALunarFinale::StartCutscene()
 {
 	SetPhase(EPhase::Cutscene);
-	if (bSeen) { PT = DialogStart - 0.4f; }
+	if (bSeen) { PT = FinDialogStart - 0.4f; }
 	Line = -1; Sel = 0;
 	SetCine(true, true);
 	Black = bSeen ? 0.f : 1.f;
@@ -417,7 +417,7 @@ void ALunarFinale::StartCutscene()
 	// hráč se postaví šikmo před auto, čelem k němu
 	if (AMyProjectCharacter* C = Player(); C && Planet.IsValid())
 	{
-		const FVector At = Planet->SurfacePoint((L(Stand.X, Stand.Y, 0) - Planet->Center()).GetSafeNormal());
+		const FVector At = Planet->SurfacePoint((L(FinStand.X, FinStand.Y, 0) - Planet->Center()).GetSafeNormal());
 		const FVector Up = (At - Planet->Center()).GetSafeNormal();
 		FVector To = L(0, -60, 0) - At; To -= Up * FVector::DotProduct(To, Up);
 		C->SetActorLocationAndRotation(At + Up * 92.0, FRotationMatrix::MakeFromXZ(To, Up).Rotator());
@@ -430,13 +430,13 @@ void ALunarFinale::StartLine(int32 I)
 	Line = I; LineT = 0.f; LineDone = 0.f;
 	if (Voice) { Voice->Stop(); }
 	Voice = nullptr;
-	if (USoundBase* S = LunarAudio::Load(Voices[I])) { Voice = UGameplayStatics::SpawnSound2D(this, S, 1.f); }
+	if (USoundBase* S = LunarAudio::Load(FinVoices[I])) { Voice = UGameplayStatics::SpawnSound2D(this, S, 1.f); }
 	if (I > 0) { Static = 0.35f; } // krátké zrnění při střihu
 }
 
 bool ALunarFinale::LineFinished() const
 {
-	return Line >= 0 && LineT * CharsPerS >= FCString::Strlen(Lines[Line]) && !(Voice && Voice->IsPlaying());
+	return Line >= 0 && LineT * FinCharsPerS >= FCString::Strlen(FinLines[Line]) && !(Voice && Voice->IsPlaying());
 }
 
 void ALunarFinale::TickPuppet(float Dt, bool bTalking)
@@ -459,19 +459,19 @@ void ALunarFinale::TickCutscene(float Dt)
 {
 	const float T = PT, Prev = PT - Dt;
 	const FVector Door = CarRoot->GetComponentTransform().TransformPosition(FVector(-10, -97, 70));
-	const FVector Me = Player() ? Player()->GetActorLocation() : L(Stand.X, Stand.Y, 92);
+	const FVector Me = Player() ? Player()->GetActorLocation() : L(FinStand.X, FinStand.Y, 92);
 	const FVector Head = PupHead->GetComponentLocation() + SU * 25.0; // výška očí (hlava má origin v krku)
 	const FVector Fp = (FVector(Me - Head) - SU * FVector::DotProduct(Me - Head, SU)).GetSafeNormal();
 	const FVector Rp = FVector::CrossProduct(SU, Fp);
 	const float Sway = FMath::Sin(T * 1.3f) * 0.5f;
 	// dveře a loutka
-	const float DoorA = bSeen ? 1.f : Ease((T - 7.f) / 2.6f);
+	const float DoorA = bSeen ? 1.f : FinEase((T - 7.f) / 2.6f);
 	DoorPivot->SetRelativeRotation(FRotator(0.f, 65.f * DoorA, 0.f));
-	if (Crossed(Prev, T, 7.f)) { LunarAudio::Play2D(this, TEXT("SFX_Door_Open")); }
-	if (Crossed(Prev, T, 10.6f) || (bSeen && !Pup->IsVisible())) { Pup->SetVisibility(true, true); if (!bSeen) { Static = 1.f; LunarAudio::Play2D(this, TEXT("SFX_Static_Burst"), 0.8f); } }
+	if (FinCrossed(Prev, T, 7.f)) { LunarAudio::Play2D(this, TEXT("SFX_Door_Open")); }
+	if (FinCrossed(Prev, T, 10.6f) || (bSeen && !Pup->IsVisible())) { Pup->SetVisibility(true, true); if (!bSeen) { Static = 1.f; LunarAudio::Play2D(this, TEXT("SFX_Static_Burst"), 0.8f); } }
 	TickPuppet(Dt, Voice && Voice->IsPlaying());
 
-	if (T < DialogStart)
+	if (T < FinDialogStart)
 	{
 		Black = T < 0.8f ? 1.f : 0.f;
 		if (T < 4.f) // přes rameno hráče na auto
@@ -482,7 +482,7 @@ void ALunarFinale::TickCutscene(float Dt)
 		else if (T < 6.5f) { Look(Door - SR * 170.0 + SF * 30.0 + SU * 8.0, Door, 48.f); } // detail dveří
 		else // kamera se pomalu vzdaluje, dveře se otevírají, za nimi se objeví loutka
 		{
-			const float K = Ease((T - 6.5f) / 6.f);
+			const float K = FinEase((T - 6.5f) / 6.f);
 			Look(FMath::Lerp(Door - SR * 170.0 + SF * 30.0, Door - SR * 700.0 - SF * 230.0 + SU * 110.0, K), FMath::Lerp(Door, L(-80, -150, 90), K), FMath::Lerp(48.f, 55.f, K), Sway * 0.5f);
 		}
 		return;
@@ -492,9 +492,9 @@ void ALunarFinale::TickCutscene(float Dt)
 	if (Line >= 0)
 	{
 		LineT += Dt;
-		const int32 Len = FCString::Strlen(Lines[Line]);
+		const int32 Len = FCString::Strlen(FinLines[Line]);
 		const bool bAdv = AdvancePressed() || bAutoAdvance;
-		if (LineT * CharsPerS < Len && bAdv && !bAutoAdvance) { LineT = Len / CharsPerS; } // první stisk dopíše řádek
+		if (LineT * FinCharsPerS < Len && bAdv && !bAutoAdvance) { LineT = Len / FinCharsPerS; } // první stisk dopíše řádek
 		else if (LineFinished())
 		{
 			LineDone += Dt;
@@ -565,20 +565,20 @@ void ALunarFinale::TickBanner(float Dt)
 	// auto se rozjede a narve to do největšího kusu asteroidu
 	const float Drive = FMath::Square(FMath::Clamp((T - 0.7f) / 1.1f, 0.f, 1.f));
 	CarRoot->SetRelativeLocation(FVector(300.0 * Drive, 0, 0));
-	if (Crossed(Prev, T, 0.6f)) { LunarAudio::Play2D(this, TEXT("SFX_Veh_Start")); }
-	if (Crossed(Prev, T, 1.8f))
+	if (FinCrossed(Prev, T, 0.6f)) { LunarAudio::Play2D(this, TEXT("SFX_Veh_Start")); }
+	if (FinCrossed(Prev, T, 1.8f))
 	{
 		LunarAudio::Play2D(this, TEXT("SFX_Asteroid_Impact"), 0.8f);
 		LunarFx::Burst(GetWorld(), CarRoot->GetComponentTransform().TransformPosition(FVector(200, 0, 60)), FLinearColor(0.6f, 0.02f, 0.01f), 12);
-		LunarFx::Burst(GetWorld(), L(560, 0, 120), Lava, 10);
+		LunarFx::Burst(GetWorld(), L(560, 0, 120), FinLava, 10);
 		Flash = 0.6f; Shake = 1.6f;
 		CarRoot->SetRelativeRotation(FRotator(9.f, 7.f, -3.f));
 	}
 	Shake = FMath::Max(0.f, Shake - Dt * 0.8f);
 	Look(L(330, 1350, 260), L(330, 0, 70), 55.f, FMath::Sin(T * 1.1f) * 0.4f);
-	if (Crossed(Prev, T, 3.f)) { BannerT = 0.f; LunarAudio::Play2D(this, TEXT("SFX_News_Sting")); }
+	if (FinCrossed(Prev, T, 3.f)) { BannerT = 0.f; LunarAudio::Play2D(this, TEXT("SFX_News_Sting")); }
 	if (BannerT >= 0.f) { BannerT += Dt; }
-	if (Crossed(Prev, T, 11.f)) { EndT = 0.f; if (DroneSnd) { DroneSnd->FadeOut(3.f, 0.f); DroneSnd = nullptr; } }
+	if (FinCrossed(Prev, T, 11.f)) { EndT = 0.f; if (DroneSnd) { DroneSnd->FadeOut(3.f, 0.f); DroneSnd = nullptr; } }
 	if (EndT >= 0.f) { EndT += Dt; }
 	if (EndT > 2.f && AdvancePressed()) { Finish(); }
 }
@@ -596,7 +596,7 @@ void ALunarFinale::Finish()
 
 bool ALunarFinale::Draw(ALunarHUD* H)
 {
-	UCanvas* C = H ? H->Canvas.Get() : nullptr;
+	UCanvas* C = H ? H->GetCv() : nullptr;
 	if (!C || !GEngine) { return bCam; }
 	UFont* Font = GEngine->GetLargeFont();
 	const float SX = C->SizeX, SY = C->SizeY, S = SY / 720.f;
@@ -658,12 +658,12 @@ bool ALunarFinale::Draw(ALunarHUD* H)
 	// titulky (psací stroj)
 	if (Line >= 0 && Phase != EPhase::Banner)
 	{
-		const FString Full = Lines[Line];
-		const FString Shown = Full.Left(FMath::Min(Full.Len(), static_cast<int32>(LineT * CharsPerS)));
+		const FString Full = FinLines[Line];
+		const FString Shown = Full.Left(FMath::Min(Full.Len(), static_cast<int32>(LineT * FinCharsPerS)));
 		const float BW = FMath::Min(SX - 80 * S, 980 * S), BX = (SX - BW) * 0.5f, BY = SY - Bar - 150 * S;
 		H->DrawRect(FLinearColor(0, 0, 0, 0.85f), BX, BY, BW, 112 * S);
 		for (const FVector4f& R : { FVector4f(BX, BY, BW, 2 * S), FVector4f(BX, BY + 110 * S, BW, 2 * S), FVector4f(BX, BY, 2 * S, 112 * S), FVector4f(BX + BW - 2 * S, BY, 2 * S, 112 * S) }) { H->DrawRect(FLinearColor(0.8f, 0.8f, 0.8f), R.X, R.Y, R.Z, R.W); }
-		Txt(Speaker, BX + 18 * S, BY + 10 * S, FLinearColor(0.85f, 0.1f, 0.08f), 0.7f);
+		Txt(FinSpeaker, BX + 18 * S, BY + 10 * S, FLinearColor(0.85f, 0.1f, 0.08f), 0.7f);
 		// zalomení: slova do šířky boxu
 		TArray<FString> Words; Shown.ParseIntoArray(Words, TEXT(" "));
 		FString Row; float Y = BY + 40 * S;
@@ -696,7 +696,7 @@ bool ALunarFinale::Draw(ALunarHUD* H)
 	// mimořádné zprávy
 	if (BannerT >= 0.f)
 	{
-		const float In = Ease(BannerT / 0.5f);
+		const float In = FinEase(BannerT / 0.5f);
 		const float BY = SY - Bar - 120 * S + (1.f - In) * 200 * S;
 		const FLinearColor NewsRed(0.62f, 0.02f, 0.02f), Navy(0.02f, 0.03f, 0.09f);
 		H->DrawRect(FLinearColor::White, 0, BY - 64 * S, SX * 0.72f, 62 * S);

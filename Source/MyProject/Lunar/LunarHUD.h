@@ -16,6 +16,8 @@ public:
 	virtual void DrawHUD() override;
 	/** Ikona nebo dlaždice panelu z UI/Icons/<Name>.png (načte se jednou za běhu; vytváří je Tools/make_ui_icons.py). */
 	UTexture2D* UiTex(const TCHAR* Name);
+	/** Plátno pro cizí překryvy (konec hry, sklep): AHUD::Canvas je chráněné. */
+	class UCanvas* GetCv() const { return Canvas; }
 
 	int32 Tab = 0;	// shop tab: 0-2 skill tree branches, 3 zones
 	FName Selected;	// skill tree node shown in the description panel
