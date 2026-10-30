@@ -338,10 +338,18 @@ void ALunarStation::Build(int32 InKind)
 		}
 		Pile = Part(TEXT("Cone"), FVector(62, 0, 47), FVector(0.2f, 0.2f, 0.05f), LunarVisual::Dust); // kupka prachu na oranžové podložce před sáním
 		Pile->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		Screen = Text(FVector(88, -100, 98), 8.f, FLinearColor(0.4f, 1.f, 0.5f), TEXT("0.0 kg"));
-		Button = Part(TEXT("Cylinder"), FVector(87, -100, 55), FVector(0.22f, 0.22f, 0.06f), ScOrange, FRotator(90, 0, 0)); // tlačítko PRODAT (musí blokovat kvůli E)
+		// samostatný pultík s tlačítkem PRODAT vlevo od depozitu (z pohledu hráče), s depozitem ho spojuje kabel po zemi
+		Part(TEXT("Cube"), FVector(60, 240, 55), FVector(0.6f, 0.6f, 1.1f), ScWhite);
+		Part(TEXT("Cube"), FVector(60, 240, 113), FVector(0.66f, 0.66f, 0.06f), ScOrange);
+		Part(TEXT("Cube"), FVector(91, 240, 88), FVector(0.02f, 0.46f, 0.3f), ScDark);
+		Part(TEXT("Cube"), FVector(92, 240, 88), FVector(0.01f, 0.42f, 0.26f), ScBlue, FRotator::ZeroRotator, 0.6f);
+		Screen = Text(FVector(94, 240, 90), 8.f, FLinearColor(0.4f, 1.f, 0.5f), TEXT("0.0 kg"));
+		Part(TEXT("Cylinder"), FVector(91, 240, 45), FVector(0.4f, 0.4f, 0.04f), ScDark, FRotator(90, 0, 0));
+		Button = Part(TEXT("Cylinder"), FVector(95, 240, 45), FVector(0.32f, 0.32f, 0.08f), ScOrange, FRotator(90, 0, 0)); // tlačítko PRODAT (musí blokovat kvůli E)
 		LunarVisual::Tint(Button, ScOrange, 1.2f);
-		Text(FVector(90, -100, 72), 7.f, ScWhite, TEXT("PRODAT"));
+		Text(FVector(97, 240, 68), 8.f, ScWhite, TEXT("PRODAT"));
+		Part(TEXT("Cylinder"), FVector(20, 180, 5), FVector(0.08f, 0.08f, 1.3f), ScDark, FRotator(0, 0, 90)); // kabel k depozitu
+		Part(TEXT("Cube"), FVector(20, 118, 20), FVector(0.14f, 0.1f, 0.3f), ScOrange);
 		Part(TEXT("Cube"), FVector(-140, 0, 40), FVector(1.0f, 0.7f, 0.45f), ScWhite);                       // žlab skrz zadní zeď ven
 		Part(TEXT("Cube"), FVector(-140, 0, 64), FVector(1.0f, 0.72f, 0.04f), ScOrange);
 		Part(TEXT("Cube"), FVector(-205, 0, 45), FVector(0.3f, 1.1f, 0.9f), ScOrange);                        // vstup pásu venku

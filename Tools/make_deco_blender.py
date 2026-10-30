@@ -1,6 +1,6 @@
 # Blender: výzdoba základny ve stylu Moon Sweepers (bílá, oranžová, šedá; paletové UV jako make_models_v3_blender.py).
 #   SM_Deposit    PŘIJÍMAČ PRACHU: tmavá plošina, velký oranžový prstenec s mřížkou (sání), bílá skříň, trubka nahoru ke stropu
-#                 (napojí se na ni žlab ze stropu), terminál vpravo s obrazovkou; tlačítko PRODAT dává hra (komponenta kvůli E).
+#                 (napojí se na ni žlab ze stropu), tlačítko PRODAT je na samostatném pultíku vlevo (staví ho hra, spojený kabelem).
 #                 Kouká k +X, origin na zemi uprostřed plošiny.
 #   SM_HoloTable  stolek uprostřed haly (bílý, oranžový pruh, tmavá deska, projektor); SM_HoloGlobe = drátěná koule (průměr 1,8 m, střed v originu)
 #   SM_Locker     trojitá skříňka s oranžovými rámy (2,4 x 0,6 x 2,0 m), kouká k +X; SM_Vent = větrací mřížka na zeď (kouká k +X)
@@ -34,11 +34,6 @@ box((0.92, 0, 0.32), (0.06, 1.2, 0.18), "orange")
 cyl((-0.45, 0, 2.6), 0.42, 0.3, "white", 24)                      # hrdlo a trubka ke stropu (strop haly 6,4 m)
 cyl((-0.45, 0, 4.4), 0.3, 3.6, "white", 20)
 for z in (2.95, 4.0, 5.3, 6.2): cyl((-0.45, 0, z), 0.34, 0.1, "orange", 20)
-box((0.55, 1.0, 0.65), (0.55, 0.55, 1.0), "white")               # terminál vpravo z pohledu hráče (Blender +y = Unreal -Y)
-box((0.55, 1.0, 1.2), (0.6, 0.6, 0.1), "orange")
-box((0.83, 1.0, 0.95), (0.02, 0.42, 0.3), "dark")                # obrazovka (text dává hra)
-box((0.84, 1.0, 0.95), (0.01, 0.38, 0.26), "blue")
-cyl((0.83, 1.0, 0.55), 0.13, 0.04, "dark", 20, Y90)              # objímka tlačítka (tlačítko je komponenta ve hře)
 export("SM_Deposit")
 
 # ---------- holo stolek ----------
