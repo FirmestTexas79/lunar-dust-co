@@ -305,14 +305,14 @@ void ALunarHUD::DrawHUD()
 			if (UTexture2D* B = UiTex(TEXT("title_banner")))
 			{
 				const float Asp = static_cast<float>(B->GetSizeX()) / FMath::Max(1, B->GetSizeY());
-				const float BW = FMath::Min(VW * 0.86f, 400.f * Asp);                                         // max 400 jednotek na výšku, pod ním volby
+				const float BW = FMath::Max(VW, 720.f * Asp);                                                 // přes celou obrazovku (přebytek se ořízne)
 				BH = BW / Asp;
-				const float BX = (VW - BW) * 0.5f, BY = 26.f;
+				const float BX = (VW - BW) * 0.5f, BY = (720.f - BH) * 0.5f;
 				const float On = FMath::Clamp(static_cast<float>(T - TBanner) / 0.32f, 0.f, 1.f);       // CRT zapnutí: svislé rozevření ze svítící čáry
 				const float Kh = FMath::Max(0.012f, On * On);
 				const float Glitch = (T > TFlick && T < TFlick + 0.35) ? 1.f : 0.f;                          // druhé problesknutí
 				const float Off = Glitch * FMath::FRandRange(-18.f, 18.f);
-				const float Lum = 0.88f + 0.12f * FMath::FRand() - Glitch * FMath::FRandRange(0.f, 0.5f);
+				const float Lum = 0.95f + 0.05f * FMath::FRand() - Glitch * FMath::FRandRange(0.f, 0.5f);
 				DrawTexture(B, (BX + Off) * S, (BY + BH * 0.5f * (1.f - Kh)) * S, BW * S, BH * Kh * S, 0.f, 0.f, 1.f, 1.f, FLinearColor(Lum, Lum, Lum));
 				if (On < 1.f) { Rect(FLinearColor(1.f, 1.f, 1.f, 1.f - On), BX, BY + BH * 0.5f - 2.f - BH * 0.5f * Kh, BW, 4.f + BH * Kh); }
 				if (Glitch > 0.f)
@@ -322,17 +322,30 @@ void ALunarHUD::DrawHUD()
 				}
 			}
 		}
-		const float OY = 26.f + BH + 24.f;
 		if (T >= TOptions)
 		{
-			if (MenuPage == 0)
+			if (MenuPage == 0) // volby vpravo dole, písmo jako nadpis hry (UI/Icons/menu_*.png z Tools/make_menu_labels.py)
 			{
-				const float W = 300, X = (VW - W) * 0.5f;
-				const float Y0 = FMath::Min(OY, 720.f - 4 * 58.f - 20.f);
-				if (Big(X, Y0, W, TEXT("HRÁT"))) { MenuPage = 1; }
-				if (Big(X, Y0 + 58, W, TEXT("NASTAVENÍ"))) { MenuPage = 2; }
-				if (Big(X, Y0 + 116, W, TEXT("TITULKY"))) { MenuPage = 3; MenuT0 = Now - TOptions; }
-				if (Big(X, Y0 + 174, W, TEXT("VYPNOUT"))) { Quit(); }
+				static const TCHAR* const Ids[4] = { TEXT("play"), TEXT("settings"), TEXT("credits"), TEXT("quit") };
+				const float Fade = FMath::Clamp(static_cast<float>(T - TOptions) / 0.25f, 0.f, 1.f);
+				for (int32 I = 0; I < 4; ++I)
+				{
+					const FString Id(Ids[I]);
+					UTexture2D* N = UiTex(*(TEXT("menu_") + Id));
+					if (!N) { continue; }
+					const float H = 50.f, W = H * N->GetSizeX() / FMath::Max(1, N->GetSizeY());
+					const float X = VW - 70.f - W, Y = 720.f - 60.f - (4 - I) * 62.f;
+					const bool bHover = MX >= X * S && MX <= (X + W) * S && MY >= Y * S && MY <= (Y + H) * S;
+					UTexture2D* Tx = bHover ? UiTex(*(TEXT("menu_") + Id + TEXT("_hover"))) : N;
+					DrawTexture(Tx ? Tx : N, (X - (bHover ? 10.f : 0.f)) * S, Y * S, W * S, H * S, 0.f, 0.f, 1.f, 1.f, FLinearColor(1.f, 1.f, 1.f, Fade));
+					if (bHover && bClick)
+					{
+						if (I == 0) { MenuPage = 1; }
+						else if (I == 1) { MenuPage = 2; }
+						else if (I == 2) { MenuPage = 3; MenuT0 = Now - TOptions; }
+						else { Quit(); }
+					}
+				}
 			}
 			else if (MenuPage == 1)
 			{
