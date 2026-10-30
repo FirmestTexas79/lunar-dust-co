@@ -753,7 +753,7 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 				else if (!bDrive && bHit && (TankerGot = PickTanker(Eco, FVector(SH.ImpactPoint))) > 0.0) { Eco->ShowMessage(FText::FromString(FString::Printf(TEXT("Sebral jsi tanker: %.1f kg prachu."), TankerGot)), 2.f); }
 				else if (bDrive) { ExitVehicle(Eco); }
 				else if (ALunarVehicle* Veh = bHit ? Cast<ALunarVehicle>(SH.GetActor()) : nullptr) { EnterVehicle(Veh, Eco); }
-				else if (ALunarStation* St = bHit ? Cast<ALunarStation>(SH.GetActor()) : nullptr) { St->Use(Eco, PC, SH.GetComponent()); }
+				else if (ALunarStation* St = bHit ? Cast<ALunarStation>(SH.GetActor()) : nullptr) { const FVector At = SH.ImpactPoint; St->Use(Eco, PC, SH.GetComponent(), &At); }
 			}
 		bool bTalked = false;
 		if (PC->WasInputKeyJustPressed(EKeys::E))

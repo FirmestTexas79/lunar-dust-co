@@ -21,7 +21,7 @@ public:
 	/** Postaví model podle druhu (po SpawnActor). */
 	void Build(int32 InKind);
 	/** Hráč stiskl E na této stanici; Hit = část, na kterou míří. */
-	void Use(class ULunarEconomySubsystem* Eco, class APlayerController* PC, UPrimitiveComponent* Hit);
+	void Use(class ULunarEconomySubsystem* Eco, class APlayerController* PC, UPrimitiveComponent* Hit, const FVector* HitAt = nullptr);
 
 	/** Pás přivezl kg prachu: přibude do přijímače a po chvíli se automaticky prodá. */
 	void Receive(double Kg);

@@ -41,7 +41,7 @@ namespace
 	constexpr float FinDialogStart = 12.6f;           // v cutscéně: kdy začne mluvit (dřív záběry na auto a dveře)
 	const FVector FinPedSpot(-LunarBase::HallX + 240.0, -LunarBase::HallY + 42.0, 0.0); // podstavec u zadní zdi haly vlevo (od PoleTop)
 	constexpr double FinPedYaw = -90.0;                // model má tlačítko natočené k -X: takhle míří do haly (+Y)
-	constexpr double FinSiteDeg = 26.0;               // místo dopadu: 26° od pólu směrem před základnu (+Y), ~68 m
+	constexpr double FinSiteDeg = 36.0;               // místo dopadu: 36° od pólu směrem před základnu (+Y), ~94 m: už na kouli za šikmým přechodem z plošiny
 	const FVector2D FinPupSpot(-150.0, -195.0), FinStand(230.0, -430.0); // loutka a hráč v rámci auta (x dopředu, y doprava)
 
 	float FinEase(float T) { T = FMath::Clamp(T, 0.f, 1.f); return T * T * (3.f - 2.f * T); }
@@ -617,7 +617,7 @@ void ALunarFinale::Finish()
 	if (bTestNoReset) { UE_LOG(LogTemp, Display, TEXT("Lunar: finale finish (test, no reset)")); Eco()->FinaleStage = 0; Eco()->SaveToSlot(); return; } // testovací pozice zůstane hratelná znovu
 	EndCine();
 	ULunarEconomySubsystem* E = Eco();
-	E->ResetSave(); // Ascend: celý postup pryč, v menu je pozice zase prázdná
+	E->FinaleStage = 0; E->SaveToSlot(); // odlet: postup zůstává, hra se znovu načte a hráč stojí na startu v hale (BATSIGNAL jde zmáčknout znovu)
 	UGameplayStatics::OpenLevel(GetWorld(), FName(*UGameplayStatics::GetCurrentLevelName(GetWorld(), true)));
 }
 
@@ -708,7 +708,7 @@ bool ALunarFinale::Draw(ALunarHUD* H)
 	ChoiceBox[0].bIsValid = ChoiceBox[1].bIsValid = false;
 	if (Phase == EPhase::Choice)
 	{
-		const TCHAR* Opts[2] = { TEXT("ANO   -   Ascendovat na Marsana (smaže celý postup)"), TEXT("NE    -   Ještě ne") };
+		const TCHAR* Opts[2] = { TEXT("ANO   -   Ascendovat na Marsana"), TEXT("NE    -   Ještě ne") };
 		const float BW = 720 * S, BX = (SX - BW) * 0.5f, BY = SY * 0.36f;
 		for (int32 I = 0; I < 2; ++I)
 		{
@@ -750,7 +750,7 @@ bool ALunarFinale::Draw(ALunarHUD* H)
 		Center(TEXT("KONEC HRY"), SY * 0.36f, W, 2.2f);
 		Center(TEXT("Měsíc je uklizený. Mars počká."), SY * 0.36f + 90 * S, FLinearColor(0.75f, 0.75f, 0.75f, A), 0.8f);
 		Center(TEXT("Lunar Dust Co."), SY * 0.36f + 140 * S, FLinearColor(0.95f, 0.45f, 0.08f, A), 0.8f);
-		if (EndT > 2.f && FMath::Fmod(Time, 1.f) < 0.65f) { Center(TEXT("[Enter]  začít znovu jako Marsan"), SY * 0.75f, FLinearColor(0.6f, 0.6f, 0.6f), 0.6f); }
+		if (EndT > 2.f && FMath::Fmod(Time, 1.f) < 0.65f) { Center(TEXT("[Enter]  pokračovat (zpět na základnu)"), SY * 0.75f, FLinearColor(0.6f, 0.6f, 0.6f), 0.6f); }
 	}
 	return true;
 }
