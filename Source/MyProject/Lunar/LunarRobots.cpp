@@ -297,6 +297,23 @@ static FAutoConsoleCommandWithWorld GRobotTest(TEXT("lunar.robottest"), TEXT("He
 			double Kg = 0.0;
 			const int32 One = R->RemoveAt(Home, 1, Kg), B = R->CountAt(Home), All = R->RemoveAt(Home, -1, Kg), C = R->CountAt(Home);
 			UE_LOG(LogTemp, Display, TEXT("Lunar: robottest added=%d removedOne=%d left=%d removedAll=%d left=%d (expect 3 1 2 2 0)"), A, One, B, All, C);
-			FPlatformMisc::RequestExit(false);
+			// pathing: kontejner, z něj pás se zatáčkou kolem, dva roboti; 30 s se loguje, kolik ujeli (zaseknutý = skoro nic)
+			ALunarBelts* Bl = TActorIterator<ALunarBelts>(W) ? *TActorIterator<ALunarBelts>(W) : nullptr;
+			if (!Bl) { FPlatformMisc::RequestExit(false); return; }
+			Bl->Clear();
+			const FVector O = P->PoleTop() + FVector(0, 5200, 0);
+			const int32 Ct = Bl->AddSeg(O, FVector(1, 0, 0), 3);
+			for (int32 I = 1; I <= 6; ++I) { Bl->AddSeg(O + FVector(100.0 * I, 0, 0), FVector(1, 0, 0)); }
+			Bl->AddSeg(O + FVector(700, 0, 0), FVector(1, 0, 0), -1);
+			for (int32 I = 1; I <= 6; ++I) { Bl->AddSeg(O + FVector(750, -50.0 - 100.0 * I, 0), FVector(0, -1, 0)); }
+			R->Add(Bl->ContainerPos(Ct), 0.f); R->Add(Bl->ContainerPos(Ct), 9.f);
+			static FTimerHandle H2; static int32 N = 0; static TArray<FVector> Last; N = 0; Last.Reset();
+			W->GetTimerManager().SetTimer(H2, FTimerDelegate::CreateLambda([W, R]()
+			{
+				FString S;
+				for (int32 I = 0; I < R->Count(); ++I) { const FVector Q = R->BotPos(I); S += FString::Printf(TEXT(" %.0f"), Last.IsValidIndex(I) ? FVector::Dist(Q, Last[I]) : 0.0); if (Last.IsValidIndex(I)) { Last[I] = Q; } else { Last.Add(Q); } }
+				UE_LOG(LogTemp, Display, TEXT("Lunar: robottest t=%d moved(cm/2s):%s"), N * 2, *S);
+				if (++N > 15) { FPlatformMisc::RequestExit(false); }
+			}), 2.f, true);
 		}), 6.f, false);
 	}));
