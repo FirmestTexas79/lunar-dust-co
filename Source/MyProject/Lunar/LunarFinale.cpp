@@ -508,11 +508,11 @@ void ALunarFinale::TickCutscene(float Dt)
 			const FVector Fw = (L(0, -60, 0) - Me).GetSafeNormal(), Rt = FVector::CrossProduct(SU, Fw);
 			Look(Me - Fw * 75.0 + Rt * 42.0 + SU * 72.0, L(0, -40, 60), 58.f, Sway);
 		}
-		else if (T < 6.5f) { Look(Door - SR * 170.0 + SF * 30.0 + SU * 8.0, Door, 48.f); } // detail dveří
+		else if (T < 6.5f) { Look(Door - SR * 300.0 + SF * 60.0 + SU * 30.0, Door, 50.f); } // detail dveří
 		else // kamera se pomalu vzdaluje, dveře se otevírají, za nimi se objeví loutka
 		{
 			const float K = FinEase((T - 6.5f) / 6.f);
-			Look(FMath::Lerp(Door - SR * 170.0 + SF * 30.0, Door - SR * 700.0 - SF * 230.0 + SU * 110.0, K), FMath::Lerp(Door, L(-80, -150, 90), K), FMath::Lerp(48.f, 55.f, K), Sway * 0.5f);
+			Look(FMath::Lerp(Door - SR * 300.0 + SF * 60.0 + SU * 30.0, Door - SR * 700.0 - SF * 230.0 + SU * 110.0, K), FMath::Lerp(Door, L(-80, -150, 90), K), FMath::Lerp(48.f, 55.f, K), Sway * 0.5f);
 		}
 		return;
 	}
@@ -554,11 +554,11 @@ void ALunarFinale::TickCutscene(float Dt)
 	switch (FMath::Max(Line, 0))
 	{
 	case 0: Look(Head + Fp * 270.0 + Rp * 50.0 - SU * 95.0, Head - SU * 10.0, 46.f, 3.f + Sway); break;             // zespodu, celá postava
-	case 1: Look(Head + Fp * 95.0 - SU * 4.0, Head, 36.f, Sway * 0.4f); break;                                       // obličej
+	case 1: Look(Head + Fp * 190.0 - SU * 12.0, Head - SU * 18.0, 42.f, Sway * 0.4f); break;                          // hlava a ramena
 	case 2: Look(Head - Fp * 55.0 + Rp * 38.0 + SU * 8.0, Me + SU * 40.0, 50.f, Sway); break;                        // přes rameno loutky na hráče
-	default: Look(Head + Fp * FMath::Lerp(75.0, 42.0, FMath::Min(Lt / 7.f, 1.f)) - SU * 2.0, Head + SU * 4.0, 30.f, -4.f); break; // oči, pomalu blíž
+	default: Look(Head + Fp * FMath::Lerp(230.0, 150.0, FMath::Min(Lt / 7.f, 1.f)) - SU * 10.0, Head - SU * 12.0, 40.f, -4.f); break; // pomalý nájezd na hlavu a ramena (dřív jen čelo)
 	}
-	if (Phase == EPhase::Declined) { Look(Head + Fp * 95.0 - SU * 4.0, Head, 36.f, Sway * 0.4f); }
+	if (Phase == EPhase::Declined) { Look(Head + Fp * 190.0 - SU * 12.0, Head - SU * 18.0, 42.f, Sway * 0.4f); }
 	if (Phase == EPhase::Choice)
 	{
 		const APlayerController* P = PC();
