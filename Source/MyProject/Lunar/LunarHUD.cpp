@@ -368,7 +368,7 @@ void ALunarHUD::DrawHUD()
 				for (const TCHAR* L : Lines)
 				{
 					const FString Sx(L);
-					const bool bHead = Sx == Sx.ToUpper() && !Sx.IsEmpty();
+					const bool bHead = Sx.Equals(Sx.ToUpper(), ESearchCase::CaseSensitive) && !Sx.IsEmpty();
 					if (Y > -40.f && Y < 740.f) { Center(Sx, Y, bHead ? Orange : Light, bHead ? 0.8f : 0.75f); }
 					Y += 40.f;
 				}
