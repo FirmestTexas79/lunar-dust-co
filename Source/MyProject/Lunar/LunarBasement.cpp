@@ -330,7 +330,7 @@ void ALunarBasement::TickCut(float Dt)
 		const FVector Face = LenkaPos() + FVector(0, 0, 148);
 		if (T < BsCutLenka) { Look(CT.TransformPositionNoScale(FVector(60, 330, 150)), CT.TransformPositionNoScale(FVector(0, 30, 112)), 55.f); }
 		else if (T < BsCutSay2 - 0.3f) { Look(LenkaPos() + FVector(-85, -15, 150), Face + FVector(0, 0, 6), 50.f); }                  // detail Lenky (kamera uvnitř klece, ať nejsou vidět mříže)
-		else if (T < BsCutFlee) { Look(CT.TransformPositionNoScale(FVector(-30, 30, 180)), Face - FVector(0, 0, 18), 50.f); }     // přes rameno hráče (lokální -X kabiny = svět +Y, hráč vlevo)
+		else if (T < BsCutFlee) { Look(CT.TransformPositionNoScale(FVector(-55, 35, 218)), Face - FVector(0, 0, 22), 50.f); }     // přes rameno hráče (lokální -X kabiny = svět +Y, hráč vlevo)
 		else { Look(Cel + FVector(95, -175, 165), CT.TransformPositionNoScale(FVector(0, 40, 105)), 58.f); }                         // úprk do výtahu
 	}
 	else // ---- zpátky v hale, předání ovládání ----
