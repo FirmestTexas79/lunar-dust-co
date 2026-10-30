@@ -1,5 +1,6 @@
 #include "Lunar/LunarStation.h"
 #include "Lunar/LunarEconomySubsystem.h"
+#include "Lunar/LunarBasement.h"
 #include "Lunar/LunarTools.h"
 #include "Lunar/LunarVisual.h"
 #include "Lunar/LunarBelts.h"
@@ -294,6 +295,7 @@ void ALunarStation::Build(int32 InKind)
 void ALunarStation::Use(ULunarEconomySubsystem* Eco, APlayerController* PC, UPrimitiveComponent* Hit)
 {
 	if (Kind == 3) { return; }
+	if (Kind < 3) { if (ALunarBasement* Bs = ALunarBasement::Get(GetWorld())) { Bs->StationUsed(Kind); } } // tajný výtah: stanice ve správném pořadí
 	if (Kind == 4) { LunarStationUi::Open(Eco, PC, 4); return; }
 	if (Kind < 2) { LunarStationUi::Open(Eco, PC, Kind + 1); return; }
 	if (Hit == Button)

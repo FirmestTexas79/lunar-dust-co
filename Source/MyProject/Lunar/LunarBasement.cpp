@@ -1,0 +1,404 @@
+#include "Lunar/LunarBasement.h"
+#include "Lunar/LunarPlanet.h"
+#include "Lunar/LunarHUD.h"
+#include "Lunar/LunarVisual.h"
+#include "Lunar/LunarAudio.h"
+#include "Lunar/LunarEconomySubsystem.h"
+#include "MyProjectCharacter.h"
+#include "Components/StaticMeshComponent.h"
+#include "Components/PointLightComponent.h"
+#include "Components/AudioComponent.h"
+#include "GameFramework/PlayerController.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "Engine/Canvas.h"
+#include "Engine/Engine.h"
+#include "Engine/StaticMesh.h"
+#include "EngineUtils.h"
+#include "Kismet/GameplayStatics.h"
+#include "HAL/IConsoleManager.h"
+
+namespace
+{
+	const FVector HallLiftAt(270.0, -215.0, 0.0);      // výtah v hale u zadní zdi (od PoleTop), otevřený k +Y
+	const FVector CelLiftAt(-305.0, 0.0, 0.0);         // výtah ve sklepě u zadní zdi (od středu podlahy), otevřený k +X
+	const FVector LenkaAt(215.0, 60.0, 0.0);           // Lenka v kleci
+	constexpr double CellarDepth = 1800.0;             // sklep leží 18 m pod plošinou (pořád v IsInBase: |z| < 2000)
+	const TCHAR* const Cube = TEXT("/Engine/BasicShapes/Cube.Cube");
+	const FLinearColor Steel(0.09f, 0.10f, 0.12f), Rusty(0.17f, 0.09f, 0.06f), Orange(1.f, 0.38f, 0.04f);
+	float Ease(float T) { T = FMath::Clamp(T, 0.f, 1.f); return T * T * (3.f - 2.f * T); }
+	float Pop(float T) { T = FMath::Clamp(T, 0.f, 1.f) - 1.f; return 1.f + 2.70158f * T * T * T + 1.70158f * T * T; } // vyskočení s přesahem
+}
+
+ALunarBasement::ALunarBasement()
+{
+	PrimaryActorTick.bCanEverTick = true;
+	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
+}
+
+ALunarBasement* ALunarBasement::Get(const UWorld* W)
+{
+	if (!W) { return nullptr; }
+	TActorIterator<ALunarBasement> It(const_cast<UWorld*>(W));
+	return It ? *It : nullptr;
+}
+
+APlayerController* ALunarBasement::PC() const { return UGameplayStatics::GetPlayerController(this, 0); }
+AMyProjectCharacter* ALunarBasement::Player() const { return Cast<AMyProjectCharacter>(UGameplayStatics::GetPlayerPawn(this, 0)); }
+ULunarEconomySubsystem* ALunarBasement::Eco() const { return GetWorld()->GetSubsystem<ULunarEconomySubsystem>(); }
+FVector ALunarBasement::HallLiftPos() const { return Hall + HallLiftAt; }
+FVector ALunarBasement::CellarLiftPos() const { return Cel + CelLiftAt; }
+FVector ALunarBasement::LenkaPos() const { return Cel + LenkaAt; }
+
+UStaticMeshComponent* ALunarBasement::Part(const TCHAR* Mesh, USceneComponent* Parent, FVector Loc, FRotator Rot, FVector Scale, const FLinearColor* Col, float Glow, bool bCollide)
+{
+	const FString Path = FString(Mesh).Contains(TEXT("/")) ? FString(Mesh) : FString::Printf(TEXT("/Game/Art/Meshes/%s.%s"), Mesh, Mesh);
+	UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(this);
+	C->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, *Path));
+	C->SetupAttachment(Parent ? Parent : RootComponent);
+	C->SetRelativeLocationAndRotation(Loc, Rot);
+	C->SetRelativeScale3D(Scale);
+	C->SetCollisionProfileName(bCollide ? TEXT("BlockAll") : TEXT("NoCollision"));
+	C->SetCastShadow(false);
+	C->RegisterComponent();
+	if (Col) { LunarVisual::Tint(C, *Col, Glow); }
+	return C;
+}
+
+static UPointLightComponent* MakeLight(AActor* Owner, USceneComponent* Parent, FVector Loc, FLinearColor Col, float Cd, float Radius)
+{
+	UPointLightComponent* L = NewObject<UPointLightComponent>(Owner);
+	L->SetupAttachment(Parent); L->SetRelativeLocation(Loc);
+	L->SetIntensityUnits(ELightUnits::Candelas); L->SetIntensity(Cd); L->SetAttenuationRadius(Radius); L->SetLightColor(Col); L->SetCastShadows(false);
+	L->RegisterComponent();
+	return L;
+}
+
+// ---------- stavba ----------
+
+void ALunarBasement::Init(ALunarPlanet* InPlanet)
+{
+	Planet = InPlanet;
+	if (!InPlanet) { return; }
+	Hall = InPlanet->PoleTop();
+	Cel = Hall - FVector(0, 0, CellarDepth);
+	BuildLift(HallLift, HallLiftAt + Hall, 0.0, Steel, true);
+	BuildCellar();
+}
+
+/** Kabina výtahu: zadní a boční stěna, strop, překlad nad dveřmi a rolovací dveře (zasouvají se nahoru do překladu). Před kabinou je +Y rámce. */
+void ALunarBasement::BuildLift(FLift& L, const FVector& Where, double Yaw, const FLinearColor& Col, bool bHall)
+{
+	USceneComponent* R = NewObject<USceneComponent>(this);
+	R->SetupAttachment(RootComponent); R->SetRelativeLocationAndRotation(Where, FRotator(0, Yaw, 0)); R->RegisterComponent();
+	L.Root = R;
+	Part(Cube, R, FVector(0, -53, 120), FRotator::ZeroRotator, FVector(1.14f, 0.06f, 2.4f), &Col, 0.f, true);
+	for (const float X : { -58.f, 58.f }) { Part(Cube, R, FVector(X, 0, 120), FRotator::ZeroRotator, FVector(0.06f, 1.12f, 2.4f), &Col, 0.f, true); }
+	Part(Cube, R, FVector(0, 0, 245), FRotator::ZeroRotator, FVector(1.22f, 1.16f, 0.1f), &Col, 0.f, true);
+	Part(Cube, R, FVector(0, 55, 222), FRotator::ZeroRotator, FVector(1.22f, 0.1f, 0.45f), &Col, 0.f, true);
+	const FLinearColor Stripe = bHall ? Orange : FLinearColor(0.5f, 0.25f, 0.05f);
+	Part(Cube, R, FVector(0, 60.5f, 210), FRotator::ZeroRotator, FVector(1.22f, 0.02f, 0.05f), &Stripe, bHall ? 0.4f : 0.f);
+	const FLinearColor Floor = bHall ? FLinearColor(0.2f, 0.2f, 0.22f) : FLinearColor(0.1f, 0.07f, 0.05f);
+	Part(Cube, R, FVector(0, 0, 4), FRotator::ZeroRotator, FVector(1.1f, 1.0f, 0.02f), &Floor);
+	const FLinearColor DoorC = bHall ? FLinearColor(0.2f, 0.21f, 0.24f) : FLinearColor(0.22f, 0.12f, 0.08f);
+	L.Door = Part(Cube, R, FVector(0, 49, 100), FRotator::ZeroRotator, FVector(1.1f, 0.04f, 2.f), &DoorC, 0.f, true);
+	const FLinearColor DoorStripe = Orange;
+	if (bHall) { Part(Cube, L.Door, FVector(0, 0.6f, 0), FRotator::ZeroRotator, FVector(1.f, 1.5f, 0.03f), &DoorStripe, 0.4f); }
+	L.Lamp = MakeLight(this, R, FVector(0, 0, 215), bHall ? FLinearColor(1.f, 0.85f, 0.6f) : FLinearColor(1.f, 0.55f, 0.25f), 6.f, 420.f);
+	L.Lamp->SetVisibility(false);
+	L.Open = L.Target = 0.f;
+}
+
+void ALunarBasement::BuildCellar()
+{
+	CelRoot = NewObject<USceneComponent>(this);
+	CelRoot->SetupAttachment(RootComponent); CelRoot->SetRelativeLocation(Cel); CelRoot->RegisterComponent();
+	const float G[3] = { 0.30f, 0.30f, 0.38f };
+	const TCHAR* const Ms[3] = { TEXT("SM_Cellar_Walls"), TEXT("SM_Cellar_Floor"), TEXT("SM_Cellar_Props") };
+	for (int32 I = 0; I < 3; ++I)
+	{
+		UStaticMeshComponent* C = Part(Ms[I], CelRoot, FVector::ZeroVector, FRotator::ZeroRotator, FVector(1.f), nullptr, 0.f, true);
+		if (UMaterialInstanceDynamic* M = C->CreateAndSetMaterialInstanceDynamic(0)) { M->SetScalarParameterValue(TEXT("Glow"), G[I]); }
+	}
+	BuildLift(CelLift, Cel + CelLiftAt, -90.0, Rusty, false);
+	CelLift.Open = CelLift.Target = 1.f;       // dole je výtah otevřený, dokud na něj hráč nenastoupí
+	CelLift.Lamp->SetVisibility(true);
+	Bulb = MakeLight(this, CelRoot, FVector(0, 0, 225), FLinearColor(1.f, 0.78f, 0.45f), 55.f, 1000.f);
+	MakeLight(this, CelRoot, FVector(120, 0, 235), FLinearColor(0.45f, 0.7f, 1.f), 14.f, 420.f);   // modrá signálka nad klecí
+
+	// Lenka: nohy a sukně, trup s rukama (dýchá), hlava (otáčí se) kolem krku
+	Pup = NewObject<USceneComponent>(this);
+	Pup->SetupAttachment(CelRoot); Pup->SetRelativeLocationAndRotation(LenkaAt, FRotator(0, 180, 0)); Pup->RegisterComponent();
+	Body = Part(TEXT("SM_Lenka_Body"), Pup, FVector::ZeroVector, FRotator::ZeroRotator, FVector(1.f));
+	Torso = Part(TEXT("SM_Lenka_Torso"), Pup, FVector(0, 0, 94), FRotator::ZeroRotator, FVector(1.f));
+	Head = Part(TEXT("SM_Lenka_Head"), Torso, FVector(0, 0, 40), FRotator::ZeroRotator, FVector(1.f));
+	DressA = Body->CreateAndSetMaterialInstanceDynamic(0);
+	DressB = Torso->CreateAndSetMaterialInstanceDynamic(0);
+	if (UMaterialInstanceDynamic* M = Head->CreateAndSetMaterialInstanceDynamic(0)) { M->SetScalarParameterValue(TEXT("Glow"), 0.22f); }
+}
+
+// ---------- průběh ----------
+
+void ALunarBasement::StationUsed(int32 Kind)
+{
+	if (bUnlocked || Kind < 0 || Kind > 2) { return; }
+	static const int32 Order[3] = { 0, 2, 1 };          // vlevo nástroje, vzadu přijímač, vpravo vylepšení
+	const float Now = GetWorld()->GetTimeSeconds();
+	if (Now - SeqT > 90.f) { SeqIdx = 0; }
+	SeqIdx = Kind == Order[SeqIdx] ? SeqIdx + 1 : (Kind == Order[0] ? 1 : 0);
+	SeqT = Now;
+	if (SeqIdx < 3) { return; }
+	bUnlocked = true;
+	HallLift.Target = 1.f;
+	LunarAudio::PlayAt(this, TEXT("SFX_Door_Open"), HallLiftPos(), 1.f, 3500.f);
+	Eco()->ShowMessage(FText::FromString(TEXT("Ve zdi něco cvaklo. V hale se otevřely dveře tajného výtahu.")), 4.f);
+}
+
+bool ALunarBasement::InLift(const FLift& L, const FVector& P) const
+{
+	if (!L.Root) { return false; }
+	const FVector Q = L.Root->GetComponentTransform().InverseTransformPositionNoScale(P);
+	return FMath::Abs(Q.X) < 50.f && Q.Y > -45.f && Q.Y < 25.f && Q.Z > -20.f && Q.Z < 260.f;
+}
+
+void ALunarBasement::TickLift(FLift& L, float Dt)
+{
+	if (!L.Door) { return; }
+	L.Open = FMath::FInterpConstantTo(L.Open, L.Target, Dt, 1.f / 1.1f);
+	const float Hgt = 200.f * (1.f - 0.97f * Ease(L.Open));              // rolovací dveře: svinou se nahoru
+	L.Door->SetRelativeScale3D(FVector(1.1f, 0.04f, Hgt / 100.f));
+	L.Door->SetRelativeLocation(FVector(0, 49, 200.f - Hgt * 0.5f));
+	L.Door->SetCollisionEnabled(L.Open > 0.5f ? ECollisionEnabled::NoCollision : ECollisionEnabled::QueryAndPhysics);
+	if (L.Lamp) { L.Lamp->SetVisibility(L.Open > 0.05f); }
+}
+
+void ALunarBasement::StartRide(ERide R)
+{
+	Ride = R; RT = 0.f; bMoved = false;
+	(R == ERide::Down ? HallLift : CelLift).Target = 0.f;
+	LunarAudio::PlayAt(this, TEXT("SFX_Door_Open"), R == ERide::Down ? HallLiftPos() : CellarLiftPos(), 0.9f, 2500.f);
+	if (APlayerController* P = PC()) { P->SetIgnoreMoveInput(true); P->SetIgnoreLookInput(true); }
+}
+
+void ALunarBasement::TickRide(float Dt)
+{
+	RT += Dt;
+	const bool bDown = Ride == ERide::Down;
+	FLift& Dst = bDown ? CelLift : HallLift;
+	if (RT > 1.3f && !RideSnd) { if (USoundBase* S = LunarAudio::Load(TEXT("SFX_Quake_Loop"))) { RideSnd = UGameplayStatics::SpawnSound2D(this, S, 0.35f); } }
+	Black = RT < 2.5f ? Ease((RT - 1.3f) / 1.0f) : 1.f - Ease((RT - 2.7f) / 1.1f);
+	if (RT >= 2.5f && !bMoved)
+	{
+		bMoved = true;
+		if (AMyProjectCharacter* P = Player(); P && Planet.IsValid())
+		{
+			const FVector At = Dst.Root->GetComponentLocation();
+			const FVector Up = (At - Planet->Center()).GetSafeNormal();
+			const FVector Fwd = Dst.Root->GetComponentTransform().TransformVectorNoScale(FVector(0, 1, 0));   // čelem ven z kabiny
+			P->SetActorLocationAndRotation(At + Up * 96.0, FRotationMatrix::MakeFromZX(Up, Fwd).ToQuat(), false, nullptr, ETeleportType::TeleportPhysics);
+			if (UCharacterMovementComponent* Mv = P->GetCharacterMovement()) { Mv->Velocity = FVector::ZeroVector; }
+		}
+		Dst.Open = 0.f; Dst.Target = 0.f;
+		bNeedLeave = true;
+	}
+	if (RT >= 3.2f && Dst.Target < 0.5f) { Dst.Target = 1.f; LunarAudio::PlayAt(this, TEXT("SFX_Door_Open"), Dst.Root->GetComponentLocation(), 0.9f, 2500.f); }
+	if (RT >= 4.3f)
+	{
+		Ride = ERide::None; Black = 0.f;
+		if (RideSnd) { RideSnd->FadeOut(0.5f, 0.f); RideSnd = nullptr; }
+		if (APlayerController* P = PC()) { P->SetIgnoreMoveInput(false); P->SetIgnoreLookInput(false); }
+	}
+}
+
+void ALunarBasement::SetPs1(bool bOn)
+{
+	if (bOn == bPs1) { return; }
+	bPs1 = bOn;
+	const IConsoleVariable* Gate = IConsoleManager::Get().FindConsoleVariable(TEXT("lunar.ps1"));   // stejný vypínač jako cutscéna konce hry
+	const TCHAR* const Names[] = { TEXT("r.ScreenPercentage"), TEXT("r.AntiAliasingMethod"), TEXT("r.Upscale.Quality"), TEXT("r.TemporalAA.Upsampling") };
+	const TCHAR* const Want[] = { TEXT("38"), TEXT("0"), TEXT("0"), TEXT("0") };
+	for (int32 I = 0; I < 4; ++I)
+	{
+		IConsoleVariable* V = IConsoleManager::Get().FindConsoleVariable(Names[I]);
+		if (!V) { continue; }
+		if (bOn && (!Gate || Gate->GetInt() != 0)) { SavedCVars.Add(Names[I], V->GetFloat()); V->Set(Want[I], ECVF_SetByCode); }
+		else if (!bOn) { if (const float* Old = SavedCVars.Find(Names[I])) { V->Set(*FString::SanitizeFloat(*Old), ECVF_SetByCode); } }
+	}
+	if (!bOn) { SavedCVars.Reset(); }
+}
+
+void ALunarBasement::TickPuppet(float Dt)
+{
+	const float T = GetWorld()->GetTimeSeconds();
+	if (!Torso || !Head || !Pup) { return; }
+	// dýchání: trup se zvedá a nafukuje, hlava se s ním lehce houpe
+	const float B = FMath::Sin(T * 2.f * PI * 0.22f);
+	Torso->SetRelativeScale3D(FVector(1.f + 0.010f * B, 1.f + 0.014f * B, 1.f + 0.018f * B));
+	Pup->SetRelativeRotation(FRotator(0, 180.f + 0.8f * FMath::Sin(T * 0.37f), 0.6f * FMath::Sin(T * 0.29f)));
+	// hlava: co pár vteřin nový cíl (zpátky na hráče, do strany, dolů), mezitím plynule
+	HeadT -= Dt;
+	if (HeadT <= 0.f)
+	{
+		HeadT = FMath::FRandRange(1.8f, 5.2f);
+		const AMyProjectCharacter* Me = Player();
+		const FVector HeadW = Head->GetComponentLocation();
+		const bool bNear = Me && FVector::Dist(Me->GetActorLocation(), HeadW) < 800.f;
+		if (bNear && FMath::FRand() < 0.55f)
+		{
+			const FVector D = (Me->GetActorLocation() - HeadW).GetSafeNormal2D();
+			TgtYaw = FMath::Clamp(FMath::FindDeltaAngleDegrees(Pup->GetComponentRotation().Yaw, D.Rotation().Yaw), -55.f, 55.f);
+			TgtPitch = FMath::FRandRange(-4.f, 5.f); TgtRoll = FMath::FRandRange(-3.f, 3.f);
+		}
+		else
+		{
+			TgtYaw = FMath::FRandRange(-34.f, 34.f);
+			TgtPitch = FMath::FRand() < 0.3f ? FMath::FRandRange(-20.f, -12.f) : FMath::FRandRange(-6.f, 6.f);   // občas klopí hlavu
+			TgtRoll = FMath::FRandRange(-7.f, 7.f);
+		}
+	}
+	CurYaw = FMath::FInterpTo(CurYaw, TgtYaw, Dt, 2.4f);
+	CurPitch = FMath::FInterpTo(CurPitch, TgtPitch, Dt, 2.4f);
+	CurRoll = FMath::FInterpTo(CurRoll, TgtRoll, Dt, 2.4f);
+	Head->SetRelativeRotation(FRotator(CurPitch + 0.8f * B, CurYaw, CurRoll));
+	// flitry se třpytí: sladěné skoky v lesku šatů
+	SparkleT -= Dt;
+	if (SparkleT <= 0.f)
+	{
+		SparkleT = 0.09f;
+		Sparkle = 0.06f + 0.5f * FMath::Pow(FMath::FRand(), 3.f);
+		if (DressA) { DressA->SetScalarParameterValue(TEXT("Glow"), Sparkle); }
+		if (DressB) { DressB->SetScalarParameterValue(TEXT("Glow"), Sparkle); }
+	}
+}
+
+void ALunarBasement::Tick(float Dt)
+{
+	Super::Tick(Dt);
+	if (!Planet.IsValid()) { return; }
+	AMyProjectCharacter* Me = Player();
+	if (!Me) { return; }
+	TickLift(HallLift, Dt);
+	TickLift(CelLift, Dt);
+	const FVector P = Me->GetActorLocation();
+	const FVector Rel = P - Cel;
+	bBelow = Rel.Z > -60.0 && Rel.Z < 330.0 && FMath::Abs(Rel.X) < 450.0 && FMath::Abs(Rel.Y) < 350.0;
+	SetPs1(bBelow);
+	if (bBelow && !DroneSnd) { if (USoundBase* S = LunarAudio::Load(TEXT("SFX_Cine_Drone_Loop"))) { DroneSnd = UGameplayStatics::SpawnSound2D(this, S, 0.3f); } }
+	else if (!bBelow && DroneSnd) { DroneSnd->FadeOut(1.f, 0.f); DroneSnd = nullptr; }
+	if (Bulb) // holá žárovka bliká
+	{
+		BulbFlick -= Dt;
+		if (BulbFlick <= 0.f) { BulbFlick = FMath::FRand() < 0.12f ? FMath::FRandRange(0.03f, 0.12f) : FMath::FRandRange(0.4f, 2.5f); Bulb->SetIntensity(BulbFlick < 0.13f ? FMath::FRandRange(6.f, 20.f) : 55.f); }
+	}
+	if (bBelow) { TickPuppet(Dt); }
+	// bublina nad Lenkou: vyskočí, když se hráč přiblíží a dívá se jejím směrem
+	const FVector ToHead = (Head ? Head->GetComponentLocation() : LenkaPos()) - P;
+	const bool bSee = bBelow && ToHead.Size() < 750.f && FVector::DotProduct(Me->GetActorForwardVector(), ToHead.GetSafeNormal()) > 0.2f;
+	BubT = FMath::Clamp(BubT + (bSee ? 1.f : -1.f) * Dt / 0.3f, 0.f, 1.f);
+	if (Ride != ERide::None) { TickRide(Dt); return; }
+	if (!Eco() || Eco()->bDriving) { return; }
+	const bool bIn = InLift(HallLift, P) || InLift(CelLift, P);
+	if (!bIn) { bNeedLeave = false; return; }
+	if (bNeedLeave) { return; }
+	if (bUnlocked && HallLift.Open > 0.95f && InLift(HallLift, P)) { StartRide(ERide::Down); }
+	else if (CelLift.Open > 0.95f && InLift(CelLift, P)) { StartRide(ERide::Up); }
+}
+
+void ALunarBasement::EndPlay(const EEndPlayReason::Type Reason)
+{
+	SetPs1(false);
+	if (APlayerController* P = PC()) { P->SetIgnoreMoveInput(false); P->SetIgnoreLookInput(false); }
+	Super::EndPlay(Reason);
+}
+
+// ---------- kreslení ----------
+
+bool ALunarBasement::Draw(ALunarHUD* H)
+{
+	UCanvas* C = H ? H->Canvas.Get() : nullptr;
+	if (!C || !GEngine) { return false; }
+	UFont* Font = GEngine->GetLargeFont();
+	const float SX = C->SizeX, SY = C->SizeY, S = SY / 720.f;
+	auto TW = [&](const FString& T, float Sc) { float W = 0.f, Hh = 0.f; H->GetTextSize(T, W, Hh, Font, Sc * S); return W; };
+	auto Txt = [&](const FString& T, float X, float Y, const FLinearColor& Col, float Sc) { H->DrawText(T, FLinearColor(0, 0, 0, Col.A), X + 2 * S, Y + 2 * S, Font, Sc * S); H->DrawText(T, Col, X, Y, Font, Sc * S); };
+	const APawn* Me = H->GetOwningPawn();
+	if (Me && Ride == ERide::None)
+	{
+		auto Mark = [&](const FVector& W, const FString& T, float Sc)
+		{
+			const FVector Pr = C->Project(W);
+			if (Pr.Z > 0.f) { Txt(T, Pr.X - TW(T, Sc) * 0.5f, Pr.Y, FLinearColor(0.95f, 0.8f, 0.45f), Sc); }
+		};
+		if (bUnlocked && HallLift.Open > 0.95f && FVector::Dist(Me->GetActorLocation(), HallLiftPos()) < 700.f) { Mark(HallLiftPos() + FVector(0, 0, 270), TEXT("VÝTAH DOLŮ  (vejdi dovnitř)"), 0.6f); }
+		if (bBelow && CelLift.Open > 0.95f && FVector::Dist(Me->GetActorLocation(), CellarLiftPos()) < 500.f) { Mark(CellarLiftPos() + FVector(0, 0, 270), TEXT("VÝTAH NAHORU"), 0.6f); }
+	}
+	if (BubT > 0.01f && Head) // bublina: tvrdé hrany, bílá s černým rámem a schodovitým ocáskem jako ve hrách z PS1
+	{
+		const FVector Pr = C->Project(Head->GetComponentLocation() + FVector(0, 0, 34));
+		if (Pr.Z > 0.f)
+		{
+			const FString Msg = TEXT("Tomáš mě tady zavřel");
+			const float Sc = Pop(BubT), Ts = 0.62f * Sc;
+			const float W = TW(Msg, 0.62f) * Sc + 34.f * S * Sc, Hh = 46.f * S * Sc;
+			const float X = Pr.X - W * 0.5f, Y = Pr.Y - Hh - 22.f * S * Sc + 2.f * S * FMath::Sin(GetWorld()->GetRealTimeSeconds() * 3.f);
+			const FLinearColor Ink(0.02f, 0.02f, 0.03f), Paper(0.97f, 0.97f, 0.9f);
+			const float B = 3.f * S;
+			H->DrawRect(Ink, X - B, Y - B, W + 2 * B, Hh + 2 * B);
+			H->DrawRect(Paper, X, Y, W, Hh);
+			const float CX = Pr.X - 6.f * S;                         // ocásek: tři stupínky
+			H->DrawRect(Ink, CX - B, Y + Hh, 18.f * S + 2 * B, 6.f * S + B); H->DrawRect(Paper, CX, Y + Hh - B, 18.f * S, 6.f * S + B);
+			H->DrawRect(Ink, CX - B, Y + Hh + 6.f * S, 12.f * S + 2 * B, 6.f * S + B); H->DrawRect(Paper, CX, Y + Hh + 5.f * S, 12.f * S, 7.f * S);
+			H->DrawRect(Ink, CX - B, Y + Hh + 12.f * S, 6.f * S + 2 * B, 6.f * S + B); H->DrawRect(Paper, CX, Y + Hh + 11.f * S, 6.f * S, 7.f * S);
+			H->DrawText(Msg, Ink, X + 17.f * S * Sc, Y + 6.f * S * Sc, Font, Ts * S);
+		}
+	}
+	if (Black > 0.001f) { H->DrawRect(FLinearColor(0, 0, 0, Black), 0, 0, SX, SY); }
+	return Black > 0.98f;
+}
+
+// lunar.cellartest [shots]: tajný sklep bez hráče. Použije stanice ve správném pořadí, vejde do výtahu, v klidu se rozhlédne po sklepě,
+// vrátí se nahoru. Loguje polohy (podlaha, výška) a otočení hlavy Lenky; s "shots" fotí obrazovku (potřebuje grafiku).
+#include "UnrealClient.h"
+static FAutoConsoleCommandWithWorldAndArgs GCellarTest(TEXT("lunar.cellartest"), TEXT("Headless test of the secret basement: sequence, elevator, Lenka, back"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* W)
+	{
+		static FTimerHandle H;
+		static float T = 0.f, Mark = 0.f, MinYaw = 0.f, MaxYaw = 0.f;
+		static int32 Stage = 0;
+		static bool bShots = false;
+		T = 0.f; Mark = 0.f; Stage = 0; MinYaw = MaxYaw = 0.f; bShots = Args.Num() > 0 && Args[0] == TEXT("shots");
+		W->GetTimerManager().SetTimer(H, FTimerDelegate::CreateLambda([W]()
+		{
+			T += 0.1f;
+			ALunarBasement* B = ALunarBasement::Get(W);
+			AMyProjectCharacter* P = Cast<AMyProjectCharacter>(UGameplayStatics::GetPlayerPawn(W, 0));
+			ALunarPlanet* Pl = TActorIterator<ALunarPlanet>(W) ? *TActorIterator<ALunarPlanet>(W) : nullptr;
+			auto Shot = [&]() { if (bShots) { FScreenshotRequest::RequestScreenshot(FString(), true, false); } };
+			auto Put = [&](const FVector& At, const FVector& Fwd) // hráč na místo, čelem Fwd
+			{
+				const FVector Up = (At - Pl->Center()).GetSafeNormal();
+				P->SetActorLocationAndRotation(At + Up * 96.0, FRotationMatrix::MakeFromZX(Up, Fwd).ToQuat(), false, nullptr, ETeleportType::TeleportPhysics);
+				if (UCharacterMovementComponent* Mv = P->GetCharacterMovement()) { Mv->Velocity = FVector::ZeroVector; }
+			};
+			auto Log = [&](const TCHAR* What)
+			{
+				const FVector Rel = P ? P->GetActorLocation() - Pl->GetActorLocation() - FVector(0, 0, Pl->Radius) : FVector::ZeroVector;
+				UE_LOG(LogTemp, Display, TEXT("Lunar: cellartest t=%.1f %s unlocked=%d below=%d relPole=(%.0f,%.0f,%.0f) ground=%d"), T, What, B ? B->bUnlocked : -1, B ? B->IsBelow() : -1, Rel.X, Rel.Y, Rel.Z,
+					P && P->GetCharacterMovement() ? P->GetCharacterMovement()->IsMovingOnGround() : -1);
+			};
+			if (T < 8.f || !B || !P || !Pl) { if (T > 30.f) { UE_LOG(LogTemp, Display, TEXT("Lunar: cellartest no basement actor")); FPlatformMisc::RequestExit(false); } return; }
+			const float Since = T - Mark;
+			if (Stage >= 3 && Stage <= 4) { MinYaw = FMath::Min(MinYaw, B->HeadYaw()); MaxYaw = FMath::Max(MaxYaw, B->HeadYaw()); }
+			switch (Stage)
+			{
+			case 0: Log(TEXT("start (hall)")); B->StationUsed(0); B->StationUsed(1); B->StationUsed(2); Log(TEXT("wrong order (expect unlocked=0)"));
+				B->TestSequence(); Log(TEXT("right order (expect unlocked=1)")); Mark = T; Stage = 1; break;
+			case 1: if (Since > 2.0f) { Put(B->HallLiftPos(), FVector(0, 1, 0)); Log(TEXT("stepped into the hall lift")); Mark = T; Stage = 2; } break;
+			case 2: if (Since > 5.5f) { Log(TEXT("after ride down (expect below=1, ground=1)")); Put(B->CellarLiftPos() + FVector(320, 60, 0), FVector(1, 0, 0)); Shot(); Mark = T; Stage = 3; } break;
+			case 3:
+				if (FMath::IsNearlyEqual(Since, 1.5f, 0.05f) || FMath::IsNearlyEqual(Since, 4.0f, 0.05f)) { Shot(); Log(TEXT("looking at Lenka")); }
+				if (Since > 12.f) { UE_LOG(LogTemp, Display, TEXT("Lunar: cellartest head yaw range %.1f .. %.1f (expect it moved)"), MinYaw, MaxYaw); Put(B->CellarLiftPos(), FVector(1, 0, 0)); Mark = T; Stage = 4; }
+				break;
+			case 4: if (Since > 6.f) { Log(TEXT("after ride up (expect below=0)")); FPlatformMisc::RequestExit(false); } break;
+			}
+		}), 0.1f, true);
+	}));

@@ -1,0 +1,91 @@
+// Lunar Dust Co. - tajný sklep. Kdo v budově použije stanice ve správném pořadí (NÁSTROJE, PŘIJÍMAČ, VYLEPŠENÍ), tomu se v hale otevřou
+// dveře tajného výtahu. Výtah veze do sklepa (pokoj 7 x 5 m hluboko pod základnou) v PS1 stylu: nízké rozlišení, textury 64-128 px bez
+// vyhlazení. V kleci tam stojí Lenka Blue (kvádrový panák s texturou z fotky, modré flitrové šaty), dýchá, občas pohne hlavou
+// a nad hlavou jí vyskočí bublina "Tomáš mě tady zavřel". Cesta zpátky je stejný výtah.
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "LunarBasement.generated.h"
+
+class ALunarPlanet;
+class ALunarHUD;
+class UStaticMeshComponent;
+class UPointLightComponent;
+class UAudioComponent;
+class UMaterialInstanceDynamic;
+
+UCLASS()
+class MYPROJECT_API ALunarBasement : public AActor
+{
+	GENERATED_BODY()
+
+public:
+	ALunarBasement();
+	virtual void Tick(float Dt) override;
+	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
+
+	static ALunarBasement* Get(const UWorld* W);
+	void Init(ALunarPlanet* InPlanet);
+
+	/** Hráč použil stanici (0 nástroje, 1 vylepšení, 2 přijímač). Správné pořadí odemkne výtah. */
+	void StationUsed(int32 Kind);
+	/** Překryv: značky u výtahu, bublina nad Lenkou, zatmívačka při jízdě. True = je černo, zbytek HUDu se nekreslí. */
+	bool Draw(ALunarHUD* Hud);
+
+	bool IsBelow() const { return bBelow; }
+	// testy (lunar.cellartest)
+	void TestSequence() { StationUsed(0); StationUsed(2); StationUsed(1); }
+	FVector HallLiftPos() const;
+	FVector CellarLiftPos() const;
+	FVector LenkaPos() const;
+	bool bUnlocked = false;
+	float HeadYaw() const { return CurYaw; }
+
+private:
+	struct FLift
+	{
+		USceneComponent* Root = nullptr;
+		UStaticMeshComponent* Door = nullptr;
+		UPointLightComponent* Lamp = nullptr;
+		float Open = 0.f, Target = 0.f;
+	};
+
+	TWeakObjectPtr<ALunarPlanet> Planet;
+	FVector Hall = FVector::ZeroVector, Cel = FVector::ZeroVector; // PoleTop a střed podlahy sklepa
+	FLift HallLift, CelLift;
+	int32 SeqIdx = 0;
+	float SeqT = 0.f;
+	enum class ERide : uint8 { None, Down, Up };
+	ERide Ride = ERide::None;
+	float RT = 0.f, Black = 0.f;
+	bool bBelow = false, bPs1 = false, bNeedLeave = false, bMoved = false;   // bNeedLeave: po jízdě stojí hráč ve výtahu, další jízda až po výstupu
+	UPROPERTY() UAudioComponent* RideSnd = nullptr;
+	UPROPERTY() UAudioComponent* DroneSnd = nullptr;
+	TMap<FString, float> SavedCVars;
+
+	// sklep a Lenka
+	UPROPERTY() USceneComponent* CelRoot = nullptr;
+	UPROPERTY() USceneComponent* Pup = nullptr;
+	UPROPERTY() UStaticMeshComponent* Torso = nullptr;
+	UPROPERTY() UStaticMeshComponent* Head = nullptr;
+	UPROPERTY() UStaticMeshComponent* Body = nullptr;
+	UPROPERTY() UMaterialInstanceDynamic* DressA = nullptr;
+	UPROPERTY() UMaterialInstanceDynamic* DressB = nullptr;
+	UPROPERTY() UPointLightComponent* Bulb = nullptr;
+	float BulbFlick = 0.f, SparkleT = 0.f, HeadT = 0.f, BubT = 0.f;
+	float TgtYaw = 0.f, TgtPitch = 0.f, TgtRoll = 0.f, CurYaw = 0.f, CurPitch = 0.f, CurRoll = 0.f, Sparkle = 0.2f;
+
+	UStaticMeshComponent* Part(const TCHAR* Mesh, USceneComponent* Parent, FVector Loc, FRotator Rot, FVector Scale, const FLinearColor* Col = nullptr, float Glow = 0.f, bool bComplexCollide = false);
+	void BuildLift(FLift& L, const FVector& Where, double Yaw, const FLinearColor& Steel, bool bHall);
+	void BuildCellar();
+	void TickLift(FLift& L, float Dt);
+	void TickPuppet(float Dt);
+	void TickRide(float Dt);
+	void StartRide(ERide R);
+	void SetPs1(bool bOn);
+	bool InLift(const FLift& L, const FVector& P) const;
+	class APlayerController* PC() const;
+	class AMyProjectCharacter* Player() const;
+	class ULunarEconomySubsystem* Eco() const;
+};

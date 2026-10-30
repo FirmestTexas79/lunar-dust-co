@@ -1,6 +1,7 @@
 #include "Lunar/LunarHUD.h"
 #include "Lunar/LunarRobots.h"
 #include "Lunar/LunarFinale.h"
+#include "Lunar/LunarBasement.h"
 #include "Lunar/LunarVisual.h"
 #include "Lunar/LunarBelts.h"
 #include "Lunar/LunarPlanet.h"
@@ -156,6 +157,8 @@ void ALunarHUD::DrawHUD()
 		}
 		return;
 	}
+	// tajný sklep: značky u výtahu, bublina nad Lenkou, zatmívačka při jízdě (černo = bez zbytku HUDu)
+	if (ALunarBasement* Bs = ALunarBasement::Get(GetWorld()); Bs && Bs->Draw(this)) { return; }
 	// konec hry: značky BATSIGNAL a místa dopadu; během cutscény jen její překryv (bez zbytku HUDu)
 	if (ALunarFinale* Fin = ALunarFinale::Get(GetWorld()); Fin && Fin->Draw(this)) { return; }
 	// M: save and back to the main menu (reloads the level).

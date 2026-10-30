@@ -17,6 +17,7 @@
 #include "Lunar/LunarBelts.h"
 #include "Lunar/LunarRobots.h"
 #include "Lunar/LunarFinale.h"
+#include "Lunar/LunarBasement.h"
 #include "Lunar/LunarVehicle.h"
 #include "MyProjectCharacter.h"
 #include "Lunar/LunarAudio.h"
@@ -673,6 +674,7 @@ void ULunarEconomySubsystem::Tick(float DeltaTime)
 						if (ALunarStation* St = GetWorld()->SpawnActor<ALunarStation>(Pl->PoleTop() + Spots[K], FRotator(0, Yaws[K], 0))) { St->Build(K); }
 					}
 					if (ALunarFinale* Fin = GetWorld()->SpawnActor<ALunarFinale>(FVector::ZeroVector, FRotator::ZeroRotator)) { Fin->Init(Pl); } // BATSIGNAL a konec hry
+					if (ALunarBasement* Bs = GetWorld()->SpawnActor<ALunarBasement>(FVector::ZeroVector, FRotator::ZeroRotator)) { Bs->Init(Pl); } // tajný výtah a sklep
 				}
 				bTeleported = true;
 			}
