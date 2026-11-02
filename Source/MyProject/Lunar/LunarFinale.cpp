@@ -762,6 +762,12 @@ bool ALunarFinale::Draw(ALunarHUD* H)
 static FAutoConsoleCommandWithWorldAndArgs GEndTest(TEXT("lunar.endtest"), TEXT("Headless test of the ending: BATSIGNAL, asteroid, cutscene, ascend"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* W)
 	{
+		if (GIsEditor)
+		{
+			// v editoru by test hrál konec za hráče (sám mluví, sám vybírá a Enter na konci nic neudělá); ručně se konec hraje přes lunar.cleanall
+			if (ULunarEconomySubsystem* E = W->GetSubsystem<ULunarEconomySubsystem>()) { E->ShowMessage(FText::FromString(TEXT("lunar.endtest je automatický test bez hráče. Konec si zahraješ přes lunar.cleanall (pak BATSIGNAL a E u auta).")), 8.f); }
+			return;
+		}
 		static FTimerHandle H;
 		static float T = 0.f, Mark = 0.f;
 		static int32 Stage = 0;
