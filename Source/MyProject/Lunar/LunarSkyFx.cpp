@@ -9,6 +9,11 @@
 #include "Kismet/GameplayStatics.h"
 #include "EngineUtils.h"
 #include "Engine/World.h"
+#include "Lunar/EventDirector.h"
+#include "MyProjectCharacter.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "TimerManager.h"
+#include "HAL/IConsoleManager.h"
 
 namespace
 {
@@ -220,3 +225,39 @@ void ALunarSkyFx::Tick(float Dt)
 	TickStars(Dt);
 	TickMeteors(Dt);
 }
+
+// lunar.skytest: hráč stojí venku na plošině a dívá se vzhůru; přes EventDirector (tedy přes graf BP_EventDirector) spustí
+// hvězdný déšť, vyfotí ho, pak déšť meteoritů a vyfotí dopady. Mimo editor pak hru ukončí.
+static FAutoConsoleCommandWithWorld GSkyTest(TEXT("lunar.skytest"), TEXT("Star shower and meteor shower screenshots via BP_EventDirector"),
+	FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* W)
+	{
+		static FTimerHandle H;
+		static int32 Step = 0;
+		Step = 0;
+		W->GetTimerManager().SetTimer(H, FTimerDelegate::CreateLambda([W]()
+		{
+			++Step;
+			AMyProjectCharacter* C = Cast<AMyProjectCharacter>(UGameplayStatics::GetPlayerPawn(W, 0));
+			ALunarPlanet* P = TActorIterator<ALunarPlanet>(W) ? *TActorIterator<ALunarPlanet>(W) : nullptr;
+			APlayerController* PC = UGameplayStatics::GetPlayerController(W, 0);
+			AEventDirector* D = TActorIterator<AEventDirector>(W) ? *TActorIterator<AEventDirector>(W) : nullptr;
+			if (!C || !P || !PC || !D) { if (Step > 300) { UE_LOG(LogTemp, Display, TEXT("Lunar: skytest nothing to test")); } return; }
+			auto Shot = [PC]() { PC->ConsoleCommand(TEXT("HighResShot 1600x900")); };
+			if (Step == 60 || Step == 200)
+			{
+				C->SetActorLocationAndRotation(P->PoleTop() + FVector(0, 3600, 100), FRotator(0, 90, 0));
+				C->GetCharacterMovement()->Velocity = FVector::ZeroVector;
+				C->PlanetLookDown(Step == 60 ? -38.f : 12.f);
+			}
+			if (Step == 70) { UE_LOG(LogTemp, Display, TEXT("Lunar: skytest class %s"), *D->GetClass()->GetName()); D->TriggerEvent(ELunarEvent::StarShower); }
+			if (Step == 110 || Step == 150)
+			{
+				ALunarSkyFx* F = ALunarSkyFx::Get(W);
+				UE_LOG(LogTemp, Display, TEXT("Lunar: skytest stars on=%d"), F && F->IsStarShowerOn());
+				Shot();
+			}
+			if (Step == 210) { D->TriggerEvent(ELunarEvent::MeteorShower); }
+			if (Step == 245 || Step == 290) { Shot(); }
+			if (Step == 320) { UE_LOG(LogTemp, Display, TEXT("Lunar: skytest done")); if (!GIsEditor) { FPlatformMisc::RequestExit(false); } W->GetTimerManager().ClearTimer(H); }
+		}), 0.1f, true);
+	}));
