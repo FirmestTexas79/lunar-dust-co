@@ -122,6 +122,9 @@ private:
 	int32 LitState = -1;
 	float Cool = 0.f, Refill = 0.f, Sweep = 0.f, FeedT = 0.f, SmokeT = 0.f, HeadYaw = 0.f, HeadPitch = 0.f;
 	TWeakObjectPtr<AEnemyUnit> Target;
+	TWeakObjectPtr<class ALunarNest> TNest;   // cíl bez pavouků: stavba hnízda
+	int32 TPart = -1;
+	float NestScan = 0.f;
 	TWeakObjectPtr<ALunarPlanet> Planet;
 
 	struct FShell { FVector From, To; float T = 0.f, Fall = 0.9f; UStaticMeshComponent* M = nullptr; };
@@ -151,7 +154,10 @@ public:
 	virtual void Tick(float Dt) override;
 	/** Kg > 0 = pytel prachu, jinak chitin. */
 	static ALunarPickup* Drop(UWorld* W, ALunarPlanet* Pl, const FVector& At, double Kg);
+	/** Jádro hnízda: N chitinu najednou (větší, svítí). */
+	static ALunarPickup* DropChitin(UWorld* W, ALunarPlanet* Pl, const FVector& At, int32 N);
 	double Kg = 0.0;
+	int32 ChitinN = 1;
 private:
 	UPROPERTY() UStaticMeshComponent* Mesh = nullptr;
 	TWeakObjectPtr<ALunarPlanet> Planet;

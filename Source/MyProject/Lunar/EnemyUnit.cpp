@@ -9,6 +9,8 @@
 #include "Lunar/LunarTower.h"
 #include "Lunar/LunarRobots.h"
 #include "Lunar/LunarBelts.h"
+#include "Lunar/LunarNest.h"
+#include "MyProjectCharacter.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
@@ -89,6 +91,7 @@ bool AEnemyUnit::TakeHit(float Damage)
 		if (Belly > 0.3) { ALunarPickup::Drop(GetWorld(), Planet.Get(), GetActorLocation(), Belly); }
 	}
 	if (Director.IsValid()) { Director->NoteKill(); }
+	if (GuardNest.IsValid()) { GuardNest->GuardDied(this, bQueen); }
 	if (ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>()) { Eco->AddCredits(Bounty); }
 	LunarAudio::Play2D(this, TEXT("SFX_Hit"), 0.6f);
 	Destroy();
@@ -172,6 +175,60 @@ void AEnemyUnit::SolveLeg(FLeg& L, const FTransform& T)
 
 ALunarRobots* AEnemyUnit::Robots() const { return TActorIterator<ALunarRobots>(GetWorld()) ? *TActorIterator<ALunarRobots>(GetWorld()) : nullptr; }
 ALunarBelts* AEnemyUnit::Belts() const { return TActorIterator<ALunarBelts>(GetWorld()) ? *TActorIterator<ALunarBelts>(GetWorld()) : nullptr; }
+
+void AEnemyUnit::InitGuard(ALunarNest* N, bool bInQueen)
+{
+	GuardNest = N; bGuardMode = true; bQueen = bInQueen;
+	if (bQueen && Planet.IsValid())
+	{
+		BaseScale = 1.5f; SetActorScale3D(FVector(BaseScale)); // 2,5x větší než obyčejný pavouk
+		BaseDamage = 30.f;
+		SpPart(this, RootComponent, TEXT("SM_Nest_Crown"), FVector(-15.f, 0.f, 168.f))->SetRelativeScale3D(FVector(1.2f));
+	}
+}
+
+// stráž: hráč blízko hnízda = pronásledovat a kousat, jinak se toulat kolem líhní
+bool AEnemyUnit::TickGuard(float Dt, const FVector& Pos, const FVector& Up)
+{
+	ALunarNest* N = GuardNest.Get();
+	if (!N || N->bCleared) { bGuardMode = false; Retreat(); return false; }
+	APawn* Me = GetWorld()->GetFirstPlayerController() ? GetWorld()->GetFirstPlayerController()->GetPawn() : nullptr;
+	BiteCool -= Dt;
+	TKind = ETarget::None;
+	if (Me && FVector::Dist(Me->GetActorLocation(), N->Center()) < N->AggroRadius() + 1500.0)
+	{
+		TPos = Ground(Me->GetActorLocation());
+		const float D = static_cast<float>(FVector::Dist(Pos, TPos));
+		if (bQueen && WebCool <= 0.f && WebT < 0.f && D > 500.f && D < 2200.f) // královna plive pavučinu
+		{
+			const FVector Mouth = Pos + Up * (70.0 * BaseScale) + GetActorForwardVector() * (150.0 * BaseScale);
+			const float Tf = FMath::Max(D / 1700.f, 0.1f);
+			WebPos = Mouth; WebVel = (Me->GetActorLocation() + Me->GetVelocity() * Tf - Mouth) / Tf; WebT = 0.f; WebBot = -2; WebCool = 4.f;
+			LunarAudio::PlayAt(this, TEXT("SFX_Web"), Pos, 1.f, 4000.f);
+		}
+		if (D < (bQueen ? 450.f : 250.f))
+		{
+			if (BiteCool <= 0.f)
+			{
+				BiteCool = bQueen ? 1.f : 1.5f;
+				if (AMyProjectCharacter* Ch = Cast<AMyProjectCharacter>(Me)) { Ch->Bitten(bQueen ? 0.5f : 0.25f, Pos); }
+				LunarFx::Burst(GetWorld(), Me->GetActorLocation(), FLinearColor(1.5f, 0.1f, 0.1f), 6);
+				LunarAudio::PlayAt(this, TEXT("SFX_Bite"), Pos, 1.f, 3000.f);
+			}
+			return true;
+		}
+		return false;
+	}
+	WanderT -= Dt;
+	if (WanderT <= 0.f) // toulání kolem hnízda
+	{
+		WanderT = FMath::FRandRange(3.f, 6.f);
+		const FVector Tx = FVector::CrossProduct(N->Dir, FVector::ForwardVector).GetSafeNormal(), Ty = FVector::CrossProduct(N->Dir, Tx);
+		const float A = FMath::FRandRange(0.f, 2.f * PI), Rr = FMath::FRandRange(300.f, LunarNests::WebRadius[N->Tier] * 0.8f);
+		TPos = Ground(N->Center() + (Tx * FMath::Cos(A) + Ty * FMath::Sin(A)) * Rr);
+	}
+	return FVector::Dist(Pos, TPos) < 220.0;
+}
 
 void AEnemyUnit::Retreat()
 {
@@ -331,7 +388,14 @@ void AEnemyUnit::TickWeb(float Dt, const FVector& Mouth)
 	WebT += Dt;
 	WebPos += WebVel * Dt;
 	ALunarRobots* R = Robots();
-	if (R && WebBot < R->Count() && FVector::Dist(R->BotPos(WebBot), WebPos) < 160.0)
+	APawn* Me = GetWorld()->GetFirstPlayerController() ? GetWorld()->GetFirstPlayerController()->GetPawn() : nullptr;
+	if (WebBot == -2 && Me && FVector::Dist(Me->GetActorLocation(), WebPos) < 170.0) // královna trefila hráče
+	{
+		if (AMyProjectCharacter* Ch = Cast<AMyProjectCharacter>(Me)) { Ch->Webbed(3.f); }
+		LunarFx::Burst(GetWorld(), WebPos, FLinearColor(0.9f, 0.9f, 0.95f), 8);
+		WebT = -1.f;
+	}
+	else if (WebBot >= 0 && R && WebBot < R->Count() && FVector::Dist(R->BotPos(WebBot), WebPos) < 160.0)
 	{
 		R->Stun(WebBot, 12.f);
 		if (Director.IsValid()) { Director->NoteStun(); }
@@ -441,6 +505,10 @@ void AEnemyUnit::TickSpider(float Dt)
 	{
 		RetreatT += Dt;
 		if (FVector::Dist(Pos, Home) < 450.0 || RetreatT > 30.f) { Destroy(); return; } // zalezl do doupěte (se snědeným prachem)
+	}
+	else if (bGuardMode)
+	{
+		bHold = TickGuard(Dt, Pos, Up);
 	}
 	else
 	{

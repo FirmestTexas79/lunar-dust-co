@@ -30,6 +30,10 @@ public:
 
 	/** Reflektor na pavouka svítí (0..1): zpomalí ho a plánování cesty se kuželům světla vyhýbá. */
 	void Light(float Strength) { LitT = 0.25f; Lit = FMath::Max(Lit, Strength); }
+	/** Stráž hnízda: hlídá okolí hnízda, hráče, který přijde blízko, pronásleduje a kouše (vyžere mu prach z nádrže).
+	 *  Královna (bInQueen): obří, s korunou, plive pavučinu. */
+	void InitGuard(class ALunarNest* N, bool bInQueen);
+	bool IsQueen() const { return bQueen; }
 	/** Nažraný nebo ráno: vrací se do doupěte a zmizí. */
 	void Retreat();
 	bool IsRetreating() const { return bRetreat; }
@@ -79,7 +83,10 @@ private:
 	TArray<FVector> Path;
 	int32 PathI = 0, Bites = 0;
 	float Think = 0.f, Repath = 0.f, LitT = 0.f, Lit = 0.f, ActT = 0.f, WebCool = 0.f, RetreatT = 0.f, Seed = 0.f;
-	bool bRetreat = false;
+	bool bRetreat = false, bGuardMode = false, bQueen = false;
+	TWeakObjectPtr<class ALunarNest> GuardNest;
+	float BiteCool = 0.f, WanderT = 0.f;
+	bool TickGuard(float Dt, const FVector& Pos, const FVector& Up);
 	// pavučina letící na robota (koule + vlákno)
 	UPROPERTY() UStaticMeshComponent* WebBall = nullptr;
 	UPROPERTY() UStaticMeshComponent* Thread = nullptr;

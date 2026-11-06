@@ -1,5 +1,6 @@
 #include "Lunar/DayNightDirector.h"
 #include "Lunar/LunarTower.h"
+#include "Lunar/LunarNest.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Lunar/LunarVisual.h"
@@ -111,7 +112,7 @@ void ADayNightDirector::StartNight()
 	bNight = true;
 	SetMusic(true);
 	TimeLeft = NightLength;
-	SpawnLeft = LunarWaves::WaveCount(Eco->GetDay());
+	SpawnLeft = LunarWaves::WaveCount(Eco->GetDay()) + LairBonus; // větší hnízda pošlou víc pavouků
 	SpawnInterval = NightLength * 0.6f / FMath::Max(1, SpawnLeft);
 	SpawnTimer = 2.f;
 	const FText Msg = FText::FromString(Eco->bPlanetTools ? FString::Printf(TEXT("Noc %d! Pavouci jdou po prachu: kontejnery, sklad, roboti i základna. Věže stav v Tab (Stavět), střílej pravým tlačítkem."), Eco->GetDay()) : FString::Printf(TEXT("Nastala noc %d! Nep\u0159\u00e1tel\u00e9 \u00fato\u010d\u00ed na z\u00e1kladnu. St\u0159\u00edlej prav\u00fdm tla\u010d\u00edtkem, v\u011b\u017ee postav\u00ed\u0161 v obchod\u011b (OBRANA)."), Eco->GetDay()));
@@ -159,6 +160,7 @@ void ADayNightDirector::Dawn(bool bHeld)
 	}
 	else { Text = TEXT("Základna padla! Pavouci ji vyžrali, žádná odměna a oprava stojí kredity. Postav víc věží a doplň munici."); }
 	if (Repair >= 1.0) { Text += FString::Printf(TEXT("  Opravy: -%.0f kr."), Repair); }
+	if (bWasDark && Eco->bPlanetTools) { const FString G = ALunarNest::DawnGrowth(GetWorld(), Day); if (!G.IsEmpty()) { Text += TEXT("  ") + G; } } // hnízda rostou a rozpínají se
 	Night = FNightReport();
 	Lairs.Reset();
 	if (bWasDark && Eco->bPlanetTools) { ReportLeft = 14.f; }
@@ -211,6 +213,9 @@ void ADayNightDirector::PickLairs()
 	ALunarPlanet* Pl = TActorIterator<ALunarPlanet>(GetWorld()) ? *TActorIterator<ALunarPlanet>(GetWorld()) : nullptr;
 	if (!Pl) { return; }
 	const int32 Day = GetDay(), N = 1 + (Day >= 3 ? 1 : 0) + (Day >= 6 ? 1 : 0);
+	LairBonus = 0;
+	for (ALunarNest* Ne : ALunarNest::AttackNests(GetWorld(), N)) { Lairs.Add(Ne->Center()); LairBonus += Ne->Tier; } // útočí hnízda nejblíž našim stavbám
+	if (Lairs.Num() > 0) { return; }
 	TArray<double> Angles;
 	for (int32 Try = 0; Try < 60 && Angles.Num() < N; ++Try)
 	{

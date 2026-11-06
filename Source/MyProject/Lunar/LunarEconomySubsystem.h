@@ -90,6 +90,8 @@ public:
 	int32 FinaleStage = 0;                           // konec hry: 1 = BATSIGNAL stisknut, auto stojí v kráteru
 	int32 RobotReachLevel = 0;                       // dosah robotů (spirála kolem kontejneru)
 	int32 Chitin = 0;                                // chitin z pavouků: měna na vylepšení věží
+	bool bQueenSlain = false;                        // pavoučí královna zabitá (už se neobjeví)
+	TArray<FLunarNestSave> PendNests; bool bNestsPending = false, bNestsReady = false; // hnízda ze savu / nová hra
 	int32 RobotStock = 0;                            // sebraní roboti v inventáři: další robot se položí zdarma
 	bool UpgradeRobotReach();
 	double TakeDust(double Amount) { const double Ok = FMath::Min(Amount, Inventory); Inventory -= Ok; return Ok; }

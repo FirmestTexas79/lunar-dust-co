@@ -4,6 +4,7 @@
 #include "Lunar/LunarSettings.h"
 #include "Lunar/LunarRobots.h"
 #include "Lunar/LunarTower.h"
+#include "Lunar/LunarNest.h"
 #include "Lunar/LunarFinale.h"
 #include "Lunar/LunarBasement.h"
 #include "Lunar/LunarVisual.h"
@@ -44,19 +45,20 @@ UTexture2D* ALunarHUD::UiTex(const TCHAR* Name)
 }
 
 // ponytail: achievementy = bitová maska v ini + jedno vyskakovací okno; seznam/obrazovka achievementů až bude potřeba
-namespace { double GAchT = -1.0; int32 GAchId = 0; const TCHAR* const GAchIcon[2] = { TEXT("ach_musk"), TEXT("ach_lenka") };
-	const TCHAR* const GAchName[2] = { TEXT("Odlet s Elonem"), TEXT("Objevila jsi Lenku Blue") };
-	const TCHAR* const GAchText[2] = { TEXT("Dokonči hru: odleť s Elonem."), TEXT("Najdi tajný sklep pod základnou.") }; }
+namespace { double GAchT = -1.0; int32 GAchId = 0; const TCHAR* const GAchIcon[3] = { TEXT("ach_musk"), TEXT("ach_lenka"), TEXT("ach_queen") };
+	const TCHAR* const GAchName[3] = { TEXT("Odlet s Elonem"), TEXT("Objevila jsi Lenku Blue"), TEXT("Královrah") };
+	const TCHAR* const GAchText[3] = { TEXT("Dokonči hru: odleť s Elonem."), TEXT("Najdi tajný sklep pod základnou."), TEXT("Zabij pavoučí královnu na odvrácené straně Měsíce.") };
+	constexpr int32 GAchN = 3; }
 
 void ALunarHUD::Achieve(int32 Id)
 {
 	int32 Mask = 0; GConfig->GetInt(TEXT("Lunar"), TEXT("Ach"), Mask, GGameUserSettingsIni);
-	if (Id < 0 || Id > 1 || (Mask & (1 << Id))) { return; }
+	if (Id < 0 || Id >= GAchN || (Mask & (1 << Id))) { return; }
 	GConfig->SetInt(TEXT("Lunar"), TEXT("Ach"), Mask | (1 << Id), GGameUserSettingsIni); GConfig->Flush(false, GGameUserSettingsIni);
 	GAchId = Id; GAchT = FPlatformTime::Seconds();
 }
 
-static FAutoConsoleCommandWithWorldAndArgs GAchCmd(TEXT("lunar.ach"), TEXT("lunar.ach <0|1> unlock (test) | reset"),
+static FAutoConsoleCommandWithWorldAndArgs GAchCmd(TEXT("lunar.ach"), TEXT("lunar.ach <0|1|2> unlock (test) | reset"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld*)
 	{
 		if (A.Num() && A[0] == TEXT("reset")) { GConfig->SetInt(TEXT("Lunar"), TEXT("Ach"), 0, GGameUserSettingsIni); GConfig->Flush(false, GGameUserSettingsIni); }
@@ -90,17 +92,17 @@ void ALunarHUD::DrawHUD()
 	if (bAchList)
 	{
 		int32 Mask = 0; GConfig->GetInt(TEXT("Lunar"), TEXT("Ach"), Mask, GGameUserSettingsIni);
-		const float S = Canvas->SizeY / 720.f, W = 520.f * S, RowH = 120.f * S, Hh = 100.f * S + RowH * 2, X = (Canvas->SizeX - W) * 0.5f, Y = (Canvas->SizeY - Hh) * 0.5f;
+		const float S = Canvas->SizeY / 720.f, W = 520.f * S, RowH = 120.f * S, Hh = 100.f * S + RowH * GAchN, X = (Canvas->SizeX - W) * 0.5f, Y = (Canvas->SizeY - Hh) * 0.5f;
 		UFont* F = GEngine->GetLargeFont();
-		const int32 Got = ((Mask & 1) ? 1 : 0) + ((Mask & 2) ? 1 : 0);
+		int32 Got = 0; for (int32 K = 0; K < GAchN; ++K) { Got += (Mask & (1 << K)) ? 1 : 0; }
 		DrawRect(FLinearColor(0.02f, 0.02f, 0.03f, 0.96f), X - 4.f * S, Y - 4.f * S, W + 8.f * S, Hh + 8.f * S);
 		DrawRect(FLinearColor(0.16f, 0.17f, 0.18f, 1.f), X, Y, W, Hh);
 		DrawText(TEXT("Achievementy"), FLinearColor(1, 1, 1), X + 16.f * S, Y + 8.f * S, F, 0.85f * S);
 		DrawText(TEXT("[J] zavřít"), FLinearColor(0.6f, 0.6f, 0.6f), X + W - 110.f * S, Y + 14.f * S, F, 0.45f * S);
-		DrawText(FString::Printf(TEXT("Získáno %d z 2  %d %%"), Got, Got * 50), FLinearColor(0.75f, 0.95f, 0.6f), X + W - 210.f * S, Y + 44.f * S, F, 0.5f * S);
+		DrawText(FString::Printf(TEXT("Získáno %d z %d  %d %%"), Got, GAchN, Got * 100 / GAchN), FLinearColor(0.75f, 0.95f, 0.6f), X + W - 210.f * S, Y + 44.f * S, F, 0.5f * S);
 		DrawRect(FLinearColor(0.05f, 0.05f, 0.06f), X + 16.f * S, Y + 72.f * S, W - 32.f * S, 14.f * S);
-		DrawRect(FLinearColor(0.2f, 0.85f, 0.2f), X + 18.f * S, Y + 74.f * S, (W - 36.f * S) * Got * 0.5f, 10.f * S);
-		for (int32 I = 0; I < 2; ++I)
+		DrawRect(FLinearColor(0.2f, 0.85f, 0.2f), X + 18.f * S, Y + 74.f * S, (W - 36.f * S) * Got / static_cast<float>(GAchN), 10.f * S);
+		for (int32 I = 0; I < GAchN; ++I)
 		{
 			const bool bOwn = (Mask & (1 << I)) != 0;
 			const float RY = Y + 100.f * S + RowH * I;
@@ -490,6 +492,47 @@ void ALunarHUD::DrawHUD()
 		Text(Msg, 54, 119, Orange, 0.72f);
 	}
 
+	// pavučina na obrazovce (zalepený hráč) a rudý záblesk po kousnutí stráže
+	if (Me0 && Me0->WebLeft() > 0.f)
+	{
+		const float A = FMath::Clamp(Me0->WebLeft() / 1.5f, 0.f, 1.f), CW = Canvas->SizeX, CH = Canvas->SizeY;
+		const FLinearColor WC(0.92f, 0.93f, 0.96f, 0.55f * A);
+		const FVector2D Corners[4] = { { 0.f, 0.f }, { CW, 0.f }, { 0.f, CH }, { CW, CH } };
+		for (int32 C = 0; C < 4; ++C)
+		{
+			const float Sx = C % 2 ? -1.f : 1.f, Sy = C / 2 ? -1.f : 1.f, R0 = CH * 0.42f;
+			TArray<FVector2D> Prev;
+			for (int32 K = 0; K <= 6; ++K) // paprsky
+			{
+				const float An = (PI * 0.5f) * K / 6.f;
+				const FVector2D Tip = Corners[C] + FVector2D(FMath::Cos(An) * Sx, FMath::Sin(An) * Sy) * R0;
+				DrawLine(Corners[C].X, Corners[C].Y, Tip.X, Tip.Y, WC, 1.5f);
+			}
+			for (int32 Ring = 1; Ring <= 5; ++Ring) // prověšené oblouky
+			{
+				const float Rr = R0 * Ring / 5.5f;
+				for (int32 K = 0; K < 6; ++K)
+				{
+					const float A0 = (PI * 0.5f) * K / 6.f, A1 = (PI * 0.5f) * (K + 1) / 6.f;
+					const FVector2D P0 = Corners[C] + FVector2D(FMath::Cos(A0) * Sx, FMath::Sin(A0) * Sy) * Rr, P1 = Corners[C] + FVector2D(FMath::Cos(A1) * Sx, FMath::Sin(A1) * Sy) * Rr;
+					const FVector2D Mid = Corners[C] + FVector2D(FMath::Cos((A0 + A1) * 0.5f) * Sx, FMath::Sin((A0 + A1) * 0.5f) * Sy) * (Rr * 0.9f);
+					DrawLine(P0.X, P0.Y, Mid.X, Mid.Y, WC, 1.2f); DrawLine(Mid.X, Mid.Y, P1.X, P1.Y, WC, 1.2f);
+				}
+			}
+		}
+		Text(TEXT("ZALEPEN PAVUČINOU"), MidX - TextW(TEXT("ZALEPEN PAVUČINOU"), 0.7f) * 0.5f, 520, FLinearColor(0.92f, 0.93f, 0.96f, A), 0.7f);
+	}
+	if (Me0 && Me0->HurtLeft() > 0.f)
+	{
+		const float A = FMath::Clamp(Me0->HurtLeft() / 0.6f, 0.f, 1.f) * 0.45f, CW = Canvas->SizeX / S, CH = Canvas->SizeY / S;
+		for (int32 K = 0; K < 6; ++K) // rudý okraj obrazovky
+		{
+			const float Th = 18.f * (K + 1), Aa = A * (1.f - K / 6.f) * 0.5f;
+			Rect(FLinearColor(0.7f, 0.02f, 0.02f, Aa), 0, 0, CW, Th); Rect(FLinearColor(0.7f, 0.02f, 0.02f, Aa), 0, CH - Th, CW, Th);
+			Rect(FLinearColor(0.7f, 0.02f, 0.02f, Aa), 0, 0, Th, CH); Rect(FLinearColor(0.7f, 0.02f, 0.02f, Aa), CW - Th, 0, Th, CH);
+		}
+	}
+
 	// Compass (top centre): heading around the local up axis, north = world +X projected on the ground; marker for the base
 	if (Me0 && Me0->GetPlanet())
 	{
@@ -536,6 +579,22 @@ void ALunarHUD::DrawHUD()
 				Text(Ls, X - TextW(Ls, 0.45f) * 0.5f, CY + 38, FLinearColor(1.f, 0.3f, 0.2f), 0.45f);
 			}
 			break;
+		}
+		{ // hnízda do 150 m: fialové značky s úrovní a vzdáleností (nejbližších pět)
+			TArray<TPair<double, const ALunarNest*>> Ns;
+			for (const ALunarNest* Ne : TActorRange<ALunarNest>(GetWorld())) { const double D = FVector::Dist(Ne->Center(), Pos); if (!Ne->bCleared && D < 15000.0) { Ns.Add({ D, Ne }); } }
+			Ns.Sort([](const TPair<double, const ALunarNest*>& A, const TPair<double, const ALunarNest*>& B) { return A.Key < B.Key; });
+			for (int32 I = 0; I < FMath::Min(Ns.Num(), 5); ++I)
+			{
+				const float D = FMath::UnwindDegrees(Bearing((Ns[I].Value->Center() - Pos).GetSafeNormal()) - Head);
+				if (FMath::Abs(D) > 90.f || Ns[I].Key < 1500.0) { continue; }
+				const float X = CX + D / 90.f * (CW * 0.5f - 10.f);
+				const FLinearColor Pu(0.72f, 0.42f, 1.f);
+				for (int32 K = 0; K < Ns[I].Value->Tier; ++K) { Rect(Pu, X - 2.f - 3.5f * (Ns[I].Value->Tier - 1) + 7.f * K, CY + 6, 4, 4); }
+				Rect(Pu, X - 1, CY + 12, 2, 16);
+				const FString Ls = FString::Printf(TEXT("%.0f m"), Ns[I].Key / 100.0);
+				Text(Ls, X - TextW(Ls, 0.42f) * 0.5f, CY + 38, Pu, 0.42f);
+			}
 		}
 		Rect(Gold, CX - 2, CY - 4, 4, 10);
 		// sector completion (top right): share of the sector you stand in, like the yellow-lined grid on the ground
@@ -642,6 +701,44 @@ void ALunarHUD::DrawHUD()
 				Text(Rows[I][0], RX + 24, Ry, Dim, 0.55f);
 				Text(Rows[I][1], RX + RW - 24 - TextW(Rows[I][1], 0.6f), Ry, I == 4 ? Red : I == 5 ? Gold : Light, 0.6f);
 			}
+		}
+	}
+
+	if (Me0 && Me0->GetMapView() != 0) // mapa: hnízda jako fialové značky s názvem úrovně
+	{
+		for (const ALunarNest* Ne : TActorRange<ALunarNest>(GetWorld()))
+		{
+			const FVector P = Project(Ne->Center() + Ne->Dir * 300.0);
+			if (P.Z <= 0.f) { continue; }
+			const FLinearColor C = Ne->bCleared ? FLinearColor(0.4f, 0.4f, 0.45f) : FLinearColor(0.72f, 0.42f, 1.f);
+			Box(C, P.X / S - 7, P.Y / S - 7, 14, 14, 4.f);
+			const FString T = Ne->bCleared ? FString(TEXT("vyčištěno")) : FString(LunarNests::TierName[Ne->Tier]);
+			Text(T, P.X / S - TextW(T, 0.42f) * 0.5f, P.Y / S + 9, C, 0.42f);
+		}
+	}
+
+	// hnízdo kolem hráče: název úrovně, počet staveb a životy úlu (jako obrazovka města v Heroes)
+	if (Me0 && Eco->StationMenu == 0)
+	{
+		for (const ALunarNest* Ne : TActorRange<ALunarNest>(GetWorld()))
+		{
+			if (Ne->bCleared || FVector::Dist(Ne->Center(), Me0->GetActorLocation()) > Ne->AggroRadius()) { continue; }
+			const FLinearColor Pu(0.72f, 0.42f, 1.f);
+			const float BX = MidX - 190.f, BY = 186.f;
+			Box(Panel, BX, BY, 380, 58, 12.f);
+			Rect(Pu, BX + 14, BY, 352, 3);
+			const FString T = Ne->TitleText();
+			Text(T, MidX - TextW(T, 0.55f) * 0.5f, BY + 8, Pu, 0.55f);
+			for (int32 I = 0; I < Ne->PartNum(); ++I)
+			{
+				if (Ne->PartKind(I) != ENestPart::Hive && Ne->PartKind(I) != ENestPart::Throne) { continue; }
+				const FString L = Ne->PartLabel(I);
+				Text(L, BX + 16, BY + 32, Light, 0.45f);
+				Rect(Border, BX + 180, BY + 37, 184, 8);
+				const float F = FMath::Clamp(Ne->PartHealth(I) / FMath::Max(1.f, Ne->PartMax(I)), 0.f, 1.f);
+				Rect(Pu, BX + 180, BY + 37, 184 * F, 8);
+			}
+			break;
 		}
 	}
 
@@ -808,6 +905,18 @@ void ALunarHUD::DrawHUD()
 		for (ALunarStation* St : TActorRange<ALunarStation>(GetWorld()))
 		{
 			for (const ALunarStation::FLabel& L : St->Labels) { Label(St->GetActorTransform().TransformPosition(L.Local), L.S, L.C, L.Size, St->Kind == 3 ? nullptr : St); }
+		}
+		for (const ALunarNest* Ne : TActorRange<ALunarNest>(GetWorld())) // stavby hnízda nablízku: jméno a životy
+		{
+			if (Ne->bCleared || FVector::Dist(Ne->Center(), Cam) > 6000.0) { continue; }
+			for (int32 I = 0; I < Ne->PartNum(); ++I)
+			{
+				if (!Ne->PartTargetable(I)) { continue; }
+				const bool bCore = Ne->PartKind(I) == ENestPart::Hive || Ne->PartKind(I) == ENestPart::Throne;
+				if (!bCore && FVector::Dist(Ne->PartPos(I), Cam) > 1800.0) { continue; }
+				const FVector Lp = Ne->PartPos(I) + (Ne->PartPos(I) - Ne->Center()).GetSafeNormal() * 0.0 + Ne->Dir * (bCore ? 380.0 : 170.0);
+				Label(Lp, Ne->PartLabel(I), FLinearColor(0.78f, 0.55f, 1.f), bCore ? 15.f : 11.f, Ne);
+			}
 		}
 		for (const ALunarTower* Tw : TActorRange<ALunarTower>(GetWorld())) // věže: munice, stav, vylepšení
 		{

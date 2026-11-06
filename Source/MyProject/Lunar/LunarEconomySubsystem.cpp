@@ -1,5 +1,6 @@
 #include "Lunar/LunarEconomySubsystem.h"
 #include "Lunar/LunarTower.h"
+#include "Lunar/LunarNest.h"
 #include "Lunar/LunarEconomySettings.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
@@ -699,6 +700,27 @@ void ULunarEconomySubsystem::Tick(float DeltaTime)
 			break;
 		}
 	}
+	if (bPlanetTools && (bNestsPending || !bNestsReady)) // pavoučí hnízda: ze savu, jinak nová (nová hra nebo starší save)
+	{
+		for (ALunarPlanet* Pl : TActorRange<ALunarPlanet>(GetWorld()))
+		{
+			if (PendNests.Num() > 0)
+			{
+				for (ALunarNest* N : TActorRange<ALunarNest>(GetWorld())) { N->Destroy(); }
+				for (const FLunarNestSave& S : PendNests)
+				{
+					if (ALunarNest* N = ALunarNest::Spawn(GetWorld(), Pl, S.Dir, S.Tier, S.Seed, &S.HP))
+					{
+						N->Age = S.Age;
+						if (S.bCleared) { N->ForceGone(); }
+					}
+				}
+			}
+			else { ALunarNest::Generate(GetWorld(), Pl, FMath::Rand()); }
+			PendNests.Reset(); bNestsPending = false; bNestsReady = true;
+			break;
+		}
+	}
 	if (bTowersPending) // věže noční obrany: na planetu (jako pásy, až existuje)
 	{
 		for (ALunarPlanet* Pl : TActorRange<ALunarPlanet>(GetWorld()))
@@ -799,6 +821,7 @@ void ULunarEconomySubsystem::LoadFromSlot()
 	PendBeltPos = Save->BeltPos; PendBeltDir = Save->BeltDir; PendBeltCurve = Save->BeltCurve; PendBeltStore = Save->BeltStore;
 	PendDust = Save->Dust; PendRobotHome = Save->RobotHome; PendRobotTheta = Save->RobotTheta;
 	PendTowers = Save->Towers; bTowersPending = true; Chitin = FMath::Max(0, Save->Chitin);
+	PendNests = Save->Nests; bNestsPending = true; bQueenSlain = Save->bQueenSlain;
 	if (Save->Slots.Num() == 2) { Slots[0] = Save->Slots[0]; Slots[1] = Save->Slots[1]; }
 	else { Slots[0] = ActiveTool; Slots[1] = -1; for (int32 I = LunarTools::Count - 1; I >= 0; --I) { if (ToolOwned[I] && I != ActiveTool) { Slots[1] = I; break; } } } // starší save: aktivní + nejlepší další
 	for (int32& S : Slots) { if (S < 0 || S >= LunarTools::Count || !ToolOwned[S]) { S = -1; } }
@@ -864,6 +887,14 @@ void ULunarEconomySubsystem::SaveToSlot()
 	Save->RobotReachLevel = RobotReachLevel;
 	Save->RobotStock = RobotStock;
 	Save->Chitin = Chitin;
+	Save->bQueenSlain = bQueenSlain;
+	for (const ALunarNest* N : TActorRange<ALunarNest>(GetWorld()))
+	{
+		FLunarNestSave S;
+		S.Dir = N->Dir; S.Tier = N->Tier; S.Seed = N->Seed; S.Age = N->Age; S.bCleared = N->bCleared;
+		N->ExportHP(S.HP);
+		Save->Nests.Add(S);
+	}
 	for (const ALunarTower* T : TActorRange<ALunarTower>(GetWorld()))
 	{
 		if (T->IsGhost()) { continue; }

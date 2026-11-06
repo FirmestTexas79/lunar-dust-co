@@ -3,6 +3,7 @@
 #if WITH_EDITOR
 #include "Lunar/EventDirector.h"
 #include "Lunar/LunarTower.h"
+#include "Lunar/LunarNest.h"
 #include "Lunar/DayNightDirector.h"
 #include "K2Node_IfThenElse.h"
 #include "Engine/Blueprint.h"
@@ -240,6 +241,59 @@ namespace LunarBP
 		Link(If->GetElsePin(), Pin(Bad, TEXT("execute")));
 		Finish(BP);
 	}
+
+	// BP_Nest: pavoučí hnízdo. C++ počítá životy staveb a odměny, graf rozhoduje o efektech a zvucích.
+	void Nest()
+	{
+		UBlueprint* BP = nullptr;
+		UEdGraph* G = Fresh(TEXT("/Game/Blueprints/BP_Nest"), ALunarNest::StaticClass(), BP);
+		UClass* C = ALunarNest::StaticClass();
+		Comment(G, TEXT("Stavba hnízda padla: podle druhu stavby velký nebo malý výbuch krunýře a pavučiny. Úl a Trůn = celé hnízdo se rozpadne."), -60, -260, 1700, 900);
+		UK2Node_Event* Dead = Event(G, C, TEXT("OnPartDestroyed"), 0, 0);
+		UK2Node_SwitchEnum* Sw = Switch(G, StaticEnum<ENestPart>(), 360, 0);
+		Link(Pin(Dead, TEXT("then")), Pin(Sw, TEXT("execute")));
+		Link(Pin(Dead, TEXT("Part")), Sw->GetSelectionPin());
+		auto Fx = [&](int32 Y, const TCHAR* Scale, const TCHAR* Sound, const TCHAR* Volume)
+		{
+			UK2Node_CallFunction* F = Call(G, C, TEXT("PartFx"), 760, Y);
+			Default(Pin(F, TEXT("Scale")), Scale);
+			Link(Pin(Dead, TEXT("Location")), Pin(F, TEXT("Location")));
+			UK2Node_CallFunction* S = Call(G, C, TEXT("PlayNestSound"), 1080, Y);
+			Default(Pin(S, TEXT("Sound")), Sound); Default(Pin(S, TEXT("Volume")), Volume);
+			Link(Pin(Dead, TEXT("Location")), Pin(S, TEXT("Location")));
+			Link(Pin(F, TEXT("then")), Pin(S, TEXT("execute")));
+			return F;
+		};
+		UK2Node_CallFunction* Big = Fx(-200, TEXT("3.0"), TEXT("SFX_NestCollapse"), TEXT("1.0"));
+		UK2Node_CallFunction* Huge = Fx(0, TEXT("4.5"), TEXT("SFX_NestCollapse"), TEXT("1.0"));
+		UK2Node_CallFunction* Mid = Fx(200, TEXT("2.0"), TEXT("SFX_NestHit"), TEXT("1.0"));
+		UK2Node_CallFunction* Small = Fx(400, TEXT("1.0"), TEXT("SFX_NestHit"), TEXT("0.7"));
+		Link(Pin(Sw, TEXT("Hive")), Pin(Big, TEXT("execute")));
+		Link(Pin(Sw, TEXT("Throne")), Pin(Huge, TEXT("execute")));
+		Link(Pin(Sw, TEXT("Spire")), Pin(Mid, TEXT("execute")));
+		for (const TCHAR* K : { TEXT("Eggs"), TEXT("Cocoon"), TEXT("Totem"), TEXT("Gate"), TEXT("Web") }) { Link(Pin(Sw, K), Pin(Small, TEXT("execute"))); }
+
+		Comment(G, TEXT("Poplach: hráč došel k hnízdu (oční totemy vidí dál). Hnízdo zavrčí, z líhní lezou stráže."), -60, 700, 1100, 300);
+		UK2Node_Event* Alert = Event(G, C, TEXT("OnNestAlerted"), 0, 780);
+		UK2Node_CallFunction* Loc = Call(G, AActor::StaticClass(), TEXT("K2_GetActorLocation"), 340, 900);
+		UK2Node_CallFunction* Roar = Call(G, C, TEXT("PlayNestSound"), 700, 780);
+		Default(Pin(Roar, TEXT("Sound")), TEXT("SFX_NestRoar")); Default(Pin(Roar, TEXT("Volume")), TEXT("1.0"));
+		Link(Pin(Alert, TEXT("then")), Pin(Roar, TEXT("execute")));
+		Link(Pin(Loc, TEXT("ReturnValue")), Pin(Roar, TEXT("Location")));
+
+		Comment(G, TEXT("Hnízdo vyčištěno: velký výbuch nad úlem a fanfára (odměnu vyplatí C++)."), -60, 1060, 1100, 300);
+		UK2Node_Event* Clear = Event(G, C, TEXT("OnNestCleared"), 0, 1140);
+		UK2Node_CallFunction* Loc2 = Call(G, AActor::StaticClass(), TEXT("K2_GetActorLocation"), 340, 1260);
+		UK2Node_CallFunction* Boom = Call(G, C, TEXT("PartFx"), 700, 1140);
+		Default(Pin(Boom, TEXT("Scale")), TEXT("5.0"));
+		UK2Node_CallFunction* Fan = Call(G, C, TEXT("PlayNestSound"), 1000, 1140);
+		Default(Pin(Fan, TEXT("Sound")), TEXT("SFX_ZoneDone")); Default(Pin(Fan, TEXT("Volume")), TEXT("1.0"));
+		Link(Pin(Clear, TEXT("then")), Pin(Boom, TEXT("execute")));
+		Link(Pin(Loc2, TEXT("ReturnValue")), Pin(Boom, TEXT("Location")));
+		Link(Pin(Boom, TEXT("then")), Pin(Fan, TEXT("execute")));
+		Link(Pin(Loc2, TEXT("ReturnValue")), Pin(Fan, TEXT("Location")));
+		Finish(BP);
+	}
 }
 #endif
 
@@ -249,6 +303,7 @@ int32 ULunarBuildBPCommandlet::Main(const FString& Params)
 	LunarBP::Errors = 0;
 	if (!Params.Contains(TEXT("-only=")) || Params.Contains(TEXT("-only=events"))) { LunarBP::EventDirector(); }
 	if (!Params.Contains(TEXT("-only=")) || Params.Contains(TEXT("-only=night"))) { LunarBP::Tower(); LunarBP::DayNight(); }
+	if (!Params.Contains(TEXT("-only=")) || Params.Contains(TEXT("-only=nest"))) { LunarBP::Nest(); }
 	UE_LOG(LogTemp, Display, TEXT("LunarBuildBP: hotovo, chyb: %d"), LunarBP::Errors);
 	return LunarBP::Errors ? 1 : 0;
 #else

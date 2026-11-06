@@ -89,6 +89,8 @@ public:
 	bool VacuumAtView(const FVector& ViewLoc, const FVector& ViewDir, const FVector& ViewRight, double Width, double Depth, double Reach, double MaxKg, double& Got, FVector& Point);
 	/** Vysaje pruh od From do To (body na zemi) obdélníkem Width (podél Right) x Depth; vozidlo a roboti. Carry = zlomek políčka mezi voláními. */
 	bool VacuumStroke(const FVector& From, const FVector& To, const FVector& Right, double Width, double Depth, double MaxKg, double& Got, double& InOutCarry);
+	/** Poslední vysávání narazilo na pavučinu hnízda (prach je zapředený). */
+	bool bLastWebbed = false;
 	/** Bod na povrchu (pod prachem) ve směru Dir od středu. */
 	FVector SurfacePoint(const FVector& Dir) const { const FVector D = Dir.GetSafeNormal(); return Center() + D * SurfaceRadius(D); }
 

@@ -10,6 +10,7 @@
 #include "Lunar/LunarSettings.h"
 #include "Lunar/LunarFinale.h"
 #include "Lunar/LunarTower.h"
+#include "Lunar/LunarNest.h"
 #include "Animation/AnimInstance.h"
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
@@ -262,6 +263,26 @@ void AMyProjectCharacter::UpdateBrush(bool bShow, int32 ToolIdx, bool bScrub, fl
 	// drhnutí: kartáček kmitá do stran, když bere prach
 	BrushT = bScrub ? BrushT + Dt * 16.f : 0.f;
 	BrushRoot->SetRelativeLocation(FVector(30.f, 15.f, -10.f) + (bScrub ? FVector(FMath::Cos(BrushT) * 1.2f, FMath::Sin(BrushT) * 2.5f, 0.f) : FVector::ZeroVector));
+}
+
+void AMyProjectCharacter::Webbed(float Secs)
+{
+	if (WebT <= 0.f)
+	{
+		LunarAudio::Play2D(this, TEXT("SFX_Web"), 0.8f);
+		if (ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>()) { Eco->ShowMessage(FText::FromString(TEXT("Zalepila tě pavučina! Pár vteřin se hýbeš pomalu.")), 2.5f); }
+	}
+	WebT = FMath::Max(WebT, Secs);
+}
+
+void AMyProjectCharacter::Bitten(float Frac, const FVector& From)
+{
+	ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>();
+	if (!Eco) { return; }
+	const double Kg = Eco->TakeDust(FMath::Max(Eco->GetInventory() * Frac, FMath::Min(0.5, Eco->GetInventory())));
+	HurtT = 0.6f;
+	if (!bDrive) { const FVector Up = Planet.IsValid() ? (GetActorLocation() - Planet->Center()).GetSafeNormal() : FVector::UpVector; LaunchCharacter((GetActorLocation() - From).GetSafeNormal() * 700.0 + Up * 350.0, true, true); }
+	Eco->ShowMessage(FText::FromString(Kg >= 0.01 ? FString::Printf(TEXT("Pavouk tě kousl a vyžral %.1f kg prachu z nádrže!"), Kg) : FString(TEXT("Pavouk tě kousl! (nádrž je prázdná, neměl co sníst)"))), 2.5f);
 }
 
 void AMyProjectCharacter::EnterPlanet(ALunarPlanet* P, const FVector& Dir, const FVector& Fwd)
@@ -520,6 +541,7 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 				const FVector Loc = FirstPersonCameraComponent->GetComponentLocation(), Dr = FirstPersonCameraComponent->GetForwardVector();
 				const FVector Right = FirstPersonCameraComponent->GetRightVector().RotateAngleAxis(SweepYaw, (GetActorLocation() - Pl->Center()).GetSafeNormal()); // natočení rámečku (R)
 				if (Room > 0.0 && Pl->VacuumAtView(Loc, Dr, Right, TD.Width, TD.Depth, TD.Reach, Room, Got, SuckPoint)) { bSuck = true; Sucked += Got; Eco->AddDust(Got); }
+				else if (Pl->bLastWebbed) { LockedMsg(TEXT("Prach je zapředený pavučinou hnízda. Znič jeho Úl (pravé tlačítko) a pavučina zmizí.")); }
 				break;
 			}
 			for (ALunarPlanet* Pl : TActorRange<ALunarPlanet>(GetWorld())) { if (!bSuck && Pl->IsOnPad(GetActorLocation())) { LockedMsg(TEXT("Na plo\u0161e z\u00e1kladny prach nen\u00ed. Vys\u00e1vej za oran\u017eov\u00fdm okrajem.")); } break; }
@@ -651,6 +673,12 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 			}
 		}
 		if (!bAimRobot) { RobotPickT = 0.f; }
+		WebT -= DeltaSeconds; HurtT -= DeltaSeconds;
+		if (!bDrive && Planet.IsValid()) // pavučina na hráči i zapředená zem zpomalují
+		{
+			if (WalkBase <= 0.f) { WalkBase = GetCharacterMovement()->MaxWalkSpeed; }
+			GetCharacterMovement()->MaxWalkSpeed = WalkBase * (WebT > 0.f ? 0.35f : 1.f) * (ALunarNest::IsWebbed(GetWorld(), GetActorLocation()) ? 0.7f : 1.f);
+		}
 		FireCooldown -= DeltaSeconds;
 		if (bFree && !bBuild && !bAimRobot && FireCooldown <= 0.f && PC->IsInputKeyDown(EKeys::RightMouseButton))
 		{
@@ -664,6 +692,7 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 			LunarFx::Tracer(GetWorld(), VacuumMesh->GetComponentTransform().TransformPosition(FVector(0.f, -48.f, 0.f)), bHit ? FVector(Hit.ImpactPoint) : End);
 			LunarAudio::Play2D(this, TEXT("SFX_Shoot"), 0.5f);
 			if (AEnemyUnit* Enemy = bHit ? Cast<AEnemyUnit>(Hit.GetActor()) : nullptr) { Enemy->TakeHit(20.f); }
+			else if (ALunarNest* Nest = bHit ? Cast<ALunarNest>(Hit.GetActor()) : nullptr) { Nest->HitComponent(Hit.GetComponent(), 20.f); } // stavby hnízda
 		}
 		ShopToggleCooldown -= DeltaSeconds;
 		if (!Eco->bPlanetTools && ShopToggleCooldown <= 0.f && (PC->WasInputKeyJustPressed(EKeys::Tab) || (Eco->IsShopOpen() && PC->WasInputKeyJustPressed(EKeys::BackSpace))))

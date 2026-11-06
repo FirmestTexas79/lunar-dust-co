@@ -19,6 +19,19 @@ struct FLunarTowerSave
 	UPROPERTY() double Bricks = 0.0;
 };
 
+/** Pavoučí hnízdo (ALunarNest): kde je, úroveň, semínko rozvržení a životy staveb. */
+USTRUCT()
+struct FLunarNestSave
+{
+	GENERATED_BODY()
+	UPROPERTY() FVector Dir = FVector::UpVector;
+	UPROPERTY() int32 Tier = 1;
+	UPROPERTY() int32 Seed = 0;
+	UPROPERTY() int32 Age = 0;
+	UPROPERTY() bool bCleared = false;
+	UPROPERTY() TArray<float> HP;
+};
+
 UCLASS()
 class MYPROJECT_API ULunarSaveGame : public USaveGame
 {
@@ -52,6 +65,8 @@ public:
 	UPROPERTY() TArray<float> RobotTheta;  // a kde jsou ve spirále
 	UPROPERTY() TArray<FLunarTowerSave> Towers; // noční obrana
 	UPROPERTY() int32 Chitin = 0;
+	UPROPERTY() TArray<FLunarNestSave> Nests;  // prázdné = starší save: hnízda se vygenerují
+	UPROPERTY() bool bQueenSlain = false;
 	UPROPERTY() TMap<FName, int32> Levels;
 	UPROPERTY() FDateTime SavedAt; // for the income earned while the game was closed
 	UPROPERTY() int32 UnlockedTier = 0; // highest skill tree layer opened (0 = Layer I)

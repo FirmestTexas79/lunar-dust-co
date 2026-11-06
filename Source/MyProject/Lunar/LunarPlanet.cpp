@@ -1,4 +1,5 @@
 #include "Lunar/LunarPlanet.h"
+#include "Lunar/LunarNest.h"
 #include "Lunar/LunarBelts.h"
 #include "EngineUtils.h"
 #include "ProceduralMeshComponent.h"
@@ -408,6 +409,8 @@ bool ALunarPlanet::VacuumStroke(const FVector& From, const FVector& Point, const
 {
 	Got = 0.0;
 	if (N <= 0 || Remaining <= 0 || MaxKg <= 0.0) { return false; }
+	bLastWebbed = ALunarNest::IsWebbed(GetWorld(), Point);
+	if (bLastWebbed) { return false; } // pod pavučinou hnízda se nevysává
 	// obdélníkový otisk Width x Depth (cm), Width podél ViewRight; políčka se berou celá (celá vrstva po výšce)
 	const FVector Nrm = (Point - Center()).GetSafeNormal();
 	FVector T1 = ViewRight - Nrm * FVector::DotProduct(ViewRight, Nrm);

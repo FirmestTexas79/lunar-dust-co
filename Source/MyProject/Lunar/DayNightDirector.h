@@ -149,6 +149,7 @@ private:
 	bool bNight = false, bTwilight = false;
 	float TimeLeft = 0.f;
 	TArray<FVector> Lairs;
+	int32 LairBonus = 0;
 	UPROPERTY() TArray<class UStaticMeshComponent*> Beacons;
 	FNightReport Report;
 	void PickLairs();

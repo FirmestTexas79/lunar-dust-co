@@ -186,8 +186,16 @@ public:
 	uint8 GetBuildType() const { return BuildType; }
 	/** Cutscéna konce hry: kamera je jinde, schová ruce a nástroj; bShowBody = je vidět astronaut (záběr přes rameno). */
 	void SetCine(bool bOn, bool bShowBody);
+	/** Pavučina ze Snovací věže / královny: hráč je Secs sekund zpomalený a na obrazovce má pavučinu. */
+	void Webbed(float Secs);
+	float WebLeft() const { return WebT; }
+	/** Kousnutí stráže hnízda: vyžere Frac prachu z nádrže a odhodí hráče. */
+	void Bitten(float Frac, const FVector& From);
+	float HurtLeft() const { return HurtT; }
+	int32 GetMapView() const { return MapView; }
 private:
 	bool bCine = false;
+	float WebT = 0.f, HurtT = 0.f, WalkBase = 0.f;
 public:
 };
 

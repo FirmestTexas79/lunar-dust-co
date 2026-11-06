@@ -1,5 +1,6 @@
 #include "Lunar/LunarTower.h"
 #include "Lunar/EnemyUnit.h"
+#include "Lunar/LunarNest.h"
 #include "Lunar/LunarPlanet.h"
 #include "Lunar/LunarBelts.h"
 #include "Lunar/LunarRobots.h"
@@ -151,7 +152,23 @@ void ALunarTower::Tick(float Dt)
 	if (Kind == ETowerKind::Light) { TickLight(Dt); return; }
 	PickTarget();
 	AEnemyUnit* E = Target.Get();
-	if (!E) // nic v dosahu: hlava se pomalu rozhlíží
+	if (!E) // žádný pavouk: stavby hnízda v dosahu (věže u hnízda ho postupně rozstřílí, jako ve Factoriu)
+	{
+		NestScan -= Dt;
+		if (NestScan <= 0.f)
+		{
+			NestScan = 1.f; TNest = nullptr; TPart = -1;
+			for (ALunarNest* N : TActorRange<ALunarNest>(GetWorld()))
+			{
+				if (N->bCleared || FVector::Dist(N->Center(), GetActorLocation()) > GetRange() + 2500.f) { continue; }
+				const int32 I = N->NearestPart(GetActorLocation(), GetRange());
+				if (I >= 0) { TNest = N; TPart = I; break; }
+			}
+		}
+	}
+	ALunarNest* TN = E ? nullptr : TNest.Get();
+	if (TN && !TN->PartTargetable(TPart)) { TN = nullptr; NestScan = 0.f; }
+	if (!E && !TN) // nic v dosahu: hlava se pomalu rozhlíží
 	{
 		Sweep += Dt;
 		HeadYaw += FMath::Sin(Sweep * 0.4f) * 20.f * Dt;
@@ -162,7 +179,7 @@ void ALunarTower::Tick(float Dt)
 	const bool bAimed = [&]()
 	{
 		const FTransform T = GetActorTransform();
-		const FVector L = T.InverseTransformPosition(E->GetActorLocation() + Up() * 60.0) - FVector(0, 0, HeadZ());
+		const FVector L = T.InverseTransformPosition(E ? E->GetActorLocation() + Up() * 60.0 : TN->PartPos(TPart)) - FVector(0, 0, HeadZ());
 		const float WantYaw = FMath::RadiansToDegrees(FMath::Atan2(L.Y, L.X));
 		const float WantPitch = FMath::Clamp(FMath::RadiansToDegrees(FMath::Atan2(L.Z, FVector2D(L.X, L.Y).Size())), -25.f, 40.f);
 		HeadYaw = FMath::FixedTurn(HeadYaw, WantYaw, (Kind == ETowerKind::Agile ? 420.f : 110.f) * Dt);
@@ -194,23 +211,27 @@ void ALunarTower::PickTarget()
 void ALunarTower::FireAgile()
 {
 	AEnemyUnit* E = Target.Get();
+	ALunarNest* N = TNest.Get();
+	if (!E && !N) { return; }
 	Ammo -= LunarTowers::AgileShotKg;
 	Cool = 0.22f / FMath::Max(FireRateScale, 0.05f);
-	const FVector Hit = E->GetActorLocation() + Up() * 50.0;
-	E->TakeHit(7.f * (1.f + 0.4f * Level)); // může pavouka zabít (zmizí), Hit je spočítaný předem
+	const FVector Hit = E ? E->GetActorLocation() + Up() * 50.0 : N->PartPos(TPart);
+	if (E) { E->TakeHit(7.f * (1.f + 0.4f * Level)); } // může pavouka zabít (zmizí), Hit je spočítaný předem
+	else { N->HitPart(TPart, 7.f * (1.f + 0.4f * Level)); }
 	OnFired(Kind, Hit);
 }
 
 void ALunarTower::FireHeavy()
 {
 	AEnemyUnit* E = Target.Get();
+	ALunarNest* TN = TNest.Get();
 	ALunarPlanet* Pl = Planet.Get();
-	if (!Pl) { return; }
+	if (!Pl || (!E && !TN)) { return; }
 	Bricks -= 1.0;
 	Cool = 2.0f / FMath::Max(FireRateScale, 0.05f);
 	FShell S;
 	S.From = MuzzleLocation();
-	const FVector Lead = E->GetActorLocation() + E->GetMoveVel() * 0.9; // míří tam, kde pavouk za chvíli bude
+	const FVector Lead = E ? E->GetActorLocation() + E->GetMoveVel() * 0.9 : TN->PartPos(TPart); // míří tam, kde pavouk za chvíli bude
 	S.To = Pl->SurfacePoint(Lead - Pl->Center());
 	S.Fall = 0.9f;
 	S.M = NewObject<UStaticMeshComponent>(this);
@@ -238,6 +259,11 @@ void ALunarTower::TickShells(float Dt)
 		TArray<AEnemyUnit*> Hit;
 		for (AEnemyUnit* E : TActorRange<AEnemyUnit>(GetWorld())) { if (FVector::Dist(E->GetActorLocation(), S.To) < Rad) { Hit.Add(E); } }
 		for (AEnemyUnit* E : Hit) { E->TakeHit(Dmg * (1.f - 0.5f * static_cast<float>(FVector::Dist(E->GetActorLocation(), S.To)) / Rad)); }
+		for (ALunarNest* N : TActorRange<ALunarNest>(GetWorld())) // stavby hnízda v okruhu výbuchu
+		{
+			if (N->bCleared || FVector::Dist(N->Center(), S.To) > 4000.0) { continue; }
+			for (int32 I = 0; I < N->PartNum(); ++I) { const double D = FVector::Dist(N->PartPos(I), S.To); if (N->PartTargetable(I) && D < Rad + 250.0) { N->HitPart(I, Dmg); } }
+		}
 		LunarFx::Burst(GetWorld(), S.To + Up() * 30.0, FLinearColor(1.f, 0.45f, 0.1f), 12);
 		LunarFx::Burst(GetWorld(), S.To + Up() * 20.0, LunarVisual::Dust, 10);
 		LunarAudio::PlayAt(this, TEXT("SFX_Asteroid_Impact"), S.To, 0.55f, 4500.f);
@@ -522,6 +548,18 @@ void ALunarTower::BuildTick(APlayerController* PC, APawn* Me, ULunarEconomySubsy
 }
 
 // ---------- chitin a pytel prachu ----------
+ALunarPickup* ALunarPickup::DropChitin(UWorld* W, ALunarPlanet* Pl, const FVector& At, int32 N)
+{
+	ALunarPickup* D = Drop(W, Pl, At, 0.0);
+	if (D && N > 1)
+	{
+		D->ChitinN = N;
+		D->Mesh->SetWorldScale3D(FVector(FMath::Min(1.8f + 0.12f * N, 6.f)));
+		LunarVisual::Tint(D->Mesh, FLinearColor(0.5f, 0.25f, 0.8f), 3.f); // jádro hnízda svítí fialově
+	}
+	return D;
+}
+
 ALunarPickup::ALunarPickup()
 {
 	PrimaryActorTick.bCanEverTick = true;
@@ -580,9 +618,9 @@ void ALunarPickup::Tick(float Dt)
 		}
 		else
 		{
-			++Eco->Chitin;
-			if (ADayNightDirector* DN = Director(GetWorld())) { DN->NoteChitin(); }
-			Eco->ShowMessage(FText::FromString(FString::Printf(TEXT("+1 chitin (máš %d). U věže ho utratíš klávesou U."), Eco->Chitin)), 2.5f);
+			Eco->Chitin += ChitinN;
+			if (ADayNightDirector* DN = Director(GetWorld())) { for (int32 K = 0; K < ChitinN; ++K) { DN->NoteChitin(); } }
+			Eco->ShowMessage(FText::FromString(FString::Printf(TEXT("+%d chitin (máš %d). U věže ho utratíš klávesou U."), ChitinN, Eco->Chitin)), 2.5f);
 		}
 		LunarAudio::Play2D(this, TEXT("SFX_Chitin"), 0.7f);
 		Destroy();
