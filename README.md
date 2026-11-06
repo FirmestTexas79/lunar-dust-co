@@ -98,9 +98,13 @@ Z první osoby ho vidíš jen jako stín a ruce, třetí osobu zapneš klávesou
 | 1, 2, kolečko | nástroj ve slotu 1 / 2 (výměna ve stanici NÁSTROJE) |
 | E | stanice, garáž, vysypat prach do kontejneru, nasednout a vystoupit z vozidla |
 | Tab | menu Stavět (pás, lis, kontejner, robot) |
-| X | tanker (5 kg) v náručí, LMB ho položí na pás |
+| X | tanker (1 kg) v náručí, LMB ho položí na pás |
+| pravé tlačítko | blaster v noci; podržením na robotu ho vezmeš do inventáře |
+| J | seznam achievementů |
+| V | první / třetí osoba |
+| Esc (v editoru P) | pauza: pokračovat, uložit, načíst, nastavení, hlavní menu, vypnout |
 | M | mapa (pohled shora, celý Měsíc) |
-| ~ | konzole: `lunar.add`, `lunar.belttest`, `lunar.fleettest`, `lunar.zonetest`, `lunar.cleanall`, `lunar.pshot base/fleet/arrows` … |
+| ~ | konzole (jen vývojová verze): `lunar.add`, `lunar.cleanall`, `lunar.event stars/meteors/storm`, `lunar.skytest`, `lunar.belttest`, `lunar.pshot hall` … |
 
 ## Pro vývojáře
 
@@ -109,6 +113,16 @@ Z první osoby ho vidíš jen jako stín a ruce, třetí osobu zapneš klávesou
 Potřebujeme Unreal Engine 5.8, Visual Studio 2022 (Game development with C++, .NET Framework 4.8 SDK), Git a Git LFS.
 Projekt nedávat do složky OneDrive. Postup: `git lfs install`, `git clone`, dvojklik na `MyProject.uproject`.
 Podrobně v technické dokumentaci.
+
+### Zabalení hry pro jiné PC
+
+Zavři editor a dvojklikni na `Tools/zabalit.bat`. Vznikne `Build/TheLastSweep.zip` (asi 455 MB): stačí ho poslat, na druhém PC
+rozbalit a spustit `TheLastSweep/MyProject.exe`. Unreal ani Visual Studio tam není potřeba.
+
+### Blueprinty
+
+Graf `BP_EventDirector` (hvězdný déšť, déšť meteoritů) staví commandlet `LunarBuildBP` z kódu, pak jde upravovat v editoru:
+`UnrealEditor-Cmd.exe MyProject.uproject -run=LunarBuildBP` (editor zavřený, původní soubor se zálohuje do `Saved/BPBackup`).
 
 ## Struktura kódu (`Source/MyProject/Lunar/`)
 
@@ -120,7 +134,11 @@ Podrobně v technické dokumentaci.
 | `ALunarBelts` | pásy bez mřížky, zatáčky, lis, prachové kontejnery, tankery |
 | `ALunarRobots` | uklízecí roboti u kontejnerů |
 | `ALunarVehicle` | zaparkované vozidlo (řízení je v `AMyProjectCharacter`) |
-| `ALunarHUD` | HUD a menu (ikony z `UI/Icons`, generuje `Tools/make_ui_icons.py`) |
+| `ALunarHUD` | HUD, hlavní menu s CRT úvodem, pauza, nastavení, achievementy (ikony z `UI/Icons`) |
+| `LunarSettings` | nastavení hry (rozlišení, FOV, citlivost, hlasitosti, retro filtr) |
+| `ADayNightDirector`, `AEnemyUnit` | den a noc, pavouci (BP potomek `BP_DayNight`) |
+| `AEventDirector`, `ALunarSkyFx` | události: bouře, hvězdný déšť, meteority (BP potomek `BP_EventDirector`) |
+| `ALunarFinale`, `ALunarBasement` | konec hry s BATSIGNALEM, tajný sklep |
 | `ULunarSaveGame` | uložená hra (3 pozice) |
 | `LunarTools.h` | tabulky nástrojů a vozidel (ceny, kapacity) |
 
@@ -131,8 +149,8 @@ Modely a materiály se generují skripty v `Tools/` (Blender: `make_models_v3_bl
 
 ## Dokumentace
 
-Návrhový dokument, teoretická analýza, technická dokumentace, testování a prezentace jsou publikované jako dokumenty
-v claude.ai (zdroj pro odevzdání). Návod na Niagara efekt je v `Docs/NS_VacuumDust-navod.md`.
+Návrhový dokument (GDD), teoretická analýza, technická dokumentace a testování jsou publikované jako dokumenty
+v claude.ai (zdroj pro odevzdání), aktuální k 6. 11. 2026. Návod na Niagara efekt je v `Docs/NS_VacuumDust-navod.md`.
 
 ## Pravidla práce
 
