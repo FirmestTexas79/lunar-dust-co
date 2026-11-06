@@ -20,6 +20,7 @@
 #include "HAL/IConsoleManager.h"
 #include "UnrealClient.h"
 #include "Misc/Paths.h"
+#include "Camera/CameraActor.h"
 
 namespace
 {
@@ -622,9 +623,12 @@ static FAutoConsoleCommandWithWorldAndArgs GTowerTest(TEXT("lunar.towertest"), T
 			const double D1 = Dep->AcceptDust(120.0);
 			int32 B = 0; for (int32 K = 0; K < 20; ++K) { B += Dep->AcceptItem(1.0, true) ? 1 : 0; }
 			UE_LOG(LogTemp, Display, TEXT("Lunar: towertest built depot dust=%.0f bricks=%d agile=%.1f heavy=%.0f light=%d"), D1, B, Ag->Ammo, Hv->Bricks, Li != nullptr);
-			// hráč stojí za věžemi a dívá se ven (k doupatům)
-			Me->SetActorLocation(At(0, 3400) + (At(0, 3400) - Pl->Center()).GetSafeNormal() * 120.0);
-			if (APlayerController* PC = W->GetFirstPlayerController()) { PC->SetControlRotation(((At(0, 9000) - Me->GetActorLocation()).Rotation() + FRotator(-4, 0, 0))); }
+			// kamera za věžemi (nad hráčem) se dívá ven, odkud přijdou pavouci
+			const FVector CamAt = At(-900, 2600) + (At(-900, 2600) - Pl->Center()).GetSafeNormal() * 650.0;
+			if (ACameraActor* Cam = W->SpawnActor<ACameraActor>(CamAt, (At(150, 6400) - CamAt).Rotation()))
+			{
+				if (APlayerController* PC = W->GetFirstPlayerController()) { PC->SetViewTargetWithBlend(Cam, 0.f); }
+			}
 			DN->StartTwilight();
 			W->GetTimerManager().SetTimer(H2, FTimerDelegate::CreateLambda([W, Dep, Ag, Hv, Li, DN, Eco, Pl]()
 			{
@@ -638,10 +642,10 @@ static FAutoConsoleCommandWithWorldAndArgs GTowerTest(TEXT("lunar.towertest"), T
 						if (AEnemyUnit* E = W->SpawnActor<AEnemyUnit>(P, FRotator::ZeroRotator)) { E->Init(DN, Pl->PoleTop(), 90.f, 230.f, 5.0); E->InitSpider(Pl); }
 					}
 				}
-				int32 Sp = 0; for (AEnemyUnit* E : TActorRange<AEnemyUnit>(W)) { ++Sp; }
+				int32 Sp = 0; FString St; for (AEnemyUnit* E : TActorRange<AEnemyUnit>(W)) { ++Sp; St += E->DebugState(); }
 				int32 Ch = 0; for (ALunarPickup* C : TActorRange<ALunarPickup>(W)) { ++Ch; }
-				UE_LOG(LogTemp, Display, TEXT("Lunar: towertest t=%d phase=%d spiders=%d depot=%.1f/%.0f agile=%.2f heavy=%.0f hp=%.0f/%.0f/%.0f kills=%d eaten=%.1f pickups=%d"),
-					N, static_cast<int32>(DN->GetPhase()), Sp, Dep->Ammo, Dep->Bricks, Ag->Ammo, Hv->Bricks, Ag->Health, Hv->Health, Li->Health, DN->Night.Kills, DN->Night.Eaten, Ch);
+				UE_LOG(LogTemp, Display, TEXT("Lunar: towertest t=%d phase=%d spiders=%d depot=%.1f/%.0f agile=%.2f heavy=%.0f hp=%.0f/%.0f/%.0f kills=%d eaten=%.1f pickups=%d %s"),
+					N, static_cast<int32>(DN->GetPhase()), Sp, Dep->Ammo, Dep->Bricks, Ag->Ammo, Hv->Bricks, Ag->Health, Hv->Health, Li->Health, DN->Night.Kills, DN->Night.Eaten, Ch, *St);
 				if (bShot && (N == 2 || N == 9 || N == 12)) { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Screenshots/tower_%d.png"), N), false, false); }
 				if (N == 18) { DN->StartDay(); }
 				if (N == 19) { const FNightReport& R = DN->GetReport(); UE_LOG(LogTemp, Display, TEXT("Lunar: towertest report kills=%d chitin=%d eaten=%.1f stunned=%d repair=%.0f held=%d"), R.Kills, R.Chitin, R.Eaten, R.Stunned, R.Repair, R.bHeld); }

@@ -33,6 +33,8 @@ public:
 	/** Nažraný nebo ráno: vrací se do doupěte a zmizí. */
 	void Retreat();
 	bool IsRetreating() const { return bRetreat; }
+	/** Pro testy: cíl (0 nic, 1 základna, 2 kontejner, 3 věž, 4 robot), vzdálenost k němu v m, kroky cesty. */
+	FString DebugState() const { return FString::Printf(TEXT("[t%d %.0fm p%d/%d%s%s]"), static_cast<int32>(TKind), FVector::Dist(GetActorLocation(), TPos) / 100.0, PathI, Path.Num(), bRetreat ? TEXT(" R") : TEXT(""), Lit > 0.f ? TEXT(" L") : TEXT("")); }
 	FVector GetMoveVel() const { return MoveVel; }
 	/** Snědený prach (při smrti vypadne jako pytel). */
 	double Belly = 0.0;
