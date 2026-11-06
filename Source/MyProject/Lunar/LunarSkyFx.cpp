@@ -320,8 +320,8 @@ void ALunarSkyFx::LandBig(const FVector& At, const FVector& Ctr)
 	// svítící krystaly v puklině (škvíra vede podél osy Y modelu)
 	static const FVector Cry[5] = { { 0, -150, 40 }, { 10, -60, 20 }, { -10, 70, 30 }, { 0, 160, 50 }, { 5, 10, 120 } };
 	for (int32 K = 0; K < 5; ++K) { Inside(TEXT("/Engine/BasicShapes/Cone.Cone"), Cry[K], FRotator(K * 11.f - 20.f, 0.f, K * 17.f - 30.f), FVector(0.25f, 0.25f, 0.5f + 0.15f * (K % 3)), &ShardCol, 8.f); }
-	// tajemství: vlastní model SM_MeteorSecret (Art/Meshes), pokud v projektu je; jinak jen krystaly
-	Inside(TEXT("/Game/Art/Meshes/SM_MeteorSecret.SM_MeteorSecret"), FVector(0, 0, 0), FRotator(0, 90, 0), FVector(1.f), nullptr, 0.f);
+	// tajemství: zelená houba SM_MeteorSecret, která vyrostla v puklině (bez ní tam jsou jen krystaly)
+	Inside(TEXT("/Game/Art/Meshes/SM_MeteorSecret.SM_MeteorSecret"), FVector(0, 0, -10), FRotator(0, 90, 0), FVector(1.3f), nullptr, 0.f); // houba z Tools/make_mushroom_blender.py
 	UPointLightComponent* L = NewObject<UPointLightComponent>(this);
 	L->SetupAttachment(BigRock);
 	L->SetRelativeLocation(FVector(0, 0, 150));
@@ -487,7 +487,7 @@ static FAutoConsoleCommandWithWorld GSkyTest(TEXT("lunar.skytest"), TEXT("Star s
 			{
 				const FVector At = F->DebugBigAt(), Up = (At - P->Center()).GetSafeNormal();
 				const FVector Out = (At - P->PoleTop() - Up * FVector::DotProduct(At - P->PoleTop(), Up)).GetSafeNormal(); // od základny ven
-				const FVector Stand = P->SurfacePoint((At + Out * 1400.f - P->Center()).GetSafeNormal()) + Up * 100.f;
+				const FVector Stand = P->SurfacePoint((At + Out * 700.f - P->Center()).GetSafeNormal()) + Up * 100.f;
 				const FVector Look = (At - Stand).GetSafeNormal2D();
 				C->SetActorLocationAndRotation(Stand, FRotator(0.f, Look.Rotation().Yaw, 0.f));
 				C->GetCharacterMovement()->Velocity = FVector::ZeroVector;
