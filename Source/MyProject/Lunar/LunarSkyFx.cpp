@@ -23,8 +23,8 @@ namespace
 	const FLinearColor MeteorGlow(1.f, 0.4f, 0.08f);
 	const FLinearColor ShardCol(0.55f, 0.75f, 1.f);         // úlomek meteoritu: modře svítící krystal
 	constexpr double ShardReward = 120.0;
-	constexpr int32 SpeckCount = 900, HazeCount = 90;       // prachová bouře: zrnka ve vzduchu a chuchvalce u země
-	constexpr float StormRange = 4500.f;                      // prach je kolem hráče do 45 m
+	constexpr int32 SpeckCount = 1100, HazeCount = 160;       // prachová bouře: zrnka ve vzduchu a chuchvalce u země
+	constexpr float StormRange = 3500.f;                      // prach je kolem hráče do 35 m
 	const FLinearColor StormTint(1.f, 0.88f, 0.66f);          // nažloutlý nádech obrazu (jen decentně, viz TickStorm)
 }
 
@@ -363,15 +363,15 @@ void ALunarSkyFx::PlaceMote(FMote& M, const FVector& Eye, const FVector& Up, con
 	const float Ground = static_cast<float>(Pl ? Pl->SurfaceRadius(Dir) : (Eye - Ctr).Size() - 90.0);
 	if (M.bHaze)
 	{
-		M.Size = FMath::FRandRange(300.f, 800.f);              // průměr chuchvalce v cm
-		M.H = Ground + FMath::FRandRange(-60.f, 120.f);         // drží se u země, půlka je v ní (měkký okraj dělá materiál)
+		M.Size = FMath::FRandRange(500.f, 1300.f);             // průměr chuchvalce v cm
+		M.H = Ground + 400.f * FMath::Pow(FMath::FRand(), 2.f) - 100.f; // drží se u země, často napůl v ní (měkký okraj dělá materiál)
 		M.Speed = FMath::FRandRange(0.15f, 0.3f);
-		M.Op = FMath::FRandRange(0.35f, 0.7f);
+		M.Op = FMath::FRandRange(0.5f, 1.f);
 	}
 	else
 	{
-		M.Size = FMath::FRandRange(40.f, 140.f);               // délka zrnka (protáhne se ve větru)
-		M.H = Ground + 8.f + 650.f * FMath::Pow(FMath::FRand(), 2.4f); // nejvíc prachu je nízko u země
+		M.Size = FMath::FRandRange(120.f, 380.f);              // délka proužku prachu (protáhne se ve větru)
+		M.H = Ground + 10.f + 700.f * FMath::Pow(FMath::FRand(), 2.2f); // nejvíc prachu je nízko u země
 		M.Speed = FMath::FRandRange(0.7f, 1.3f);
 		M.Op = FMath::FRandRange(0.4f, 1.f);
 	}
@@ -401,11 +401,11 @@ void ALunarSkyFx::TickStorm(float Dt)
 		if (M.bHaze)
 		{
 			X = FTransform(FQuat::Identity, M.P, FVector(M.Size / 100.f));
-			Op = M.Op * StormAlpha * (0.4f + 0.6f * Gust) * 0.5f;
+			Op = M.Op * StormAlpha * (0.45f + 0.55f * FMath::Min(Gust, 1.2f)) * 0.55f;
 		}
 		else
 		{
-			const float Th = 3.f + M.Size * 0.04f;
+			const float Th = 8.f + M.Size * 0.05f;
 			X = FTransform(FRotationMatrix::MakeFromZ(W).ToQuat(), M.P, FVector(Th / 100.f, Th / 100.f, M.Size * (0.5f + Gust) / 100.f));
 			Op = M.Op * StormAlpha * (0.35f + 0.65f * Gust);
 		}
@@ -469,7 +469,7 @@ static FAutoConsoleCommandWithWorld GSkyTest(TEXT("lunar.skytest"), TEXT("Star s
 			if (Step == 210) { D->TriggerEvent(ELunarEvent::MeteorShower); }
 			if (Step == 236 || Step == 252 || Step == 290) { Shot(); UE_LOG(LogTemp, Display, TEXT("Lunar: skytest meteors in air=%d shards=%d"), ALunarSkyFx::Get(W)->DebugMeteors(), ALunarSkyFx::Get(W)->DebugShards()); }
 			ALunarSkyFx* F = ALunarSkyFx::Get(W);
-			if (Step == 330) { C->PlanetLookDown(-4.f); D->TriggerEvent(ELunarEvent::SolarStorm); }
+			if (Step == 330) { C->PlanetLookDown(4.f); D->TriggerEvent(ELunarEvent::SolarStorm); }
 			if (Step == 400 || Step == 440) { UE_LOG(LogTemp, Display, TEXT("Lunar: skytest storm alpha=%.2f"), F->DebugStormAlpha()); Shot(); }
 			if (Step == 450) { F->StopDustStorm(); F->StartBigMeteor(); C->PlanetLookDown(-20.f); }
 			if (Step == 480) { Shot(); }
@@ -477,11 +477,11 @@ static FAutoConsoleCommandWithWorld GSkyTest(TEXT("lunar.skytest"), TEXT("Star s
 			{
 				const FVector At = F->DebugBigAt(), Up = (At - P->Center()).GetSafeNormal();
 				const FVector Side = FVector::CrossProduct(Up, FVector(1, 0, 0)).GetSafeNormal();
-				const FVector Stand = P->SurfacePoint((At + Side * 900.f - P->Center()).GetSafeNormal()) + Up * 100.f;
+				const FVector Stand = P->SurfacePoint((At + Side * 1500.f - P->Center()).GetSafeNormal()) + Up * 100.f;
 				const FVector Look = (At - Stand).GetSafeNormal2D();
 				C->SetActorLocationAndRotation(Stand, FRotator(0.f, Look.Rotation().Yaw, 0.f));
 				C->GetCharacterMovement()->Velocity = FVector::ZeroVector;
-				C->PlanetLookDown(14.f);
+				C->PlanetLookDown(3.f);
 			}
 			if (Step == 580) { UE_LOG(LogTemp, Display, TEXT("Lunar: skytest big landed=%d"), F->DebugBigLanded()); Shot(); }
 			if (Step == 600) { UE_LOG(LogTemp, Display, TEXT("Lunar: skytest done")); if (!GIsEditor) { FPlatformMisc::RequestExit(false); } W->GetTimerManager().ClearTimer(H); }
