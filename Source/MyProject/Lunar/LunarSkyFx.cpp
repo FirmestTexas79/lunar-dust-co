@@ -247,7 +247,7 @@ static FAutoConsoleCommandWithWorld GSkyTest(TEXT("lunar.skytest"), TEXT("Star s
 			{
 				C->SetActorLocationAndRotation(P->PoleTop() + FVector(0, 3600, 100), FRotator(0, 90, 0));
 				C->GetCharacterMovement()->Velocity = FVector::ZeroVector;
-				C->PlanetLookDown(Step == 60 ? -38.f : 12.f);
+				C->PlanetLookDown(Step == 60 ? -38.f : -6.f);
 			}
 			if (Step == 70) { UE_LOG(LogTemp, Display, TEXT("Lunar: skytest class %s"), *D->GetClass()->GetName()); D->TriggerEvent(ELunarEvent::StarShower); }
 			if (Step == 110 || Step == 150)
@@ -257,7 +257,7 @@ static FAutoConsoleCommandWithWorld GSkyTest(TEXT("lunar.skytest"), TEXT("Star s
 				Shot();
 			}
 			if (Step == 210) { D->TriggerEvent(ELunarEvent::MeteorShower); }
-			if (Step == 245 || Step == 290) { Shot(); }
+			if (Step == 236 || Step == 252 || Step == 290) { Shot(); UE_LOG(LogTemp, Display, TEXT("Lunar: skytest meteors in air=%d shards=%d"), ALunarSkyFx::Get(W)->DebugMeteors(), ALunarSkyFx::Get(W)->DebugShards()); }
 			if (Step == 320) { UE_LOG(LogTemp, Display, TEXT("Lunar: skytest done")); if (!GIsEditor) { FPlatformMisc::RequestExit(false); } W->GetTimerManager().ClearTimer(H); }
 		}), 0.1f, true);
 	}));

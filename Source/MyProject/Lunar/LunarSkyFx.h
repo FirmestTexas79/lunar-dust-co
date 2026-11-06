@@ -28,6 +28,8 @@ public:
 	void StartMeteors(int32 Count, float Duration);
 
 	bool IsStarShowerOn() const { return StarsLeft > 0.f; }
+	int32 DebugMeteors() const { return Meteors.Num(); }
+	int32 DebugShards() const { return Shards.Num(); }
 
 private:
 	struct FStar { FVector Dir, Axis; float Speed = 0.f, Age = 0.f, Life = 0.f, Width = 1.f; bool bLive = false; };
