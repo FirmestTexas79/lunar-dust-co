@@ -204,14 +204,14 @@ void AEnemyUnit::ChooseTarget()
 	for (ALunarTower* T : TActorRange<ALunarTower>(GetWorld()))
 	{
 		if (T->IsGhost() || (T->IsDisabled() && T->DustValue() < 0.5)) { continue; }
-		Consider(ETarget::Tower, T->GetUniqueID(), T, T->GetActorLocation(), T->DustValue() + (T->Kind == ETowerKind::Light ? 10.0 : 3.0));
+		Consider(ETarget::Tower, T->GetUniqueID(), T, T->GetActorLocation(), T->DustValue() + (T->Kind == ETowerKind::Light ? 6.0 : 3.0));
 	}
 	if (const ALunarRobots* R = Robots())
 	{
 		for (int32 I = 0; I < R->Count(); ++I)
 		{
 			if (R->IsStunned(I) && R->BotKg(I) < 0.3) { continue; }
-			Consider(ETarget::Robot, I, nullptr, R->BotPos(I), R->BotKg(I) + 20.0); // stroje pavouky lákají (omráčí je a vyžerou)
+			Consider(ETarget::Robot, I, nullptr, R->BotPos(I), R->BotKg(I) + 35.0); // stroje pavouky lákají (omráčí je a vyžerou)
 		}
 	}
 	if (TKind != OldK || TIndex != OldI) { Bites = 0; PlanPath(TPos); }

@@ -647,7 +647,7 @@ static FAutoConsoleCommandWithWorldAndArgs GTowerTest(TEXT("lunar.towertest"), T
 				{
 					for (int32 K = 0; K < 5; ++K)
 					{
-						const FVector P = Pl->SurfacePoint(Pl->PoleTop() + FVector(-1200.0 + 600.0 * K, 6800.0, 0) - Pl->Center());
+						const FVector P = Pl->SurfacePoint(Pl->PoleTop() + (bWeb ? FVector(1300.0 + 300.0 * K, 7800.0, 0) : FVector(-1200.0 + 600.0 * K, 6800.0, 0)) - Pl->Center());
 						if (AEnemyUnit* E = W->SpawnActor<AEnemyUnit>(P, FRotator::ZeroRotator)) { E->Init(DN, Pl->PoleTop(), 90.f, 230.f, 5.0); E->InitSpider(Pl); }
 					}
 				}
