@@ -635,6 +635,7 @@ static FAutoConsoleCommandWithWorldAndArgs GNestTest(TEXT("lunar.nesttest"), TEX
 			for (ALunarNest* Ne : TActorRange<ALunarNest>(W)) { ++Cnt[Ne->Tier]; }
 			UE_LOG(LogTemp, Display, TEXT("Lunar: nesttest nests T1=%d T2=%d T3=%d T4=%d webbedAtBase=%d"), Cnt[1], Cnt[2], Cnt[3], Cnt[4], ALunarNest::IsWebbed(W, Pl->PoleTop()));
 			Cam = W->SpawnActor<ACameraActor>(Pl->PoleTop(), FRotator::ZeroRotator);
+			if (ADayNightDirector* DN = NestDirector(W)) { DN->StartTwilight(); } // soumrak: tma, hnízda svítí
 			W->GetTimerManager().SetTimer(H2, FTimerDelegate::CreateLambda([W, Pl, Me, Eco]()
 			{
 				++N;

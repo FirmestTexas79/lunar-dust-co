@@ -331,7 +331,7 @@ void ADayNightDirector::UpdateSun(float DeltaSeconds)
 		}
 		if (!Sun.IsValid()) { return; }
 	}
-	SunScale = FMath::FInterpConstantTo(SunScale, bNight ? NightLightScale : 1.f, DeltaSeconds, 0.3f);
+	SunScale = FMath::FInterpConstantTo(SunScale, (bNight || bTwilight) ? NightLightScale : 1.f, DeltaSeconds, 0.3f); // soumrak už stmívá
 	Sun->GetLightComponent()->SetIntensity(SunIntensity * SunScale);
 }
 
