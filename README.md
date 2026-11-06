@@ -41,6 +41,7 @@ Co začne jako klidné čištění, se časem změní na továrnu. A když je uk
 
 - **Kulatý Měsíc, ne plochá mapa.** Chodíš po povrchu koule, gravitace míří vždy do středu a zóny mění barvu podle toho, jak moc jsou čisté.
 - **Inkrementální smyčka.** Vysaj, prodej, vylepši. Dva nástroje u sebe, od kartáčku po vysavač, každý se třemi vylepšeními.
+- **Pavoučí hnízda jako ve Factoriu.** Po Měsíci stojí základny frakce Snovačů: čím dál od nás, tím větší (Zámotek, Doupě, Hnízdiště, Královnin trůn na odvrácené straně). Úl, líhně, snovací věže, oční totemy, kokony a zapředené krátery. Pod pavučinou nejde vysávat, takže kdo chce uklidit celý Měsíc, musí hnízda vyčistit. Za úsvitu se rozrůstají.
 - **Automatizace.** Pásy bez mřížky se zatáčkami, tankery, lis na cihly, kontejnery daleko od základny a roboti, kteří kolem nich uklízejí sami.
 - **Vozidlo Zametač Z-1** s vlastními vylepšeními pro dlouhé jízdy.
 - **Odměny za zóny.** Dokončená zóna zeleně zabliká a vyplatí podle vzdálenosti od základny.
@@ -105,7 +106,7 @@ Z první osoby ho vidíš jen jako stín a ruce, třetí osobu zapneš klávesou
 | V | první / třetí osoba |
 | Esc (v editoru P) | pauza: pokračovat, uložit, načíst, nastavení, hlavní menu, vypnout |
 | M | mapa (pohled shora, celý Měsíc) |
-| ~ | konzole (jen vývojová verze): `lunar.add`, `lunar.cleanall`, `lunar.event stars/meteors/storm`, `lunar.skytest`, `lunar.twilight`, `lunar.night`, `lunar.towertest`, `lunar.belttest`, `lunar.pshot hall` … |
+| ~ | konzole (jen vývojová verze): `lunar.add`, `lunar.cleanall`, `lunar.event stars/meteors/storm`, `lunar.skytest`, `lunar.twilight`, `lunar.night`, `lunar.towertest`, `lunar.nest list/goto 3/clear/grow`, `lunar.nesttest`, `lunar.belttest`, `lunar.pshot hall` … |
 
 ## Pro vývojáře
 
@@ -122,8 +123,8 @@ rozbalit a spustit `TheLastSweep/MyProject.exe`. Unreal ani Visual Studio tam ne
 
 ### Blueprinty
 
-Grafy `BP_EventDirector` (události na obloze), `BP_Tower` (efekty výstřelu věží) a `BP_DayNight` (siréna, majáky, ranní hlášení) staví commandlet `LunarBuildBP` z kódu, pak jde upravovat v editoru:
-`UnrealEditor-Cmd.exe MyProject.uproject -run=LunarBuildBP` (jen jedna část: `-only=events` nebo `-only=night`; editor zavřený, původní soubor se zálohuje do `Saved/BPBackup`).
+Grafy `BP_EventDirector` (události na obloze), `BP_Tower` (efekty výstřelu věží) `BP_DayNight` (siréna, majáky, ranní hlášení) a `BP_Nest` (efekty a zvuky hnízd) staví commandlet `LunarBuildBP` z kódu, pak jde upravovat v editoru:
+`UnrealEditor-Cmd.exe MyProject.uproject -run=LunarBuildBP` (jen jedna část: `-only=events`, `-only=night` nebo `-only=nest`; editor zavřený, původní soubor se zálohuje do `Saved/BPBackup`).
 
 ## Struktura kódu (`Source/MyProject/Lunar/`)
 
@@ -138,6 +139,7 @@ Grafy `BP_EventDirector` (události na obloze), `BP_Tower` (efekty výstřelu v�
 | `ALunarHUD` | HUD, hlavní menu s CRT úvodem, pauza, nastavení, achievementy (ikony z `UI/Icons`) |
 | `LunarSettings` | nastavení hry (rozlišení, FOV, citlivost, hlasitosti, retro filtr) |
 | `ADayNightDirector`, `AEnemyUnit` | den, soumrak a noc, ranní hlášení; pavouci s výběrem cíle, cestou A*, žraním prachu a pavučinou na roboty (BP potomek `BP_DayNight`) |
+| `ALunarNest` | pavoučí hnízda: rozmístění podle vzdálenosti, stavby se životy, stráže a královna, pavučina pod kterou nejde vysávat, růst za úsvitu (BP potomek `BP_Nest`) |
 | `ALunarTower`, `ALunarPickup` | věže noční obrany a sklad munice (BP potomek `BP_Tower`), chitin a pytel prachu z pavouka |
 | `AEventDirector`, `ALunarSkyFx` | události: bouře, hvězdný déšť, meteority (BP potomek `BP_EventDirector`) |
 | `ALunarFinale`, `ALunarBasement` | konec hry s BATSIGNALEM, tajný sklep |
@@ -146,8 +148,8 @@ Grafy `BP_EventDirector` (události na obloze), `BP_Tower` (efekty výstřelu v�
 
 Starší plochá aréna (voxelový terén, drony, noční vlny) zůstává v kódu, zapne se `lunar.flat 1`.
 
-Modely a materiály se generují skripty v `Tools/` (Blender: `make_models_v3_blender.py`, `make_vehicles_blender.py`; Unreal:
-`make_moon_material.py`, `import_models_v3.py`).
+Modely a materiály se generují skripty v `Tools/` (Blender: `make_models_v3_blender.py`, `make_vehicles_blender.py`, `make_towers_blender.py`, `make_nest_blender.py`; Unreal:
+`make_moon_material.py`, `import_models_v3.py`, `import_nest.py`).
 
 ## Dokumentace
 
