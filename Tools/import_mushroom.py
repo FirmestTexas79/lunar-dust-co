@@ -1,4 +1,4 @@
-# Unreal: SM_MeteorSecret (houba z make_mushroom_blender.py) do /Game/Art/Meshes s lesklými materiály M_MushroomCap a M_MushroomStem.
+# Unreal: SM_MeteorSecret (houba z Art/SM_MeteorSecret.blend, upravená Samuelem: čepice, třeň, oči) do /Game/Art/Meshes s lesklými materiály M_MushroomCap a M_MushroomStem.
 # Hra ji sama dá do pukliny velkého meteoritu (ALunarSkyFx::LandBig).
 #   "C:\Program Files\Epic Games\UE_5.8\Engine\Binaries\Win64\UnrealEditor-Cmd.exe" MyProject.uproject -run=pythonscript -script="C:/dev/lunar-dust-co/Tools/import_mushroom.py"
 import unreal, os
@@ -22,6 +22,7 @@ def glossy(name, col):
 
 cap = glossy("M_MushroomCap", (0.2, 0.5, 0.1, 1))
 stem = glossy("M_MushroomStem", (0.82, 0.74, 0.58, 1))
+eye = glossy("M_MushroomEye", (0.01, 0.008, 0.006, 1))     # oči, které Samuel do modelu přidal
 t = unreal.AssetImportTask()
 t.filename = os.path.join(ART, "SM_MeteorSecret.fbx"); t.destination_path = "/Game/Art/Meshes"; t.destination_name = "SM_MeteorSecret"
 t.automated = True; t.replace_existing = True; t.save = True
@@ -33,5 +34,7 @@ t.options = o
 at.import_asset_tasks([t])
 mesh = unreal.load_asset("/Game/Art/Meshes/SM_MeteorSecret")
 if mesh:
-    mesh.set_material(0, cap); mesh.set_material(1, stem)
+    for i, sm in enumerate(mesh.get_editor_property("static_materials")):      # podle názvu slotu z Blenderu
+        n = str(sm.get_editor_property("material_slot_name"))
+        mesh.set_material(i, cap if "Cap" in n else stem if "Stem" in n else eye)
     unreal.EditorAssetLibrary.save_loaded_asset(mesh)
