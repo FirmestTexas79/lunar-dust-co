@@ -2,6 +2,8 @@
 #include "Lunar/LunarEconomySubsystem.h"
 #include "Lunar/DustZone.h"
 #include "Lunar/LunarAudio.h"
+#include "Lunar/LunarSkyFx.h"
+#include "Lunar/LunarPlanet.h"
 #include "EngineUtils.h"
 #include "Engine/World.h"
 #include "HAL/IConsoleManager.h"
@@ -25,7 +27,12 @@ void AEventDirector::ScheduleNext()
 
 void AEventDirector::TriggerRandom()
 {
-	TriggerEvent(FMath::RandBool() ? ELunarEvent::SolarStorm : ELunarEvent::Meteorite);
+	if (TActorIterator<ALunarPlanet>(GetWorld())) // na Měsíci: bouře, hvězdný déšť nebo déšť meteoritů (zóny ploché arény tu nejsou)
+	{
+		static const ELunarEvent Moon[3] = { ELunarEvent::SolarStorm, ELunarEvent::StarShower, ELunarEvent::MeteorShower };
+		TriggerEvent(Moon[FMath::RandRange(0, 2)]);
+	}
+	else { TriggerEvent(FMath::RandBool() ? ELunarEvent::SolarStorm : ELunarEvent::Meteorite); }
 	ScheduleNext();
 }
 
@@ -46,6 +53,15 @@ void AEventDirector::TriggerEvent(ELunarEvent Type)
 		Duration = StormDuration;
 		Text = TEXT("Sluneční bouře! Drony jsou zpomalené, vysávej ručně.");
 	}
+	else if (Type == ELunarEvent::StarShower || Type == ELunarEvent::MeteorShower)
+	{
+		// co se na obloze stane, rozhoduje Blueprint (OnEventStarted); C++ hlídá jen konec
+		ShowerType = Type;
+		Duration = ShowerDuration;
+		GetWorldTimerManager().SetTimer(ShowerEndTimer, this, &AEventDirector::EndShower, ShowerDuration);
+		Text = Type == ELunarEvent::StarShower ? TEXT("Hvězdný déšť! Podívej se na oblohu a něco si přej.")
+			: TEXT("Déšť meteoritů! Kolem dopadají kameny, úlomky jdou sebrat.");
+	}
 	else
 	{
 		TArray<ADustZone*> Open;
@@ -62,7 +78,7 @@ void AEventDirector::TriggerEvent(ELunarEvent Type)
 		Text = FString::Printf(TEXT("Meteorit dopadl do zóny %s! Rychle ho vysaj."), *Zone->ZoneName);
 	}
 
-	LunarAudio::Play2D(this, Type == ELunarEvent::SolarStorm ? TEXT("SFX_SolarStorm") : TEXT("SFX_Meteor"));
+	if (Type != ELunarEvent::StarShower) { LunarAudio::Play2D(this, Type == ELunarEvent::SolarStorm ? TEXT("SFX_SolarStorm") : TEXT("SFX_Meteor")); }
 	Eco->ShowMessage(FText::FromString(Text), Duration);
 	OnEventStarted(Type, FText::FromString(Text), Duration);
 }
@@ -76,14 +92,22 @@ void AEventDirector::EndStorm()
 	OnEventEnded(ELunarEvent::SolarStorm);
 }
 
-// Console: lunar.event storm|meteor
-static FAutoConsoleCommandWithWorldAndArgs CmdEvent(TEXT("lunar.event"), TEXT("lunar.event storm|meteor"),
+void AEventDirector::EndShower() { OnEventEnded(ShowerType); }
+
+void AEventDirector::StartStarShower(float Duration, int32 Density) { if (ALunarSkyFx* F = ALunarSkyFx::Get(GetWorld())) { F->StartStars(Duration, Density); } }
+void AEventDirector::StopStarShower() { if (ALunarSkyFx* F = ALunarSkyFx::Get(GetWorld())) { F->StopStars(); } }
+void AEventDirector::StartMeteorShower(int32 Count, float Duration) { if (ALunarSkyFx* F = ALunarSkyFx::Get(GetWorld())) { F->StartMeteors(Count, Duration); } }
+
+// Console: lunar.event storm|meteor|stars|meteors
+static FAutoConsoleCommandWithWorldAndArgs CmdEvent(TEXT("lunar.event"), TEXT("lunar.event storm|meteor|stars|meteors"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld* W)
 	{
 		if (!W || A.Num() == 0) { return; }
 		for (TActorIterator<AEventDirector> It(W); It; ++It)
 		{
-			It->TriggerEvent(A[0] == TEXT("storm") ? ELunarEvent::SolarStorm : ELunarEvent::Meteorite);
+			const ELunarEvent T = A[0] == TEXT("storm") ? ELunarEvent::SolarStorm : A[0] == TEXT("stars") ? ELunarEvent::StarShower
+				: A[0] == TEXT("meteors") ? ELunarEvent::MeteorShower : ELunarEvent::Meteorite;
+			It->TriggerEvent(T);
 			return;
 		}
 	}));

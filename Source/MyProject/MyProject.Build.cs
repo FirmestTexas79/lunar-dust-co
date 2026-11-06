@@ -26,6 +26,12 @@ public class MyProject : ModuleRules
 
 		PrivateDependencyModuleNames.AddRange(new string[] { });
 
+		// jen editor: Tools pro stavbu Blueprint grafů z kódu (commandlet LunarBuildBP)
+		if (Target.bBuildEditor)
+		{
+			PrivateDependencyModuleNames.AddRange(new string[] { "UnrealEd", "BlueprintGraph", "Kismet", "AssetRegistry" });
+		}
+
 		// ikony HUD (UI/Icons/*.png, načítá je ALunarHUD za běhu) se musí přibalit k zabalené hře
 		RuntimeDependencies.Add("$(ProjectDir)/UI/Icons/*.png", StagedFileType.NonUFS);
 

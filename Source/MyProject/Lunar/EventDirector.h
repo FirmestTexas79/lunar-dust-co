@@ -1,4 +1,4 @@
-// Lunar Dust Co. - random events (solar storm, meteorite).
+// Lunar Dust Co. - random events (solar storm, meteorite; on the Moon also a star shower and a meteor shower).
 // C++ does the work; the Blueprint child BP_EventDirector reacts to OnEventStarted / OnEventEnded (UMG message, sound, effects).
 #pragma once
 
@@ -11,7 +11,9 @@ UENUM(BlueprintType)
 enum class ELunarEvent : uint8
 {
 	SolarStorm UMETA(DisplayName = "Solar storm (drones slowed)"),
-	Meteorite UMETA(DisplayName = "Meteorite (extra dust in a zone)")
+	Meteorite UMETA(DisplayName = "Meteorite (extra dust in a zone)"),
+	StarShower UMETA(DisplayName = "Hvezdny dest"),
+	MeteorShower UMETA(DisplayName = "Dest meteoritu")
 };
 
 UCLASS(Blueprintable)
@@ -45,7 +47,29 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Events")
 	float MessageSeconds = 6.f;
 
-	/** Starts an event now (also used by the console command lunar.event storm|meteor). */
+	/** Hvězdný déšť: kolik hvězd letí současně (Blueprint ho předá do StartStarShower). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Events")
+	int32 StarDensity = 260;
+
+	/** Déšť meteoritů: kolik jich dopadne kolem hráče. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Events")
+	int32 MeteorCount = 8;
+
+	/** Jak dlouho trvá hvězdný déšť a déšť meteoritů (s). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Events")
+	float ShowerDuration = 25.f;
+
+	/** Vzhled na obloze, volá se z Blueprintu (BP_EventDirector). */
+	UFUNCTION(BlueprintCallable, Category = "Events")
+	void StartStarShower(float Duration, int32 Density);
+
+	UFUNCTION(BlueprintCallable, Category = "Events")
+	void StopStarShower();
+
+	UFUNCTION(BlueprintCallable, Category = "Events")
+	void StartMeteorShower(int32 Count, float Duration);
+
+	/** Starts an event now (also used by the console command lunar.event storm|meteor|stars|meteors). */
 	UFUNCTION(BlueprintCallable, Category = "Events")
 	void TriggerEvent(ELunarEvent Type);
 
@@ -64,4 +88,7 @@ private:
 	void ScheduleNext();
 	void TriggerRandom();
 	void EndStorm();
+	void EndShower();
+	ELunarEvent ShowerType = ELunarEvent::StarShower;
+	FTimerHandle ShowerEndTimer;
 };
