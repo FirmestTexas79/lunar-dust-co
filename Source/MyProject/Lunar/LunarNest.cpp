@@ -649,7 +649,7 @@ static FAutoConsoleCommandWithWorldAndArgs GNestTest(TEXT("lunar.nesttest"), TEX
 						const FVector Side = FVector::CrossProduct(Ne->Dir, FVector::UpVector).GetSafeNormal();
 						const double Far = LunarNests::WebRadius[T] * (N % 2 ? 2.1 : 1.35) + (T >= 4 ? 800.0 : 0.0);
 						const FVector Eye = Pl->SurfacePoint((Ne->Center() + Side * Far - Pl->Center()).GetSafeNormal()) + Ne->Dir * (N % 2 ? Far * 0.6 : 420.0 + 120.0 * T);
-						Cam->SetActorLocationAndRotation(Eye, (Ne->Center() + Ne->Dir * (T >= 4 ? 500.0 : 200.0) - Eye).Rotation());
+						Cam->SetActorLocationAndRotation(Eye, FRotationMatrix::MakeFromXZ(Ne->Center() + Ne->Dir * (T >= 4 ? 500.0 : 200.0) - Eye, (Eye - Pl->Center()).GetSafeNormal()).Rotator()); // horizont vodorovně
 						W->GetFirstPlayerController()->SetViewTargetWithBlend(Cam.Get(), 0.f);
 						Me->SetActorLocation(Ne->Center() + Side * (Far + 9000.0) + Ne->Dir * 200.0); // hráč daleko (bez poplachu)
 						UE_LOG(LogTemp, Display, TEXT("Lunar: nesttest view tier %d: %s"), T, *Ne->TitleText());
@@ -667,7 +667,7 @@ static FAutoConsoleCommandWithWorldAndArgs GNestTest(TEXT("lunar.nesttest"), TEX
 						const FVector Side = FVector::CrossProduct(Ne->Dir, FVector::UpVector).GetSafeNormal();
 						Me->SetActorLocation(Ne->Center() + Side * (LunarNests::WebRadius[2] + 400.0) + Ne->Dir * 150.0);
 						const FVector Eye = Ne->Center() + Side * (LunarNests::WebRadius[2] + 1300.0) + Ne->Dir * 700.0;
-						Cam->SetActorLocationAndRotation(Eye, (Ne->Center() + Ne->Dir * 150.0 - Eye).Rotation());
+						Cam->SetActorLocationAndRotation(Eye, FRotationMatrix::MakeFromXZ(Ne->Center() + Ne->Dir * 150.0 - Eye, (Eye - Pl->Center()).GetSafeNormal()).Rotator());
 						UE_LOG(LogTemp, Display, TEXT("Lunar: nesttest fight start webbedAtCenter=%d webbedOutside=%d aggro=%.0f"), ALunarNest::IsWebbed(W, Ne->Center()), ALunarNest::IsWebbed(W, Ne->Center() + Side * 9000.0), Ne->AggroRadius());
 					}
 				}
