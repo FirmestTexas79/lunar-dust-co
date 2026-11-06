@@ -166,9 +166,14 @@ void ALunarSkyFx::StartMeteors(int32 Count, float Duration, float BigChance)
 	for (int32 I = 0; I < FMath::Clamp(Count, 1, 40); ++I)
 	{
 		// místo dopadu 15-60 m od hráče po povrchu
-		const FVector T = FQuat(Up, FMath::FRandRange(0.f, 2.f * PI)).RotateVector(Side);
-		const float Ang = FMath::FRandRange(1500.f, 6000.f) / FMath::Max(1.f, (Eye - C).Size());
-		const FVector Dir = FQuat(FVector::CrossProduct(Up, T).GetSafeNormal(), Ang).RotateVector(Up);
+		FVector T, Dir;
+		for (int32 Try = 0; Try < 10; ++Try) // nedopadá do budov základny
+		{
+			T = FQuat(Up, FMath::FRandRange(0.f, 2.f * PI)).RotateVector(Side);
+			const float Ang = FMath::FRandRange(1500.f, 6000.f) / FMath::Max(1.f, (Eye - C).Size());
+			Dir = FQuat(FVector::CrossProduct(Up, T).GetSafeNormal(), Ang).RotateVector(Up);
+			if (!Pl || !Pl->IsInBase(Pl->SurfacePoint(Dir))) { break; }
+		}
 		FMeteor M;
 		M.To = Pl ? Pl->SurfacePoint(Dir) : Eye + T * 3000.f;
 		M.From = M.To + Dir * 9000.f + Side * 5000.f;          // všechny přilétají ze stejné strany, šikmo
@@ -241,9 +246,14 @@ void ALunarSkyFx::StartBigMeteor()
 	FVector Eye, Up, C;
 	if (!PlayerFrame(Eye, Up, C) || BigRock || Bigs.Num()) { return; } // tajemství je jen jedno
 	const ALunarPlanet* Pl = TActorIterator<ALunarPlanet>(GetWorld()) ? *TActorIterator<ALunarPlanet>(GetWorld()) : nullptr;
-	const FVector T = FQuat(Up, FMath::FRandRange(0.f, 2.f * PI)).RotateVector(FVector::CrossProduct(Up, FMath::VRand()).GetSafeNormal());
-	const float Ang = FMath::FRandRange(4000.f, 7000.f) / FMath::Max(1.f, (Eye - C).Size());
-	const FVector Dir = FQuat(FVector::CrossProduct(Up, T).GetSafeNormal(), Ang).RotateVector(Up);
+	FVector T, Dir;
+	for (int32 Try = 0; Try < 30; ++Try) // mimo plošinu se základnou a garáží
+	{
+		T = FQuat(Up, FMath::FRandRange(0.f, 2.f * PI)).RotateVector(FVector::CrossProduct(Up, FMath::VRand()).GetSafeNormal());
+		const float Ang = (FMath::FRandRange(4000.f, 7000.f) + Try * 300.f) / FMath::Max(1.f, (Eye - C).Size());
+		Dir = FQuat(FVector::CrossProduct(Up, T).GetSafeNormal(), Ang).RotateVector(Up);
+		if (!Pl || !Pl->IsOnPad(Pl->SurfacePoint(Dir))) { break; }
+	}
 	FBig B;
 	B.To = Pl ? Pl->SurfacePoint(Dir) : Eye + T * 5000.f;
 	B.From = B.To + Dir * 26000.f + T * 12000.f;              // přilétá zdaleka a šikmo, je vidět celou cestu
@@ -401,7 +411,7 @@ void ALunarSkyFx::TickStorm(float Dt)
 		if (M.bHaze)
 		{
 			X = FTransform(FQuat::Identity, M.P, FVector(M.Size / 100.f));
-			Op = M.Op * StormAlpha * (0.45f + 0.55f * FMath::Min(Gust, 1.2f)) * 0.55f;
+			Op = M.Op * StormAlpha * (0.45f + 0.55f * FMath::Min(Gust, 1.2f)) * 0.38f;
 		}
 		else
 		{
@@ -476,8 +486,8 @@ static FAutoConsoleCommandWithWorld GSkyTest(TEXT("lunar.skytest"), TEXT("Star s
 			if (Step == 560 && F->DebugBigLanded()) // hráč se postaví 9 m od rozlomeného meteoritu a dívá se na něj
 			{
 				const FVector At = F->DebugBigAt(), Up = (At - P->Center()).GetSafeNormal();
-				const FVector Side = FVector::CrossProduct(Up, FVector(1, 0, 0)).GetSafeNormal();
-				const FVector Stand = P->SurfacePoint((At + Side * 1500.f - P->Center()).GetSafeNormal()) + Up * 100.f;
+				const FVector Out = (At - P->PoleTop() - Up * FVector::DotProduct(At - P->PoleTop(), Up)).GetSafeNormal(); // od základny ven
+				const FVector Stand = P->SurfacePoint((At + Out * 1400.f - P->Center()).GetSafeNormal()) + Up * 100.f;
 				const FVector Look = (At - Stand).GetSafeNormal2D();
 				C->SetActorLocationAndRotation(Stand, FRotator(0.f, Look.Rotation().Yaw, 0.f));
 				C->GetCharacterMovement()->Velocity = FVector::ZeroVector;
