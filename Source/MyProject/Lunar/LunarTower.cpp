@@ -2,6 +2,7 @@
 #include "Lunar/EnemyUnit.h"
 #include "Lunar/LunarPlanet.h"
 #include "Lunar/LunarBelts.h"
+#include "Lunar/LunarRobots.h"
 #include "Lunar/LunarTools.h"
 #include "Lunar/DayNightDirector.h"
 #include "Lunar/LunarEconomySubsystem.h"
@@ -99,7 +100,7 @@ void ALunarTower::Setup(ETowerKind InKind, ALunarPlanet* Pl)
 		{
 			UMaterialInstanceDynamic* M = UMaterialInstanceDynamic::Create(BM, this);
 			M->SetVectorParameterValue(TEXT("Color"), FLinearColor(1.f, 0.9f, 0.65f));
-			M->SetScalarParameterValue(TEXT("Opacity"), 0.16f);
+			M->SetScalarParameterValue(TEXT("Opacity"), 0.045f);
 			Beam->SetMaterial(0, M);
 		}
 		Lens->SetStaticMesh(Shape(TEXT("Cylinder")));
@@ -624,10 +625,18 @@ static FAutoConsoleCommandWithWorldAndArgs GTowerTest(TEXT("lunar.towertest"), T
 			int32 B = 0; for (int32 K = 0; K < 20; ++K) { B += Dep->AcceptItem(1.0, true) ? 1 : 0; }
 			UE_LOG(LogTemp, Display, TEXT("Lunar: towertest built depot dust=%.0f bricks=%d agile=%.1f heavy=%.0f light=%d"), D1, B, Ag->Ammo, Hv->Bricks, Li != nullptr);
 			// kamera za věžemi (nad hráčem) se dívá ven, odkud přijdou pavouci
-			const FVector CamAt = At(-900, 2600) + (At(-900, 2600) - Pl->Center()).GetSafeNormal() * 650.0;
-			if (ACameraActor* Cam = W->SpawnActor<ACameraActor>(CamAt, (At(150, 6400) - CamAt).Rotation()))
+			const FVector CamAt = At(-700, 3300) + (At(-700, 3300) - Pl->Center()).GetSafeNormal() * 520.0;
+			if (ACameraActor* Cam = W->SpawnActor<ACameraActor>(CamAt, (At(200, 6200) - CamAt).Rotation()))
 			{
 				if (APlayerController* PC = W->GetFirstPlayerController()) { PC->SetViewTargetWithBlend(Cam, 0.f); }
+			}
+			// kontejner s prachem a dva roboti na boku: pavouci po nich jdou, roboty omráčí pavučinou
+			for (ALunarBelts* Bl : TActorRange<ALunarBelts>(W))
+			{
+				const int32 Ct = Bl->AddSeg(At(2200, 5600), FVector(1, 0, 0), 3);
+				Bl->ContainerAdd(Ct, 60.0);
+				for (ALunarRobots* Rb : TActorRange<ALunarRobots>(W)) { Rb->Add(Bl->ContainerPos(Ct), 0.f); Rb->Add(Bl->ContainerPos(Ct), 12.f); break; }
+				break;
 			}
 			DN->StartTwilight();
 			W->GetTimerManager().SetTimer(H2, FTimerDelegate::CreateLambda([W, Dep, Ag, Hv, Li, DN, Eco, Pl]()
@@ -646,7 +655,7 @@ static FAutoConsoleCommandWithWorldAndArgs GTowerTest(TEXT("lunar.towertest"), T
 				int32 Ch = 0; for (ALunarPickup* C : TActorRange<ALunarPickup>(W)) { ++Ch; }
 				UE_LOG(LogTemp, Display, TEXT("Lunar: towertest t=%d phase=%d spiders=%d depot=%.1f/%.0f agile=%.2f heavy=%.0f hp=%.0f/%.0f/%.0f kills=%d eaten=%.1f pickups=%d %s"),
 					N, static_cast<int32>(DN->GetPhase()), Sp, Dep->Ammo, Dep->Bricks, Ag->Ammo, Hv->Bricks, Ag->Health, Hv->Health, Li->Health, DN->Night.Kills, DN->Night.Eaten, Ch, *St);
-				if (bShot && (N == 2 || N == 9 || N == 12)) { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Screenshots/tower_%d.png"), N), false, false); }
+				if (bShot && (N == 2 || N == 7 || N == 10 || N == 13 || N == 16)) { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Screenshots/tower_%d.png"), N), false, false); }
 				if (N == 18) { DN->StartDay(); }
 				if (N == 19) { const FNightReport& R = DN->GetReport(); UE_LOG(LogTemp, Display, TEXT("Lunar: towertest report kills=%d chitin=%d eaten=%.1f stunned=%d repair=%.0f held=%d"), R.Kills, R.Chitin, R.Eaten, R.Stunned, R.Repair, R.bHeld); }
 				if (bShot && N == 20) { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Screenshots/tower_dawn.png"), false, false); }
