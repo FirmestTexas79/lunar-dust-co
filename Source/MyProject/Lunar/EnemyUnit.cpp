@@ -243,7 +243,7 @@ bool AEnemyUnit::PlanPath(const FVector& To)
 		if (T->IsGhost()) { continue; }
 		const FVector2D P = ToXY(T->GetActorLocation());
 		if (T != TTower.Get()) { Obs.Add({ P, LunarTowers::Footprint[static_cast<int32>(T->Kind)] + 80.0, 0.f }); }
-		if (!T->IsDisabled() && T->Kind != ETowerKind::Depot) { Danger.Add({ P, T->GetRange(), T->Kind == ETowerKind::Light ? 2.f : 0.7f }); } // dostřel věží je jen přirážka: pavouk zkusí obejít, ale k cíli dojde
+		if (!T->IsDisabled() && T->Kind != ETowerKind::Depot) { Danger.Add({ P, T->GetRange(), T->Kind == ETowerKind::Light ? 0.6f : 0.25f }); } // dostřel věží je jen přirážka: pavouk zkusí obejít, ale k cíli dojde
 	}
 	if (const ALunarBelts* Bl = Belts())
 	{
@@ -265,7 +265,9 @@ bool AEnemyUnit::PlanPath(const FVector& To)
 			const FVector L = World(Q) - Pl->PoleTop();
 			if (LunarBase::Inside(L.X, L.Y, 160.0)) { Cst = 1e6f; }
 		}
-		for (const FCirc& D : Danger) { const double Dd = FVector2D::Distance(Q, D.P); if (Dd < D.R) { Cst += D.W * static_cast<float>(1.0 - Dd / D.R); } }
+		float Dg = 0.f;
+		for (const FCirc& D : Danger) { const double Dd = FVector2D::Distance(Q, D.P); if (Dd < D.R) { Dg += D.W * static_cast<float>(1.0 - Dd / D.R); } }
+		Cst += FMath::Min(Dg, 1.2f);
 		CC[I] = Cst;
 		return Cst;
 	};

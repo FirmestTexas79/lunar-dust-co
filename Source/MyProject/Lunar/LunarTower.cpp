@@ -647,7 +647,7 @@ static FAutoConsoleCommandWithWorldAndArgs GTowerTest(TEXT("lunar.towertest"), T
 				{
 					for (int32 K = 0; K < 5; ++K)
 					{
-						const FVector P = Pl->SurfacePoint(Pl->PoleTop() + FVector(-1200.0 + 600.0 * K, 7600.0, 0) - Pl->Center());
+						const FVector P = Pl->SurfacePoint(Pl->PoleTop() + FVector(-1200.0 + 600.0 * K, 6800.0, 0) - Pl->Center());
 						if (AEnemyUnit* E = W->SpawnActor<AEnemyUnit>(P, FRotator::ZeroRotator)) { E->Init(DN, Pl->PoleTop(), 90.f, 230.f, 5.0); E->InitSpider(Pl); }
 					}
 				}
@@ -655,11 +655,11 @@ static FAutoConsoleCommandWithWorldAndArgs GTowerTest(TEXT("lunar.towertest"), T
 				int32 Ch = 0; for (ALunarPickup* C : TActorRange<ALunarPickup>(W)) { ++Ch; }
 				UE_LOG(LogTemp, Display, TEXT("Lunar: towertest t=%d phase=%d spiders=%d depot=%.1f/%.0f agile=%.2f heavy=%.0f hp=%.0f/%.0f/%.0f kills=%d eaten=%.1f pickups=%d %s"),
 					N, static_cast<int32>(DN->GetPhase()), Sp, Dep->Ammo, Dep->Bricks, Ag->Ammo, Hv->Bricks, Ag->Health, Hv->Health, Li->Health, DN->Night.Kills, DN->Night.Eaten, Ch, *St);
-				if (bShot && (N == 2 || N == 7 || N == 10 || N == 13 || N == 16)) { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Screenshots/tower_%d.png"), N), false, false); }
-				if (N == 18) { DN->StartDay(); }
-				if (N == 19) { const FNightReport& R = DN->GetReport(); UE_LOG(LogTemp, Display, TEXT("Lunar: towertest report kills=%d chitin=%d eaten=%.1f stunned=%d repair=%.0f held=%d"), R.Kills, R.Chitin, R.Eaten, R.Stunned, R.Repair, R.bHeld); }
-				if (bShot && N == 20) { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Screenshots/tower_dawn.png"), false, false); }
-				if (N > 21) { FPlatformMisc::RequestExit(false); }
+				if (bShot && (N == 2 || N == 8 || N == 12 || N == 16 || N == 22 || N == 30)) { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Screenshots/tower_%d.png"), N), false, false); }
+				if (N == 36) { DN->StartDay(); }
+				if (N == 37) { const FNightReport& R = DN->GetReport(); UE_LOG(LogTemp, Display, TEXT("Lunar: towertest report kills=%d chitin=%d eaten=%.1f stunned=%d repair=%.0f held=%d"), R.Kills, R.Chitin, R.Eaten, R.Stunned, R.Repair, R.bHeld); }
+				if (bShot && N == 38) { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Screenshots/tower_dawn.png"), false, false); }
+				if (N > 39) { FPlatformMisc::RequestExit(false); }
 			}), 1.5f, true);
 		}), 6.f, false);
 	}));
