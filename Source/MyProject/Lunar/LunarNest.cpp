@@ -647,14 +647,15 @@ static FAutoConsoleCommandWithWorldAndArgs GNestTest(TEXT("lunar.nesttest"), TEX
 					if (Ne && Cam.IsValid())
 					{
 						const FVector Side = FVector::CrossProduct(Ne->Dir, FVector::UpVector).GetSafeNormal();
-						const double Far = LunarNests::WebRadius[T] * (N % 2 ? 1.9 : 1.15);
-						const FVector Eye = Ne->Center() + Side * Far + Ne->Dir * (N % 2 ? Far * 0.55 : 350.0);
+						const double Far = LunarNests::WebRadius[T] * (N % 2 ? 2.1 : 1.35) + (T >= 4 ? 800.0 : 0.0);
+						const FVector Eye = Pl->SurfacePoint((Ne->Center() + Side * Far - Pl->Center()).GetSafeNormal()) + Ne->Dir * (N % 2 ? Far * 0.6 : 420.0 + 120.0 * T);
 						Cam->SetActorLocationAndRotation(Eye, (Ne->Center() + Ne->Dir * (T >= 4 ? 500.0 : 200.0) - Eye).Rotation());
 						W->GetFirstPlayerController()->SetViewTargetWithBlend(Cam.Get(), 0.f);
 						Me->SetActorLocation(Ne->Center() + Side * (Far + 9000.0) + Ne->Dir * 200.0); // hráč daleko (bez poplachu)
 						UE_LOG(LogTemp, Display, TEXT("Lunar: nesttest view tier %d: %s"), T, *Ne->TitleText());
 					}
-					if (bShot) { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Screenshots/nest_%d.png"), N), false, false); }
+					static FTimerHandle Hs; // snímek až po chvíli (bez rozmazání pohybem a vyhlazování z předchozího záběru)
+					if (bShot) { const int32 Shot = N; W->GetTimerManager().SetTimer(Hs, FTimerDelegate::CreateLambda([Shot]() { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Screenshots/nest_%d.png"), Shot), false, false); }), 1.1f, false); }
 				}
 				if (N == 9) // boj: hráč u doupěte (úroveň 2)
 				{
