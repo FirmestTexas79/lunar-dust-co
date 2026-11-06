@@ -96,15 +96,16 @@ Z první osoby ho vidíš jen jako stín a ruce, třetí osobu zapneš klávesou
 | levé tlačítko | vysávání (rámeček na zemi ukazuje záběr), ve vozidle sání |
 | R (držet) | natočení rámečku záběru |
 | 1, 2, kolečko | nástroj ve slotu 1 / 2 (výměna ve stanici NÁSTROJE) |
-| E | stanice, garáž, vysypat prach do kontejneru, nasednout a vystoupit z vozidla |
-| Tab | menu Stavět (pás, lis, kontejner, robot) |
+| E | stanice, garáž, vysypat prach do kontejneru, skladu munice nebo Prachometu, nasednout a vystoupit z vozidla |
+| Tab | menu Stavět (pás, lis, kontejner, robot, Prachomet, Těžká věž, Reflektor, sklad munice) |
+| U | u věže: vylepšení za chitin |
 | X | tanker (1 kg) v náručí, LMB ho položí na pás |
 | pravé tlačítko | blaster v noci; podržením na robotu ho vezmeš do inventáře |
 | J | seznam achievementů |
 | V | první / třetí osoba |
 | Esc (v editoru P) | pauza: pokračovat, uložit, načíst, nastavení, hlavní menu, vypnout |
 | M | mapa (pohled shora, celý Měsíc) |
-| ~ | konzole (jen vývojová verze): `lunar.add`, `lunar.cleanall`, `lunar.event stars/meteors/storm`, `lunar.skytest`, `lunar.belttest`, `lunar.pshot hall` … |
+| ~ | konzole (jen vývojová verze): `lunar.add`, `lunar.cleanall`, `lunar.event stars/meteors/storm`, `lunar.skytest`, `lunar.twilight`, `lunar.night`, `lunar.towertest`, `lunar.belttest`, `lunar.pshot hall` … |
 
 ## Pro vývojáře
 
@@ -121,8 +122,8 @@ rozbalit a spustit `TheLastSweep/MyProject.exe`. Unreal ani Visual Studio tam ne
 
 ### Blueprinty
 
-Graf `BP_EventDirector` (hvězdný déšť, déšť meteoritů) staví commandlet `LunarBuildBP` z kódu, pak jde upravovat v editoru:
-`UnrealEditor-Cmd.exe MyProject.uproject -run=LunarBuildBP` (editor zavřený, původní soubor se zálohuje do `Saved/BPBackup`).
+Grafy `BP_EventDirector` (události na obloze), `BP_Tower` (efekty výstřelu věží) a `BP_DayNight` (siréna, majáky, ranní hlášení) staví commandlet `LunarBuildBP` z kódu, pak jde upravovat v editoru:
+`UnrealEditor-Cmd.exe MyProject.uproject -run=LunarBuildBP` (jen jedna část: `-only=events` nebo `-only=night`; editor zavřený, původní soubor se zálohuje do `Saved/BPBackup`).
 
 ## Struktura kódu (`Source/MyProject/Lunar/`)
 
@@ -136,7 +137,8 @@ Graf `BP_EventDirector` (hvězdný déšť, déšť meteoritů) staví commandle
 | `ALunarVehicle` | zaparkované vozidlo (řízení je v `AMyProjectCharacter`) |
 | `ALunarHUD` | HUD, hlavní menu s CRT úvodem, pauza, nastavení, achievementy (ikony z `UI/Icons`) |
 | `LunarSettings` | nastavení hry (rozlišení, FOV, citlivost, hlasitosti, retro filtr) |
-| `ADayNightDirector`, `AEnemyUnit` | den a noc, pavouci (BP potomek `BP_DayNight`) |
+| `ADayNightDirector`, `AEnemyUnit` | den, soumrak a noc, ranní hlášení; pavouci s výběrem cíle, cestou A*, žraním prachu a pavučinou na roboty (BP potomek `BP_DayNight`) |
+| `ALunarTower`, `ALunarPickup` | věže noční obrany a sklad munice (BP potomek `BP_Tower`), chitin a pytel prachu z pavouka |
 | `AEventDirector`, `ALunarSkyFx` | události: bouře, hvězdný déšť, meteority (BP potomek `BP_EventDirector`) |
 | `ALunarFinale`, `ALunarBasement` | konec hry s BATSIGNALEM, tajný sklep |
 | `ULunarSaveGame` | uložená hra (3 pozice) |
