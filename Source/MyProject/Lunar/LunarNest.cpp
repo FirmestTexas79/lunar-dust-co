@@ -25,7 +25,7 @@
 
 namespace
 {
-	const TCHAR* const MeshOf[LunarNests::Parts] = { TEXT("SM_Nest_Hive"), TEXT("SM_Nest_Eggs"), TEXT("SM_Nest_Spire"), TEXT("SM_Nest_Cocoon"), TEXT("SM_Nest_Totem"),
+	const TCHAR* const NestMeshOf[LunarNests::Parts] = { TEXT("SM_Nest_Hive"), TEXT("SM_Nest_Eggs"), TEXT("SM_Nest_Spire"), TEXT("SM_Nest_Cocoon"), TEXT("SM_Nest_Totem"),
 		TEXT("SM_Nest_Gate"), TEXT("SM_Nest_Web"), TEXT("SM_Nest_Carpet"), TEXT("SM_Nest_Throne"), nullptr };
 	const TCHAR* const CraterMesh[4] = { TEXT("SM_NestCrater_A"), TEXT("SM_NestCrater_B"), TEXT("SM_NestCrater_C"), TEXT("SM_NestCrater_D") };
 	const float CraterWeb[4] = { 520.f, 760.f, 920.f, 1080.f };   // poloměr zapředení kráteru (cm)
@@ -86,7 +86,7 @@ int32 ALunarNest::AddPart(ENestPart Kind, const FVector2D& L, float Yaw, float S
 	P.Max = Base < 0.f ? -1.f : Base * TierMul * (Kind == ENestPart::Hive ? Scale * Scale : 1.f);
 	P.HP = P.Max < 0.f ? 1.f : P.Max;
 	P.M = NewObject<UStaticMeshComponent>(this);
-	P.M->SetStaticMesh(NestMesh(MeshOf[static_cast<int32>(Kind)] ? MeshOf[static_cast<int32>(Kind)] : TEXT("SM_NestCrater_A")));
+	P.M->SetStaticMesh(NestMesh(NestMeshOf[static_cast<int32>(Kind)] ? NestMeshOf[static_cast<int32>(Kind)] : TEXT("SM_NestCrater_A")));
 	P.M->SetupAttachment(RootComponent);
 	P.M->SetUsingAbsoluteLocation(true); P.M->SetUsingAbsoluteRotation(true); P.M->SetUsingAbsoluteScale(true);
 	const bool bSolid = Kind != ENestPart::Carpet;
