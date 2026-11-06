@@ -190,7 +190,8 @@ void ALunarNest::Generate(UWorld* W, ALunarPlanet* Pl, int32 InSeed)
 {
 	for (ALunarNest* N : TActorRange<ALunarNest>(W)) { N->Destroy(); }
 	FRandomStream R(InSeed);
-	TArray<FVector> Dirs;
+	TArray<FVector> Dirs, Ours;
+	OurStuff(W, Pl, Ours); // starší save: hnízdo nesmí vyrůst na hráčových stavbách
 	// Královnin trůn na odvrácené straně, pak hnízdiště, doupata a zámotky v pásech podle vzdálenosti od základny
 	Dirs.Add(FVector(0.03, 0.02, -1.0).GetSafeNormal());
 	Spawn(W, Pl, Dirs[0], 4, R.RandRange(1, 1 << 30));
@@ -205,6 +206,7 @@ void ALunarNest::Generate(UWorld* W, ALunarPlanet* Pl, int32 InSeed)
 			const FVector D(FMath::Sin(Th) * FMath::Cos(Ph), FMath::Sin(Th) * FMath::Sin(Ph), FMath::Cos(Th));
 			bool bOk = true;
 			for (const FVector& O : Dirs) { bOk &= FMath::Acos(FMath::Clamp(FVector::DotProduct(O, D), -1.0, 1.0)) * Pl->Radius > 5200.0; }
+			for (const FVector& O : Ours) { bOk &= FVector::Dist(O, Pl->SurfacePoint(D)) > 3500.0; }
 			if (!bOk) { continue; }
 			Dirs.Add(D); ++Made;
 			Spawn(W, Pl, D, LunarNests::TierAt(Th), R.RandRange(1, 1 << 30));
