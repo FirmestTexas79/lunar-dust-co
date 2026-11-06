@@ -31,8 +31,8 @@ namespace
 	const float CraterWeb[4] = { 520.f, 760.f, 920.f, 1080.f };   // poloměr zapředení kráteru (cm)
 	const FVector SpireMouth(114.f, -23.f, 660.f);                    // ústí Snovací věže v modelu (cm)
 	UStaticMesh* NestMesh(const TCHAR* N) { return LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/Art/Meshes/%s.%s"), N, N)); }
-	ALunarPlanet* PlanetOf(UWorld* W) { return TActorIterator<ALunarPlanet>(W) ? *TActorIterator<ALunarPlanet>(W) : nullptr; }
-	ADayNightDirector* Director(UWorld* W) { return TActorIterator<ADayNightDirector>(W) ? *TActorIterator<ADayNightDirector>(W) : nullptr; }
+	ALunarPlanet* NestPlanet(UWorld* W) { return TActorIterator<ALunarPlanet>(W) ? *TActorIterator<ALunarPlanet>(W) : nullptr; }
+	ADayNightDirector* NestDirector(UWorld* W) { return TActorIterator<ADayNightDirector>(W) ? *TActorIterator<ADayNightDirector>(W) : nullptr; }
 	double Theta(const FVector& D) { return FMath::Acos(FMath::Clamp(D.GetSafeNormal().Z, -1.0, 1.0)); }
 	/** Body našich staveb (základna, věže, kontejnery): hnízda nejblíž nim útočí jako první a nové hnízdo se k nim nepostaví. */
 	void OurStuff(UWorld* W, const ALunarPlanet* Pl, TArray<FVector>& Out)
@@ -215,7 +215,7 @@ void ALunarNest::Generate(UWorld* W, ALunarPlanet* Pl, int32 InSeed)
 
 FString ALunarNest::DawnGrowth(UWorld* W, int32 Day)
 {
-	ALunarPlanet* Pl = PlanetOf(W);
+	ALunarPlanet* Pl = NestPlanet(W);
 	if (!Pl) { return FString(); }
 	TArray<ALunarNest*> Alive;
 	int32 Total = 0;
@@ -271,7 +271,7 @@ bool ALunarNest::IsWebbed(const UWorld* W, const FVector& P)
 TArray<ALunarNest*> ALunarNest::AttackNests(UWorld* W, int32 Count)
 {
 	TArray<ALunarNest*> Out;
-	ALunarPlanet* Pl = PlanetOf(W);
+	ALunarPlanet* Pl = NestPlanet(W);
 	if (!Pl) { return Out; }
 	TArray<FVector> Ours; OurStuff(W, Pl, Ours);
 	TArray<TPair<double, ALunarNest*>> Sorted;
@@ -414,7 +414,7 @@ void ALunarNest::PlayNestSound(FName Sound, FVector At, float Volume)
 
 void ALunarNest::SpawnGuard(const FVector& At, bool bQueen)
 {
-	ADayNightDirector* DN = Director(GetWorld());
+	ADayNightDirector* DN = NestDirector(GetWorld());
 	ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>();
 	const int32 Day = Eco ? Eco->GetDay() : 1;
 	ALunarPlanet* Pl = Planet.Get();
@@ -597,7 +597,7 @@ void ALunarNest::TickShots(float Dt)
 static FAutoConsoleCommandWithWorldAndArgs GNestCmd(TEXT("lunar.nest"), TEXT("lunar.nest list | goto <tier> | clear | grow | regen"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld* W)
 	{
-		ALunarPlanet* Pl = PlanetOf(W);
+		ALunarPlanet* Pl = NestPlanet(W);
 		APawn* Me = W->GetFirstPlayerController() ? W->GetFirstPlayerController()->GetPawn() : nullptr;
 		const FString Op = A.Num() ? A[0] : TEXT("list");
 		if (!Pl) { return; }
@@ -627,7 +627,7 @@ static FAutoConsoleCommandWithWorldAndArgs GNestTest(TEXT("lunar.nesttest"), TEX
 		bShot = Args.Contains(TEXT("shot")); N = 0;
 		W->GetTimerManager().SetTimer(H1, FTimerDelegate::CreateLambda([W]()
 		{
-			ALunarPlanet* Pl = PlanetOf(W);
+			ALunarPlanet* Pl = NestPlanet(W);
 			APawn* Me = W->GetFirstPlayerController() ? W->GetFirstPlayerController()->GetPawn() : nullptr;
 			ULunarEconomySubsystem* Eco = W->GetSubsystem<ULunarEconomySubsystem>();
 			if (!Pl || !Me || !Eco) { UE_LOG(LogTemp, Display, TEXT("Lunar: nesttest missing planet/player")); FPlatformMisc::RequestExit(false); return; }

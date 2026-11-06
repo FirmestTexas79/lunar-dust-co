@@ -262,7 +262,7 @@ void ALunarTower::TickShells(float Dt)
 		for (ALunarNest* N : TActorRange<ALunarNest>(GetWorld())) // stavby hnízda v okruhu výbuchu
 		{
 			if (N->bCleared || FVector::Dist(N->Center(), S.To) > 4000.0) { continue; }
-			for (int32 I = 0; I < N->PartNum(); ++I) { const double D = FVector::Dist(N->PartPos(I), S.To); if (N->PartTargetable(I) && D < Rad + 250.0) { N->HitPart(I, Dmg); } }
+			for (int32 J = 0; J < N->PartNum(); ++J) { const double D = FVector::Dist(N->PartPos(J), S.To); if (N->PartTargetable(J) && D < Rad + 250.0) { N->HitPart(J, Dmg); } }
 		}
 		LunarFx::Burst(GetWorld(), S.To + Up() * 30.0, FLinearColor(1.f, 0.45f, 0.1f), 12);
 		LunarFx::Burst(GetWorld(), S.To + Up() * 20.0, LunarVisual::Dust, 10);
