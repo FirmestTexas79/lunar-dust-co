@@ -211,7 +211,7 @@ void AEnemyUnit::ChooseTarget()
 		for (int32 I = 0; I < R->Count(); ++I)
 		{
 			if (R->IsStunned(I) && R->BotKg(I) < 0.3) { continue; }
-			Consider(ETarget::Robot, I, nullptr, R->BotPos(I), R->BotKg(I) + 8.0);
+			Consider(ETarget::Robot, I, nullptr, R->BotPos(I), R->BotKg(I) + 20.0); // stroje pavouky lákají (omráčí je a vyžerou)
 		}
 	}
 	if (TKind != OldK || TIndex != OldI) { Bites = 0; PlanPath(TPos); }

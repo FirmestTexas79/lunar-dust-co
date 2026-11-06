@@ -633,7 +633,7 @@ static FAutoConsoleCommandWithWorldAndArgs GTowerTest(TEXT("lunar.towertest"), T
 			// kontejner s prachem a dva roboti na boku: pavouci po nich jdou, roboty omráčí pavučinou
 			for (ALunarBelts* Bl : TActorRange<ALunarBelts>(W))
 			{
-				const int32 Ct = Bl->AddSeg(At(2200, 5600), FVector(1, 0, 0), 3);
+				const int32 Ct = Bl->AddSeg(At(1900, 6500), FVector(1, 0, 0), 3);
 				Bl->ContainerAdd(Ct, 60.0);
 				for (ALunarRobots* Rb : TActorRange<ALunarRobots>(W)) { Rb->Add(Bl->ContainerPos(Ct), 0.f); Rb->Add(Bl->ContainerPos(Ct), 12.f); break; }
 				break;
