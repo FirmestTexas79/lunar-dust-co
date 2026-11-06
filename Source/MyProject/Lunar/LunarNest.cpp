@@ -376,7 +376,7 @@ void ALunarNest::Clear()
 	if (ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>())
 	{
 		Eco->AddCredits(LunarNests::CreditReward[Tier]);
-		Eco->ShowMessage(FText::FromString(FString::Printf(TEXT("%s vyčištěn! +%.0f kr a jádro s %d chitinu. Pavučina zmizela, prach pod ní jde vysát."), LunarNests::TierName[Tier], LunarNests::CreditReward[Tier], LunarNests::ChitinReward[Tier])), 8.f);
+		Eco->ShowMessage(FText::FromString(FString::Printf(TEXT("Hnízdo vyčištěno (%s)! +%.0f kr a jádro s %d chitinu. Pavučina zmizela, prach pod ní jde vysát."), LunarNests::TierName[Tier], LunarNests::CreditReward[Tier], LunarNests::ChitinReward[Tier])), 8.f);
 	}
 	for (const TWeakObjectPtr<AEnemyUnit>& G : Guards) { if (G.IsValid()) { G->Retreat(); } }
 	UE_LOG(LogTemp, Display, TEXT("Lunar: nest cleared tier %d"), Tier);
@@ -468,7 +468,7 @@ void ALunarNest::Tick(float Dt)
 	if (bAlert && !bWasAlerted)
 	{
 		OnNestAlerted(Tier);
-		if (ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>()) { Eco->ShowMessage(FText::FromString(FString::Printf(TEXT("%s tě zpozoroval! Z líhní lezou stráže. Znič Úl (pravé tlačítko) a hnízdo padne."), LunarNests::TierName[Tier])), 5.f); }
+		if (ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>()) { Eco->ShowMessage(FText::FromString(FString::Printf(TEXT("Hnízdo tě zpozorovalo (%s)! Z líhní lezou stráže. Znič Úl (pravé tlačítko) a hnízdo padne."), LunarNests::TierName[Tier])), 5.f); }
 	}
 	bWasAlerted = bAlert;
 	Guards.RemoveAll([](const TWeakObjectPtr<AEnemyUnit>& G) { return !G.IsValid(); });
