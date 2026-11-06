@@ -5,6 +5,20 @@
 #include "GameFramework/SaveGame.h"
 #include "LunarSaveGame.generated.h"
 
+/** Věž noční obrany (ALunarTower). */
+USTRUCT()
+struct FLunarTowerSave
+{
+	GENERATED_BODY()
+	UPROPERTY() uint8 Kind = 0;
+	UPROPERTY() FVector Pos = FVector::ZeroVector;
+	UPROPERTY() float Yaw = 0.f;
+	UPROPERTY() int32 Level = 0;
+	UPROPERTY() float Health = -1.f;
+	UPROPERTY() double Ammo = 0.0;
+	UPROPERTY() double Bricks = 0.0;
+};
+
 UCLASS()
 class MYPROJECT_API ULunarSaveGame : public USaveGame
 {
@@ -36,6 +50,8 @@ public:
 	UPROPERTY() FQuat VehRot = FQuat::Identity;
 	UPROPERTY() TArray<FVector> RobotHome; // roboti: kontejner, ke kterému patří
 	UPROPERTY() TArray<float> RobotTheta;  // a kde jsou ve spirále
+	UPROPERTY() TArray<FLunarTowerSave> Towers; // noční obrana
+	UPROPERTY() int32 Chitin = 0;
 	UPROPERTY() TMap<FName, int32> Levels;
 	UPROPERTY() FDateTime SavedAt; // for the income earned while the game was closed
 	UPROPERTY() int32 UnlockedTier = 0; // highest skill tree layer opened (0 = Layer I)

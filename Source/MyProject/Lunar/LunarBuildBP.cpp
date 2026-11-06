@@ -2,6 +2,9 @@
 
 #if WITH_EDITOR
 #include "Lunar/EventDirector.h"
+#include "Lunar/LunarTower.h"
+#include "Lunar/DayNightDirector.h"
+#include "K2Node_IfThenElse.h"
 #include "Engine/Blueprint.h"
 #include "Engine/BlueprintGeneratedClass.h"
 #include "Kismet2/KismetEditorUtilities.h"
@@ -169,6 +172,74 @@ namespace LunarBP
 
 		Finish(BP);
 	}
+
+	// BP_Tower: C++ spočítá zásah, graf rozhodne o efektech výstřelu podle druhu věže
+	void Tower()
+	{
+		UBlueprint* BP = nullptr;
+		UEdGraph* G = Fresh(TEXT("/Game/Blueprints/BP_Tower"), ALunarTower::StaticClass(), BP);
+		UClass* C = ALunarTower::StaticClass();
+		Comment(G, TEXT("Výstřel věže: C++ (ALunarTower) už ubral munici a zasáhl pavouka. Tady se podle druhu věže přehraje záblesk, stopa a zvuk."), -60, -200, 1700, 640);
+		UK2Node_Event* Fired = Event(G, C, TEXT("OnFired"), 0, 0);
+		UK2Node_SwitchEnum* Sw = Switch(G, StaticEnum<ETowerKind>(), 340, 0);
+		Link(Pin(Fired, TEXT("then")), Pin(Sw, TEXT("execute")));
+		Link(Pin(Fired, TEXT("InKind")), Sw->GetSelectionPin());
+		// Prachomet: malý záblesk, prachová stopa k cíli, krátké pšouknutí
+		UK2Node_CallFunction* M1 = Call(G, C, TEXT("MuzzleFx"), 700, -120);
+		Default(Pin(M1, TEXT("Scale")), TEXT("0.6"));
+		UK2Node_CallFunction* Shot = Call(G, C, TEXT("ShotFx"), 1000, -120);
+		UK2Node_CallFunction* S1 = Call(G, C, TEXT("PlayTowerSound"), 1300, -120);
+		Default(Pin(S1, TEXT("Sound")), TEXT("SFX_TowerAgile")); Default(Pin(S1, TEXT("Volume")), TEXT("0.45"));
+		Link(Pin(Sw, TEXT("Agile")), Pin(M1, TEXT("execute")));
+		Link(Pin(M1, TEXT("then")), Pin(Shot, TEXT("execute")));
+		Link(Pin(Fired, TEXT("Target")), Pin(Shot, TEXT("Target")));
+		Link(Pin(Shot, TEXT("then")), Pin(S1, TEXT("execute")));
+		// Těžká věž: velký záblesk s kouřem a dunivá rána (cihla letí obloukem z C++)
+		UK2Node_CallFunction* M2 = Call(G, C, TEXT("MuzzleFx"), 700, 200);
+		Default(Pin(M2, TEXT("Scale")), TEXT("1.6"));
+		UK2Node_CallFunction* S2 = Call(G, C, TEXT("PlayTowerSound"), 1000, 200);
+		Default(Pin(S2, TEXT("Sound")), TEXT("SFX_TowerHeavy")); Default(Pin(S2, TEXT("Volume")), TEXT("1.0"));
+		Link(Pin(Sw, TEXT("Heavy")), Pin(M2, TEXT("execute")));
+		Link(Pin(M2, TEXT("then")), Pin(S2, TEXT("execute")));
+
+		Comment(G, TEXT("Pavouci věž rozkousali: jiskry a kouř (věž nestřílí do úsvitu, ráno se opraví za kredity)."), -60, 520, 900, 260);
+		UK2Node_Event* Off = Event(G, C, TEXT("OnTowerDisabled"), 0, 600);
+		UK2Node_CallFunction* M3 = Call(G, C, TEXT("MuzzleFx"), 340, 600);
+		Default(Pin(M3, TEXT("Scale")), TEXT("2.5"));
+		Link(Pin(Off, TEXT("then")), Pin(M3, TEXT("execute")));
+		Finish(BP);
+	}
+
+	// BP_DayNight: soumrak (siréna, majáky nad doupaty) a ranní hlášení
+	void DayNight()
+	{
+		UBlueprint* BP = nullptr;
+		UEdGraph* G = Fresh(TEXT("/Game/Blueprints/BP_DayNight"), ADayNightDirector::StaticClass(), BP);
+		UClass* C = ADayNightDirector::StaticClass();
+		Comment(G, TEXT("Soumrak (15 s před nocí): C++ vybralo doupata. Graf spustí sirénu a rozsvítí červené majáky, ať hráč ví, odkud pavouci přijdou."), -60, -200, 1100, 360);
+		UK2Node_Event* Tw = Event(G, C, TEXT("OnTwilight"), 0, 0);
+		UK2Node_CallFunction* Siren = Call(G, C, TEXT("SoundSiren"), 360, 0);
+		UK2Node_CallFunction* On = Call(G, C, TEXT("ShowLairBeacons"), 660, 0);
+		Default(Pin(On, TEXT("bOn")), TEXT("true"));
+		Link(Pin(Tw, TEXT("then")), Pin(Siren, TEXT("execute")));
+		Link(Pin(Siren, TEXT("then")), Pin(On, TEXT("execute")));
+
+		Comment(G, TEXT("Úsvit: majáky zhasnou; když základna vydržela, zazní fanfára, jinak praskot (hlášení vykreslí HUD)."), -60, 260, 1400, 420);
+		UK2Node_Event* Dawn = Event(G, C, TEXT("OnDawnReport"), 0, 340);
+		UK2Node_CallFunction* OffB = Call(G, C, TEXT("ShowLairBeacons"), 420, 340);
+		Default(Pin(OffB, TEXT("bOn")), TEXT("false"));
+		UK2Node_IfThenElse* If = Place<UK2Node_IfThenElse>(G, 720, 340, [](UK2Node_IfThenElse*) {});
+		UK2Node_CallFunction* Good = Call(G, C, TEXT("PlaySfx"), 1000, 280);
+		Default(Pin(Good, TEXT("Sound")), TEXT("SFX_ZoneDone"));
+		UK2Node_CallFunction* Bad = Call(G, C, TEXT("PlaySfx"), 1000, 460);
+		Default(Pin(Bad, TEXT("Sound")), TEXT("SFX_Static_Burst"));
+		Link(Pin(Dawn, TEXT("then")), Pin(OffB, TEXT("execute")));
+		Link(Pin(OffB, TEXT("then")), Pin(If, TEXT("execute")));
+		Link(Pin(Dawn, TEXT("bBaseHeld")), If->GetConditionPin());
+		Link(If->GetThenPin(), Pin(Good, TEXT("execute")));
+		Link(If->GetElsePin(), Pin(Bad, TEXT("execute")));
+		Finish(BP);
+	}
 }
 #endif
 
@@ -176,7 +247,8 @@ int32 ULunarBuildBPCommandlet::Main(const FString& Params)
 {
 #if WITH_EDITOR
 	LunarBP::Errors = 0;
-	LunarBP::EventDirector();
+	if (!Params.Contains(TEXT("-only=")) || Params.Contains(TEXT("-only=events"))) { LunarBP::EventDirector(); }
+	if (!Params.Contains(TEXT("-only=")) || Params.Contains(TEXT("-only=night"))) { LunarBP::Tower(); LunarBP::DayNight(); }
 	UE_LOG(LogTemp, Display, TEXT("LunarBuildBP: hotovo, chyb: %d"), LunarBP::Errors);
 	return LunarBP::Errors ? 1 : 0;
 #else

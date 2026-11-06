@@ -4,6 +4,8 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Lunar/LunarAudio.h"
+#include "Lunar/LunarFx.h"
+#include "Lunar/LunarVisual.h"
 #include "Lunar/LunarEconomySubsystem.h"
 #include "EngineUtils.h"
 #include "TimerManager.h"
@@ -171,10 +173,28 @@ int32 ALunarRobots::RemoveAt(const FVector& Home, int32 Max, double& OutKg)
 		FBot& B = Bots[I];
 		if (FVector::Dist(B.Home, Home) >= 60.0) { continue; }
 		OutKg += B.Kg;
-		for (UActorComponent* C : { static_cast<UActorComponent*>(B.Servo), static_cast<UActorComponent*>(B.Suck), static_cast<UActorComponent*>(B.Mesh) }) { if (C) { C->DestroyComponent(); } }
+		for (UActorComponent* C : { static_cast<UActorComponent*>(B.Servo), static_cast<UActorComponent*>(B.Suck), static_cast<UActorComponent*>(B.Cocoon), static_cast<UActorComponent*>(B.Mesh) }) { if (C) { C->DestroyComponent(); } }
 		Bots.RemoveAt(I); ++N;
 	}
 	return N;
+}
+
+void ALunarRobots::Stun(int32 Index, float Secs)
+{
+	if (!Bots.IsValidIndex(Index)) { return; }
+	FBot& B = Bots[Index];
+	B.Stun = FMath::Max(B.Stun, Secs);
+	if (!B.Cocoon && B.Mesh)
+	{
+		B.Cocoon = NewObject<UStaticMeshComponent>(this);
+		B.Cocoon->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere")));
+		B.Cocoon->SetupAttachment(B.Mesh);
+		B.Cocoon->SetCollisionEnabled(ECollisionEnabled::NoCollision); B.Cocoon->SetCastShadow(false);
+		B.Cocoon->RegisterComponent();
+		B.Cocoon->SetRelativeLocation(FVector(0, 0, 35)); B.Cocoon->SetRelativeScale3D(FVector(0.95f, 0.8f, 0.7f));
+		LunarVisual::Tint(B.Cocoon, FLinearColor(0.85f, 0.88f, 0.92f), 0.35f);
+	}
+	LunarAudio::PlayAt(this, TEXT("SFX_Stun"), B.Pos, 0.9f, 3000.f);
 }
 
 int32 ALunarRobots::Aimed(const FVector& From, const FVector& Dir, float MaxDist) const
@@ -195,7 +215,7 @@ double ALunarRobots::Pick(int32 Index)
 	double Kg = 0.0;
 	FBot& B = Bots[Index];
 	Kg = B.Kg;
-	for (UActorComponent* C : { static_cast<UActorComponent*>(B.Servo), static_cast<UActorComponent*>(B.Suck), static_cast<UActorComponent*>(B.Mesh) }) { if (C) { C->DestroyComponent(); } }
+	for (UActorComponent* C : { static_cast<UActorComponent*>(B.Servo), static_cast<UActorComponent*>(B.Suck), static_cast<UActorComponent*>(B.Cocoon), static_cast<UActorComponent*>(B.Mesh) }) { if (C) { C->DestroyComponent(); } }
 	Bots.RemoveAt(Index);
 	return Kg;
 }
@@ -222,6 +242,16 @@ void ALunarRobots::Tick(float Dt)
 	const float RMax = LunarRobot::Reach(Eco ? Eco->RobotReachLevel : 0);
 	for (FBot& B : Bots)
 	{
+		if (B.Stun > 0.f) // omráčený pavučinou: stojí, třese se a jiskří
+		{
+			B.Stun -= Dt; B.Spark -= Dt;
+			LunarAudio::SetOn(B.Servo, false); LunarAudio::SetOn(B.Suck, false);
+			const FVector SUp = UpAt(B.Pos);
+			if (B.Spark <= 0.f) { B.Spark = FMath::FRandRange(0.3f, 0.7f); LunarFx::Burst(GetWorld(), B.Pos + SUp * 70.0, FLinearColor(0.4f, 0.8f, 3.f), 3); }
+			if (B.Mesh) { B.Mesh->SetWorldRotation(FRotationMatrix::MakeFromXZ(B.Fwd, (SUp + FVector::CrossProduct(SUp, B.Fwd) * FMath::Sin(B.Stun * 23.f) * 0.06f).GetSafeNormal()).Rotator()); }
+			if (B.Stun <= 0.f && B.Cocoon) { B.Cocoon->DestroyComponent(); B.Cocoon = nullptr; LunarFx::Burst(GetWorld(), B.Pos + SUp * 50.0, FLinearColor(0.9f, 0.9f, 0.95f), 6); }
+			continue;
+		}
 		const FVector Old = B.Pos;
 		const float Step = LunarRobot::Speed * Dt;
 		switch (B.State)

@@ -8,6 +8,7 @@
 #include "EnemyUnit.generated.h"
 
 class ADayNightDirector;
+class UStaticMeshComponent;
 
 UCLASS()
 class MYPROJECT_API AEnemyUnit : public AActor
@@ -26,6 +27,15 @@ public:
 
 	/** Returns true if this hit killed it (and pays the bounty). */
 	bool TakeHit(float Damage);
+
+	/** Reflektor na pavouka svítí (0..1): zpomalí ho a plánování cesty se kuželům světla vyhýbá. */
+	void Light(float Strength) { LitT = 0.25f; Lit = FMath::Max(Lit, Strength); }
+	/** Nažraný nebo ráno: vrací se do doupěte a zmizí. */
+	void Retreat();
+	bool IsRetreating() const { return bRetreat; }
+	FVector GetMoveVel() const { return MoveVel; }
+	/** Snědený prach (při smrti vypadne jako pytel). */
+	double Belly = 0.0;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Lunar")
 	float Health = 40.f;
@@ -56,5 +66,29 @@ private:
 	float BaseScale = 1.f;
 	FVector Ground(const FVector& P) const;   // bod na povrchu planety pod P
 	void TickSpider(float Dt);
+
+	// noční chování: cíl = nejbližší / nejbohatší na prach (kontejner, sklad, věž, robot, základna); cesta A* kolem staveb,
+	// která se vyhýbá dostřelu věží a hlavně kuželům reflektorů; za chůze se pavouk kroutí (není to rovná čára)
+	enum class ETarget : uint8 { None, Base, Container, Tower, Robot };
+	ETarget TKind = ETarget::None;
+	int32 TIndex = -1;
+	TWeakObjectPtr<class ALunarTower> TTower;
+	FVector TPos = FVector::ZeroVector, Home = FVector::ZeroVector, MoveVel = FVector::ZeroVector, BotLast = FVector::ZeroVector;
+	TArray<FVector> Path;
+	int32 PathI = 0, Bites = 0;
+	float Think = 0.f, Repath = 0.f, LitT = 0.f, Lit = 0.f, ActT = 0.f, WebCool = 0.f, RetreatT = 0.f, Seed = 0.f;
+	bool bRetreat = false;
+	// pavučina letící na robota (koule + vlákno)
+	UPROPERTY() UStaticMeshComponent* WebBall = nullptr;
+	UPROPERTY() UStaticMeshComponent* Thread = nullptr;
+	FVector WebPos = FVector::ZeroVector, WebVel = FVector::ZeroVector;
+	int32 WebBot = -1;
+	float WebT = -1.f;
+	void ChooseTarget();
+	bool PlanPath(const FVector& To);
+	bool Act(float Dt, const FVector& Pos, const FVector& Up); // true = stojí u cíle (žere, kouše)
+	void TickWeb(float Dt, const FVector& Mouth);
+	class ALunarRobots* Robots() const;
+	class ALunarBelts* Belts() const;
 	void SolveLeg(FLeg& L, const FTransform& T);
 };

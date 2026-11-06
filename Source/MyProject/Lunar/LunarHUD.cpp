@@ -3,6 +3,7 @@
 #include "Kismet/KismetSystemLibrary.h"
 #include "Lunar/LunarSettings.h"
 #include "Lunar/LunarRobots.h"
+#include "Lunar/LunarTower.h"
 #include "Lunar/LunarFinale.h"
 #include "Lunar/LunarBasement.h"
 #include "Lunar/LunarVisual.h"
@@ -522,6 +523,20 @@ void ALunarHUD::DrawHUD()
 			const float D = FMath::UnwindDegrees(Bearing(ToBase.GetSafeNormal()) - Head);
 			if (FMath::Abs(D) <= 90.f) { const float X = CX + D / 90.f * (CW * 0.5f - 10.f); Rect(Orange, X - 5, CY - 8, 10, 10); Text(TEXT("Z\u00c1KLADNA"), X - 30, CY - 26, Orange, 0.45f); }
 		}
+		for (const ADayNightDirector* DN : TActorRange<ADayNightDirector>(GetWorld())) // soumrak a noc: odkud lezou pavouci
+		{
+			if (!DN->IsDark()) { break; }
+			const bool bBlink = FMath::Fmod(GetWorld()->GetTimeSeconds(), 0.8) < 0.5;
+			for (const FVector& Lr : DN->GetLairs())
+			{
+				const float D = FMath::UnwindDegrees(Bearing((Lr - Pos).GetSafeNormal()) - Head);
+				const float X = CX + FMath::Clamp(D, -90.f, 90.f) / 90.f * (CW * 0.5f - 10.f);
+				Rect(FLinearColor(1.f, 0.15f, 0.1f, bBlink ? 1.f : 0.55f), X - 6, CY + 4, 12, 26);
+				const FString Ls = FString::Printf(TEXT("%s%.0f m%s"), D < -90.f ? TEXT("< ") : TEXT(""), FVector::Dist(Lr, Pos) / 100.f, D > 90.f ? TEXT(" >") : TEXT(""));
+				Text(Ls, X - TextW(Ls, 0.45f) * 0.5f, CY + 38, FLinearColor(1.f, 0.3f, 0.2f), 0.45f);
+			}
+			break;
+		}
 		Rect(Gold, CX - 2, CY - 4, 4, 10);
 		// sector completion (top right): share of the sector you stand in, like the yellow-lined grid on the ground
 		const int32 Sec = Pl->SectorAt(Pos);
@@ -550,6 +565,16 @@ void ALunarHUD::DrawHUD()
 		Icon(TEXT("dust"), TX + TW + 10, TY + TH - 104, 40);
 		Text(FString::Printf(TEXT("%.2f / %.0f kg"), Eco->GetInventory(), InvCap), TX + TW + 12, TY + TH - 26, InvFill >= 1.f ? Orange : Light, 0.8f);
 		Text(Eco->bDriving ? (InvFill >= 1.f ? TEXT("Z\u00c1SOBN\u00cdK PLN\u00dd - ke kontejneru") : TEXT("Z\u00c1SOBN\u00cdK VOZIDLA")) : InvFill >= 1.f ? TEXT("PLN\u00c1 - vysyp ve stanici") : TEXT("PRACH"), TX + TW + 12, TY + TH - 48, InvFill >= 1.f ? Orange : Dim, 0.55f);
+	}
+
+	// Chitin (nad penězi): měna na vylepšení věží
+	if (Eco->bPlanetTools && Eco->Chitin > 0)
+	{
+		const FString Cs = FString::Printf(TEXT("%d"), Eco->Chitin);
+		const float CWd = TextW(Cs, 0.9f);
+		Box(Panel, W - 92 - CWd, 580, CWd + 60, 42, 10.f);
+		Icon(TEXT("chitin"), W - 70, 584, 34);
+		Text(Cs, W - 78 - CWd, 586, FLinearColor(0.78f, 0.6f, 1.f), 0.9f);
 	}
 
 	// Money (bottom right)
@@ -586,13 +611,38 @@ void ALunarHUD::DrawHUD()
 		const float HP = DN->GetMaxBaseHealth() > 0.f ? FMath::Clamp(DN->GetBaseHealth() / DN->GetMaxBaseHealth(), 0.f, 1.f) : 0.f;
 		const float DX = MidX - 120.f, DY = 76.f;
 		Box(Panel, DX, DY, 240, 100, 12.f);
-		Rect(bNight ? Red : Orange, DX + 14, DY, 212, 4);
-		Text(FString::Printf(TEXT("%s %d"), bNight ? TEXT("NOC") : TEXT("DEN"), DN->GetDay()), DX + 16, DY + 10, bNight ? Red : Orange, 0.8f);
+		const bool bDusk = DN->GetPhase() == ENightPhase::Twilight;
+		const FLinearColor PhC = bNight ? Red : bDusk ? FLinearColor(1.f, 0.45f, 0.25f) : Orange;
+		Rect(PhC, DX + 14, DY, 212, 4);
+		Text(FString::Printf(TEXT("%s %d"), bNight ? TEXT("NOC") : bDusk ? TEXT("SOUMRAK") : TEXT("DEN"), DN->GetDay()), DX + 16, DY + 10, PhC, 0.8f);
 		Text(FString::Printf(TEXT("%d:%02d"), Sec / 60, Sec % 60), DX + 156, DY + 12, Light, 0.7f);
 		Text(FString::Printf(TEXT("Z\u00c1KLADNA %.0f / %.0f"), DN->GetBaseHealth(), DN->GetMaxBaseHealth()), DX + 16, DY + 42, Dim, 0.55f);
 		Rect(Border, DX + 16, DY + 66, 208, 8);
 		Rect(HP > 0.5f ? Green : Red, DX + 16, DY + 66, 208 * HP, 8);
 		if (bNight) { Text(FString::Printf(TEXT("nep\u0159\u00e1tel\u00e9: %d"), DN->GetEnemiesAlive()), DX + 16, DY + 80, Light, 0.5f); }
+		if (bDusk) { Text(TEXT("pavouci brzy vylezou!"), DX + 16, DY + 80, FLinearColor(1.f, 0.45f, 0.25f), 0.5f); }
+		if (DN->ReportLeft > 0.f && Eco->StationMenu == 0) // ranní hlášení
+		{
+			const FNightReport& R = DN->GetReport();
+			const float RW = 420.f, RX = MidX - RW * 0.5f, RY = 196.f, A = FMath::Clamp(DN->ReportLeft, 0.f, 1.f);
+			Box(FLinearColor(Panel.R, Panel.G, Panel.B, Panel.A * A), RX, RY, RW, 236, 14.f);
+			Rect(FLinearColor(R.bHeld ? Green.R : Red.R, R.bHeld ? Green.G : Red.G, R.bHeld ? Green.B : Red.B, A), RX + 16, RY, RW - 32, 4);
+			Text(R.bHeld ? FString::Printf(TEXT("ÚSVIT - NOC %d PŘEŽITA"), R.Day) : FString::Printf(TEXT("ÚSVIT - ZÁKLADNA PADLA (NOC %d)"), R.Day), RX + 20, RY + 14, R.bHeld ? Green : Red, 0.8f);
+			const FString Rows[6][2] = {
+				{ TEXT("Zabití pavouci"), FString::Printf(TEXT("%d"), R.Kills) },
+				{ TEXT("Sebraný chitin"), FString::Printf(TEXT("%d"), R.Chitin) },
+				{ TEXT("Snědený prach"), FString::Printf(TEXT("%.1f kg"), R.Eaten) },
+				{ TEXT("Omráčení roboti"), FString::Printf(TEXT("%d"), R.Stunned) },
+				{ TEXT("Opravy (věže, základna)"), FString::Printf(TEXT("-%.0f kr"), R.Repair) },
+				{ TEXT("Odměna za noc"), FString::Printf(TEXT("+%.0f kr"), R.Bonus) },
+			};
+			for (int32 I = 0; I < 6; ++I)
+			{
+				const float Ry = RY + 56 + I * 28;
+				Text(Rows[I][0], RX + 24, Ry, Dim, 0.55f);
+				Text(Rows[I][1], RX + RW - 24 - TextW(Rows[I][1], 0.6f), Ry, I == 4 ? Red : I == 5 ? Gold : Light, 0.6f);
+			}
+		}
 	}
 
 	// Panel nástrojů na planetě (dole uprostřed)
@@ -606,7 +656,7 @@ void ALunarHUD::DrawHUD()
 				const float BW = 6 * 118 + 12;
 				Box(Panel, PX, 586, BW, 34, 10.f);
 				Rect(Orange, PX + 10, 594, 4, 18);
-				Text(Eco->BuildItem == 4 ? (Eco->RobotStock > 0 ? FString::Printf(TEXT("Robot (v invent\u00e1\u0159i %d, zdarma): zami\u0159 na prachov\u00fd kontejner, LMB p\u0159idat, PMB odebrat   Q konec"), Eco->RobotStock) : FString::Printf(TEXT("Robot (%.0f kr): zami\u0159 na prachov\u00fd kontejner, LMB p\u0159idat, PMB odebrat   Q konec"), LunarRobot::Price)) : FString(TEXT("LMB polo\u017eit (dr\u017e a t\u00e1hni)   R oto\u010dit   PMB zbourat   Q konec")), PX + 24, 594, Light, 0.5f);
+				Text(Eco->BuildItem >= 5 ? FString(TEXT("LMB postavit věž   R otočit   PMB na věž = zbourat (cena zpět)   Q konec")) : Eco->BuildItem == 4 ? (Eco->RobotStock > 0 ? FString::Printf(TEXT("Robot (v invent\u00e1\u0159i %d, zdarma): zami\u0159 na prachov\u00fd kontejner, LMB p\u0159idat, PMB odebrat   Q konec"), Eco->RobotStock) : FString::Printf(TEXT("Robot (%.0f kr): zami\u0159 na prachov\u00fd kontejner, LMB p\u0159idat, PMB odebrat   Q konec"), LunarRobot::Price)) : FString(TEXT("LMB polo\u017eit (dr\u017e a t\u00e1hni)   R oto\u010dit   PMB zbourat   Q konec")), PX + 24, 594, Light, 0.5f);
 				if (Eco->BuildCount > 0) // součet ceny nad ukazatelem
 				{
 					const FString Info = FString::Printf(TEXT("%d ks = %.0f kr%s"), Eco->BuildCount, Eco->BuildCost, Eco->BuildNote.IsEmpty() ? TEXT("") : *(FString(TEXT("  -  ")) + Eco->BuildNote));
@@ -759,6 +809,14 @@ void ALunarHUD::DrawHUD()
 		{
 			for (const ALunarStation::FLabel& L : St->Labels) { Label(St->GetActorTransform().TransformPosition(L.Local), L.S, L.C, L.Size, St->Kind == 3 ? nullptr : St); }
 		}
+		for (const ALunarTower* Tw : TActorRange<ALunarTower>(GetWorld())) // věže: munice, stav, vylepšení
+		{
+			if (Tw->IsGhost()) { continue; }
+			const FVector Tu = Tw->GetActorUpVector();
+			const bool bNear = PC->GetPawn() && FVector::Dist(PC->GetPawn()->GetActorLocation(), Tw->GetActorLocation()) < 520.f;
+			Label(Tw->GetActorLocation() + Tu * (Tw->Kind == ETowerKind::Light ? 330.0 : 260.0), Tw->Label(), Tw->IsDisabled() ? FLinearColor(1.f, 0.3f, 0.25f) : FLinearColor(0.75f, 0.85f, 1.f), 13.f, Tw);
+			if (bNear && Tw->Level < LunarTowers::MaxLevel) { Label(Tw->GetActorLocation() + Tu * (Tw->Kind == ETowerKind::Light ? 300.0 : 230.0), FString::Printf(TEXT("[U] vylepšit za %d chitinu (máš %d)"), LunarTowers::UpgradeCost(Tw->Level), Eco->Chitin), FLinearColor(0.75f, 0.55f, 1.f), 11.f, Tw); }
+		}
 		for (const ALunarBelts* Bl : TActorRange<ALunarBelts>(GetWorld())) // kontejnery: kolik prachu je uvnitř
 		{
 			TArray<TPair<FVector, FString>> Ls;
@@ -842,16 +900,19 @@ void ALunarHUD::DrawHUD()
 			Text(L, X + 36, Y + 6, Green, 0.6f);
 		};
 		// dlaždice s ikonou (nákup nástrojů, stavění)
+		const int32 TileCols = bBuildMenu ? 4 : 3;           // menu Stavět má 8 dlaždic (4 x 2)
+		const float TileW = bBuildMenu ? 148.f : 196.f;
 		auto Tile = [&](int32 I, const TCHAR* Ico, const FString& Name) -> bool
 		{
-			const float TX = SX + 24 + (I % 3) * 208, TY = 112 + (I / 3) * 196;
-			const bool bHit = StHit(TX, TY, 196, 184);
+			const float TX = SX + 24 + (I % TileCols) * (TileW + 12.f), TY = 112 + (I / TileCols) * 196;
+			const bool bHit = StHit(TX, TY, TileW, 184);
 			if (bHit) { StSel = I; }
-			Box(StSel == I ? FLinearColor(0.085f, 0.05f, 0.025f) : Row, TX, TY, 196, 184, 14.f);
-			Frame(StSel == I ? Orange : Border, TX, TY, 196, 184, 14.f);
-			Box(Chip, TX + 50, TY + 12, 96, 90, 12.f);
-			Icon(Ico, TX + 56, TY + 15, 84);
-			Text(Name, TX + 98 - TextW(Name, 0.66f) * 0.5f, TY + 106, Light, 0.66f);
+			Box(StSel == I ? FLinearColor(0.085f, 0.05f, 0.025f) : Row, TX, TY, TileW, 184, 14.f);
+			Frame(StSel == I ? Orange : Border, TX, TY, TileW, 184, 14.f);
+			Box(Chip, TX + TileW * 0.5f - 48, TY + 12, 96, 90, 12.f);
+			Icon(Ico, TX + TileW * 0.5f - 42, TY + 15, 84);
+			const float NS = TextW(Name, 0.66f) > TileW - 12.f ? 0.56f : 0.66f;
+			Text(Name, TX + TileW * 0.5f - TextW(Name, NS) * 0.5f, TY + 106, Light, NS);
 			return bHit;
 		};
 		// řádek seznamu s ikonou (vylepšení, garáž)
@@ -908,40 +969,55 @@ void ALunarHUD::DrawHUD()
 			LunarStationUi::Close(Eco, PC);
 			return;
 		}
-		const int32 Cols = bBuyMenu || bBuildMenu ? 3 : 1;
+		const int32 Cols = bBuildMenu ? 4 : bBuyMenu ? 3 : 1;
 		if (PC->WasInputKeyJustPressed(EKeys::Right) || PC->WasInputKeyJustPressed(EKeys::D)) { StSel += 1; }
 		if (PC->WasInputKeyJustPressed(EKeys::Left) || PC->WasInputKeyJustPressed(EKeys::A)) { StSel -= 1; }
 		if (PC->WasInputKeyJustPressed(EKeys::Down) || PC->WasInputKeyJustPressed(EKeys::S)) { StSel += Cols; }
 		if (PC->WasInputKeyJustPressed(EKeys::Up) || PC->WasInputKeyJustPressed(EKeys::W)) { StSel -= Cols; }
-		StSel = FMath::Clamp(StSel, 0, bBuildMenu || bGarage ? 3 : bBuyMenu ? LunarTools::Count - 1 : LunarTools::Count + 1); // v menu vylepšení: poslední řádky celková kapacita a dosah robotů
+		StSel = FMath::Clamp(StSel, 0, bBuildMenu ? 7 : bGarage ? 3 : bBuyMenu ? LunarTools::Count - 1 : LunarTools::Count + 1); // v menu vylepšení: poslední řádky celková kapacita a dosah robotů
 		const bool bEnter = PC->WasInputKeyJustPressed(EKeys::Enter);
 		auto Footer = [&](const TCHAR* Hint) { Text(Hint, SX + 24, 646, Dim, 0.5f); };
 		static const TCHAR* const ToolIco[LunarTools::Count] = { TEXT("tool_0"), TEXT("tool_1"), TEXT("tool_2"), TEXT("tool_3"), TEXT("tool_4"), TEXT("tool_5") };
 
 		if (bBuildMenu) // pás, lis, kontejner, robot; kliknutí na dlaždici rovnou staví
 		{
-			const double Prices[4] = { BeltPrice, PressPrice, ContainerPrice, LunarRobot::Price };
-			static const TCHAR* const Names[4] = { TEXT("Pás"), TEXT("Lis na cihly"), TEXT("Kontejner"), TEXT("Robot") };
-			static const TCHAR* const Icos[4] = { TEXT("build_belt"), TEXT("build_press"), TEXT("build_container"), TEXT("build_robot") };
+			const double Prices[8] = { BeltPrice, PressPrice, ContainerPrice, LunarRobot::Price, LunarTowers::Price[0], LunarTowers::Price[1], LunarTowers::Price[2], LunarTowers::Price[3] };
+			static const TCHAR* const Names[8] = { TEXT("Pás"), TEXT("Lis na cihly"), TEXT("Kontejner"), TEXT("Robot"), TEXT("Prachomet"), TEXT("Těžká věž"), TEXT("Reflektor"), TEXT("Sklad munice") };
+			static const TCHAR* const Icos[8] = { TEXT("build_belt"), TEXT("build_press"), TEXT("build_container"), TEXT("build_robot"), TEXT("build_agile"), TEXT("build_heavy"), TEXT("build_light"), TEXT("build_depot") };
 			bool bBuild = false;
-			for (int32 I = 0; I < 4; ++I)
+			for (int32 I = 0; I < 8; ++I)
 			{
 				bBuild |= Tile(I, Icos[I], Names[I]);
-				const float TX = SX + 24 + (I % 3) * 208, TY = 112 + (I / 3) * 196;
-				Price(TX + 12, TY + 140, 172, Prices[I], Eco->GetCredits() >= Prices[I]);
-				if (I == 0) { Text(TEXT("/ kus"), TX + 130, TY + 146, Dim, 0.5f); }
+				const float TX = SX + 24 + (I % TileCols) * (TileW + 12.f), TY = 112 + (I / TileCols) * 196;
+				Price(TX + 10, TY + 140, TileW - 20, Prices[I], Eco->GetCredits() >= Prices[I]);
 			}
-			static const TCHAR* const Descs[4] = {
+			static const TCHAR* const Descs[8] = {
 				TEXT("Doprava tankerů do stanice. Kliknutím položíš jeden kus, táhnutím celý průběh se zatáčkami. Boční pás se zasune do hlavního."),
 				TEXT("Vložíš ho do pásu: tanker v něm stráví pár vteřin a vyjede jako cihla. Stanice cihlu vykoupí za dvojnásobek."),
 				TEXT("Sběrné místo daleko od základny. Vysyp do něj prach (E), vozidlo i roboti taky. Když z něj vede pás, posílá tankery po 5 kg do základny."),
 				TEXT("Uklízí sám kolem jednoho kontejneru (spirála do 30 m) a plný se vrací vysypat. Po výběru zamiř na kontejner a klikni."),
+				TEXT("Rychlá věž, střílí dávky prachu (0,15 kg na ránu). Munice: E vysype prach z vysavače, pás s tankery, nebo sklad munice do 15 m."),
+				TEXT("Pomalý minomet na cihly z lisu, zasáhne víc pavouků najednou. Munice: pás s cihlami nebo sklad munice do 15 m."),
+				TEXT("V noci svítí kuželem na pavouky: zpomalí je a pavouci se světlu vyhýbají (mění cestu). Nestřílí, munici nepotřebuje."),
+				TEXT("Zásoba prachu a cihel pro věže do 15 m. Plní se vysypáním (E) nebo pásem. Pozor: prach láká pavouky."),
 			};
 			float Y = FMath::Max(Detail(Icos[StSel], Names[StSel], Descs[StSel]) + 8.f, 420.f);
 			Stat(Y, TEXT("Cena"), StSel == 0 ? FString::Printf(TEXT("%.0f kr / kus"), Prices[StSel]) : FString::Printf(TEXT("%.0f kr"), Prices[StSel]), Coin); Y += 30.f;
 			if (StSel == 0) { Stat(Y, TEXT("Délka"), TEXT("1 m"), Light); }
 			else if (StSel == 1) { Stat(Y, TEXT("Tempo"), FString::Printf(TEXT("%.0f s / tanker"), PressTimeS), Light); Y += 30.f; Stat(Y, TEXT("Výkup"), FString::Printf(TEXT("x%.0f"), BrickMult), Green); }
 			else if (StSel == 2) { Stat(Y, TEXT("Objem"), FString::Printf(TEXT("%.0f kg"), ContainerCap), Light); }
+			else if (StSel >= 4)
+			{
+				const int32 K = StSel - 4;
+				int32 Have = 0;
+				for (const ALunarTower* Tw : TActorRange<ALunarTower>(GetWorld())) { Have += !Tw->IsGhost() && static_cast<int32>(Tw->Kind) == K ? 1 : 0; }
+				Stat(Y, K == 3 ? TEXT("Zásobuje") : TEXT("Dosah"), FString::Printf(TEXT("%.0f m"), LunarTowers::Range[K] / 100.f), Light); Y += 30.f;
+				Stat(Y, TEXT("Odolnost"), FString::Printf(TEXT("%.0f"), LunarTowers::MaxHP[K]), Light); Y += 30.f;
+				if (K == 0) { Stat(Y, TEXT("Zásobník"), FString::Printf(TEXT("%.0f kg prachu"), LunarTowers::AgileMag), Light); Y += 30.f; }
+				if (K == 1) { Stat(Y, TEXT("Zásobník"), FString::Printf(TEXT("%.0f cihel"), LunarTowers::HeavyMag), Light); Y += 30.f; }
+				if (K == 3) { Stat(Y, TEXT("Objem"), FString::Printf(TEXT("%.0f kg / %.0f cihel"), LunarTowers::DepotDust, LunarTowers::DepotBricks), Light); Y += 30.f; }
+				Stat(Y, TEXT("Máš"), FString::Printf(TEXT("%d"), Have), Light);
+			}
 			else
 			{
 				int32 NRob = 0;

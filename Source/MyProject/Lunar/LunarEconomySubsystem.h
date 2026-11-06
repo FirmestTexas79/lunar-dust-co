@@ -6,6 +6,7 @@
 #include "Lunar/LunarTypes.h"
 #include "Lunar/LunarTools.h"
 #include "Lunar/DustZone.h" // TWeakObjectPtr<ADustZone> níže potřebuje úplný typ i při sestavení souboru mimo unity build
+#include "Lunar/LunarSaveGame.h" // FLunarTowerSave (věže čekající na planetu)
 #include "LunarEconomySubsystem.generated.h"
 
 UCLASS()
@@ -88,6 +89,7 @@ public:
 	bool UpgradeCap();
 	int32 FinaleStage = 0;                           // konec hry: 1 = BATSIGNAL stisknut, auto stojí v kráteru
 	int32 RobotReachLevel = 0;                       // dosah robotů (spirála kolem kontejneru)
+	int32 Chitin = 0;                                // chitin z pavouků: měna na vylepšení věží
 	int32 RobotStock = 0;                            // sebraní roboti v inventáři: další robot se položí zdarma
 	bool UpgradeRobotReach();
 	double TakeDust(double Amount) { const double Ok = FMath::Min(Amount, Inventory); Inventory -= Ok; return Ok; }
@@ -110,6 +112,7 @@ public:
 	void EnterVehicle() { if (bDriving) { return; } ToolKg[ActiveTool] = Inventory; Inventory = VehicleKg; bDriving = true; }
 	void ExitVehicle() { if (!bDriving) { return; } VehicleKg = Inventory; Inventory = ToolKg[ActiveTool]; bDriving = false; }
 	bool bShowEnd = false;                           // Měsíc je celý uklizený: HUD ukáže konec hry
+	TArray<FLunarTowerSave> PendTowers; bool bTowersPending = false; // věže ze savu, čekají na planetu
 	TArray<uint8> PendDust; TArray<float> PendBeltStore; TArray<FVector> PendRobotHome; TArray<float> PendRobotTheta; // ze savu, čeká na planetu
 	void SelectTool(int32 I);
 	bool BuyTool(int32 I);

@@ -6,6 +6,9 @@
 #include "Lunar/LunarAudio.h"
 #include "Lunar/LunarFx.h"
 #include "Lunar/LunarPlanet.h"
+#include "Lunar/LunarTower.h"
+#include "Lunar/LunarRobots.h"
+#include "Lunar/LunarBelts.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
@@ -79,6 +82,13 @@ bool AEnemyUnit::TakeHit(float Damage)
 		return false;
 	}
 	LunarFx::Burst(GetWorld(), GetActorLocation(), LunarVisual::Enemy);
+	if (Planet.IsValid()) // chitin z krunýře (vysaje se) a prach, který pavouk snědl
+	{
+		const int32 N = 1 + (FMath::FRand() < 0.35f ? 1 : 0);
+		for (int32 K = 0; K < N; ++K) { ALunarPickup::Drop(GetWorld(), Planet.Get(), GetActorLocation(), 0.0); }
+		if (Belly > 0.3) { ALunarPickup::Drop(GetWorld(), Planet.Get(), GetActorLocation(), Belly); }
+	}
+	if (Director.IsValid()) { Director->NoteKill(); }
 	if (ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>()) { Eco->AddCredits(Bounty); }
 	LunarAudio::Play2D(this, TEXT("SFX_Hit"), 0.6f);
 	Destroy();
@@ -120,6 +130,7 @@ void AEnemyUnit::InitSpider(ALunarPlanet* InPlanet)
 	BaseScale = SpScale; SetActorScale3D(FVector(BaseScale));
 	SpPart(this, Body, TEXT("SM_Spider_Eyes"), FVector::ZeroVector);
 	SetActorLocation(Ground(GetActorLocation()));
+	Home = GetActorLocation(); Seed = FMath::FRand() * 10.f;
 	const FTransform T = Body->GetComponentTransform();
 	for (int32 Side = 0; Side < 2; ++Side)
 	{
@@ -159,25 +170,306 @@ void AEnemyUnit::SolveLeg(FLeg& L, const FTransform& T)
 	L.C->SetRelativeRotation(FRotator(FMath::RadiansToDegrees(Ank - ThB), 0.f, 0.f));
 }
 
+ALunarRobots* AEnemyUnit::Robots() const { return TActorIterator<ALunarRobots>(GetWorld()) ? *TActorIterator<ALunarRobots>(GetWorld()) : nullptr; }
+ALunarBelts* AEnemyUnit::Belts() const { return TActorIterator<ALunarBelts>(GetWorld()) ? *TActorIterator<ALunarBelts>(GetWorld()) : nullptr; }
+
+void AEnemyUnit::Retreat()
+{
+	if (bRetreat || !Planet.IsValid()) { return; }
+	bRetreat = true; TKind = ETarget::None; RetreatT = 0.f;
+	PlanPath(Home);
+}
+
+// cíl: skóre = (prach + základ) / (vzdálenost v 10 m + 1)^1.3, s trochou náhody, ať se pavouci rozdělí
+void AEnemyUnit::ChooseTarget()
+{
+	const ALunarPlanet* Pl = Planet.Get();
+	const FVector Pos = GetActorLocation();
+	const ETarget OldK = TKind;
+	const int32 OldI = TIndex;
+	float Best = -1.f;
+	auto Consider = [&](ETarget K, int32 I, ALunarTower* T, const FVector& P, double Value)
+	{
+		const float D = static_cast<float>(FVector::Dist(Pos, P)) / 1000.f;
+		const float Sc = static_cast<float>(Value + 4.0) / FMath::Pow(D + 1.f, 1.3f) * FMath::FRandRange(0.85f, 1.15f) * (K == OldK && I == OldI ? 1.25f : 1.f);
+		if (Sc > Best) { Best = Sc; TKind = K; TIndex = I; TTower = T; TPos = P; }
+	};
+	Consider(ETarget::Base, -1, nullptr, Pl->PoleTop(), 25.0);
+	if (const ALunarBelts* Bl = Belts())
+	{
+		TArray<int32> Ids;
+		Bl->ContainerIds(Ids);
+		for (int32 I : Ids) { if (Bl->ContainerStore(I) > 0.5) { Consider(ETarget::Container, I, nullptr, Bl->ContainerPos(I), Bl->ContainerStore(I)); } }
+	}
+	for (ALunarTower* T : TActorRange<ALunarTower>(GetWorld()))
+	{
+		if (T->IsGhost() || (T->IsDisabled() && T->DustValue() < 0.5)) { continue; }
+		Consider(ETarget::Tower, T->GetUniqueID(), T, T->GetActorLocation(), T->DustValue() + (T->Kind == ETowerKind::Light ? 10.0 : 3.0));
+	}
+	if (const ALunarRobots* R = Robots())
+	{
+		for (int32 I = 0; I < R->Count(); ++I)
+		{
+			if (R->IsStunned(I) && R->BotKg(I) < 0.3) { continue; }
+			Consider(ETarget::Robot, I, nullptr, R->BotPos(I), R->BotKg(I) + 8.0);
+		}
+	}
+	if (TKind != OldK || TIndex != OldI) { Bites = 0; PlanPath(TPos); }
+}
+
+// A* po mřížce 2 m v tečné rovině (gnómonická projekce jako u robotů). Budovy a věže jsou překážky, dostřel věží a hlavně kužel
+// reflektoru zdražují políčka: pavouk je obchází, pokud to jde. ponytail: max 7000 rozvinutých políček, jinak k nejbližšímu dosaženému
+bool AEnemyUnit::PlanPath(const FVector& To)
+{
+	Path.Reset(); PathI = 0; Repath = 2.5f + FMath::FRand();
+	const ALunarPlanet* Pl = Planet.Get();
+	if (!Pl) { return false; }
+	const FVector From = GetActorLocation(), C = Pl->Center();
+	const double R = Pl->Radius, Cell = 200.0, Margin = 1600.0;
+	const FVector Hm = ((From - C).GetSafeNormal() + (To - C).GetSafeNormal()).GetSafeNormal();
+	FVector T1 = FVector::CrossProduct(Hm, FVector::ForwardVector);
+	if (T1.SizeSquared() < 1e-4) { T1 = FVector::CrossProduct(Hm, FVector::RightVector); }
+	T1.Normalize();
+	const FVector T2 = FVector::CrossProduct(Hm, T1);
+	auto ToXY = [&](const FVector& P) { const FVector V = (P - C).GetSafeNormal(); const double D = FMath::Max(FVector::DotProduct(V, Hm), 0.2); return FVector2D(R * FVector::DotProduct(V, T1) / D, R * FVector::DotProduct(V, T2) / D); };
+	auto World = [&](const FVector2D& Q) { return Pl->SurfacePoint(Hm * R + T1 * Q.X + T2 * Q.Y); };
+	const FVector2D A = ToXY(From), B = ToXY(To);
+	const FVector2D Lo(FMath::Min(A.X, B.X) - Margin, FMath::Min(A.Y, B.Y) - Margin);
+	const int32 W = FMath::Clamp(FMath::CeilToInt((FMath::Abs(A.X - B.X) + 2.0 * Margin) / Cell), 4, 110), H = FMath::Clamp(FMath::CeilToInt((FMath::Abs(A.Y - B.Y) + 2.0 * Margin) / Cell), 4, 110);
+	struct FCirc { FVector2D P; double R; float W; };
+	TArray<FCirc> Obs, Danger;
+	for (ALunarTower* T : TActorRange<ALunarTower>(GetWorld()))
+	{
+		if (T->IsGhost()) { continue; }
+		const FVector2D P = ToXY(T->GetActorLocation());
+		if (T != TTower.Get()) { Obs.Add({ P, LunarTowers::Footprint[static_cast<int32>(T->Kind)] + 80.0, 0.f }); }
+		if (!T->IsDisabled() && T->Kind != ETowerKind::Depot) { Danger.Add({ P, T->GetRange(), T->Kind == ETowerKind::Light ? 6.f : 2.5f }); }
+	}
+	if (const ALunarBelts* Bl = Belts())
+	{
+		TArray<int32> Ids;
+		Bl->ContainerIds(Ids);
+		for (int32 I : Ids) { if (!(TKind == ETarget::Container && I == TIndex)) { Obs.Add({ ToXY(Bl->ContainerPos(I)), 150.0, 0.f }); } }
+	}
+	const bool bBaseOpen = TKind == ETarget::Base && !bRetreat; // k základně smí, jinak ji obchází
+	const FVector2D BaseXY = ToXY(Pl->PoleTop());
+	TArray<float> CC; CC.Init(-1.f, W * H);
+	auto CostAt = [&](int32 I) -> float
+	{
+		if (CC[I] >= 0.f) { return CC[I]; }
+		const FVector2D Q(Lo.X + (I % W) * Cell, Lo.Y + (I / W) * Cell);
+		float Cst = 1.f;
+		for (const FCirc& O : Obs) { if (FVector2D::Distance(Q, O.P) < O.R) { Cst = 1e6f; break; } }
+		if (Cst < 1e5f && !bBaseOpen && FVector2D::Distance(Q, BaseXY) < 3600.0)
+		{
+			const FVector L = World(Q) - Pl->PoleTop();
+			if (LunarBase::Inside(L.X, L.Y, 160.0)) { Cst = 1e6f; }
+		}
+		for (const FCirc& D : Danger) { const double Dd = FVector2D::Distance(Q, D.P); if (Dd < D.R) { Cst += D.W * static_cast<float>(1.0 - Dd / D.R); } }
+		CC[I] = Cst;
+		return Cst;
+	};
+	auto Idx = [&](const FVector2D& P) { return FMath::Clamp(FMath::RoundToInt((P.X - Lo.X) / Cell), 0, W - 1) + FMath::Clamp(FMath::RoundToInt((P.Y - Lo.Y) / Cell), 0, H - 1) * W; };
+	const int32 SI = Idx(A), GI = Idx(B);
+	TArray<float> G; G.Init(1e30f, W * H);
+	TArray<int32> Par; Par.Init(-1, W * H);
+	struct FNode { int32 I; float F; };
+	TArray<FNode> Open;
+	auto Less = [](const FNode& X, const FNode& Y) { return X.F < Y.F; };
+	auto Hd = [&](int32 I) { return static_cast<float>(FVector2D(I % W - GI % W, I / W - GI / W).Size()); };
+	G[SI] = 0.f;
+	Open.HeapPush({ SI, Hd(SI) }, Less);
+	int32 BestI = SI, Steps = 0;
+	float BestH = Hd(SI);
+	while (Open.Num() > 0 && Steps++ < 7000)
+	{
+		FNode N; Open.HeapPop(N, Less);
+		if (N.I == GI) { BestI = GI; break; }
+		const int32 X = N.I % W, Y = N.I / W;
+		for (int32 DY = -1; DY <= 1; ++DY)
+		{
+			for (int32 DX = -1; DX <= 1; ++DX)
+			{
+				if ((DX == 0 && DY == 0) || X + DX < 0 || Y + DY < 0 || X + DX >= W || Y + DY >= H) { continue; }
+				const int32 NI = N.I + DX + DY * W;
+				const float Cn = NI == GI ? 1.f : CostAt(NI);
+				if (Cn > 1e5f) { continue; }
+				const float Ng = G[N.I] + (DX && DY ? 1.414f : 1.f) * 0.5f * (Cn + (N.I == SI ? 1.f : FMath::Min(CostAt(N.I), 50.f)));
+				if (Ng < G[NI]) { G[NI] = Ng; Par[NI] = N.I; Open.HeapPush({ NI, Ng + Hd(NI) }, Less); if (Hd(NI) < BestH) { BestH = Hd(NI); BestI = NI; } }
+			}
+		}
+	}
+	TArray<int32> Rev;
+	for (int32 I = BestI; I >= 0 && Rev.Num() < W * H; I = Par[I]) { Rev.Add(I); }
+	for (int32 K = Rev.Num() - 2; K >= 0; K -= 2) { Path.Add(World(FVector2D(Lo.X + (Rev[K] % W) * Cell, Lo.Y + (Rev[K] / W) * Cell))); }
+	if (BestI == GI) { Path.Add(To); }
+	return BestI == GI;
+}
+
+void AEnemyUnit::TickWeb(float Dt, const FVector& Mouth)
+{
+	if (WebT < 0.f) { if (WebBall) { WebBall->SetVisibility(false); Thread->SetVisibility(false); } return; }
+	if (!WebBall)
+	{
+		auto Make = [&](const TCHAR* Shape)
+		{
+			UStaticMeshComponent* M = NewObject<UStaticMeshComponent>(this);
+			M->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, Shape));
+			M->SetupAttachment(RootComponent);
+			M->SetUsingAbsoluteLocation(true); M->SetUsingAbsoluteRotation(true); M->SetUsingAbsoluteScale(true);
+			M->SetCollisionEnabled(ECollisionEnabled::NoCollision); M->SetCastShadow(false);
+			M->RegisterComponent();
+			LunarVisual::Tint(M, FLinearColor(0.92f, 0.94f, 1.f), 1.2f);
+			return M;
+		};
+		WebBall = Make(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+		Thread = Make(TEXT("/Engine/BasicShapes/Cube.Cube"));
+		WebBall->SetWorldScale3D(FVector(0.3f));
+	}
+	WebT += Dt;
+	WebPos += WebVel * Dt;
+	ALunarRobots* R = Robots();
+	if (R && WebBot < R->Count() && FVector::Dist(R->BotPos(WebBot), WebPos) < 160.0)
+	{
+		R->Stun(WebBot, 12.f);
+		if (Director.IsValid()) { Director->NoteStun(); }
+		LunarFx::Burst(GetWorld(), WebPos, FLinearColor(0.9f, 0.9f, 0.95f), 8);
+		WebT = -1.f;
+	}
+	else if (WebT > 1.3f) { LunarFx::Burst(GetWorld(), WebPos, FLinearColor(0.9f, 0.9f, 0.95f), 4); WebT = -1.f; }
+	const bool bOn = WebT >= 0.f;
+	WebBall->SetVisibility(bOn); Thread->SetVisibility(bOn);
+	if (!bOn) { return; }
+	WebBall->SetWorldLocation(WebPos);
+	const FVector D = WebPos - Mouth;
+	Thread->SetWorldLocationAndRotation((WebPos + Mouth) * 0.5, D.Rotation());
+	Thread->SetWorldScale3D(FVector(D.Size() / 100.f, 0.012f, 0.012f));
+}
+
+bool AEnemyUnit::Act(float Dt, const FVector& Pos, const FVector& Up)
+{
+	const ALunarPlanet* Pl = Planet.Get();
+	const ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>();
+	const int32 Day = Eco ? Eco->GetDay() : 1;
+	const double BellyCap = 12.0 + 2.0 * Day;
+	const FVector Mouth = Pos + Up * (70.0 * BaseScale) + GetActorForwardVector() * (150.0 * BaseScale);
+	ActT -= Dt;
+	auto Eat = [&](double Got)
+	{
+		if (Got <= 0.0) { return; }
+		Belly += Got;
+		if (Director.IsValid()) { Director->NoteEaten(Got); }
+		if (ActT <= 0.f) { ActT = 0.45f; LunarFx::Burst(GetWorld(), Mouth, LunarVisual::Dust, 4); }
+		if (Belly >= BellyCap) { Retreat(); }
+	};
+	switch (TKind)
+	{
+	case ETarget::Base:
+	{
+		const FVector L = Pos - Pl->PoleTop();
+		if (!LunarBase::Inside(L.X, L.Y, 280.0)) { return false; }
+		if (ActT <= 0.f) // kousne do základny; po čtyřech kousnutích odejde
+		{
+			ActT = 1.4f;
+			if (Director.IsValid()) { Director->DamageBase(BaseDamage * 0.5f); }
+			LunarFx::Burst(GetWorld(), Mouth, FLinearColor(1.f, 0.75f, 0.2f), 8);
+			LunarAudio::PlayAt(this, TEXT("SFX_Hit"), Pos, 0.8f, 3000.f);
+			if (++Bites >= 4) { Retreat(); }
+		}
+		return true;
+	}
+	case ETarget::Container:
+	{
+		ALunarBelts* Bl = Belts();
+		if (!Bl || FVector::Dist(Pos, TPos) > 330.0) { return false; }
+		const double Got = Bl->ContainerTake(TIndex, 2.5 * Dt);
+		if (Got <= 0.0) { Think = 0.f; return false; }
+		Eat(Got);
+		return true;
+	}
+	case ETarget::Tower:
+	{
+		ALunarTower* T = TTower.Get();
+		if (!T) { Think = 0.f; return false; }
+		TPos = T->GetActorLocation();
+		if (FVector::Dist(Pos, TPos) > LunarTowers::Footprint[static_cast<int32>(T->Kind)] + 200.0) { return false; }
+		if (T->Kind != ETowerKind::Heavy && T->DustValue() > 0.05) { Eat(T->EatDust(2.5 * Dt)); }
+		else if (!T->IsDisabled()) { if (ActT <= 0.f) { ActT = 1.f; T->Bite(7.f + Day); LunarFx::Burst(GetWorld(), Mouth, FLinearColor(1.f, 0.6f, 0.2f), 5); } }
+		else { Think = 0.f; return false; }
+		return true;
+	}
+	case ETarget::Robot:
+	{
+		ALunarRobots* R = Robots();
+		if (!R || TIndex >= R->Count()) { Think = 0.f; return false; }
+		const FVector BP = R->BotPos(TIndex);
+		const FVector BV = FVector::Dist(BP, BotLast) < 400.0 ? (BP - BotLast) / FMath::Max(Dt, 0.001f) : FVector::ZeroVector;
+		BotLast = BP; TPos = BP;
+		const float D = static_cast<float>(FVector::Dist(Pos, BP));
+		if (!R->IsStunned(TIndex))
+		{
+			if (D < 1100.f && WebCool <= 0.f && WebT < 0.f) // stroje jsou rychlé: pavouk na ně plivne pavučinu s předstihem
+			{
+				const float Tf = FMath::Max(static_cast<float>(FVector::Dist(Mouth, BP)) / 1700.f, 0.1f);
+				const FVector Aim = BP + BV * Tf + Up * 40.0;
+				WebPos = Mouth; WebVel = (Aim - Mouth) / Tf; WebT = 0.f; WebBot = TIndex; WebCool = 3.5f;
+				LunarAudio::PlayAt(this, TEXT("SFX_Web"), Pos, 0.9f, 2500.f);
+			}
+			return false;
+		}
+		if (D > 280.f) { return false; }
+		Eat(R->EatBot(TIndex, 2.0 * Dt));
+		if (R->BotKg(TIndex) < 0.05) { Think = 0.f; }
+		return true;
+	}
+	default: return false;
+	}
+}
+
 void AEnemyUnit::TickSpider(float Dt)
 {
 	const ALunarPlanet* Pl = Planet.Get();
 	const FVector Pos = GetActorLocation(), Up = (Pos - Pl->Center()).GetSafeNormal();
-	const FVector Local = Pos - Pl->PoleTop();
-	if (Speed > 0.f && LunarBase::Inside(Local.X, Local.Y, 250.0)) // došel k budově základny: kousne a zmizí (stojící pavouk z testu ne)
+	LitT -= Dt; if (LitT <= 0.f) { Lit = 0.f; }
+	WebCool -= Dt;
+	TickWeb(Dt, Pos + Up * (70.0 * BaseScale) + GetActorForwardVector() * (150.0 * BaseScale));
+	if (Speed <= 0.f) { return; } // stojící pavouk z testu
+	bool bHold = false;
+	if (bRetreat)
 	{
-		if (Director.IsValid()) { Director->DamageBase(BaseDamage); }
-		LunarFx::Burst(GetWorld(), Pos + Up * 80.0, FLinearColor(1.f, 0.75f, 0.2f), 12);
-		LunarAudio::PlayAt(this, TEXT("SFX_Hit"), Pos, 0.9f, 3000.f);
-		Destroy();
-		return;
+		RetreatT += Dt;
+		if (FVector::Dist(Pos, Home) < 450.0 || RetreatT > 30.f) { Destroy(); return; } // zalezl do doupěte (se snědeným prachem)
 	}
-	const FVector ToGoal = Goal - Pos;
-	const FVector Fwd = (ToGoal - Up * FVector::DotProduct(ToGoal, Up)).GetSafeNormal();
-	const FVector Next = Ground(Pos + Fwd * Speed * Dt);
+	else
+	{
+		Think -= Dt;
+		if (Think <= 0.f || TKind == ETarget::None) { Think = 1.5f + FMath::FRand(); ChooseTarget(); }
+		bHold = Act(Dt, Pos, Up);
+		if (!IsValid(this) || IsActorBeingDestroyed()) { return; }
+	}
+	const FVector Goal = bRetreat ? Home : TPos;
+	Repath -= Dt;
+	if (Repath <= 0.f || Path.Num() == 0 || FVector::Dist(Path.Last(), Goal) > 500.0) { PlanPath(Goal); }
+	while (PathI < Path.Num() - 1 && FVector::Dist(Pos, Path[PathI]) < 230.0) { ++PathI; }
+	const FVector Way = Path.IsValidIndex(PathI) ? Path[PathI] : Goal;
+	FVector Dir = Way - Pos; Dir -= Up * FVector::DotProduct(Dir, Up); Dir = Dir.GetSafeNormal();
+	const FVector Side = FVector::CrossProduct(Up, Dir);
+	Dir += Side * (FMath::Sin(GetWorld()->GetTimeSeconds() * 1.7f + Seed) * 0.45f); // kroucení: pavouk nejde jako po pravítku
+	for (const AEnemyUnit* O : TActorRange<AEnemyUnit>(GetWorld())) // rozestup od ostatních
+	{
+		const FVector V = Pos - O->GetActorLocation();
+		const double D = V.Size();
+		if (O != this && D > 1.0 && D < 320.0) { Dir += V / D * (1.0 - D / 320.0) * 0.9; }
+	}
+	Dir -= Up * FVector::DotProduct(Dir, Up); Dir = Dir.GetSafeNormal();
+	const float Sp = bHold ? 0.f : Speed * (1.f - 0.55f * Lit) * (bRetreat ? 0.85f : 1.f);
+	FVector Face = bHold ? (Goal - Pos) : Dir; Face -= Up * FVector::DotProduct(Face, Up);
+	const FVector Fwd = FMath::Lerp(GetActorForwardVector(), Face.GetSafeNormal(), FMath::Min(1.f, Dt * 6.f)).GetSafeNormal();
+	const FVector Next = Ground(Pos + Dir * Sp * Dt);
+	MoveVel = (Next - Pos) / FMath::Max(Dt, 0.001f);
 	const FVector Up2 = (Next - Pl->Center()).GetSafeNormal();
 	const float Bob = 4.f * BaseScale * FMath::Sin(GetWorld()->GetTimeSeconds() * 9.f + GetUniqueID());
-	SetActorLocationAndRotation(Next + Up2 * Bob, FRotationMatrix::MakeFromXZ(Fwd, Up2).ToQuat());
+	SetActorLocationAndRotation(Next + Up2 * Bob, FRotationMatrix::MakeFromXZ(Fwd - Up2 * FVector::DotProduct(Fwd, Up2), Up2).ToQuat());
 
 	// kroky: noha, která zůstala moc daleko za svou klidovou polohou, přeskočí kousek před ni (jen když druhá skupina stojí)
 	const FTransform T = RootComponent->GetComponentTransform();
@@ -190,7 +482,7 @@ void AEnemyUnit::TickSpider(float Dt)
 		const FVector Rest = Ground(T.TransformPosition(L.HipLocal + FVector(FMath::Cos(R), FMath::Sin(R), 0.f) * L.Reach - FVector(0, 0, L.HipLocal.Z)));
 		if (L.StepT < 0.f && !bMoving[1 - L.Group] && FVector::Dist(L.Foot, Rest) > StepDist)
 		{
-			L.From = L.Foot; L.To = Ground(Rest + Fwd * StepDist * 0.6f); L.StepT = 0.f; bMoving[L.Group] = true;
+			L.From = L.Foot; L.To = Ground(Rest + Dir * StepDist * 0.6f * (Sp > 0.f ? 1.f : 0.f)); L.StepT = 0.f; bMoving[L.Group] = true;
 		}
 		if (L.StepT >= 0.f)
 		{

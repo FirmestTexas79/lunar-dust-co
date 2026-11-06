@@ -47,13 +47,20 @@ public:
 	double Pick(int32 Index);
 	FString Debug(int32 I) const { if (!Bots.IsValidIndex(I)) { return FString(); } const FBot& B = Bots[I]; return FString::Printf(TEXT("[st=%d path=%d/%d blk=%d]"), static_cast<int32>(B.State), B.PathI, B.Path.Num(), Blocked(B.Pos) ? 1 : 0); }
 	FVector BotPos(int32 Index) const { return Bots.IsValidIndex(Index) ? Bots[Index].Pos : FVector::ZeroVector; }
+	double BotKg(int32 Index) const { return Bots.IsValidIndex(Index) ? Bots[Index].Kg : 0.0; }
+	/** Noc: pavučina pavouka robota omráčí (stojí, jiskří, je zabalený v pavučině). */
+	void Stun(int32 Index, float Secs);
+	bool IsStunned(int32 Index) const { return Bots.IsValidIndex(Index) && Bots[Index].Stun > 0.f; }
+	/** Pavouk žere náklad omráčeného robota; vrátí snědené kg. */
+	double EatBot(int32 Index, double Kg) { if (!Bots.IsValidIndex(Index)) { return 0.0; } const double Ok = FMath::Clamp(Kg, 0.0, Bots[Index].Kg); Bots[Index].Kg -= Ok; return Ok; }
 
 private:
 	enum class EState : uint8 { Sweep, Return, Back, Idle };
 	struct FBot
 	{
 		FVector Home, Pos, Fwd;
-		float Theta = 0.f, Wait = 0.f;
+		float Theta = 0.f, Wait = 0.f, Stun = 0.f, Spark = 0.f;
+		UStaticMeshComponent* Cocoon = nullptr; // pavučina kolem omráčeného robota
 		double Kg = 0.0, Carry = 0.0, PassKg = 0.0;
 		EState State = EState::Sweep;
 		TArray<FVector> Path; int32 PathI = 0; FVector PathGoal = FVector::ZeroVector; float Repath = 0.f; // cesta z A* (body na povrchu)

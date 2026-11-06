@@ -9,6 +9,7 @@
 #include "Lunar/LunarRobots.h"
 #include "Lunar/LunarSettings.h"
 #include "Lunar/LunarFinale.h"
+#include "Lunar/LunarTower.h"
 #include "Animation/AnimInstance.h"
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
@@ -360,9 +361,15 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 		BuildType = static_cast<uint8>(FMath::Max(0, Tool - 2));
 		// Item in hand (slots 4-6): green/red ghost with an arrow, R rotates, LMB builds one from the inventory (hold and drag for belts),
 		// RMB demolishes and returns the item, B buys one more at a fixed price (Shift = 10).
+		if (!(bBuild && bFree && Eco->BuildItem >= 5)) { ALunarTower::HideGhost(); }
 		if (ALunarBelts* Bl = Planet.IsValid() ? (TActorIterator<ALunarBelts>(GetWorld()) ? *TActorIterator<ALunarBelts>(GetWorld()) : nullptr) : nullptr)
 		{
-			if (bBuild && bFree && Eco->BuildItem == 4) // robot: klik na kontejner, ke kterému bude patřit
+			if (bBuild && bFree && Eco->BuildItem >= 5) // věže noční obrany: LMB postavit, PMB zbourat, R otočit
+			{
+				Bl->HideGhost();
+				ALunarTower::BuildTick(PC, this, Eco, Planet.Get(), static_cast<ETowerKind>(FMath::Clamp(Eco->BuildItem - 5, 0, LunarTowers::Kinds - 1)), PC->WasInputKeyJustPressed(EKeys::LeftMouseButton), PC->WasInputKeyJustPressed(EKeys::RightMouseButton), PC->WasInputKeyJustPressed(EKeys::R));
+			}
+			else if (bBuild && bFree && Eco->BuildItem == 4) // robot: klik na kontejner, ke kterému bude patřit
 				{
 					Bl->HideGhost();
 					Eco->BuildCount = 0;
@@ -743,7 +750,16 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 					for (ALunarBelts* Bl : TActorRange<ALunarBelts>(GetWorld())) { const int32 Near = Bl->ContainerNear(bHit ? FVector(SH.ImpactPoint) : GetActorLocation(), bHit ? 180.f : 250.f); if (Near >= 0) { HitBelts = Bl; Ct = Near; } break; }
 				}
 				double TankerGot = 0.0;
+				ALunarTower* Tw = bHit ? Cast<ALunarTower>(SH.GetActor()) : nullptr; // věž / sklad munice: vysypat prach
+				if (!Tw && !bDrive && Ct < 0) { Tw = ALunarTower::Near(GetWorld(), bHit ? FVector(SH.ImpactPoint) : GetActorLocation(), 260.f); }
 				if (Fin && Fin->Use(bHit ? SH.GetComponent() : nullptr, GetActorLocation())) {} // BATSIGNAL, auto v kráteru (konec hry)
+				else if (Tw && (Tw->Kind == ETowerKind::Heavy || Tw->Kind == ETowerKind::Light)) { Eco->ShowMessage(FText::FromString(Tw->Kind == ETowerKind::Heavy ? TEXT("Těžká věž střílí cihly: veď k ní pás z lisu, nebo ji postav k plnému skladu munice.") : TEXT("Reflektor munici nepotřebuje.")), 3.f); }
+				else if (Tw)
+				{
+					const double Took = Tw->AcceptDust(Eco->PourUpTo(Tw->DustRoom()));
+					if (Took >= 0.01) { LunarAudio::PlayAt(this, TEXT("SFX_Pour_Container"), Tw->GetActorLocation()); }
+					Eco->ShowMessage(FText::FromString(Took >= 0.01 ? FString::Printf(TEXT("Vysypáno %.1f kg prachu jako munice (%s)."), Took, *Tw->Label()) : Tw->DustRoom() < 0.01 ? FString(TEXT("Zásobník je plný.")) : FString(TEXT("Nemáš u sebe žádný prach."))), 3.f);
+				}
 				else if (Ct >= 0) // vysypat prach do kontejneru
 				{
 					const double Took = Eco->PourUpTo(HitBelts->ContainerFree(Ct));
@@ -756,6 +772,11 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 				else if (ALunarVehicle* Veh = bHit ? Cast<ALunarVehicle>(SH.GetActor()) : nullptr) { EnterVehicle(Veh, Eco); }
 				else if (ALunarStation* St = bHit ? Cast<ALunarStation>(SH.GetActor()) : nullptr) { const FVector At = SH.ImpactPoint; St->Use(Eco, PC, SH.GetComponent(), &At); }
 			}
+		if (Eco->bPlanetTools && bFree && !bBuild && PC->WasInputKeyJustPressed(EKeys::U)) // U u věže: vylepšení za chitin
+		{
+			if (ALunarTower* T = ALunarTower::Near(GetWorld(), GetActorLocation(), 520.f)) { T->Upgrade(); }
+			else { LockedMsg(TEXT("Stoupni si k věži (do 5 m) a stiskni U: vylepšení za chitin.")); }
+		}
 		bool bTalked = false;
 		if (PC->WasInputKeyJustPressed(EKeys::E))
 		{

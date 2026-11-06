@@ -1,4 +1,5 @@
 #include "Lunar/LunarEconomySubsystem.h"
+#include "Lunar/LunarTower.h"
 #include "Lunar/LunarEconomySettings.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
@@ -698,6 +699,23 @@ void ULunarEconomySubsystem::Tick(float DeltaTime)
 			break;
 		}
 	}
+	if (bTowersPending) // věže noční obrany: na planetu (jako pásy, až existuje)
+	{
+		for (ALunarPlanet* Pl : TActorRange<ALunarPlanet>(GetWorld()))
+		{
+			for (ALunarTower* T : TActorRange<ALunarTower>(GetWorld())) { T->Destroy(); }
+			for (const FLunarTowerSave& S : PendTowers)
+			{
+				if (ALunarTower* T = ALunarTower::Spawn(GetWorld(), static_cast<ETowerKind>(FMath::Min<int32>(S.Kind, LunarTowers::Kinds - 1)), Pl, S.Pos, S.Yaw))
+				{
+					T->Level = S.Level; T->Ammo = S.Ammo; T->Bricks = S.Bricks;
+					T->Health = S.Health < 0.f ? T->GetMaxHealth() : S.Health;
+				}
+			}
+			PendTowers.Reset(); bTowersPending = false;
+			break;
+		}
+	}
 	if (PendDust.Num() > 0) { for (ALunarPlanet* Pl : TActorRange<ALunarPlanet>(GetWorld())) { Pl->ImportDust(PendDust); PendDust.Reset(); break; } } // uložený prach (cestičky, hotové zóny)
 	if (PendRobotHome.Num() > 0 && PendBeltPos.Num() == 0) // roboti až po pásech: domov = kontejner
 	{
@@ -780,6 +798,7 @@ void ULunarEconomySubsystem::LoadFromSlot()
 	if (Save->ToolLevel.Num() == LunarTools::Count) { for (int32 I = 0; I < LunarTools::Count; ++I) { ToolLevel[I] = Save->ToolLevel[I]; ToolOwned[I] = Save->ToolOwned[I] != 0; ToolKg[I] = Save->ToolKg[I]; } ActiveTool = FMath::Clamp(Save->ActiveTool, 0, LunarTools::Count - 1); MachineKg = Save->MachineKg; }
 	PendBeltPos = Save->BeltPos; PendBeltDir = Save->BeltDir; PendBeltCurve = Save->BeltCurve; PendBeltStore = Save->BeltStore;
 	PendDust = Save->Dust; PendRobotHome = Save->RobotHome; PendRobotTheta = Save->RobotTheta;
+	PendTowers = Save->Towers; bTowersPending = true; Chitin = FMath::Max(0, Save->Chitin);
 	if (Save->Slots.Num() == 2) { Slots[0] = Save->Slots[0]; Slots[1] = Save->Slots[1]; }
 	else { Slots[0] = ActiveTool; Slots[1] = -1; for (int32 I = LunarTools::Count - 1; I >= 0; --I) { if (ToolOwned[I] && I != ActiveTool) { Slots[1] = I; break; } } } // starší save: aktivní + nejlepší další
 	for (int32& S : Slots) { if (S < 0 || S >= LunarTools::Count || !ToolOwned[S]) { S = -1; } }
@@ -844,6 +863,14 @@ void ULunarEconomySubsystem::SaveToSlot()
 	Save->CapLevel = CapLevel;
 	Save->RobotReachLevel = RobotReachLevel;
 	Save->RobotStock = RobotStock;
+	Save->Chitin = Chitin;
+	for (const ALunarTower* T : TActorRange<ALunarTower>(GetWorld()))
+	{
+		if (T->IsGhost()) { continue; }
+		FLunarTowerSave S;
+		S.Kind = static_cast<uint8>(T->Kind); S.Pos = T->GetActorLocation(); S.Yaw = T->Yaw; S.Level = T->Level; S.Health = T->Health; S.Ammo = T->Ammo; S.Bricks = T->Bricks;
+		Save->Towers.Add(S);
+	}
 	Save->FinaleStage = FinaleStage;
 	Save->ActiveTool = ActiveTool; Save->MachineKg = MachineKg;
 	for (const ALunarBelts* Bl : TActorRange<ALunarBelts>(GetWorld())) { Bl->Export(Save->BeltPos, Save->BeltDir, Save->BeltCurve, Save->BeltStore); break; }

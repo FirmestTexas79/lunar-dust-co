@@ -58,6 +58,10 @@ public:
 	int32 ContainerNear(const FVector& P, float MaxDist) const;
 	double ContainerFree(int32 Id) const { return Segs.IsValidIndex(Id) && Segs[Id].bAlive && IsContainer(Segs[Id]) ? ContainerCap - Segs[Id].Store : 0.0; }
 	double ContainerAdd(int32 Id, double Kg);
+	/** Noc: pavouk žere prach z kontejneru; vrátí snědené kg. */
+	double ContainerTake(int32 Id, double Kg) { if (!Segs.IsValidIndex(Id) || !Segs[Id].bAlive || !IsContainer(Segs[Id])) { return 0.0; } const double Ok = FMath::Clamp(Kg, 0.0, Segs[Id].Store); Segs[Id].Store -= Ok; return Ok; }
+	double ContainerStore(int32 Id) const { return Segs.IsValidIndex(Id) && Segs[Id].bAlive && IsContainer(Segs[Id]) ? Segs[Id].Store : 0.0; }
+	void ContainerIds(TArray<int32>& Out) const { for (int32 I = 0; I < Segs.Num(); ++I) { if (Segs[I].bAlive && IsContainer(Segs[I])) { Out.Add(I); } } }
 	FVector ContainerPos(int32 Id) const { return Segs.IsValidIndex(Id) ? Segs[Id].Pos : FVector::ZeroVector; }
 	FVector ContainerUp(int32 Id) const { return Segs.IsValidIndex(Id) ? Segs[Id].Up : FVector::UpVector; }
 	/** Popisky kontejnerů pro HUD (bod nad kontejnerem, text). */

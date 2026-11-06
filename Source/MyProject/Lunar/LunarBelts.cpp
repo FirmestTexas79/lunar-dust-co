@@ -1,4 +1,5 @@
 #include "Lunar/LunarBelts.h"
+#include "Lunar/LunarTower.h"
 #include "Lunar/LunarRobots.h"
 #include "Lunar/LunarAudio.h"
 #include "Lunar/LunarPlanet.h"
@@ -390,10 +391,13 @@ void ALunarBelts::Tick(float Dt)
 			}
 			else
 			{
+				bool bDone = false;
 				for (const FSink& K : Sinks)
 				{
-					if (K.S.IsValid() && FVector::Dist(Front(S), K.P) < 100.f) { UE_LOG(LogTemp, Display, TEXT("Lunar: belt delivered %.1f kg brick=%d press=%d"), S.Items[0].Kg, S.Items[0].bBrick, IsPress(S)); K.S->Receive(S.Items[0].Kg * (S.Items[0].bBrick ? BrickMult : 1.0)); if (S.Items[0].M) { S.Items[0].M->DestroyComponent(); } S.Items.RemoveAt(0); break; }
+					if (K.S.IsValid() && FVector::Dist(Front(S), K.P) < 100.f) { UE_LOG(LogTemp, Display, TEXT("Lunar: belt delivered %.1f kg brick=%d press=%d"), S.Items[0].Kg, S.Items[0].bBrick, IsPress(S)); K.S->Receive(S.Items[0].Kg * (S.Items[0].bBrick ? BrickMult : 1.0)); if (S.Items[0].M) { S.Items[0].M->DestroyComponent(); } S.Items.RemoveAt(0); bDone = true; break; }
 				}
+				ALunarTower* Tw = bDone ? nullptr : ALunarTower::SinkAt(GetWorld(), Front(S), S.Items[0].bBrick); // pás končí u skladu munice / věže
+				if (Tw && Tw->AcceptItem(S.Items[0].Kg, S.Items[0].bBrick)) { LunarAudio::PlayAt(this, TEXT("SFX_Clunk"), Front(S), 0.6f, 2000.f); if (S.Items[0].M) { S.Items[0].M->DestroyComponent(); } S.Items.RemoveAt(0); }
 			}
 		}
 		for (FItem& It : S.Items) { Place(It, S); }

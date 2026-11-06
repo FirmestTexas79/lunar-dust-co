@@ -1,5 +1,7 @@
-// Lunar Dust Co. - day and night. Day: vacuum and sell. Night: a wave of enemies walks to the base; the player shoots (right mouse button)
-// and defense turrets (skill tree tab OBRANA) help. C++ does the work; the Blueprint child BP_DayNight reacts to the events below.
+// THE LAST SWEEP - den a noc. Den 150 s: vysávání a stavění. Soumrak 15 s: siréna, na kompasu a na obzoru se ukážou doupata,
+// ze kterých pavouci vylezou. Noc 75 s: pavouci jdou po prachu (kontejnery, sklad, roboti, základna), věže a hráč je střílí.
+// Úsvit: ranní hlášení (zabití, chitin, snědený prach, omráčení roboti), opravy věží a základny stojí kredity.
+// C++ dělá práci; Blueprint potomek BP_DayNight reaguje na události (OnTwilight, OnDawnReport) a rozhoduje o siréně a majácích.
 #pragma once
 
 #include "CoreMinimal.h"
@@ -8,6 +10,17 @@
 
 class ATurret;
 class ULunarEconomySubsystem;
+
+UENUM(BlueprintType)
+enum class ENightPhase : uint8 { Day, Twilight, Night };
+
+/** Ranní hlášení za poslední noc. */
+struct FNightReport
+{
+	int32 Day = 0, Kills = 0, Chitin = 0, Stunned = 0, TowersLost = 0;
+	double Eaten = 0.0, Repair = 0.0, Bonus = 0.0;
+	bool bHeld = true;
+};
 
 UCLASS(Blueprintable)
 class MYPROJECT_API ADayNightDirector : public AActor
@@ -25,6 +38,14 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "DayNight")
 	float NightLength = 75.f;
 
+	/** Soumrak před nocí: siréna a ukazatele doupat. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "DayNight")
+	float TwilightLength = 15.f;
+
+	/** Oprava základny: kreditů za bod integrity (krát den). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "DayNight")
+	double RepairPerHP = 3.0;
+
 	/** Directional light intensity at night, as a share of the day value. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "DayNight")
 	float NightLightScale = 0.08f;
@@ -39,6 +60,44 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "DayNight")
 	bool IsNight() const { return bNight; }
+
+	UFUNCTION(BlueprintPure, Category = "DayNight")
+	ENightPhase GetPhase() const { return bNight ? ENightPhase::Night : bTwilight ? ENightPhase::Twilight : ENightPhase::Day; }
+
+	/** Tma: soumrak nebo noc (reflektory svítí). */
+	UFUNCTION(BlueprintPure, Category = "DayNight")
+	bool IsDark() const { return bNight || bTwilight; }
+
+	/** Soumrak začal: Lairs = počet doupat. C++ výchozí: siréna + majáky (BP_DayNight to dělá ve svém grafu). */
+	UFUNCTION(BlueprintNativeEvent, Category = "DayNight")
+	void OnTwilight(int32 Day, int32 Lairs);
+
+	/** Ranní hlášení. C++ výchozí: zhasne majáky. */
+	UFUNCTION(BlueprintNativeEvent, Category = "DayNight")
+	void OnDawnReport(int32 Day, int32 Kills, int32 Chitin, float DustEaten, int32 RobotsStunned, float RepairCost, bool bBaseHeld);
+
+	/** Siréna (2D) a hláška o soumraku. */
+	UFUNCTION(BlueprintCallable, Category = "DayNight")
+	void SoundSiren();
+
+	/** Zvuk z /Game/Audio bez prostoru (např. SFX_ZoneDone). */
+	UFUNCTION(BlueprintCallable, Category = "DayNight")
+	void PlaySfx(FName Sound, float Volume = 1.f);
+
+	/** Červené majáky nad doupaty (vidět z dálky). */
+	UFUNCTION(BlueprintCallable, Category = "DayNight")
+	void ShowLairBeacons(bool bOn);
+
+	/** Doupata dnešní noci (body na povrchu) pro kompas v HUD. */
+	const TArray<FVector>& GetLairs() const { return Lairs; }
+	const FNightReport& GetReport() const { return Report; }
+	float ReportLeft = 0.f;   // HUD ukazuje hlášení, dokud > 0
+	FNightReport Night;       // počítadla probíhající noci
+	void NoteKill() { ++Night.Kills; }
+	void NoteChitin() { ++Night.Chitin; }
+	void NoteEaten(double Kg) { Night.Eaten += Kg; }
+	void NoteStun() { ++Night.Stunned; }
+	void NoteTowerLost() { ++Night.TowersLost; }
 
 	UFUNCTION(BlueprintPure, Category = "DayNight")
 	int32 GetDay() const;
@@ -66,6 +125,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "DayNight")
 	void StartDay();
 
+	/** Soumrak hned teď (konzole lunar.twilight). */
+	UFUNCTION(BlueprintCallable, Category = "DayNight")
+	void StartTwilight();
+
 	/** Implement in Blueprint: sound, sky, UMG banner. Message is already in Czech. */
 	UFUNCTION(BlueprintImplementableEvent, Category = "DayNight")
 	void OnNightStarted(int32 Day, const FText& Message);
@@ -83,8 +146,12 @@ private:
 	UPROPERTY()
 	class UAudioComponent* MusicNight;
 	void SetMusic(bool bNightTrack);
-	bool bNight = false;
+	bool bNight = false, bTwilight = false;
 	float TimeLeft = 0.f;
+	TArray<FVector> Lairs;
+	UPROPERTY() TArray<class UStaticMeshComponent*> Beacons;
+	FNightReport Report;
+	void PickLairs();
 	float BaseHealth = -1.f; // set on the first tick
 	int32 SpawnLeft = 0;
 	float SpawnTimer = 0.f;
