@@ -70,7 +70,7 @@ public:
 
 	/** Výstřel: C++ už spočítal zásah, tady se přehrají efekty. Blueprint ho může přepsat (BP_Tower: Switch podle Kind). */
 	UFUNCTION(BlueprintNativeEvent, Category = "Tower") void OnFired(ETowerKind InKind, FVector At);
-	UFUNCTION(BlueprintImplementableEvent, Category = "Tower") void OnTargetAcquired(AActor* Target);
+	UFUNCTION(BlueprintImplementableEvent, Category = "Tower") void OnTargetAcquired(AActor* NewTarget);
 	UFUNCTION(BlueprintImplementableEvent, Category = "Tower") void OnTowerDisabled();
 	UFUNCTION(BlueprintImplementableEvent, Category = "Tower") void OnUpgraded(int32 NewLevel);
 
