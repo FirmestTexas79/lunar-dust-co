@@ -69,7 +69,7 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Tower") float GetAmmoFraction() const;
 
 	/** Výstřel: C++ už spočítal zásah, tady se přehrají efekty. Blueprint ho může přepsat (BP_Tower: Switch podle Kind). */
-	UFUNCTION(BlueprintNativeEvent, Category = "Tower") void OnFired(ETowerKind InKind, FVector Target);
+	UFUNCTION(BlueprintNativeEvent, Category = "Tower") void OnFired(ETowerKind InKind, FVector At);
 	UFUNCTION(BlueprintImplementableEvent, Category = "Tower") void OnTargetAcquired(AActor* Target);
 	UFUNCTION(BlueprintImplementableEvent, Category = "Tower") void OnTowerDisabled();
 	UFUNCTION(BlueprintImplementableEvent, Category = "Tower") void OnUpgraded(int32 NewLevel);
@@ -109,7 +109,7 @@ public:
 	USceneComponent* GetHead() const;
 	bool IsGhost() const { return bGhost; }
 	/** Stopa výstřelu Prachometu: prachová čára k cíli a obláček na zásahu. */
-	UFUNCTION(BlueprintCallable, Category = "Tower") void ShotFx(FVector Target);
+	UFUNCTION(BlueprintCallable, Category = "Tower") void ShotFx(FVector At);
 
 private:
 	UPROPERTY() UStaticMeshComponent* BaseMesh = nullptr;

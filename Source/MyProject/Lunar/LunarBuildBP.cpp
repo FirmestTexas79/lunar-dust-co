@@ -192,7 +192,7 @@ namespace LunarBP
 		Default(Pin(S1, TEXT("Sound")), TEXT("SFX_TowerAgile")); Default(Pin(S1, TEXT("Volume")), TEXT("0.45"));
 		Link(Pin(Sw, TEXT("Agile")), Pin(M1, TEXT("execute")));
 		Link(Pin(M1, TEXT("then")), Pin(Shot, TEXT("execute")));
-		Link(Pin(Fired, TEXT("Target")), Pin(Shot, TEXT("Target")));
+		Link(Pin(Fired, TEXT("At")), Pin(Shot, TEXT("At")));
 		Link(Pin(Shot, TEXT("then")), Pin(S1, TEXT("execute")));
 		// Těžká věž: velký záblesk s kouřem a dunivá rána (cihla letí obloukem z C++)
 		UK2Node_CallFunction* M2 = Call(G, C, TEXT("MuzzleFx"), 700, 200);

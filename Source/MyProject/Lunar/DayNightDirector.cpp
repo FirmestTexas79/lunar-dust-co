@@ -114,7 +114,7 @@ void ADayNightDirector::StartNight()
 	SpawnLeft = LunarWaves::WaveCount(Eco->GetDay());
 	SpawnInterval = NightLength * 0.6f / FMath::Max(1, SpawnLeft);
 	SpawnTimer = 2.f;
-	const FText Msg = FText::FromString(FString::Printf(Eco->bPlanetTools ? TEXT("Noc %d! Pavouci jdou po prachu: kontejnery, sklad, roboti i základna. Věže stav v Tab (Stavět), střílej pravým tlačítkem.") : TEXT("Nastala noc %d! Nep\u0159\u00e1tel\u00e9 \u00fato\u010d\u00ed na z\u00e1kladnu. St\u0159\u00edlej prav\u00fdm tla\u010d\u00edtkem, v\u011b\u017ee postav\u00ed\u0161 v obchod\u011b (OBRANA)."), Eco->GetDay()));
+	const FText Msg = FText::FromString(Eco->bPlanetTools ? FString::Printf(TEXT("Noc %d! Pavouci jdou po prachu: kontejnery, sklad, roboti i základna. Věže stav v Tab (Stavět), střílej pravým tlačítkem."), Eco->GetDay()) : FString::Printf(TEXT("Nastala noc %d! Nep\u0159\u00e1tel\u00e9 \u00fato\u010d\u00ed na z\u00e1kladnu. St\u0159\u00edlej prav\u00fdm tla\u010d\u00edtkem, v\u011b\u017ee postav\u00ed\u0161 v obchod\u011b (OBRANA)."), Eco->GetDay()));
 	Eco->ShowMessage(Msg, 8.f);
 	LunarAudio::Play2D(this, TEXT("SFX_Night"));
 	UE_LOG(LogTemp, Display, TEXT("Lunar: night %d started, %d enemies"), Eco->GetDay(), SpawnLeft);

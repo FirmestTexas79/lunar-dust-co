@@ -447,11 +447,11 @@ void AEnemyUnit::TickSpider(float Dt)
 		bHold = Act(Dt, Pos, Up);
 		if (!IsValid(this) || IsActorBeingDestroyed()) { return; }
 	}
-	const FVector Goal = bRetreat ? Home : TPos;
+	const FVector GoalP = bRetreat ? Home : TPos;
 	Repath -= Dt;
-	if (Repath <= 0.f || Path.Num() == 0 || FVector::Dist(Path.Last(), Goal) > 500.0) { PlanPath(Goal); }
+	if (Repath <= 0.f || Path.Num() == 0 || FVector::Dist(Path.Last(), GoalP) > 500.0) { PlanPath(GoalP); }
 	while (PathI < Path.Num() - 1 && FVector::Dist(Pos, Path[PathI]) < 230.0) { ++PathI; }
-	const FVector Way = Path.IsValidIndex(PathI) ? Path[PathI] : Goal;
+	const FVector Way = Path.IsValidIndex(PathI) ? Path[PathI] : GoalP;
 	FVector Dir = Way - Pos; Dir -= Up * FVector::DotProduct(Dir, Up); Dir = Dir.GetSafeNormal();
 	const FVector Side = FVector::CrossProduct(Up, Dir);
 	Dir += Side * (FMath::Sin(GetWorld()->GetTimeSeconds() * 1.7f + Seed) * 0.45f); // kroucení: pavouk nejde jako po pravítku
@@ -463,7 +463,7 @@ void AEnemyUnit::TickSpider(float Dt)
 	}
 	Dir -= Up * FVector::DotProduct(Dir, Up); Dir = Dir.GetSafeNormal();
 	const float Sp = bHold ? 0.f : Speed * (1.f - 0.55f * Lit) * (bRetreat ? 0.85f : 1.f);
-	FVector Face = bHold ? (Goal - Pos) : Dir; Face -= Up * FVector::DotProduct(Face, Up);
+	FVector Face = bHold ? (GoalP - Pos) : Dir; Face -= Up * FVector::DotProduct(Face, Up);
 	const FVector Fwd = FMath::Lerp(GetActorForwardVector(), Face.GetSafeNormal(), FMath::Min(1.f, Dt * 6.f)).GetSafeNormal();
 	const FVector Next = Ground(Pos + Dir * Sp * Dt);
 	MoveVel = (Next - Pos) / FMath::Max(Dt, 0.001f);

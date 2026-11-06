@@ -70,7 +70,7 @@ public:
 
 	/** Soumrak začal: Lairs = počet doupat. C++ výchozí: siréna + majáky (BP_DayNight to dělá ve svém grafu). */
 	UFUNCTION(BlueprintNativeEvent, Category = "DayNight")
-	void OnTwilight(int32 Day, int32 Lairs);
+	void OnTwilight(int32 Day, int32 NumLairs);
 
 	/** Ranní hlášení. C++ výchozí: zhasne majáky. */
 	UFUNCTION(BlueprintNativeEvent, Category = "DayNight")
