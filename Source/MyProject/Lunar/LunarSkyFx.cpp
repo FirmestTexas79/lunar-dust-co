@@ -14,6 +14,8 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "TimerManager.h"
 #include "HAL/IConsoleManager.h"
+#include "Camera/CameraComponent.h"
+#include "Components/PointLightComponent.h"
 
 namespace
 {
@@ -21,6 +23,9 @@ namespace
 	const FLinearColor MeteorGlow(1.f, 0.4f, 0.08f);
 	const FLinearColor ShardCol(0.55f, 0.75f, 1.f);         // úlomek meteoritu: modře svítící krystal
 	constexpr double ShardReward = 120.0;
+	constexpr int32 SpeckCount = 900, HazeCount = 90;       // prachová bouře: zrnka ve vzduchu a chuchvalce u země
+	constexpr float StormRange = 4500.f;                      // prach je kolem hráče do 45 m
+	const FLinearColor StormTint(1.f, 0.88f, 0.66f);          // nažloutlý nádech obrazu (jen decentně, viz TickStorm)
 }
 
 ALunarSkyFx::ALunarSkyFx()
@@ -34,6 +39,13 @@ ALunarSkyFx::ALunarSkyFx()
 	Streaks->SetCastShadow(false);
 	Streaks->bNeverDistanceCull = true;
 	Streaks->SetBoundsScale(1000.f);                         // hvězdy jsou kolem hráče, ne kolem actoru
+	Dust = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("Dust"));
+	Dust->SetupAttachment(RootComponent);
+	Dust->NumCustomDataFloats = 1;                           // průhlednost zrnka (M_StormDust)
+	Dust->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Dust->SetCastShadow(false);
+	Dust->bNeverDistanceCull = true;
+	Dust->SetBoundsScale(1000.f);
 }
 
 ALunarSkyFx* ALunarSkyFx::Get(UWorld* World)
@@ -144,8 +156,9 @@ UStaticMeshComponent* ALunarSkyFx::Part(const TCHAR* Mesh, const FVector& Scale,
 	return M;
 }
 
-void ALunarSkyFx::StartMeteors(int32 Count, float Duration)
+void ALunarSkyFx::StartMeteors(int32 Count, float Duration, float BigChance)
 {
+	if (FMath::FRand() < BigChance) { StartBigMeteor(); }
 	FVector Eye, Up, C;
 	if (!PlayerFrame(Eye, Up, C)) { return; }
 	const ALunarPlanet* Pl = TActorIterator<ALunarPlanet>(GetWorld()) ? *TActorIterator<ALunarPlanet>(GetWorld()) : nullptr;
@@ -219,11 +232,208 @@ void ALunarSkyFx::TickMeteors(float Dt)
 	}
 }
 
+// ---------- velký meteorit ----------
+
+FVector ALunarSkyFx::DebugBigAt() const { return BigRock ? BigRock->GetComponentLocation() : FVector::ZeroVector; }
+
+void ALunarSkyFx::StartBigMeteor()
+{
+	FVector Eye, Up, C;
+	if (!PlayerFrame(Eye, Up, C) || BigRock || Bigs.Num()) { return; } // tajemství je jen jedno
+	const ALunarPlanet* Pl = TActorIterator<ALunarPlanet>(GetWorld()) ? *TActorIterator<ALunarPlanet>(GetWorld()) : nullptr;
+	const FVector T = FQuat(Up, FMath::FRandRange(0.f, 2.f * PI)).RotateVector(FVector::CrossProduct(Up, FMath::VRand()).GetSafeNormal());
+	const float Ang = FMath::FRandRange(4000.f, 7000.f) / FMath::Max(1.f, (Eye - C).Size());
+	const FVector Dir = FQuat(FVector::CrossProduct(Up, T).GetSafeNormal(), Ang).RotateVector(Up);
+	FBig B;
+	B.To = Pl ? Pl->SurfacePoint(Dir) : Eye + T * 5000.f;
+	B.From = B.To + Dir * 26000.f + T * 12000.f;              // přilétá zdaleka a šikmo, je vidět celou cestu
+	B.Rock = Part(TEXT("/Game/Art/Meshes/SM_Rock_01.SM_Rock_01"), FVector(5.f), FLinearColor(0.1f, 0.09f, 0.08f), 3.f);
+	B.Tail = Part(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"), FVector(2.2f, 2.2f, 42.f), MeteorGlow, 16.f);
+	Bigs.Add(B);
+	LunarAudio::Play2D(this, TEXT("SFX_Asteroid_Incoming"), 1.f);
+	if (ULunarEconomySubsystem* E = GetWorld()->GetSubsystem<ULunarEconomySubsystem>()) { E->ShowMessage(FText::FromString(TEXT("Na obloze hoří něco velkého... Padá to sem!")), 5.f); }
+}
+
+void ALunarSkyFx::TickBig(float Dt, const FVector& Eye, const FVector& Ctr)
+{
+	for (int32 I = Bigs.Num() - 1; I >= 0; --I)
+	{
+		FBig& B = Bigs[I];
+		B.T += Dt;
+		const float K = FMath::Square(FMath::Min(B.T / B.Fall, 1.f));
+		const FVector P = FMath::Lerp(B.From, B.To, K);
+		const FVector V = (B.To - B.From).GetSafeNormal();
+		B.Rock->SetWorldLocationAndRotation(P, FRotator(B.T * 60.f, B.T * 40.f, 0.f));
+		B.Tail->SetWorldLocationAndRotation(P - V * 2300.f, FRotationMatrix::MakeFromZ(V).Rotator());
+		B.Puff -= Dt;
+		if (B.Puff <= 0.f) { B.Puff = 0.12f; LunarFx::Burst(GetWorld(), P - V * 600.f, MeteorGlow, 3); } // jiskry za ním
+		if (K < 1.f) { continue; }
+		B.Rock->DestroyComponent(); B.Tail->DestroyComponent();
+		LandBig(B.To, Ctr);
+		Bigs.RemoveAt(I);
+	}
+	if (BigRock && !bSecretSeen && FVector::Dist(Eye, SecretAt) < 650.f)
+	{
+		bSecretSeen = true;
+		if (ULunarEconomySubsystem* E = GetWorld()->GetSubsystem<ULunarEconomySubsystem>()) { E->ShowMessage(FText::FromString(TEXT("V puklině meteoritu něco je...")), 5.f); }
+	}
+}
+
+void ALunarSkyFx::LandBig(const FVector& At, const FVector& Ctr)
+{
+	const FVector Gu = (At - Ctr).GetSafeNormal();
+	for (int32 K = 0; K < 3; ++K) { LunarFx::Burst(GetWorld(), At + Gu * (100.f + 150.f * K), K == 1 ? FLinearColor(0.3f, 0.29f, 0.28f) : MeteorGlow, 20); }
+	LunarAudio::Play2D(this, TEXT("SFX_Asteroid_Impact"), 1.f);
+	UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Art/Meshes/SM_MeteorCracked.SM_MeteorCracked"));
+	BigRock = NewObject<UStaticMeshComponent>(this);
+	BigRock->SetStaticMesh(Mesh ? Mesh : LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Art/Meshes/SM_Rock_01.SM_Rock_01")));
+	BigRock->SetupAttachment(RootComponent);
+	BigRock->SetWorldLocationAndRotation(At, FRotationMatrix::MakeFromZX(Gu, FVector::CrossProduct(Gu, FMath::VRand())).Rotator());
+	BigRock->SetWorldScale3D(FVector(Mesh ? 1.f : 4.f));
+	BigRock->SetCollisionProfileName(TEXT("BlockAll"));
+	BigRock->RegisterComponent();
+	if (UMaterialInterface* Pal = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Art/Materials/M_Palette.M_Palette"))) { if (Mesh) { BigRock->SetMaterial(0, Pal); } }
+	auto Inside = [&](const TCHAR* M, const FVector& Loc, const FRotator& Rot, const FVector& Scale, const FLinearColor* Col, float Glow) -> UStaticMeshComponent*
+	{
+		UStaticMesh* SM = LoadObject<UStaticMesh>(nullptr, M);
+		if (!SM) { return nullptr; }
+		UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(this);
+		C->SetStaticMesh(SM);
+		C->SetupAttachment(BigRock);
+		C->SetRelativeLocationAndRotation(Loc, Rot);
+		C->SetRelativeScale3D(Scale);
+		C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		C->RegisterComponent();
+		if (Col) { LunarVisual::Tint(C, *Col, Glow); }
+		return C;
+	};
+	// svítící krystaly v puklině (škvíra vede podél osy Y modelu)
+	static const FVector Cry[5] = { { 0, -150, 40 }, { 10, -60, 20 }, { -10, 70, 30 }, { 0, 160, 50 }, { 5, 10, 120 } };
+	for (int32 K = 0; K < 5; ++K) { Inside(TEXT("/Engine/BasicShapes/Cone.Cone"), Cry[K], FRotator(K * 11.f - 20.f, 0.f, K * 17.f - 30.f), FVector(0.25f, 0.25f, 0.5f + 0.15f * (K % 3)), &ShardCol, 8.f); }
+	// tajemství: vlastní model SM_MeteorSecret (Art/Meshes), pokud v projektu je; jinak jen krystaly
+	Inside(TEXT("/Game/Art/Meshes/SM_MeteorSecret.SM_MeteorSecret"), FVector(0, 0, 0), FRotator(0, 90, 0), FVector(1.f), nullptr, 0.f);
+	UPointLightComponent* L = NewObject<UPointLightComponent>(this);
+	L->SetupAttachment(BigRock);
+	L->SetRelativeLocation(FVector(0, 0, 150));
+	L->SetLightColor(ShardCol);
+	L->SetIntensity(9000.f);
+	L->SetAttenuationRadius(900.f);
+	L->SetCastShadows(false);
+	L->RegisterComponent();
+	SecretAt = At + Gu * 80.f;
+}
+
+// ---------- prachová bouře ----------
+
+void ALunarSkyFx::StartDustStorm(float Duration, float Intensity)
+{
+	StormLeft = FMath::Max(Duration, 1.f);
+	StormPower = FMath::Clamp(Intensity, 0.2f, 2.f);
+	FVector Eye, Up, C;
+	if (!PlayerFrame(Eye, Up, C)) { return; }
+	WindRef = FVector::CrossProduct(Up, FMath::VRand()).GetSafeNormal();
+	if (!Dust->GetStaticMesh())
+	{
+		Dust->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere")));
+		Dust->SetMaterial(0, LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_StormDust.M_StormDust")));
+	}
+	if (Motes.IsEmpty())
+	{
+		Motes.SetNum(SpeckCount + HazeCount);
+		Dust->ClearInstances();
+		for (int32 I = 0; I < Motes.Num(); ++I)
+		{
+			Motes[I].bHaze = I >= SpeckCount;
+			PlaceMote(Motes[I], Eye, Up, C, WindRef, false);
+			Dust->AddInstance(FTransform(FQuat::Identity, FVector::ZeroVector, FVector::ZeroVector));
+		}
+	}
+}
+
+void ALunarSkyFx::StopDustStorm() { StormLeft = FMath::Min(StormLeft, 0.01f); }
+
+void ALunarSkyFx::PlaceMote(FMote& M, const FVector& Eye, const FVector& Up, const FVector& Ctr, const FVector& Wind, bool bUpwind)
+{
+	const ALunarPlanet* Pl = TActorIterator<ALunarPlanet>(GetWorld()) ? *TActorIterator<ALunarPlanet>(GetWorld()) : nullptr;
+	const FVector TX = (Wind - Up * FVector::DotProduct(Wind, Up)).GetSafeNormal(), TY = FVector::CrossProduct(Up, TX);
+	const float A = FMath::FRandRange(0.f, 2.f * PI), R = StormRange * FMath::Sqrt(FMath::FRand());
+	FVector Off = TX * R * FMath::Cos(A) + TY * R * FMath::Sin(A);
+	if (bUpwind) { Off = TX * -FMath::FRandRange(StormRange * 0.6f, StormRange) + TY * FMath::FRandRange(-StormRange, StormRange); } // nové zrnko přiletí z návětrné strany
+	const FVector Dir = (Eye + Off - Ctr).GetSafeNormal();
+	const float Ground = static_cast<float>(Pl ? Pl->SurfaceRadius(Dir) : (Eye - Ctr).Size() - 90.0);
+	if (M.bHaze)
+	{
+		M.Size = FMath::FRandRange(300.f, 800.f);              // průměr chuchvalce v cm
+		M.H = Ground + FMath::FRandRange(-60.f, 120.f);         // drží se u země, půlka je v ní (měkký okraj dělá materiál)
+		M.Speed = FMath::FRandRange(0.15f, 0.3f);
+		M.Op = FMath::FRandRange(0.35f, 0.7f);
+	}
+	else
+	{
+		M.Size = FMath::FRandRange(40.f, 140.f);               // délka zrnka (protáhne se ve větru)
+		M.H = Ground + 8.f + 650.f * FMath::Pow(FMath::FRand(), 2.4f); // nejvíc prachu je nízko u země
+		M.Speed = FMath::FRandRange(0.7f, 1.3f);
+		M.Op = FMath::FRandRange(0.4f, 1.f);
+	}
+	M.P = Ctr + Dir * M.H;
+}
+
+void ALunarSkyFx::TickStorm(float Dt)
+{
+	if (Motes.IsEmpty()) { return; }
+	FVector Eye, Up, C;
+	if (!PlayerFrame(Eye, Up, C)) { return; }
+	StormT += Dt;
+	StormLeft -= Dt;
+	StormAlpha = FMath::FInterpConstantTo(StormAlpha, StormLeft > 0.f ? 1.f : 0.f, Dt, 1.f / 3.f); // 3 s náběh i doznění
+	// vítr v nárazech: síla se vlní, směr se pomalu stáčí
+	const float Gust = FMath::Max(0.15f, StormPower * (0.55f + 0.45f * FMath::Sin(StormT * 0.9f + 2.f * FMath::Sin(StormT * 0.31f))));
+	const FVector Wind = FQuat(Up, 0.35f * FMath::Sin(StormT * 0.13f)).RotateVector(WindRef);
+	for (int32 I = 0; I < Motes.Num(); ++I)
+	{
+		FMote& M = Motes[I];
+		const FVector N = (M.P - C).GetSafeNormal();
+		const FVector W = (Wind - N * FVector::DotProduct(Wind, N)).GetSafeNormal();
+		M.P = C + (M.P + W * (300.f + 1500.f * Gust) * M.Speed * Dt - C).GetSafeNormal() * M.H;
+		if (FVector::DistSquared(M.P, Eye) > FMath::Square(StormRange)) { PlaceMote(M, Eye, Up, C, Wind, true); }
+		FTransform X;
+		float Op;
+		if (M.bHaze)
+		{
+			X = FTransform(FQuat::Identity, M.P, FVector(M.Size / 100.f));
+			Op = M.Op * StormAlpha * (0.4f + 0.6f * Gust) * 0.5f;
+		}
+		else
+		{
+			const float Th = 3.f + M.Size * 0.04f;
+			X = FTransform(FRotationMatrix::MakeFromZ(W).ToQuat(), M.P, FVector(Th / 100.f, Th / 100.f, M.Size * (0.5f + Gust) / 100.f));
+			Op = M.Op * StormAlpha * (0.35f + 0.65f * Gust);
+		}
+		Dust->UpdateInstanceTransform(I, X, true, false, true);
+		Dust->SetCustomDataValue(I, 0, Op, false);
+	}
+	Dust->MarkRenderStateDirty();
+	// nažloutlý obraz: jen decentně (nejvýš asi třetina cesty k pískové barvě)
+	if (const APawn* P = UGameplayStatics::GetPlayerPawn(this, 0))
+	{
+		if (UCameraComponent* Cam = P->FindComponentByClass<UCameraComponent>())
+		{
+			const float K = 0.3f * StormAlpha * (0.7f + 0.3f * FMath::Min(Gust, 1.f));
+			Cam->PostProcessSettings.bOverride_SceneColorTint = K > 0.001f;
+			Cam->PostProcessSettings.SceneColorTint = FMath::Lerp(FLinearColor::White, StormTint, K);
+		}
+	}
+	if (StormLeft <= 0.f && StormAlpha <= 0.f) { Motes.Reset(); Dust->ClearInstances(); }
+}
+
 void ALunarSkyFx::Tick(float Dt)
 {
 	Super::Tick(Dt);
 	TickStars(Dt);
 	TickMeteors(Dt);
+	TickStorm(Dt);
+	FVector Eye, Up, C;
+	if (PlayerFrame(Eye, Up, C)) { TickBig(Dt, Eye, C); }
 }
 
 // lunar.skytest: hráč stojí venku na plošině a dívá se vzhůru; přes EventDirector (tedy přes graf BP_EventDirector) spustí
@@ -258,6 +468,22 @@ static FAutoConsoleCommandWithWorld GSkyTest(TEXT("lunar.skytest"), TEXT("Star s
 			}
 			if (Step == 210) { D->TriggerEvent(ELunarEvent::MeteorShower); }
 			if (Step == 236 || Step == 252 || Step == 290) { Shot(); UE_LOG(LogTemp, Display, TEXT("Lunar: skytest meteors in air=%d shards=%d"), ALunarSkyFx::Get(W)->DebugMeteors(), ALunarSkyFx::Get(W)->DebugShards()); }
-			if (Step == 320) { UE_LOG(LogTemp, Display, TEXT("Lunar: skytest done")); if (!GIsEditor) { FPlatformMisc::RequestExit(false); } W->GetTimerManager().ClearTimer(H); }
+			ALunarSkyFx* F = ALunarSkyFx::Get(W);
+			if (Step == 330) { C->PlanetLookDown(-4.f); D->TriggerEvent(ELunarEvent::SolarStorm); }
+			if (Step == 400 || Step == 440) { UE_LOG(LogTemp, Display, TEXT("Lunar: skytest storm alpha=%.2f"), F->DebugStormAlpha()); Shot(); }
+			if (Step == 450) { F->StopDustStorm(); F->StartBigMeteor(); C->PlanetLookDown(-20.f); }
+			if (Step == 480) { Shot(); }
+			if (Step == 560 && F->DebugBigLanded()) // hráč se postaví 9 m od rozlomeného meteoritu a dívá se na něj
+			{
+				const FVector At = F->DebugBigAt(), Up = (At - P->Center()).GetSafeNormal();
+				const FVector Side = FVector::CrossProduct(Up, FVector(1, 0, 0)).GetSafeNormal();
+				const FVector Stand = P->SurfacePoint((At + Side * 900.f - P->Center()).GetSafeNormal()) + Up * 100.f;
+				const FVector Look = (At - Stand).GetSafeNormal2D();
+				C->SetActorLocationAndRotation(Stand, FRotator(0.f, Look.Rotation().Yaw, 0.f));
+				C->GetCharacterMovement()->Velocity = FVector::ZeroVector;
+				C->PlanetLookDown(14.f);
+			}
+			if (Step == 580) { UE_LOG(LogTemp, Display, TEXT("Lunar: skytest big landed=%d"), F->DebugBigLanded()); Shot(); }
+			if (Step == 600) { UE_LOG(LogTemp, Display, TEXT("Lunar: skytest done")); if (!GIsEditor) { FPlatformMisc::RequestExit(false); } W->GetTimerManager().ClearTimer(H); }
 		}), 0.1f, true);
 	}));

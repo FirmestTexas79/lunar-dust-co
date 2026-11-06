@@ -33,7 +33,7 @@ public:
 	float MaxInterval = 90.f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Events")
-	float StormDuration = 15.f;
+	float StormDuration = 30.f;
 
 	/** Drone income multiplier during a storm (1 = no effect). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Events")
@@ -58,6 +58,20 @@ public:
 	/** Jak dlouho trvá hvězdný déšť a déšť meteoritů (s). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Events")
 	float ShowerDuration = 25.f;
+
+	/** Síla prachové bouře při sluneční bouři (1 = normální, 2 = hustá). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Events")
+	float StormIntensity = 1.f;
+
+	/** Šance, že při dešti meteoritů přiletí i velký meteorit s tajemstvím (0..1). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Events")
+	float BigMeteorChance = 0.25f;
+
+	UFUNCTION(BlueprintCallable, Category = "Events")
+	void StartDustStorm(float Duration, float Intensity);
+
+	UFUNCTION(BlueprintCallable, Category = "Events")
+	void StopDustStorm();
 
 	/** Vzhled na obloze, volá se z Blueprintu (BP_EventDirector). */
 	UFUNCTION(BlueprintCallable, Category = "Events")

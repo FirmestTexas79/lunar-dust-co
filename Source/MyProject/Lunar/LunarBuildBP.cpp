@@ -127,7 +127,7 @@ namespace LunarBP
 		UEdGraph* G = Fresh(TEXT("/Game/Blueprints/BP_EventDirector"), AEventDirector::StaticClass(), BP);
 		UClass* C = AEventDirector::StaticClass();
 
-		Comment(G, TEXT("Začátek události: C++ (AEventDirector) ji náhodně vybere a pošle sem typ, zprávu a délku. Switch rozhodne, co se ukáže na obloze."), -60, -90, 1500, 560);
+		Comment(G, TEXT("Začátek události: C++ (AEventDirector) ji náhodně vybere a pošle sem typ, zprávu a délku. Switch rozhodne, co se ukáže na obloze."), -60, -320, 1500, 790);
 		UK2Node_Event* Start = Event(G, C, TEXT("OnEventStarted"), 0, 0);
 		UK2Node_SwitchEnum* Sw = Switch(G, StaticEnum<ELunarEvent>(), 360, 0);
 		Link(Pin(Start, TEXT("then")), Pin(Sw, TEXT("execute")));
@@ -150,13 +150,22 @@ namespace LunarBP
 		Link(Pin(Count, TEXT("MeteorCount")), Pin(Meteors, TEXT("Count")));
 		Link(Pin(Start, TEXT("Duration")), Pin(Meteors, TEXT("Duration")));
 
-		Comment(G, TEXT("Konec události: hvězdný déšť se pozvolna zastaví (dolétnou poslední hvězdy)."), -60, 560, 1000, 260);
+		// sluneční bouře: prachová bouře se sílou StormIntensity
+		UK2Node_CallFunction* Storm = Call(G, C, TEXT("StartDustStorm"), 760, -240);
+		UK2Node_VariableGet* Power = Get(G, TEXT("StormIntensity"), 520, -120);
+		Link(Pin(Sw, TEXT("SolarStorm")), Pin(Storm, TEXT("execute")));
+		Link(Pin(Start, TEXT("Duration")), Pin(Storm, TEXT("Duration")));
+		Link(Pin(Power, TEXT("StormIntensity")), Pin(Storm, TEXT("Intensity")));
+
+		Comment(G, TEXT("Konec události: hvězdný déšť i prachová bouře se pozvolna zastaví."), -60, 560, 1000, 420);
 		UK2Node_Event* End = Event(G, C, TEXT("OnEventEnded"), 0, 640);
 		UK2Node_SwitchEnum* Sw2 = Switch(G, StaticEnum<ELunarEvent>(), 360, 640);
 		UK2Node_CallFunction* Stop = Call(G, C, TEXT("StopStarShower"), 760, 640);
 		Link(Pin(End, TEXT("then")), Pin(Sw2, TEXT("execute")));
 		Link(Pin(End, TEXT("Type")), Sw2->GetSelectionPin());
 		Link(Pin(Sw2, TEXT("StarShower")), Pin(Stop, TEXT("execute")));
+		UK2Node_CallFunction* StopStorm = Call(G, C, TEXT("StopDustStorm"), 760, 800);
+		Link(Pin(Sw2, TEXT("SolarStorm")), Pin(StopStorm, TEXT("execute")));
 
 		Finish(BP);
 	}

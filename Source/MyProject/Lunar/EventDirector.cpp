@@ -51,7 +51,7 @@ void AEventDirector::TriggerEvent(ELunarEvent Type)
 		Eco->SetAutoScale(StormAutoScale);
 		GetWorldTimerManager().SetTimer(StormEndTimer, this, &AEventDirector::EndStorm, StormDuration);
 		Duration = StormDuration;
-		Text = TEXT("Sluneční bouře! Drony jsou zpomalené, vysávej ručně.");
+		Text = TEXT("Sluneční bouře! Vítr zvedá prach, roboti jsou zpomalení.");
 	}
 	else if (Type == ELunarEvent::StarShower || Type == ELunarEvent::MeteorShower)
 	{
@@ -96,13 +96,16 @@ void AEventDirector::EndShower() { OnEventEnded(ShowerType); }
 
 void AEventDirector::StartStarShower(float Duration, int32 Density) { if (ALunarSkyFx* F = ALunarSkyFx::Get(GetWorld())) { F->StartStars(Duration, Density); } }
 void AEventDirector::StopStarShower() { if (ALunarSkyFx* F = ALunarSkyFx::Get(GetWorld())) { F->StopStars(); } }
-void AEventDirector::StartMeteorShower(int32 Count, float Duration) { if (ALunarSkyFx* F = ALunarSkyFx::Get(GetWorld())) { F->StartMeteors(Count, Duration); } }
+void AEventDirector::StartMeteorShower(int32 Count, float Duration) { if (ALunarSkyFx* F = ALunarSkyFx::Get(GetWorld())) { F->StartMeteors(Count, Duration, BigMeteorChance); } }
+void AEventDirector::StartDustStorm(float Duration, float Intensity) { if (ALunarSkyFx* F = ALunarSkyFx::Get(GetWorld())) { F->StartDustStorm(Duration, Intensity); } }
+void AEventDirector::StopDustStorm() { if (ALunarSkyFx* F = ALunarSkyFx::Get(GetWorld())) { F->StopDustStorm(); } }
 
-// Console: lunar.event storm|meteor|stars|meteors
-static FAutoConsoleCommandWithWorldAndArgs CmdEvent(TEXT("lunar.event"), TEXT("lunar.event storm|meteor|stars|meteors"),
+// Console: lunar.event storm|meteor|stars|meteors|bigmeteor
+static FAutoConsoleCommandWithWorldAndArgs CmdEvent(TEXT("lunar.event"), TEXT("lunar.event storm|meteor|stars|meteors|bigmeteor"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld* W)
 	{
 		if (!W || A.Num() == 0) { return; }
+		if (A[0] == TEXT("bigmeteor")) { if (ALunarSkyFx* F = ALunarSkyFx::Get(W)) { F->StartBigMeteor(); } return; }
 		for (TActorIterator<AEventDirector> It(W); It; ++It)
 		{
 			const ELunarEvent T = A[0] == TEXT("storm") ? ELunarEvent::SolarStorm : A[0] == TEXT("stars") ? ELunarEvent::StarShower
