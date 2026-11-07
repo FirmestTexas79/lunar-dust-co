@@ -139,7 +139,7 @@ void ALunarArmory::DrawKey(ALunarHUD* H, const FVector& At, const FString& Label
 	const FVector Pr = C->Project(At);
 	if (Pr.Z <= 0.f) { return; }
 	const float S = C->SizeY / 720.f, A = FMath::Clamp((1.f - Far) * 4.f, 0.f, 1.f); // u okraje dosahu se rozplyne
-	const float K = 34.f * S, X = Pr.X - K * 0.5f, Y = Pr.Y - K * 0.5f + 3.f * S * FMath::Sin(T * 2.4f); // pomalu se vznáší
+	const float K = 40.f * S, X = Pr.X - K * 0.5f, Y = Pr.Y - K * 0.5f + 3.f * S * FMath::Sin(T * 2.4f); // pomalu se vznáší
 	const FLinearColor Or(1.f, 0.42f, 0.06f, A);
 	H->DrawRect(FLinearColor(0, 0, 0, 0.45f * A), X + 3.f * S, Y + 5.f * S, K, K);                       // stín
 	H->DrawRect(Or, X - 2.f * S, Y - 2.f * S, K + 4.f * S, K + 4.f * S);                                 // oranžový rám
@@ -155,13 +155,13 @@ void ALunarArmory::DrawKey(ALunarHUD* H, const FVector& At, const FString& Label
 	}
 	UFont* F = GEngine->GetLargeFont();
 	float Tw = 0.f, Th = 0.f;
-	H->GetTextSize(TEXT("E"), Tw, Th, F, 0.95f * S);
-	H->DrawText(TEXT("E"), FLinearColor(1.f, 1.f, 1.f, A), X + (K - Tw) * 0.5f, Y + (K * 0.74f - Th) * 0.5f + 2.f * S, F, 0.95f * S);
-	H->GetTextSize(Label, Tw, Th, F, 0.5f * S);
+	H->GetTextSize(TEXT("E"), Tw, Th, F, 1.1f * S);
+	H->DrawText(TEXT("E"), FLinearColor(1.f, 1.f, 1.f, A), X + (K - Tw) * 0.5f, Y + (K * 0.74f - Th) * 0.5f + 2.f * S, F, 1.1f * S);
+	H->GetTextSize(Label, Tw, Th, F, 0.58f * S);
 	const float Ly = Y + K + 10.f * S;
 	H->DrawRect(FLinearColor(0.02f, 0.025f, 0.035f, 0.7f * A), Pr.X - Tw * 0.5f - 6.f * S, Ly - 2.f * S, Tw + 12.f * S, Th + 4.f * S);
 	H->DrawRect(Or, Pr.X - Tw * 0.5f - 6.f * S, Ly - 2.f * S, 2.f * S, Th + 4.f * S);
-	H->DrawText(Label, FLinearColor(0.92f, 0.95f, 1.f, A), Pr.X - Tw * 0.5f, Ly, F, 0.5f * S);
+	H->DrawText(Label, FLinearColor(0.92f, 0.95f, 1.f, A), Pr.X - Tw * 0.5f, Ly, F, 0.58f * S);
 }
 
 // lunar.weapontest [shot]: pistole na stole (snímek), sebrání, v ruce pistole / páčidlo / nýtovačka (snímky), inventář (snímek).

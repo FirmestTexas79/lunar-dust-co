@@ -382,8 +382,8 @@ void AMyProjectCharacter::TickCombat(APlayerController* PC, ULunarEconomySubsyst
 			const float Wind = FMath::SmoothStep(0.f, 0.22f, P) * (1.f - FMath::SmoothStep(0.22f, 0.45f, P)); // napřáhnutí
 			const float Sw = FMath::SmoothStep(0.22f, 0.45f, P) * (1.f - FMath::SmoothStep(0.6f, 1.f, P));     // švih a návrat
 			const float Lay = FMath::SmoothStep(0.f, 0.2f, P) * (1.f - FMath::SmoothStep(0.65f, 1.f, P));       // páčidlo naležato
-			Rot += FRotator(-34.f * Lay, 40.f * Wind - 100.f * Sw, -80.f * Lay);
-			Loc += FVector(4.f * Wind + 16.f * Sw, 10.f * Wind - 42.f * Sw, 12.f * Lay);
+			Rot += FRotator(-30.f * Lay, 40.f * Wind - 100.f * Sw, -80.f * Lay);
+			Loc += FVector(4.f * Wind + 16.f * Sw, 10.f * Wind - 42.f * Sw, 22.f * Lay); // švih ve výšce hrudníku, ne u kolen
 		}
 		const float Bob = FMath::Sin(GetWorld()->GetTimeSeconds() * 1.7f) * 0.4f;
 		WeaponMesh->SetRelativeLocationAndRotation(Loc + FVector(0.f, 0.f, Bob), Rot);
