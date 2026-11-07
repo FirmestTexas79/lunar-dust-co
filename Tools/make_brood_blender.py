@@ -138,8 +138,11 @@ def ab_pt(u): return A0.lerp(A1, u) + Vector((0, 0, 0.18 * math.sin(math.pi * u)
 def ab_r(u): return math.sin(math.pi * (0.06 + 0.9 * u)) ** 0.62
 WX, WZ = 1.08, 0.98
 core_u = [i / 20 for i in range(21)]
-ell_tube([ab_pt(u) for u in core_u], [WX * 0.93 * ab_r(u) + 0.02 for u in core_u], [WZ * 0.93 * ab_r(u) + 0.02 for u in core_u], "Egg", 14)   # tlumené jádro (Glow by v Unrealu přezářilo plát)
+ell_tube([ab_pt(u) for u in core_u], [WX * 0.93 * ab_r(u) + 0.02 for u in core_u], [WZ * 0.93 * ab_r(u) + 0.02 for u in core_u], "Chitin", 14)  # tmavé jádro
 N = 7
+for i in range(1, N):                                                     # jantarové světlo ve spárách mezi pláty
+    us = i / N
+    ring(ab_pt(us), ab_pt(us + 0.01) - ab_pt(us - 0.01), WX * ab_r(us) * 0.95, WZ * ab_r(us) * 0.95, 0.045, "Glow", 22, 5)
 for i in range(N):
     u0, u1 = i / N + 0.008, (i + 1) / N - 0.006
     us = [u0 + (u1 - u0) * t for t in (0, 0.2, 0.55, 0.85, 1.0)]
