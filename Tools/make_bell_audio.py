@@ -7,6 +7,8 @@
 #   SFX_PowerDown     nouzová páka: proud padá (klesající bzučení, cvaknutí relé)
 #   SFX_PowerUp       páka zpět: proud naskočí
 #   SFX_Void_Loop     skrytý konec: nízké dunění s rázy a šeptavým šumem, bezešvá smyčka
+#   SFX_Catch_Grab    chycení: tupý podzvukový úder, mokré prasknutí a obrácený (nasávaný) shluk zvonů, pod tím nádech chóru
+#   SFX_Catch_Devour  pojídání: rostoucí dunění s rázy, mokré trhání, klesající „hrdlo“ (formanty), šepot, na konci utne
 import os, sys
 import numpy as np
 from scipy.signal import butter, sosfilt
@@ -103,3 +105,26 @@ wh = band(rng.standard_normal(len(tt)), 1800, 5200) * (0.5 + 0.5 * np.sin(2 * np
 x = drone + wh
 x = x * 0.7 + np.roll(x, len(x) // 2) * 0.3                             # navázání konce na začátek
 save("SFX_Void_Loop", norm(x, 0.7))
+
+# ---------- chycení a pojídání ----------
+L = 3.2; tt = t_(L)
+thump = np.sin(2 * np.pi * np.cumsum(np.interp(tt, [0, 0.4, L], [70, 32, 28])) / SR) * np.exp(-tt / 0.5) * 1.4
+crack = band(rng.standard_normal(len(tt)), 900, 7000) * np.exp(-tt / 0.03) * 1.2
+cl = sum(bell(f, L, 0.006, 1.2) * a for f, a in ((61.0, 1.0), (64.7, 0.8), (91.5, 0.6), (130.0, 0.4)))[::-1] * 0.5   # obrácené zvony: nasávají se k úderu
+cl = np.concatenate([cl[int(SR * 1.2):], np.zeros(int(SR * 1.2))])
+choir = sum(np.sin(2 * np.pi * f * (1 + 0.004 * np.sin(2 * np.pi * (0.3 + k * 0.17) * tt)) * tt) for k, f in enumerate((110.0, 116.5, 164.8, 174.6)))
+choir = band(choir + 0.3 * np.sign(choir), 150, 1800) * np.minimum(1, tt / 1.5) * 0.12
+save("SFX_Catch_Grab", fade(norm(np.tanh((thump + crack + cl + choir) * 1.3)), fout=0.8))
+L = 6.0; tt = t_(L); grow = np.minimum(1, tt / 4.5) ** 1.5
+drone = sum(a * np.sin(2 * np.pi * f * tt) for f, a in ((36.0, 1.0), (37.3, 0.9), (54.0, 0.5), (72.6, 0.35))) * (0.3 + 0.7 * grow)
+env = np.zeros(len(tt)); i = 0                                           # mokré trhání: krátké šumové záškuby, čím dál hustší
+while i < len(tt):
+    n = int(SR * rng.uniform(0.02, 0.09)); env[i:i + n] = rng.uniform(0.3, 1.0) * np.hanning(len(env[i:i + n]))
+    i += int(n + SR * rng.uniform(0.02, 0.25) * (1.2 - grow[min(i, len(tt) - 1)]))
+tear = band(rng.standard_normal(len(tt)), 250, 2600) * env * (0.25 + 0.9 * grow)
+throat = rng.standard_normal(len(tt)) * 0.7 + np.sign(np.sin(2 * np.pi * np.cumsum(np.interp(tt, [0, L], [62, 31])) / SR))
+throat = band(throat, 220, 720, 2) * (0.2 + 0.6 * grow)                # hrdlo
+whisper = band(rng.standard_normal(len(tt)), 2500, 7000) * (0.5 + 0.5 * np.sin(2 * np.pi * 5.3 * tt)) * 0.06 * (1 + grow)
+x = np.tanh((drone + tear + throat * 0.5 + whisper) * 1.6)
+x[int(SR * (L - 0.12)):] *= np.linspace(1, 0, len(x) - int(SR * (L - 0.12)))  # na konci utne
+save("SFX_Catch_Devour", norm(reverb(x, 1.5, 0.3)[:int(SR * (L + 0.8))]))

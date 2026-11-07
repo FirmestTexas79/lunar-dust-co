@@ -209,6 +209,8 @@ public:
 	/** V ruce: 0 úklidový nástroj, 1 páčidlo, 2 střelná zbraň. */
 	int32 GetHand() const { return Hand; }
 	void TestHand(int32 NewHand) { RequestHand(NewHand); }
+	/** Test: páčidlo zamrzne ve fázi švihu P (0..1), P < 0 = zpět normálně. */
+	void TestMelee(float P) { bMeleeHold = P >= 0.f; MeleeT = bMeleeHold ? 0.4f * (1.f - P) : 0.f; }
 private:
 	TWeakObjectPtr<AEnemyUnit> Jumpers[3];
 	bool bCine = false;
@@ -216,7 +218,8 @@ private:
 	float ShakeBar = 0.f, SwipeT = -1.f;
 	// zbraně: v ruce 0 úklidový nástroj, 1 páčidlo, 2 střelná zbraň; přepnutí = schovat (0..0,22 s) a vytáhnout (0,22..0,45 s)
 	int32 Hand = 0, HandNext = 0;
-	float HandT = -1.f, GunCool = 0.f, MeleeT = 0.f, Recoil = 0.f;
+	float HandT = -1.f, GunCool = 0.f, MeleeT = 0.f, Recoil = 0.f, RamCool = 0.f;
+	bool bMeleeHold = false;
 	UPROPERTY() UStaticMeshComponent* WeaponMesh = nullptr;
 	void RequestHand(int32 NewHand);
 	void TickCombat(class APlayerController* PC, class ULunarEconomySubsystem* Eco, float Dt, bool bCanAct);

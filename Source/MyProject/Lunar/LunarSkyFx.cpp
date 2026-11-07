@@ -321,7 +321,8 @@ void ALunarSkyFx::LandBig(const FVector& At, const FVector& Ctr)
 	static const FVector Cry[5] = { { 0, -150, 40 }, { 10, -60, 20 }, { -10, 70, 30 }, { 0, 160, 50 }, { 5, 10, 120 } };
 	for (int32 K = 0; K < 5; ++K) { Inside(TEXT("/Engine/BasicShapes/Cone.Cone"), Cry[K], FRotator(K * 11.f - 20.f, 0.f, K * 17.f - 30.f), FVector(0.25f, 0.25f, 0.5f + 0.15f * (K % 3)), &ShardCol, 8.f); }
 	// tajemství: zelená houba SM_MeteorSecret, která vyrostla v puklině (bez ní tam jsou jen krystaly)
-	Inside(TEXT("/Game/Art/Meshes/SM_MeteorSecret.SM_MeteorSecret"), FVector(0, 0, -10), FRotator(0, 90, 0), FVector(1.3f), nullptr, 0.f); // houba z Tools/make_mushroom_blender.py
+	if (Shroom) { Shroom->DestroyComponent(); }
+	Shroom = Inside(TEXT("/Game/Art/Meshes/SM_MeteorSecret.SM_MeteorSecret"), FVector(0, 0, -10), FRotator(0, 90, 0), FVector(1.3f), nullptr, 0.f); // houba z Tools/make_mushroom_blender.py
 	UPointLightComponent* L = NewObject<UPointLightComponent>(this);
 	L->SetupAttachment(BigRock);
 	L->SetRelativeLocation(FVector(0, 0, 150));
@@ -331,6 +332,19 @@ void ALunarSkyFx::LandBig(const FVector& At, const FVector& Ctr)
 	L->SetCastShadows(false);
 	L->RegisterComponent();
 	SecretAt = At + Gu * 80.f;
+}
+
+bool ALunarSkyFx::PickShroom(const FVector& PlayerPos)
+{
+	ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>();
+	if (!Shroom || !Eco || FVector::Dist(PlayerPos, Shroom->GetComponentLocation()) > 450.f) { return false; }
+	LunarFx::Burst(GetWorld(), Shroom->GetComponentLocation(), FLinearColor(0.3f, 1.6f, 0.4f), 8);
+	Shroom->DestroyComponent(); Shroom = nullptr;
+	const int32 N = FMath::Min(Eco->GetLevel(FName(TEXT("shrooms"))) + 1, 10);
+	Eco->SetLevel(FName(TEXT("shrooms")), N);
+	LunarAudio::Play2D(this, TEXT("SFX_Clunk"), 0.6f, 1.6f);
+	Eco->ShowMessage(FText::FromString(FString::Printf(TEXT("Sebral jsi houbu z meteoritu. Doma ji najdeš na poličce u NÁSTROJŮ (%d / 10)."), N)), 5.f);
+	return true;
 }
 
 // ---------- prachová bouře ----------

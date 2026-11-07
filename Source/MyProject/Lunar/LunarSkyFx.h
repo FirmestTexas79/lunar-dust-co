@@ -40,6 +40,10 @@ public:
 	bool DebugBigLanded() const { return BigRock != nullptr; }
 	FVector DebugBigAt() const;
 	float DebugStormAlpha() const { return StormAlpha; }
+	/** Houba v puklině dopadlého velkého meteoritu (null = žádná nebo už sebraná). */
+	const UStaticMeshComponent* GetShroom() const { return Shroom; }
+	/** E u meteoritu (do 4,5 m od houby): sebere ji, doma se objeví na poličce vzorků. */
+	bool PickShroom(const FVector& PlayerPos);
 
 private:
 	struct FStar { FVector Dir, Axis; float Speed = 0.f, Age = 0.f, Life = 0.f, Width = 1.f; bool bLive = false; };
@@ -68,6 +72,7 @@ private:
 	struct FBig { FVector From, To; float T = 0.f, Fall = 6.5f, Puff = 0.f; UStaticMeshComponent* Rock = nullptr; UStaticMeshComponent* Tail = nullptr; };
 	TArray<FBig> Bigs;
 	UPROPERTY() UStaticMeshComponent* BigRock = nullptr;
+	UPROPERTY() UStaticMeshComponent* Shroom = nullptr;
 	bool bSecretSeen = false;
 	FVector SecretAt = FVector::ZeroVector;
 	void TickBig(float Dt, const FVector& Eye, const FVector& Ctr);

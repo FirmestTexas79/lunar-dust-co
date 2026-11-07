@@ -40,6 +40,7 @@
 #include "Lunar/AutomationUnit.h"
 #include "Lunar/LunarFx.h"
 #include "Lunar/LunarAudio.h"
+#include "Lunar/LunarBalance.h"
 #include "NiagaraComponent.h"
 #include "Components/AudioComponent.h"
 #include "Sound/SoundBase.h"
@@ -291,7 +292,12 @@ void AMyProjectCharacter::Bitten(float Frac, const FVector& From)
 	if (!Eco) { return; }
 	const double Kg = Eco->TakeDust(FMath::Max(Eco->GetInventory() * Frac, FMath::Min(0.5, Eco->GetInventory())));
 	HurtT = 0.6f;
-	if (!bDrive) { const FVector Up = Planet.IsValid() ? (GetActorLocation() - Planet->Center()).GetSafeNormal() : FVector::UpVector; LaunchCharacter((GetActorLocation() - From).GetSafeNormal() * 700.0 + Up * 350.0, true, true); }
+	if (!bDrive && GetCharacterMovement()->IsMovingOnGround()) // odhoz: jen ze země (ve vzduchu se nesčítá), 4,5-6,5 m/s do strany a 2,2 m/s nahoru
+	{
+		const FVector Up = Planet.IsValid() ? (GetActorLocation() - Planet->Center()).GetSafeNormal() : FVector::UpVector;
+		FVector Side = GetActorLocation() - From; Side -= Up * FVector::DotProduct(Side, Up);
+		LaunchCharacter(Side.GetSafeNormal() * FMath::FRandRange(450.0, 650.0) + Up * 220.0, true, true);
+	}
 	Eco->ShowMessage(FText::FromString(Kg >= 0.01 ? FString::Printf(TEXT("Pavouk tě kousl a vyžral %.1f kg prachu z nádrže!"), Kg) : FString(TEXT("Pavouk tě kousl! (nádrž je prázdná, neměl co sníst)"))), 2.5f);
 }
 
@@ -314,6 +320,23 @@ int32 AMyProjectCharacter::AttachJumper(AEnemyUnit* E)
 
 void AMyProjectCharacter::DetachJumper(const AEnemyUnit* E) { for (TWeakObjectPtr<AEnemyUnit>& J : Jumpers) { if (J.Get() == E) { J.Reset(); } } }
 int32 AMyProjectCharacter::JumperCount() const { int32 N = 0; for (const TWeakObjectPtr<AEnemyUnit>& J : Jumpers) { N += J.IsValid() ? 1 : 0; } return N; }
+
+// zásah paprskem: kromě kolize i koule kolem těla (malí skákači se jinak skoro nedají trefit, ani ve skoku); MaxT = kde paprsek narazil do zdi
+static AEnemyUnit* RayEnemy(UWorld* W, const FVector& From, const FVector& Dir, float MaxT, float Extra, FVector* OutAt = nullptr)
+{
+	AEnemyUnit* Best = nullptr; float BestT = MaxT;
+	for (AEnemyUnit* E : TActorRange<AEnemyUnit>(W))
+	{
+		if (!E->IsTargetable()) { continue; }
+		FVector O, Ext; E->GetActorBounds(true, O, Ext);
+		const float R = FMath::Max(static_cast<float>(Ext.GetMax()) * 0.7f, E->GetKind() == ESpiderKind::Jumper ? 75.f : 45.f) + Extra;
+		const float T = FVector::DotProduct(O - From, Dir);
+		if (T < -R || T - R > BestT || FVector::Dist(From + Dir * FMath::Max(T, 0.f), O) > R) { continue; }
+		Best = E; BestT = FMath::Max(T - R, 0.f);
+		if (OutAt) { *OutAt = From + Dir * FMath::Max(T, 0.f); }
+	}
+	return Best;
+}
 
 void AMyProjectCharacter::RequestHand(int32 NewHand)
 {
@@ -353,15 +376,19 @@ void AMyProjectCharacter::TickCombat(APlayerController* PC, ULunarEconomySubsyst
 		const float Ease = Drop * Drop * (3.f - 2.f * Drop);
 		FVector Loc = D.Hold - FVector(0.f, 0.f, 40.f * Ease) + FVector(-4.f * Recoil, 0.f, 1.2f * Recoil);
 		FRotator Rot = D.HoldRot + FRotator(-50.f * Ease + 9.f * Recoil, 0.f, 0.f);
-		if (W == 0 && MeleeT > 0.f) // úder páčidlem: napřáhnout a švihnout šikmo přes střed obrazu
+		if (W == 0 && MeleeT > 0.f) // úder páčidlem: napřáhnout doprava a máchnout vodorovně přes střed obrazu doleva
 		{
-			const float A = FMath::Sin((1.f - MeleeT / 0.4f) * PI);
-			Rot += FRotator(-100.f * A, -40.f * A, -20.f * A); Loc += FVector(12.f * A, -14.f * A, 4.f * A);
+			const float P = 1.f - MeleeT / 0.4f;
+			const float Wind = FMath::SmoothStep(0.f, 0.22f, P) * (1.f - FMath::SmoothStep(0.22f, 0.45f, P)); // napřáhnutí
+			const float Sw = FMath::SmoothStep(0.22f, 0.45f, P) * (1.f - FMath::SmoothStep(0.6f, 1.f, P));     // švih a návrat
+			const float Lay = FMath::SmoothStep(0.f, 0.2f, P) * (1.f - FMath::SmoothStep(0.65f, 1.f, P));       // páčidlo naležato
+			Rot += FRotator(-34.f * Lay, 40.f * Wind - 100.f * Sw, -80.f * Lay);
+			Loc += FVector(4.f * Wind + 16.f * Sw, 10.f * Wind - 42.f * Sw, 12.f * Lay);
 		}
 		const float Bob = FMath::Sin(GetWorld()->GetTimeSeconds() * 1.7f) * 0.4f;
 		WeaponMesh->SetRelativeLocationAndRotation(Loc + FVector(0.f, 0.f, Bob), Rot);
 	}
-	Recoil = FMath::FInterpTo(Recoil, 0.f, Dt, 14.f); MeleeT -= Dt; GunCool -= Dt;
+	Recoil = FMath::FInterpTo(Recoil, 0.f, Dt, 14.f); if (!bMeleeHold) { MeleeT -= Dt; } GunCool -= Dt;
 	if (!bCanAct || bDrive || MapView != 0 || bCine || SwipeT >= 0.f) { return; }
 	if (PC->WasInputKeyJustPressed(EKeys::Three)) { RequestHand(1); }
 	if (PC->WasInputKeyJustPressed(EKeys::Four))
@@ -385,9 +412,12 @@ void AMyProjectCharacter::TickCombat(APlayerController* PC, ULunarEconomySubsyst
 			FCollisionQueryParams Q(SCENE_QUERY_STAT(Gun), false, this);
 			const bool bHit = GetWorld()->LineTraceSingleByChannel(Hit, VL, VL + Dir * 7000.f, ECC_Visibility, Q);
 			const FVector Muzzle = WeaponMesh->GetComponentTransform().TransformPosition(D.Muzzle);
-			LunarFx::Tracer(GetWorld(), Muzzle, bHit ? FVector(Hit.ImpactPoint) : VL + Dir * 7000.f, G == 1 ? FLinearColor(2.4f, 3.2f, 6.f) : FLinearColor(6.f, 3.5f, 1.f));
+			FVector At = bHit ? FVector(Hit.ImpactPoint) : VL + Dir * 7000.f;
+			AEnemyUnit* Enemy = bHit ? Cast<AEnemyUnit>(Hit.GetActor()) : nullptr;
+			if (!Enemy) { Enemy = RayEnemy(GetWorld(), VL, Dir, bHit ? Hit.Distance : 7000.f, 0.f, &At); }
+			LunarFx::Tracer(GetWorld(), Muzzle, At, G == 1 ? FLinearColor(2.4f, 3.2f, 6.f) : FLinearColor(6.f, 3.5f, 1.f));
 			LunarAudio::Play2D(this, TEXT("SFX_Shoot"), G == 1 ? 0.7f : 0.45f, D.Pitch);
-			if (AEnemyUnit* Enemy = bHit ? Cast<AEnemyUnit>(Hit.GetActor()) : nullptr) { Enemy->TakeHit(D.Damage); }
+			if (Enemy) { Enemy->TakeHit(D.Damage); }
 			else if (ALunarNest* Nest = bHit ? Cast<ALunarNest>(Hit.GetActor()) : nullptr) { Nest->HitComponent(Hit.GetComponent(), D.Damage); }
 		}
 	}
@@ -398,11 +428,15 @@ void AMyProjectCharacter::TickCombat(APlayerController* PC, ULunarEconomySubsyst
 		FVector VL; FRotator VR; PC->GetPlayerViewPoint(VL, VR);
 		const FVector Push = (VR.Vector() - GetActorUpVector() * FVector::DotProduct(VR.Vector(), GetActorUpVector())).GetSafeNormal() * 140.0;
 		TArray<AEnemyUnit*> Hits;
-		for (AEnemyUnit* E : TActorRange<AEnemyUnit>(GetWorld()))
+		for (AEnemyUnit* E : TActorRange<AEnemyUnit>(GetWorld())) // vodorovný oblouk před sebou (i skákač ve vzduchu): střed těla do 3,3 m + jeho velikost
 		{
-			const FVector To = E->GetActorLocation() - VL;
-			if (E->IsTargetable() && To.Size() < 300.f && FVector::DotProduct(To.GetSafeNormal(), VR.Vector()) > 0.35f) { Hits.Add(E); }
+			if (!E->IsTargetable()) { continue; }
+			FVector O, Ext; E->GetActorBounds(true, O, Ext);
+			const FVector To = O - VL;
+			const float R = FMath::Max(static_cast<float>(Ext.GetMax()) * 0.6f, 40.f);
+			if (To.Size() - R < 330.f && FVector::DotProduct(To.GetSafeNormal(), VR.Vector()) > 0.25f) { Hits.Add(E); }
 		}
+		if (Hits.Num() == 0) { if (AEnemyUnit* E = RayEnemy(GetWorld(), VL, VR.Vector(), 330.f, 30.f)) { Hits.Add(E); } }
 		for (AEnemyUnit* E : Hits) { E->SetActorLocation(E->GetActorLocation() + Push); E->TakeHit(Defs[0].Damage); }
 		FHitResult Hit;
 		FCollisionQueryParams Q(SCENE_QUERY_STAT(Melee), false, this);
@@ -461,6 +495,12 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 		const FVector Up = (GetActorLocation() - Pl->Center()).GetSafeNormal();
 		GetCharacterMovement()->SetGravityDirection(-Up);
 		SetActorRotation(FQuat::FindBetweenNormals(GetActorUpVector(), Up) * GetActorQuat()); // keep yaw, tilt the feet to the ground
+		if (!bDrive) // strop rychlosti vzhůru: odhozy (kousnutí, věže, fyzika) se nesčítají a nevystřelí hráče desítky metrů do vzduchu
+		{
+			FVector& V = GetCharacterMovement()->Velocity;
+			const double Vu = FVector::DotProduct(V, Up);
+			if (Vu > 450.0) { V -= Up * (Vu - 450.0); }
+		}
 		if (APlayerController* Pc = Cast<APlayerController>(GetController()); Pc && Pc->WasInputKeyJustPressed(EKeys::M))
 		{
 			MapView = (MapView + 1) % 3;
@@ -509,10 +549,15 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 					else if (Eco->Slots[I] >= 0) { Want = Eco->Slots[I]; NewTool = 0; Eco->BuildItem = 0; RequestHand(0); }
 					else { LockedMsg(TEXT("Slot 2 je prázdný. Druhý nástroj si vezmi ve stanici NÁSTROJE.")); }
 				}
-				const bool bWheel = PC->WasInputKeyJustPressed(EKeys::MouseScrollDown) || PC->WasInputKeyJustPressed(EKeys::MouseScrollUp);
-				if (bWheel) { const int32 Other = Eco->Slots[0] == Want ? Eco->Slots[1] : Eco->Slots[0]; if (Other >= 0) { Want = Other; } } // kolečko přepíná mezi sloty
-				if (bWheel || PC->WasInputKeyJustPressed(EKeys::Q)) { NewTool = 0; Eco->BuildItem = 0; } // kolečko / Q: konec stavění
-				if (bWheel) { RequestHand(0); }
+				const int32 Wheel = PC->WasInputKeyJustPressed(EKeys::MouseScrollDown) ? 1 : PC->WasInputKeyJustPressed(EKeys::MouseScrollUp) ? 3 : 0;
+				if (Wheel) // kolečko projde všechny 4 sloty lišty (1 a 2 úklid, 3 páčidlo, 4 střelná zbraň), prázdné přeskočí
+				{
+					const int32 G = LunarWeapons::Equipped(Eco);
+					int32 Cur = HandNext == 1 ? 2 : HandNext == 2 ? 3 : (Eco->Slots[1] >= 0 && Want == Eco->Slots[1] ? 1 : 0);
+					for (int32 K = 0; K < 4; ++K) { Cur = (Cur + Wheel) % 4; if (Cur == 2 || (Cur == 3 && G) || (Cur < 2 && Eco->Slots[Cur] >= 0)) { break; } }
+					if (Cur < 2) { Want = Eco->Slots[Cur]; RequestHand(0); } else { RequestHand(Cur - 1); }
+				}
+				if (Wheel || PC->WasInputKeyJustPressed(EKeys::Q)) { NewTool = 0; Eco->BuildItem = 0; } // kolečko / Q: konec stavění
 			Eco->SelectTool(Want);
 			if (NewTool != Tool)
 			{
@@ -675,6 +720,35 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 					FirstPersonCameraComponent->SetRelativeLocation(CT.InverseTransformPosition(Cam));
 				}
 				const FVector Front = GetActorLocation() + GetActorForwardVector() * 95.0 - Up * 85.0;
+				{ // náklon podle terénu: rovina povrchu pod předkem, zadkem a boky vozidla
+					const FVector P0 = GetActorLocation(), F = GetActorForwardVector(), R = GetActorRightVector();
+					auto Gnd = [&](const FVector& Off) { return Pl->SurfacePoint((P0 + Off - Pl->Center()).GetSafeNormal()); };
+					FVector N = FVector::CrossProduct(Gnd(F * 170.0) - Gnd(F * -170.0), Gnd(R * 100.0) - Gnd(R * -100.0)).GetSafeNormal();
+					if (FVector::DotProduct(N, Up) < 0.5) { N = Up; }
+					const FQuat Want = FQuat::FindBetweenNormals(FVector::UpVector, GetActorQuat().Inverse().RotateVector(N));
+					DriveMesh->SetRelativeRotation(FQuat::Slerp(DriveMesh->GetRelativeRotation().Quaternion(), Want, FMath::Min(1.f, DeltaSeconds * 8.f)));
+				}
+				RamCool -= DeltaSeconds;
+				const float Ahead = static_cast<float>(FVector::DotProduct(GetVelocity(), GetActorForwardVector()));
+				if (RamCool <= 0.f && Ahead > LunarBalance::RamMinSpeed) // náraz: pavouci i stavby hnízd dostanou poškození podle rychlosti
+				{
+					const FVector Nose = GetActorLocation() + GetActorForwardVector() * 170.0;
+					const float Dmg = LunarBalance::Ram(Ahead);
+					bool bRam = false;
+					TArray<AEnemyUnit*> Rammed;
+					for (AEnemyUnit* E : TActorRange<AEnemyUnit>(GetWorld())) { if (E->IsTargetable() && FVector::Dist(E->GetActorLocation(), Nose) < 200.0) { Rammed.Add(E); } }
+					for (AEnemyUnit* E : Rammed) { E->SetActorLocation(E->GetActorLocation() + GetActorForwardVector() * 160.0 + Up * 30.0); E->TakeHit(Dmg); bRam = true; }
+					if (ALunarNest* Ne = ALunarNest::NearestTo(GetWorld(), Nose))
+					{
+						const int32 I = Ne->NearestPart(Nose, 1200.f);
+						if (I >= 0 && FVector::Dist(Ne->PartPos(I), Nose) < LunarNests::PartRadius[static_cast<int32>(Ne->PartKind(I))] + 140.f)
+						{
+							Ne->HitPart(I, Dmg); bRam = true;
+							GetCharacterMovement()->Velocity *= 0.35f; // stavba vozidlo zabrzdí
+						}
+					}
+					if (bRam) { RamCool = 0.45f; LunarAudio::Play2D(this, TEXT("SFX_Hit"), 0.8f, 0.6f); }
+				}
 				Eco->VehPos = GetActorLocation() - Up * 88.0; Eco->VehRot = GetActorQuat(); Eco->bVehPlaced = true;
 				const bool bOn = Eco->StationMenu == 0 && !Eco->IsShopOpen() && PC->IsInputKeyDown(EKeys::LeftMouseButton);
 				Eco->SetVacuuming(bOn);
@@ -850,8 +924,10 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 			const bool bHit = GetWorld()->LineTraceSingleByChannel(Hit, ViewLoc, End, ECC_Visibility, Params);
 			LunarFx::Tracer(GetWorld(), VacuumMesh->GetComponentTransform().TransformPosition(FVector(0.f, -48.f, 0.f)), bHit ? FVector(Hit.ImpactPoint) : End);
 			LunarAudio::Play2D(this, TEXT("SFX_Shoot"), 0.5f);
-			if (AEnemyUnit* Enemy = bHit ? Cast<AEnemyUnit>(Hit.GetActor()) : nullptr) { Enemy->TakeHit(20.f); }
-			else if (ALunarNest* Nest = bHit ? Cast<ALunarNest>(Hit.GetActor()) : nullptr) { Nest->HitComponent(Hit.GetComponent(), 20.f); } // stavby hnízda
+			AEnemyUnit* Enemy = bHit ? Cast<AEnemyUnit>(Hit.GetActor()) : nullptr;
+			if (!Enemy) { Enemy = RayEnemy(GetWorld(), ViewLoc, ViewRot.Vector(), bHit ? Hit.Distance : 6000.f, 0.f); }
+			if (Enemy) { Enemy->TakeHit(LunarBalance::Blaster); }
+			else if (ALunarNest* Nest = bHit ? Cast<ALunarNest>(Hit.GetActor()) : nullptr) { Nest->HitComponent(Hit.GetComponent(), LunarBalance::Blaster); } // stavby hnízda
 		}
 		ShopToggleCooldown -= DeltaSeconds;
 		if (!Eco->bPlanetTools && ShopToggleCooldown <= 0.f && (PC->WasInputKeyJustPressed(EKeys::Tab) || (Eco->IsShopOpen() && PC->WasInputKeyJustPressed(EKeys::BackSpace))))
@@ -913,7 +989,7 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 					const FVector To = E->GetActorLocation() - ViewLoc;
 					if (To.Size() < 280.f && FVector::DotProduct(To.GetSafeNormal(), ViewRot.Vector()) > 0.4f) { Hit.Add(E); }
 				}
-				for (AEnemyUnit* E : Hit) { E->SetActorLocation(E->GetActorLocation() + Push); E->TakeHit(45.f); }
+				for (AEnemyUnit* E : Hit) { E->SetActorLocation(E->GetActorLocation() + Push); E->TakeHit(LunarBalance::Crowbar); }
 			}
 			const float A = SwingLeft > 0.f ? FMath::Sin((1.f - SwingLeft / 0.35f) * PI) : 0.f;
 			VacuumMesh->SetRelativeRotation(FRotator(55.f - 100.f * A, -20.f * A, 0.f));
@@ -943,7 +1019,12 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 				ALunarBellwether* Bw = bDrive ? nullptr : ALunarBellwether::Get(GetWorld());
 				if (Fin && Fin->Use(bHit ? SH.GetComponent() : nullptr, GetActorLocation())) {} // BATSIGNAL, auto v kráteru (konec hry)
 				else if (Bw && Bw->UseLever(bHit ? SH.GetComponent() : nullptr, GetActorLocation())) {} // nouzová páka v hale
-				else if (ALunarArmory* Arm = bDrive ? nullptr : ALunarArmory::Get(GetWorld()); Arm && Arm->UsePickup(bHit ? SH.GetComponent() : nullptr, GetActorLocation())) {} // pistole na stole
+				else if (ALunarArmory* Arm = bDrive ? nullptr : ALunarArmory::Get(GetWorld()); Arm && Arm->UsePickup(bHit ? SH.GetComponent() : nullptr, GetActorLocation())) {} // pistole na stole, houby z meteoritu, skříňka a duhové tlačítko
+				else if (ALunarRobots* Rb = bDrive ? nullptr : (TActorIterator<ALunarRobots>(GetWorld()) ? *TActorIterator<ALunarRobots>(GetWorld()) : nullptr); Rb && Rb->Unweb(VL, VR.Vector())) // zapředený robot: E strhne pavučinu
+				{
+					LunarAudio::Play2D(this, TEXT("SFX_Web"), 0.6f, 1.4f);
+					Eco->ShowMessage(FText::FromString(TEXT("Strhl jsi z robota pavučinu. Jede dál.")), 2.5f);
+				}
 				else if (Tw && (Tw->Kind == ETowerKind::Heavy || Tw->Kind == ETowerKind::Light)) { Eco->ShowMessage(FText::FromString(Tw->Kind == ETowerKind::Heavy ? TEXT("Těžká věž střílí cihly: veď k ní pás z lisu, nebo ji postav k plnému skladu munice.") : TEXT("Reflektor munici nepotřebuje.")), 3.f); }
 				else if (Tw)
 				{

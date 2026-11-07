@@ -424,7 +424,7 @@ void ALunarNest::SpawnGuard(const FVector& At, bool bQueen)
 	AEnemyUnit* E = GetWorld()->SpawnActor<AEnemyUnit>(At, FRotator::ZeroRotator, P);
 	if (!E) { return; }
 	const bool bJumper = !bQueen && FMath::FRand() < 0.25f + 0.08f * Tier; // čím větší hnízdo, tím víc skákačů
-	const float Hp = bQueen ? 2600.f : LunarWaves::EnemyHealth(Day) * (0.8f + 0.25f * Tier) * (bJumper ? 0.35f : 1.f);
+	const float Hp = bQueen ? LunarBalance::Queen : bJumper ? LunarBalance::Jumper : LunarBalance::Guard(Day, Tier);
 	E->Init(DN, Pl->PoleTop(), Hp, bQueen ? 200.f : LunarWaves::EnemySpeed(Day) * (bJumper ? 2.6f : 1.1f), bQueen ? 500.0 : (bJumper ? 2.0 : 3.0) + Tier);
 	E->InitSpider(Pl, bQueen ? ESpiderKind::Queen : bJumper ? ESpiderKind::Jumper : ESpiderKind::Spider);
 	E->InitGuard(this, bQueen);
@@ -504,6 +504,7 @@ void ALunarNest::Tick(float Dt)
 		FPart& P = PartsArr[I];
 		if (!P.M || P.Die > -100.f) { continue; }
 		P.Flash -= Dt;
+		if (P.Flash > -0.1f) { LunarVisual::HitFlash(P.M, P.Flash > 0.f); } // rudý záblesk po zásahu
 		const float Swell = P.Flash > 0.f ? 1.06f : 1.f;
 		switch (P.Kind)
 		{

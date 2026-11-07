@@ -2,6 +2,8 @@
 #include "CoreMinimal.h"
 #include "Components/PrimitiveComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Components/MeshComponent.h"
+#include "GameFramework/Actor.h"
 
 // Placeholder palette: tints the engine's BasicShapeMaterial (its "Color" parameter) per object.
 // ponytail: replace with real M_ material assets (roughness, normal map) when the Blender models arrive.
@@ -32,5 +34,19 @@ namespace LunarVisual
 		if (UMaterialInterface* S = Solid()) { M = UMaterialInstanceDynamic::Create(S, C); C->SetMaterial(0, M); }
 		else { M = C->CreateAndSetMaterialInstanceDynamic(0); }
 		if (M) { M->SetVectorParameterValue(TEXT("Color"), Color); M->SetScalarParameterValue(TEXT("Glow"), Glow); }
+	}
+
+	/** Rudý záblesk po zásahu: aditivní překryvný materiál M_HitFlash (Tools/import_hitflash.py) přes všechny meshe. */
+	inline void HitFlash(UMeshComponent* C, bool bOn)
+	{
+		static TWeakObjectPtr<UMaterialInterface> M;
+		if (!M.IsValid()) { M = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_HitFlash.M_HitFlash")); }
+		if (C && M.IsValid()) { C->SetOverlayMaterial(bOn ? M.Get() : nullptr); }
+	}
+	inline void HitFlash(AActor* A, bool bOn)
+	{
+		if (!A) { return; }
+		TInlineComponentArray<UMeshComponent*> Ms(A);
+		for (UMeshComponent* C : Ms) { HitFlash(C, bOn); }
 	}
 }

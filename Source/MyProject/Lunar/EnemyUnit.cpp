@@ -56,6 +56,7 @@ void AEnemyUnit::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 	if (FlashLeft > 0.f && (FlashLeft -= DeltaSeconds) <= 0.f)
 	{
+		LunarVisual::HitFlash(this, false);
 		if (bBeetle || Planet.IsValid()) { SetActorScale3D(FVector(BaseScale)); }
 		else { LunarVisual::Tint(Cast<UStaticMeshComponent>(RootComponent), LunarVisual::Enemy); }
 	}
@@ -81,8 +82,9 @@ bool AEnemyUnit::TakeHit(float Damage)
 	Health -= Damage;
 	if (Health > 0.f)
 	{
+		LunarVisual::HitFlash(this, true); // rudě problikne (Tick ho po chvíli zhasne)
+		FlashLeft = 0.12f;
 		if (IsAttached()) { return false; } // na hledí se nenafukuje (měřítko drží TickJumper)
-		FlashLeft = 0.08f;
 		if (bBeetle || Planet.IsValid()) { SetActorScale3D(FVector(BaseScale * 1.15f)); } // hit: a short swell (the palette/texture material has no tint)
 		else { LunarVisual::Tint(Cast<UStaticMeshComponent>(RootComponent), FLinearColor(4.f, 4.f, 4.f)); }
 		return false;

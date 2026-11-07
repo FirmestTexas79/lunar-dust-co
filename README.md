@@ -97,15 +97,17 @@ Z první osoby ho vidíš jen jako stín a ruce, třetí osobu zapneš klávesou
 | WASD, myš, mezerník | pohyb, rozhlížení, skok |
 | levé tlačítko | vysávání (rámeček na zemi ukazuje záběr), ve vozidle sání |
 | R (držet) | natočení rámečku záběru (když na hledí nesedí skákač) |
-| 1, 2, kolečko | úklidový nástroj ve slotu 1 / 2 (výměna ve stanici NÁSTROJE) |
-| 3 | páčidlo (zbraň na blízko, vždy u sebe), LMB úder |
+| 1, 2 | úklidový nástroj ve slotu 1 / 2 (výměna ve stanici NÁSTROJE) |
+| kolečko myši | projde celou lištu: slot 1, slot 2, páčidlo, střelná zbraň (prázdné sloty přeskočí) |
+| 3 | páčidlo (zbraň na blízko, vždy u sebe), LMB vodorovný švih |
 | 4 nebo pravé tlačítko | vytáhne vybavenou střelnou zbraň (Signálka leží na stole s hologramem, Nýtovačka se kupuje v inventáři), LMB/PMB střílí |
 | I | inventář: Úklid (sloty, suroviny) a Souboj (páčidlo, vybavení a koupě střelné zbraně) |
-| E | stanice, garáž, vysypat prach do kontejneru, skladu munice nebo Prachometu, nasednout a vystoupit z vozidla |
+| E | stanice, garáž, vysypat prach do kontejneru, skladu munice nebo Prachometu, nasednout a vystoupit z vozidla, sebrat houbu z meteoritu, strhnout pavučinu ze zapředeného robota, otevřít skříňku; nad věcí, se kterou jde něco udělat, se zblízka vznáší klávesa E |
 | Tab | menu Stavět (pás, lis, kontejner, robot, Prachomet, Těžká věž, Reflektor, sklad munice) |
 | U | u věže: vylepšení za chitin |
 | R (mačkat) | skákači na hledí: plní ukazatel, plný = rukou je smeteš (čím víc skákačů, tím pomaleji); omráčeného zastřel, vrátí vysáté |
 | E u páky (místnost s VYLEPŠENÍM) | nouzové napájení: pásy, lis a roboti stojí, světla základny rudnou |
+| jízda vozidlem | vozidlo se naklání podle terénu; náraz do pavouků a staveb hnízd jim dá poškození podle rychlosti |
 | X | tanker (1 kg) v náručí, LMB ho položí na pás |
 | pravé tlačítko | bez zbraně střílí vysavač (blaster); podržením na robotu ho vezmeš do inventáře |
 | J | seznam achievementů |
@@ -145,14 +147,15 @@ Grafy `BP_EventDirector` (události na obloze), `BP_Tower` (efekty výstřelu v�
 | `ALunarHUD` | HUD, hlavní menu s CRT úvodem, pauza, nastavení, achievementy (ikony z `UI/Icons`) |
 | `LunarSettings` | nastavení hry (rozlišení, FOV, citlivost, hlasitosti, retro filtr) |
 | `ADayNightDirector`, `AEnemyUnit` | den, soumrak a noc, ranní hlášení; pavouci (`ESpiderKind`: obyčejný, královna, skákač) s výběrem cíle, cestou A*, žraním prachu a pavučinou na roboty; skákač skáče na hledí a vysává (BP potomek `BP_DayNight`) |
-| `ALunarArmory`, `LunarWeapons` | zbraně (páčidlo, Signálka, Nýtovačka), pistole na stole s hologramem; přepínání a střelba jsou v `AMyProjectCharacter` |
+| `ALunarArmory`, `LunarWeapons` | zbraně (páčidlo, Signálka, Nýtovačka), pistole na stole s hologramem, výzvy [E] nad věcmi; přepínání a střelba jsou v `AMyProjectCharacter` |
 | `ALunarBellwether` | entita č. 02: pozorovatel, rušení, lov, tři dotyky a skrytý konec; nouzová páka v hale, houstnoucí tma (post-process) |
 | `ALunarNest` | pavoučí hnízda: rozmístění podle vzdálenosti, stavby se životy, stráže a královna, pavučina pod kterou nejde vysávat, růst za úsvitu (BP potomek `BP_Nest`) |
 | `ALunarTower`, `ALunarPickup` | věže noční obrany a sklad munice (BP potomek `BP_Tower`), chitin a pytel prachu z pavouka |
 | `AEventDirector`, `ALunarSkyFx` | události: bouře, hvězdný déšť, meteority (BP potomek `BP_EventDirector`) |
-| `ALunarFinale`, `ALunarBasement` | konec hry s BATSIGNALEM, tajný sklep |
+| `ALunarFinale`, `ALunarBasement` | konec hry s BATSIGNALEM, tajný sklep (vstup: duhové tlačítko „lolxd“ ve skříňce za VYLEPŠENÍM) |
 | `ULunarSaveGame` | uložená hra (3 pozice) |
 | `LunarTools.h` | tabulky nástrojů a vozidel (ceny, kapacity) |
+| `LunarBalance.h` | tabulka boje: poškození zbraní a vozidla, životy skákačů, pavouků, stráží, královny a staveb hnízd |
 
 Starší plochá aréna (voxelový terén, drony, noční vlny) zůstává v kódu, zapne se `lunar.flat 1`.
 

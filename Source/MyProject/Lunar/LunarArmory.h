@@ -41,6 +41,7 @@ public:
 	void Init(ALunarPlanet* InPlanet);
 	/** E u stolu s pistolí: sebere ji (a vybaví, když žádnou nemá). */
 	bool UsePickup(class UPrimitiveComponent* Hit, const FVector& PlayerPos);
+	/** Výzvy [E] nad pistolí, houbou v meteoritu, skříňkou/tlačítkem a zapředeným robotem. */
 	void Draw(ALunarHUD* H);
 	FVector PistolSpot() const;
 private:
@@ -50,4 +51,5 @@ private:
 	float T = 0.f;
 	bool bPlaced = false;
 	void PlaceOnTable();
+	void DrawKey(ALunarHUD* H, const FVector& At, const FString& Label, float Far) const;
 };

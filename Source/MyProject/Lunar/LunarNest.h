@@ -8,6 +8,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Lunar/LunarBalance.h"
 #include "GameFramework/Actor.h"
 #include "Components/StaticMeshComponent.h"
 #include "LunarNest.generated.h"
@@ -35,7 +36,7 @@ namespace LunarNests
 {
 	constexpr int32 Parts = 10;
 	inline const TCHAR* PartName[Parts] = { TEXT("ÚL"), TEXT("LÍHEŇ"), TEXT("SNOVACÍ VĚŽ"), TEXT("KOKON"), TEXT("OČNÍ TOTEM"), TEXT("BRÁNA"), TEXT("PAVUČINA"), TEXT("ZAPŘEDENÁ ZEM"), TEXT("KRÁLOVNIN TRŮN"), TEXT("ZAPŘEDENÝ KRÁTER") };
-	inline const float PartHP[Parts] = { 420.f, 120.f, 240.f, 60.f, 150.f, 200.f, 50.f, -1.f, 2600.f, -1.f };   // -1 = nejde zničit (zmizí s hnízdem)
+	inline const float* const PartHP = LunarBalance::NestPart;   // životy staveb: Lunar/LunarBalance.h (-1 = nejde zničit, zmizí s hnízdem)
 	inline const float PartRadius[Parts] = { 330.f, 160.f, 140.f, 120.f, 110.f, 80.f, 60.f, 300.f, 900.f, 0.f };   // místo, které stavba zabere (cm)
 	inline const TCHAR* TierName[5] = { TEXT(""), TEXT("ZÁMOTEK"), TEXT("DOUPĚ"), TEXT("HNÍZDIŠTĚ"), TEXT("KRÁLOVNIN TRŮN") };
 	inline const int32 ChitinReward[5] = { 0, 6, 14, 30, 80 };

@@ -14,6 +14,7 @@
 #include "Components/PointLightComponent.h"
 #include "Engine/StaticMesh.h"
 #include "GameFramework/PlayerController.h"
+#include "Components/TextRenderComponent.h"
 
 void LunarStationUi::Open(ULunarEconomySubsystem* Eco, APlayerController* PC, int32 Menu)
 {
@@ -209,7 +210,8 @@ void ALunarStation::BuildHouse()
 	Mesh(TEXT("SM_Locker"), FVector(305, -HallY + 42, 0), 90.f);
 	Mesh(TEXT("SM_Vent"), FVector(-250, -HallY + 12, 470), 90.f);
 	Mesh(TEXT("SM_Locker"), FVector(-HexX - HexAp + 45, 0, 0), 0.f);
-	Mesh(TEXT("SM_Locker"), FVector(HexX + HexAp - 45, 0, 0), 180.f);
+	BuildLocker();
+	BuildShelf();
 	for (const float S : { -1.f, 1.f }) { Mesh(TEXT("SM_Vent"), FVector(S * (HexX + HexAp - 14), S * 650.f, 480), S > 0 ? 180.f : 0.f); }
 	// obchod (vlevo): skříňky; dílna (vpravo): bedny a regál
 	for (const float Y : { -660.f, 660.f })
@@ -230,6 +232,80 @@ void ALunarStation::BuildHouse()
 	Part(TEXT("Sphere"), FVector(HexX, 440, 1155), FVector(0.24f, 0.24f, 0.24f), ScRed, FRotator::ZeroRotator, 6.f);
 	Part(TEXT("Cylinder"), FVector(HexX, -230, 750), FVector(0.12f, 0.12f, 0.6f), ScSteel);
 	Part(TEXT("Cone"), FVector(HexX, -460, 790), FVector(1.1f, 1.1f, 0.3f), ScWhite, FRotator(140, 200, 0));
+}
+
+void ALunarStation::BuildLocker()
+{
+	using namespace LunarBase;
+	const double Lx = HexX + HexAp - 45.0;                                         // u zadní zdi místnosti s VYLEPŠENÍM, kouká dovnitř (-X)
+	UStaticMeshComponent* Lk = Mesh(TEXT("SM_LockerOpen"), FVector(Lx, 0, 0), 180.f);
+	UStaticMesh* DoorM = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Art/Meshes/SM_LockerDoor.SM_LockerDoor"));
+	if (!Lk->GetStaticMesh() || !DoorM) { Lk->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Art/Meshes/SM_Locker.SM_Locker"))); return; } // modely ještě nejsou naimportované
+	const float Sg = DoorM->GetBounds().Origin.Y < 0.0 ? -1.f : 1.f;               // na kterou stranu od pantu jde deska (FBX zrcadlí osu Y)
+	LockHinge = NewObject<USceneComponent>(this);
+	LockHinge->SetupAttachment(Lk); LockHinge->SetRelativeLocation(FVector(35.f, -Sg * 37.f, 0.f)); LockHinge->RegisterComponent();
+	LockDoor = NewObject<UStaticMeshComponent>(this);
+	LockDoor->SetStaticMesh(DoorM); LockDoor->SetupAttachment(LockHinge);
+	LockDoor->SetCollisionProfileName(TEXT("BlockAll")); LockDoor->SetCastShadow(false); LockDoor->RegisterComponent();
+	LockYaw = -Sg * 100.f;                                                          // otevře se ven do místnosti
+	// duhové tlačítko na poličce (výška 97 cm): tmavý podstavec, šest soustředných prstenců (barvy obíhají v Tick), nahoře nápis
+	const FVector B(Lx - 3.0, 0.0, 97.0);
+	BtnRoot = NewObject<USceneComponent>(this);
+	BtnRoot->SetupAttachment(RootComponent); BtnRoot->SetRelativeLocation(B); BtnRoot->RegisterComponent();
+	BtnBase = Part(TEXT("Cylinder"), B + FVector(0, 0, 2), FVector(0.17f, 0.17f, 0.04f), ScDark);
+	for (int32 K = 0; K < 6; ++K)
+	{
+		const float R = 6.6f - 1.05f * K, Hh = 1.4f + 0.25f * K;                   // cm
+		UStaticMeshComponent* Rg = Part(TEXT("Cylinder"), B + FVector(0, 0, 4.f + Hh * 0.5f), FVector(R / 50.f, R / 50.f, Hh / 100.f), FLinearColor::Red, FRotator::ZeroRotator, 1.6f);
+		Rg->AttachToComponent(BtnRoot, FAttachmentTransformRules::KeepWorldTransform);
+		Rings.Add(Rg);
+	}
+	UTextRenderComponent* Tx = NewObject<UTextRenderComponent>(this);
+	Tx->SetupAttachment(BtnRoot);
+	Tx->SetRelativeLocationAndRotation(FVector(0, 0, 6.9f), FRotationMatrix::MakeFromXZ(FVector::UpVector, FVector::ForwardVector).Rotator()); // naležato, čte se od dvířek
+	Tx->SetText(FText::FromString(TEXT("lolxd"))); Tx->SetTextRenderColor(FColor(18, 10, 28));
+	Tx->SetHorizontalAlignment(EHTA_Center); Tx->SetVerticalAlignment(EVRTA_TextCenter); Tx->SetWorldSize(2.6f);
+	Tx->SetCollisionEnabled(ECollisionEnabled::NoCollision); Tx->RegisterComponent();
+}
+
+void ALunarStation::BuildShelf()
+{
+	using namespace LunarBase;
+	// šikmá zeď levého šestiúhelníku na straně +Y (vlevo, když stojíš u NÁSTROJŮ čelem k nim), pod oknem
+	const FVector2D A(-HexX - HexAp, HexR * 0.5), Bv(-HexX, HexR), D = (Bv - A).GetSafeNormal(), N(D.Y, -D.X); // N = dovnitř místnosti
+	const FRotator Rot(0.f, FMath::RadiansToDegrees(FMath::Atan2(D.Y, D.X)), 0.f);
+	const FVector2D C0 = A + D * 760.0 + N * 29.0;
+	Part(TEXT("Cube"), FVector(C0, 95), FVector(8.0f, 0.34f, 0.04f), ScWhite, Rot);                         // deska
+	Part(TEXT("Cube"), FVector(C0 + N * 17.5, 93), FVector(8.0f, 0.02f, 0.05f), ScOrange, Rot, 0.6f);    // svítící hrana
+	for (const double U : { -360.0, 0.0, 360.0 }) { Part(TEXT("Cube"), FVector(C0 + D * U - N * 8.0, 70), FVector(0.06f, 0.16f, 0.46f), ScSteel, Rot); } // konzole
+	UStaticMesh* SM = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Art/Meshes/SM_MeteorSecret.SM_MeteorSecret"));
+	const float Sc = SM ? 24.f / FMath::Max(1.f, static_cast<float>(SM->GetBounds().BoxExtent.Z) * 2.f) : 0.2f; // houba vysoká 24 cm
+	for (int32 K = 0; K < 10; ++K)
+	{
+		const FVector2D P = C0 + D * (-342.0 + 76.0 * K);
+		Part(TEXT("Cylinder"), FVector(P, 103), FVector(0.2f, 0.2f, 0.12f), ScWhite);                       // podstavec
+		Part(TEXT("Cylinder"), FVector(P, 109.5), FVector(0.22f, 0.22f, 0.012f), ScOrange, FRotator::ZeroRotator, 0.5f);
+		if (!SM) { continue; }
+		UStaticMeshComponent* M = NewObject<UStaticMeshComponent>(this);
+		M->SetStaticMesh(SM); M->SetupAttachment(RootComponent);
+		M->SetRelativeLocationAndRotation(FVector(P, 110.0 - SM->GetBounds().Origin.Z * Sc + SM->GetBounds().BoxExtent.Z * Sc), FRotator(0.f, 37.f * K, 0.f));
+		M->SetRelativeScale3D(FVector(Sc)); M->SetCollisionEnabled(ECollisionEnabled::NoCollision); M->SetCastShadow(false);
+		M->SetVisibility(false); M->RegisterComponent();
+		Shrooms.Add(M);
+	}
+	Text(FVector(C0 + N * 4.0, 250), 14.f, ScOrange, TEXT("VZORKY Z METEORITŮ"));
+}
+
+FVector ALunarStation::LockerButton() const { return BtnRoot ? BtnRoot->GetComponentLocation() : FVector::ZeroVector; }
+
+bool ALunarStation::Prompt(const FVector& Eye, FVector& At, FString& Label) const
+{
+	if (!LockDoor || !BtnRoot) { return false; }
+	const FVector Up = GetActorUpVector();
+	if (LockOpen > 0.8f && FVector::Dist(Eye, BtnRoot->GetComponentLocation()) < 230.f) { At = BtnRoot->GetComponentLocation() + Up * 16.0; Label = TEXT("Zmáčknout"); return true; }
+	const FVector Dc = LockDoor->Bounds.Origin;
+	if (FVector::Dist(Eye, Dc) < 240.f) { At = Dc + Up * 30.0; Label = bLockOpen ? TEXT("Zavřít") : TEXT("Otevřít"); return true; }
+	return false;
 }
 
 // GARÁŽ (2x větší než model SM_Garage, stejné tvary z kvádrů): vrata k +X se otevřou před vozidlem, terminál vpravo před vraty,
@@ -382,8 +458,25 @@ void ALunarStation::Build(int32 InKind)
 
 void ALunarStation::Use(ULunarEconomySubsystem* Eco, APlayerController* PC, UPrimitiveComponent* Hit, const FVector* HitAt)
 {
-	if (Kind == 3) { return; }
-	if (Kind < 3) { if (ALunarBasement* Bs = ALunarBasement::Get(GetWorld())) { Bs->StationUsed(Kind); if (Bs->InCut()) { return; } } } // tajný výtah: stanice ve správném pořadí (pak cutscéna místo menu stanice)
+	if (Kind == 3) // budova: skříňka za VYLEPŠENÍM a duhové tlačítko v ní
+	{
+		if (!LockDoor || !BtnRoot) { return; }
+		const bool bBtn = LockOpen > 0.8f && (Hit == BtnBase || (HitAt && FVector::Dist(*HitAt, BtnRoot->GetComponentLocation()) < 35.0));
+		if (bBtn)
+		{
+			BtnPress = 1.f;
+			LunarAudio::Play2D(this, TEXT("SFX_Clunk"), 0.8f, 1.9f);
+			ALunarBasement* Bs = ALunarBasement::Get(GetWorld());
+			if (Bs && !Bs->bUnlocked) { Bs->Unlock(); }
+			else { Eco->ShowMessage(FText::FromString(TEXT("lolxd")), 2.f); }
+		}
+		else if (Hit == LockDoor || (HitAt && FVector::Dist(*HitAt, LockDoor->Bounds.Origin) < 110.0))
+		{
+			bLockOpen = !bLockOpen;
+			LunarAudio::Play2D(this, TEXT("SFX_Clunk"), 0.5f, bLockOpen ? 1.25f : 0.9f);
+		}
+		return;
+	}
 	if (Kind == 4) { LunarStationUi::Open(Eco, PC, 4); return; }
 	if (Kind < 2) { LunarStationUi::Open(Eco, PC, Kind + 1); return; }
 	if (Hit == Button || (HitAt && Button && FVector::Dist(*HitAt, Button->GetComponentLocation()) < 35.0)) // kolize modelu depozitu tlačítko obalí: stačí mířit kousek od něj
@@ -404,6 +497,27 @@ void ALunarStation::Tick(float Dt)
 	Super::Tick(Dt);
 	ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>();
 	if (Kind == 2 && Eco && AutoSell > 0.f) { AutoSell -= Dt; if (AutoSell <= 0.f) { Eco->SellMachine(); } }
+	if (LockHinge) // dvířka skříňky se pomalu otevřou / zavřou, tlačítko se při zmáčknutí zamáčkne a jeho barvy obíhají
+	{
+		LockOpen = FMath::FInterpConstantTo(LockOpen, bLockOpen ? 1.f : 0.f, Dt, 1.7f);
+		LockHinge->SetRelativeRotation(FRotator(0.f, LockYaw * FMath::SmoothStep(0.f, 1.f, LockOpen), 0.f));
+		BtnPress = FMath::Max(0.f, BtnPress - Dt * 2.5f);
+		BtnRoot->SetRelativeLocation(FVector(LunarBase::HexX + LunarBase::HexAp - 48.0, 0.0, 97.0 - 1.4 * FMath::Sin(BtnPress * PI)));
+		const float Tm = GetWorld()->GetTimeSeconds();
+		for (int32 K = 0; K < Rings.Num() && LockOpen > 0.f; ++K)
+		{
+			if (UMaterialInstanceDynamic* M = Cast<UMaterialInstanceDynamic>(Rings[K]->GetMaterial(0)))
+			{
+				const float Hue = FMath::Frac(K / 6.f + Tm * 0.12f);
+				M->SetVectorParameterValue(TEXT("Color"), FLinearColor::MakeFromHSV8(static_cast<uint8>(Hue * 255.f), 235, 255));
+			}
+		}
+	}
+	if (Shrooms.Num() && Eco && Eco->GetLevel(FName(TEXT("shrooms"))) != ShownShrooms) // houby na poličce = kolik jich hráč sebral
+	{
+		ShownShrooms = Eco->GetLevel(FName(TEXT("shrooms")));
+		for (int32 K = 0; K < Shrooms.Num(); ++K) { Shrooms[K]->SetVisibility(K < ShownShrooms); }
+	}
 	if (Globe) { Globe->AddLocalRotation(FRotator(0.f, 14.f * Dt, 0.f)); Globe->SetRelativeLocation(FVector(LunarBase::HexX - 520.0, 0, 250.f + 6.f * FMath::Sin(GetWorld()->GetTimeSeconds() * 1.3f))); } // holo koule se otáčí a vznáší
 	if (Kind == 4 && Door && Eco) // vrata: otevřou se, když přijede vozidlo (do 12 m před vraty) nebo když je hráč uvnitř
 	{

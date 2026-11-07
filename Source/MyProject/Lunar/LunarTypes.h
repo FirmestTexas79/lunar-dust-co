@@ -2,6 +2,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Lunar/LunarBalance.h"
 #include "LunarTypes.generated.h"
 
 /** What an upgrade level changes. */
@@ -110,7 +111,7 @@ namespace LunarWaves
 {
 	/** Night wave for day `Day` (1-based): count, enemy health and speed grow with the day. */
 	inline int32 WaveCount(int32 Day) { return FMath::Min(4 + 2 * (Day - 1), 40); }
-	inline float EnemyHealth(int32 Day) { return 40.f + 15.f * (Day - 1); }
+	inline float EnemyHealth(int32 Day) { return LunarBalance::Spider(Day); }
 	inline float EnemySpeed(int32 Day) { return FMath::Min(170.f + 6.f * (Day - 1), 300.f); }
 }
 

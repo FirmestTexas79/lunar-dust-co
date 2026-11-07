@@ -22,7 +22,7 @@ bool FLunarEconomyMathTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("first wave has 4 enemies"), LunarWaves::WaveCount(1), 4);
 	TestEqual(TEXT("wave grows by 2 per day"), LunarWaves::WaveCount(5), 12);
 	TestEqual(TEXT("wave is capped"), LunarWaves::WaveCount(500), 40);
-	TestEqual(TEXT("enemies get tougher"), LunarWaves::EnemyHealth(3), 70.f);
+	TestEqual(TEXT("enemies get tougher"), LunarWaves::EnemyHealth(3), 46.f);
 	TestEqual(TEXT("enemy speed is capped"), LunarWaves::EnemySpeed(500), 300.f);
 	return true;
 }

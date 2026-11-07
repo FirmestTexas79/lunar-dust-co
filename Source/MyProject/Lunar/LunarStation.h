@@ -28,6 +28,11 @@ public:
 
 	int32 Kind = 0;
 
+	/** Budova (Kind 3): výzva [E] u skříňky za VYLEPŠENÍM / u duhového tlačítka v ní (At = kde kreslit klávesu). */
+	bool Prompt(const FVector& Eye, FVector& At, FString& Label) const;
+	bool IsLockerOpen() const { return bLockOpen; }
+	FVector LockerButton() const;
+
 	/** Popisky ve světě: kreslí je HUD (TextRender neumí ř/č), poloha je v souřadnicích stanice, Size = výška písma v cm. */
 	struct FLabel { FVector Local; FString S; FLinearColor C; float Size; };
 	TArray<FLabel> Labels;
@@ -51,6 +56,19 @@ private:
 	UStaticMeshComponent* Mesh(const TCHAR* Name, FVector Loc, float Yaw);
 	float DoorOpen = 0.f;
 	void BuildGarage();
+	// skříňka za VYLEPŠENÍM: prostřední dvířka se otevřou (E), uvnitř duhové tlačítko „lolxd“ = vstup do tajného sklepa
+	void BuildLocker();
+	UPROPERTY() USceneComponent* LockHinge = nullptr;
+	UPROPERTY() UStaticMeshComponent* LockDoor = nullptr;
+	UPROPERTY() USceneComponent* BtnRoot = nullptr;
+	UPROPERTY() UStaticMeshComponent* BtnBase = nullptr;
+	UPROPERTY() TArray<UStaticMeshComponent*> Rings;
+	float LockYaw = 100.f, LockOpen = 0.f, BtnPress = 0.f;
+	bool bLockOpen = false;
+	// polička se vzorky hub z meteoritů vlevo od NÁSTROJŮ (10 podstavců, ukáže tolik hub, kolik jich hráč sebral)
+	void BuildShelf();
+	UPROPERTY() TArray<UStaticMeshComponent*> Shrooms;
+	int32 ShownShrooms = -1;
 };
 
 namespace LunarStationUi

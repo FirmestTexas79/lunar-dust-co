@@ -497,9 +497,11 @@ void ALunarBellwether::BeginCatch()
 		Cam->SetActorLocationAndRotation(Eye, VR);
 		PC->SetViewTargetWithBlend(Cam, 0.f);
 	}
-	if (AMyProjectCharacter* Ch = Player()) { Ch->SetCine(true, false); }
+	if (AMyProjectCharacter* Ch = Player()) { Ch->SetCine(true, false); Ch->SetActorHiddenInGame(true); } // kamera je v hlavě: bez těla (jinak je vidět jen oranžové hledí)
 	PC->SetIgnoreMoveInput(true); PC->SetIgnoreLookInput(true);
 	LunarAudio::Play2D(this, TEXT("SFX_Bell_Sting"), 0.9f);
+	LunarAudio::Play2D(this, TEXT("SFX_Catch_Grab"), 1.f);
+	bDevourSnd = false;
 	LunarAudio::Play2D(this, TEXT("SFX_BellNear"), 1.f, 0.85f);
 }
 
@@ -509,8 +511,7 @@ void ALunarBellwether::UpdateCatch()
 	if (!Cam) { return; }
 	const float Tc = ContactT;
 	auto Ease = [](float X) { X = FMath::Clamp(X, 0.f, 1.f); return X * X * (3.f - 2.f * X); };
-	const FVector Stars = StarsFace ? StarsFace->GetComponentLocation() : CatchFace;                   // hvězdy v obličeji = středobod
-	const FVector Lift = CatchFace + CatchLook * 260.f + CatchUp * 80.f, Close = CatchFace + CatchLook * 70.f;
+	const FVector Lift = CatchFace + CatchLook * 260.f, Close = CatchFace + CatchLook * 70.f; // obojí přesně na ose obličeje: kouká ti do očí
 	FVector P = CatchEye, Look = CatchF; float Shake = 0.f, Fov = 90.f;
 	if (Tc < 0.8f) { Shake = 3.f * (1.f - Tc / 0.8f) + 0.6f; }                                           // něco tě drapne zezadu
 	else if (Tc < 3.3f)                                                                                  // pomalu tě zvedá (nohy ve vzduchu)
@@ -523,13 +524,14 @@ void ALunarBellwether::UpdateCatch()
 		const float A = Ease((Tc - 3.3f) / 2.9f);
 		P = Lift;
 		const FVector Turned = CatchF.RotateAngleAxis(180.f * A, CatchUp) - CatchUp * 0.5f * (1.f - A);
-		Look = FMath::Lerp(Turned.GetSafeNormal(), (Stars - P).GetSafeNormal(), A * A).GetSafeNormal();
+		Look = FMath::Lerp(Turned.GetSafeNormal(), -CatchLook, A * A).GetSafeNormal();
 		Fov = 90.f + 12.f * FMath::Sin(PI * A); Shake = 0.5f;
 	}
 	else                                                                                                 // pomalu si tě přitahuje k obličeji, až zbydou jen hvězdy
 	{
 		const float A = FMath::Clamp((Tc - 6.2f) / (BwCatchLen - 7.2f), 0.f, 1.f);
-		P = FMath::Lerp(Lift, Close, A * A * (3.f - 2.f * A)); Look = (Stars - P).GetSafeNormal(); Fov = 90.f - 62.f * A; Shake = 0.25f + 0.8f * A * A;
+		P = FMath::Lerp(Lift, Close, A * A * (3.f - 2.f * A)); Look = -CatchLook; Fov = 90.f - 62.f * A; Shake = 0.25f + 0.8f * A * A;
+		if (!bDevourSnd) { bDevourSnd = true; LunarAudio::Play2D(this, TEXT("SFX_Catch_Devour"), 1.f); } // začne tě pojídat
 	}
 	if (StarsFace) { StarsFace->SetRelativeScale3D(FVector(0.04f, 0.2f, 0.25f) * (1.f + 0.35f * FMath::Clamp((Tc - 5.f) / 5.f, 0.f, 1.f))); }
 	if (FaceLight) { FaceLight->SetIntensity(10.f * FMath::Clamp((Tc - 3.f) / 4.f, 0.f, 1.f)); }
@@ -543,7 +545,7 @@ void ALunarBellwether::EndCatch()
 	APlayerController* PC = GetWorld()->GetFirstPlayerController();
 	if (!PC) { return; }
 	PC->SetIgnoreMoveInput(false); PC->SetIgnoreLookInput(false);
-	if (AMyProjectCharacter* Ch = Player()) { Ch->SetCine(false, false); PC->SetViewTargetWithBlend(Ch, 0.f); }
+	if (AMyProjectCharacter* Ch = Player()) { Ch->SetCine(false, false); Ch->SetActorHiddenInGame(false); PC->SetViewTargetWithBlend(Ch, 0.f); }
 	if (ACameraActor* Cam = CatchCam.Get()) { Cam->Destroy(); }
 	CatchCam.Reset();
 }
@@ -570,7 +572,7 @@ bool ALunarBellwether::Draw(ALunarHUD* H)
 	if (State == EBell::Ending) { DrawEnding(H, SX, SY); return true; }
 	if (State == EBell::Contact) // chycení: bez HUDu, jen šum, vinětace a na konci tma
 	{
-		if (ContactT < 0.1f) { H->DrawRect(FLinearColor(1, 1, 1, 0.85f), 0, 0, SX, SY); }
+		if (ContactT < 0.12f) { H->DrawRect(FLinearColor(0, 0, 0, 0.7f), 0, 0, SX, SY); } // drapnutí: krátké zatmění (dřív bílý záblesk)
 		const float K = ContactT / BwCatchLen;
 		const int32 N = static_cast<int32>(120 + 900 * K * K);
 		for (int32 I = 0; I < N; ++I) { const float G = FMath::FRand(); H->DrawRect(FLinearColor(G, G, G, 0.12f + 0.3f * K), FMath::FRand() * SX, FMath::FRand() * SY, (2 + 10 * FMath::FRand()) * S, (1 + 2 * FMath::FRand()) * S); }
@@ -691,7 +693,7 @@ void ALunarBellwether::DrawEnding(ALunarHUD* H, float SX, float SY)
 	for (int32 I = 0; I < 900; ++I) { const float G = FMath::FRand(); H->DrawRect(FLinearColor(G, G, G, 0.1f), FMath::FRand() * SX, FMath::FRand() * SY, (1 + FMath::FRand() * 3) * S, 1.f * S); }
 	for (float Y = 0; Y < SY; Y += 3.f * S) { H->DrawRect(FLinearColor(0, 0, 0, 0.18f), 0, Y, SX, 1.f * S); }
 	H->DrawRect(FLinearColor(1, 1, 1, 0.04f), 0, FMath::Fmod(Tm * 90.f * S, SY), SX, 9.f * S);
-	if (FMath::FRand() < 0.012f) { H->DrawRect(FLinearColor(0.9f, 0.9f, 0.9f, 0.85f), 0, 0, SX, SY); } // záblesk
+	if (FMath::FRand() < 0.012f) { H->DrawRect(FLinearColor(0, 0, 0, 0.55f), 0, 0, SX, SY); } // zaškobrtnutí obrazu (tmavé, žádný bílý záblesk)
 	APlayerController* PC = H->GetOwningPlayerController();
 	if (PC && Tm > 24.f && !bTestNoEnd && PC->WasInputKeyJustPressed(EKeys::Enter)) // jen Enter: kliknutí ani mezerník konec nepřeskočí
 	{

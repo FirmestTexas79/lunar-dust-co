@@ -165,15 +165,9 @@ void ALunarBasement::BuildCellar()
 
 // ---------- průběh ----------
 
-void ALunarBasement::StationUsed(int32 Kind)
+void ALunarBasement::Unlock()
 {
-	if (bUnlocked || Kind < 0 || Kind > 2) { return; }
-	static const int32 Order[3] = { 0, 2, 1 };          // vlevo nástroje, vzadu přijímač, vpravo vylepšení
-	const float Now = GetWorld()->GetTimeSeconds();
-	if (Now - SeqT > 90.f) { SeqIdx = 0; }
-	SeqIdx = Kind == Order[SeqIdx] ? SeqIdx + 1 : (Kind == Order[0] ? 1 : 0);
-	SeqT = Now;
-	if (SeqIdx < 3) { return; }
+	if (bUnlocked) { return; }
 	bUnlocked = true;
 	StartCut(); // poprvé cutscéna, na jejím konci zůstane výtah otevřený
 }
@@ -543,8 +537,7 @@ static FAutoConsoleCommandWithWorldAndArgs GCellarTest(TEXT("lunar.cellartest"),
 			if (Stage >= 3 && Stage <= 4) { MinYaw = FMath::Min(MinYaw, B->HeadYaw()); MaxYaw = FMath::Max(MaxYaw, B->HeadYaw()); }
 			switch (Stage)
 			{
-			case 0: Log(TEXT("start (hall)")); B->StationUsed(0); B->StationUsed(1); B->StationUsed(2); Log(TEXT("wrong order (expect unlocked=0)"));
-				B->TestSequence(); Log(TEXT("right order (expect unlocked=1)")); Mark = T; Stage = 1; break;
+			case 0: Log(TEXT("start (hall)")); B->TestSequence(); Log(TEXT("right order (expect unlocked=1)")); Mark = T; Stage = 1; break;
 			case 1: if (Since > 2.0f && !B->InCut()) { Put(B->HallLiftPos(), FVector(0, 1, 0)); Log(TEXT("stepped into the hall lift")); Mark = T; Stage = 2; } break;
 			case 2: if (Since > 5.5f) { Log(TEXT("after ride down (expect below=1, ground=1)")); Put(B->CellarLiftPos() + FVector(320, 60, 0), FVector(1, 0, 0)); Shot(); Mark = T; Stage = 3; } break;
 			case 3:

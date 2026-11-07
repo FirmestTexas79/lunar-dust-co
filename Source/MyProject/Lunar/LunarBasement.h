@@ -40,14 +40,14 @@ public:
 	static ALunarBasement* Get(const UWorld* W);
 	void Init(ALunarPlanet* InPlanet);
 
-	/** Hráč použil stanici (0 nástroje, 1 vylepšení, 2 přijímač). Správné pořadí odemkne výtah. */
-	void StationUsed(int32 Kind);
+	/** Duhové tlačítko „lolxd“ ve skříňce za VYLEPŠENÍM odemkne výtah (poprvé s cutscénou). */
+	void Unlock();
 	/** Překryv: značky u výtahu, bublina nad Lenkou, zatmívačka při jízdě. True = je černo, zbytek HUDu se nekreslí. */
 	bool Draw(ALunarHUD* Hud);
 
 	bool IsBelow() const { return bBelow; }
 	// testy (lunar.cellartest)
-	void TestSequence() { StationUsed(0); StationUsed(2); StationUsed(1); }
+	void TestSequence() { Unlock(); }
 	FVector HallLiftPos() const;
 	FVector CellarLiftPos() const;
 	FVector LenkaPos() const;
@@ -73,8 +73,6 @@ private:
 	TWeakObjectPtr<ALunarPlanet> Planet;
 	FVector Hall = FVector::ZeroVector, Cel = FVector::ZeroVector; // PoleTop a střed podlahy sklepa
 	FLift HallLift, CelLift;
-	int32 SeqIdx = 0;
-	float SeqT = 0.f;
 	enum class ERide : uint8 { None, Down, Up };
 	ERide Ride = ERide::None;
 	float RT = 0.f, Black = 0.f;

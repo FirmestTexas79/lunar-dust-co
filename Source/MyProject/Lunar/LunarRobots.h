@@ -51,6 +51,10 @@ public:
 	/** Noc: pavučina pavouka robota omráčí (stojí, jiskří, je zabalený v pavučině). */
 	void Stun(int32 Index, float Secs);
 	bool IsStunned(int32 Index) const { return Bots.IsValidIndex(Index) && Bots[Index].Stun > 0.f; }
+	/** E na zapředeného robota (do 3,5 m): strhne pavučinu, robot jede dál. */
+	/** Zapředený robot do R od P (výzva [E] nad ním). */
+	bool StunnedNear(const FVector& P, float R, FVector& Out) const;
+	bool Unweb(const FVector& From, const FVector& Dir) { const int32 I = Aimed(From, Dir, 350.f); if (!IsStunned(I)) { return false; } Bots[I].Stun = 0.001f; return true; }
 	/** Pavouk žere náklad omráčeného robota; vrátí snědené kg. */
 	double EatBot(int32 Index, double Kg) { if (!Bots.IsValidIndex(Index)) { return 0.0; } const double Ok = FMath::Clamp(Kg, 0.0, Bots[Index].Kg); Bots[Index].Kg -= Ok; return Ok; }
 

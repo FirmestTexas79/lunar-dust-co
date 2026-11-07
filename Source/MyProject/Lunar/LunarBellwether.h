@@ -94,6 +94,7 @@ private:
 	void UpdateCatch();
 	void EndCatch();
 	double EndStart = -1.0;
+	bool bDevourSnd = false;
 
 	void Begin(float Meters, const FVector& InBearing);
 	void Enter(EBell S);

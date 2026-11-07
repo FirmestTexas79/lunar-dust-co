@@ -291,10 +291,17 @@ void ADayNightDirector::SpawnEnemy()
 			const double A = FMath::FRandRange(0.0, 2.0 * PI), Th = FMath::FRandRange(6000.0, 8000.0) / Pl->Radius;
 			D = FVector(FMath::Sin(Th) * FMath::Cos(A), FMath::Sin(Th) * FMath::Sin(A), FMath::Cos(Th));
 		}
+		if (FMath::FRand() < 0.75f) // většinou od přední strany základny (+Y, kde jsou dveře a plošina), ne zezadu od doupat
+		{
+			const FVector Pole = (Pl->PoleTop() - Pl->Center()).GetSafeNormal();
+			const double Th = FMath::Acos(FMath::Clamp(FVector::DotProduct(D, Pole), -1.0, 1.0)), Az = FMath::DegreesToRadians(90.0 + FMath::FRandRange(-55.0, 55.0));
+			const FVector Ax = (FVector::ForwardVector - Pole * Pole.X).GetSafeNormal(), Ay = FVector::CrossProduct(Pole, Ax);
+			D = (Pole * FMath::Cos(Th) + (Ax * FMath::Cos(Az) + Ay * FMath::Sin(Az)) * FMath::Sin(Th)).GetSafeNormal();
+		}
 		if (AEnemyUnit* E = GetWorld()->SpawnActor<AEnemyUnit>(Pl->Center() + D * Pl->Radius, FRotator::ZeroRotator))
 		{
 			const bool bJumper = Day >= 2 && FMath::FRand() < FMath::Min(0.12f + 0.04f * Day, 0.35f); // od druhé noci i skákači
-			E->Init(this, Pl->PoleTop(), LunarWaves::EnemyHealth(Day) * (bJumper ? 0.35f : 1.f), LunarWaves::EnemySpeed(Day) * (bJumper ? 2.6f : 1.f), (bJumper ? 2.0 : 4.0) + Day);
+			E->Init(this, Pl->PoleTop(), bJumper ? LunarBalance::Jumper : LunarWaves::EnemyHealth(Day), LunarWaves::EnemySpeed(Day) * (bJumper ? 2.6f : 1.f), (bJumper ? 2.0 : 4.0) + Day);
 			E->InitSpider(Pl, bJumper ? ESpiderKind::Jumper : ESpiderKind::Spider);
 		}
 		return;

@@ -1,8 +1,13 @@
 #include "Lunar/LunarArmory.h"
+#include "Lunar/LunarBalance.h"
 #include "Lunar/LunarPlanet.h"
 #include "Lunar/LunarHUD.h"
 #include "Lunar/LunarAudio.h"
 #include "Lunar/LunarEconomySubsystem.h"
+#include "Lunar/LunarStation.h"
+#include "Lunar/LunarSkyFx.h"
+#include "Lunar/LunarRobots.h"
+#include "Lunar/LunarBasement.h"
 #include "MyProjectCharacter.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
@@ -21,9 +26,9 @@
 namespace LunarWeapons
 {
 	const FDef Defs[Count] = {
-		{ TEXT("Páčidlo"), TEXT("SM_Wpn_Crowbar"), TEXT("wpn_crowbar"), 45.f, 0.55f, false, 0.0, FVector(26.f, 22.f, -26.f), FRotator(38.f, -14.f, 0.f), FVector(52.f, 0.f, 0.f), 1.f },
-		{ TEXT("Signálka"), TEXT("SM_Wpn_Pistol"), TEXT("wpn_pistol"), 34.f, 0.32f, false, 0.0, FVector(36.f, 17.f, -13.f), FRotator(2.f, -2.f, 0.f), FVector(20.f, 0.f, 4.2f), 0.75f },
-		{ TEXT("Nýtovačka NV-2"), TEXT("SM_Wpn_Rifle"), TEXT("wpn_rifle"), 13.f, 0.09f, true, 15000.0, FVector(34.f, 15.f, -15.f), FRotator(1.f, -2.f, 0.f), FVector(44.f, 0.f, 6.f), 1.35f },
+		{ TEXT("Páčidlo"), TEXT("SM_Wpn_Crowbar"), TEXT("wpn_crowbar"), LunarBalance::Crowbar, 0.55f, false, 0.0, FVector(26.f, 22.f, -26.f), FRotator(38.f, -14.f, 0.f), FVector(52.f, 0.f, 0.f), 1.f },
+		{ TEXT("Signálka"), TEXT("SM_Wpn_Pistol"), TEXT("wpn_pistol"), LunarBalance::Pistol, 0.32f, false, 0.0, FVector(36.f, 17.f, -13.f), FRotator(2.f, -2.f, 0.f), FVector(20.f, 0.f, 4.2f), 0.75f },
+		{ TEXT("Nýtovačka NV-2"), TEXT("SM_Wpn_Rifle"), TEXT("wpn_rifle"), LunarBalance::Rifle, 0.09f, true, 15000.0, FVector(34.f, 15.f, -15.f), FRotator(1.f, -2.f, 0.f), FVector(44.f, 0.f, 6.f), 1.35f },
 	};
 	bool Has(const ULunarEconomySubsystem* Eco, int32 I) { return I == 0 || (Eco && Eco->GetLevel(Owned(I)) > 0); }
 	int32 Equipped(const ULunarEconomySubsystem* Eco) { const int32 G = Eco ? Eco->GetLevel(Gun) : 0; return G >= 1 && G < Count && Has(Eco, G) ? G : 0; }
@@ -62,11 +67,23 @@ void ALunarArmory::PlaceOnTable()
 	const ALunarPlanet* Pl = Planet.Get();
 	if (!Pl || !Pistol) { return; }
 	const FVector XY = Pl->PoleTop() + FVector(LunarBase::HexX - 520.0 - 75.0, 35.0, 0.0);
+	// deska stolu: paprsek po trojúhelnících modelu (stůl nemá jednoduchou kolizi), záložně horní hrana jeho obalu
+	UStaticMeshComponent* Table = nullptr;
+	for (ALunarStation* St : TActorRange<ALunarStation>(GetWorld()))
+	{
+		TInlineComponentArray<UStaticMeshComponent*> Ms(St);
+		for (UStaticMeshComponent* M : Ms) { if (M->GetStaticMesh() && M->GetStaticMesh()->GetName() == TEXT("SM_HoloTable")) { Table = M; } }
+	}
 	FHitResult H;
-	FCollisionQueryParams Q(SCENE_QUERY_STAT(ArmoryTable), false, this);
-	if (APawn* P = UGameplayStatics::GetPlayerPawn(this, 0)) { Q.AddIgnoredActor(P); }
-	const bool bHit = GetWorld()->LineTraceSingleByChannel(H, XY + FVector(0, 0, 220.0), XY, ECC_Visibility, Q);
-	Pistol->SetWorldLocationAndRotation((bHit ? FVector(H.ImpactPoint) : XY + FVector(0, 0, 95.0)) + FVector(0, 0, 3.0), FRotator(0.f, 115.f, 90.f)); // leží na boku
+	FCollisionQueryParams Q(SCENE_QUERY_STAT(ArmoryTable), true);
+	double Top = XY.Z + 95.0;
+	const TCHAR* Via = TEXT("guess");
+	if (Table && Table->LineTraceComponent(H, XY + FVector(0, 0, 220.0), XY, Q)) { Top = H.ImpactPoint.Z; Via = TEXT("trace"); }
+	else if (Table) { Top = Table->Bounds.Origin.Z + Table->Bounds.BoxExtent.Z; Via = TEXT("bounds"); }
+	UE_LOG(LogTemp, Display, TEXT("Lunar: armory table top=%.1f cm above floor via %s"), Top - XY.Z, Via);
+	Pistol->SetWorldLocationAndRotation(FVector(XY.X, XY.Y, Top), FRotator(0.f, 115.f, 90.f)); // leží na boku
+	Pistol->UpdateBounds();
+	Pistol->AddWorldOffset(FVector(0.0, 0.0, Top - (Pistol->Bounds.Origin.Z - Pistol->Bounds.BoxExtent.Z) + 0.3)); // spodek modelu přesně na desce
 	bPlaced = true;
 }
 
@@ -84,6 +101,7 @@ void ALunarArmory::Tick(float Dt)
 bool ALunarArmory::UsePickup(UPrimitiveComponent* Hit, const FVector& PlayerPos)
 {
 	ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>();
+	if (ALunarSkyFx* Fx = TActorIterator<ALunarSkyFx>(GetWorld()) ? *TActorIterator<ALunarSkyFx>(GetWorld()) : nullptr; Fx && Fx->PickShroom(PlayerPos)) { return true; } // houba z meteoritu
 	if (!Eco || !Pistol || !bPlaced || LunarWeapons::Has(Eco, 1)) { return false; }
 	if (Hit != Pistol && FVector::Dist(PlayerPos, Pistol->GetComponentLocation()) > 220.f) { return false; }
 	Eco->SetLevel(LunarWeapons::Owned(1), 1);
@@ -95,18 +113,55 @@ bool ALunarArmory::UsePickup(UPrimitiveComponent* Hit, const FVector& PlayerPos)
 
 void ALunarArmory::Draw(ALunarHUD* H)
 {
+	// výzvy [E]: nad věcí, se kterou jde něco udělat, se vznáší klávesa E v rámečku (jen nejbližší, jen když jsi dost blízko)
 	UCanvas* C = H ? H->GetCv() : nullptr;
 	const APawn* Me = H ? H->GetOwningPawn() : nullptr;
 	const ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>();
-	if (!C || !Me || !GEngine || !Pistol || !bPlaced || !Eco || LunarWeapons::Has(Eco, 1)) { return; }
-	if (FVector::Dist(Me->GetActorLocation(), Pistol->GetComponentLocation()) > 260.f) { return; }
-	const FVector P = C->Project(Pistol->GetComponentLocation() + FVector(0, 0, 40.0));
-	if (P.Z <= 0.f) { return; }
-	const float S = C->SizeY / 720.f;
-	const FString Tx = TEXT("[E] Vzít pistoli");
-	float W = 0.f, Hh = 0.f; H->GetTextSize(Tx, W, Hh, GEngine->GetLargeFont(), 0.6f * S);
-	H->DrawText(Tx, FLinearColor(0, 0, 0), P.X - W * 0.5f + 2, P.Y + 2, GEngine->GetLargeFont(), 0.6f * S);
-	H->DrawText(Tx, FLinearColor(0.75f, 0.88f, 1.f), P.X - W * 0.5f, P.Y, GEngine->GetLargeFont(), 0.6f * S);
+	const ALunarPlanet* Pl = Planet.Get();
+	if (!C || !Me || !GEngine || !Eco || !Pl || Eco->StationMenu != 0 || Eco->bDriving) { return; }
+	const FVector P = Me->GetActorLocation();
+	FVector Best = FVector::ZeroVector; FString Label; float BestF = 1.f;
+	auto Try = [&](const FVector& At, const FString& L, float Range) { const float F = static_cast<float>(FVector::Dist(P, At)) / Range; if (F < BestF) { BestF = F; Best = At; Label = L; } };
+	if (Pistol && bPlaced && !LunarWeapons::Has(Eco, 1)) { Try(Pistol->Bounds.Origin + FVector(0, 0, 22.0), TEXT("Vzít pistoli"), 260.f); }
+	if (const ALunarSkyFx* Fx = TActorIterator<ALunarSkyFx>(GetWorld()) ? *TActorIterator<ALunarSkyFx>(GetWorld()) : nullptr; Fx && Fx->GetShroom())
+	{
+		const FVector S = Fx->GetShroom()->GetComponentLocation();
+		Try(S + (S - Pl->Center()).GetSafeNormal() * 60.0, TEXT("Sebrat houbu"), 450.f);
+	}
+	for (const ALunarStation* St : TActorRange<ALunarStation>(GetWorld())) { FVector A; FString L; if (St->Kind == 3 && St->Prompt(P, A, L)) { Try(A, L, 300.f); } }
+	for (const ALunarRobots* R : TActorRange<ALunarRobots>(GetWorld())) { FVector A; if (R->StunnedNear(P, 350.f, A)) { Try(A, TEXT("Strhnout pavučinu"), 350.f); } }
+	if (BestF < 1.f) { DrawKey(H, Best, Label, BestF); }
+}
+
+void ALunarArmory::DrawKey(ALunarHUD* H, const FVector& At, const FString& Label, float Far) const
+{
+	UCanvas* C = H->GetCv();
+	const FVector Pr = C->Project(At);
+	if (Pr.Z <= 0.f) { return; }
+	const float S = C->SizeY / 720.f, A = FMath::Clamp((1.f - Far) * 4.f, 0.f, 1.f); // u okraje dosahu se rozplyne
+	const float K = 34.f * S, X = Pr.X - K * 0.5f, Y = Pr.Y - K * 0.5f + 3.f * S * FMath::Sin(T * 2.4f); // pomalu se vznáší
+	const FLinearColor Or(1.f, 0.42f, 0.06f, A);
+	H->DrawRect(FLinearColor(0, 0, 0, 0.45f * A), X + 3.f * S, Y + 5.f * S, K, K);                       // stín
+	H->DrawRect(Or, X - 2.f * S, Y - 2.f * S, K + 4.f * S, K + 4.f * S);                                 // oranžový rám
+	H->DrawRect(FLinearColor(0.035f, 0.04f, 0.05f, 0.97f * A), X, Y, K, K);                             // tělo klávesy
+	H->DrawRect(FLinearColor(0.11f, 0.12f, 0.15f, A), X + 2.f * S, Y + 2.f * S, K - 4.f * S, K * 0.74f); // horní plocha
+	H->DrawRect(FLinearColor(1, 1, 1, 0.16f * A), X + 4.f * S, Y + 3.f * S, K - 8.f * S, 1.5f * S);       // odlesk
+	const float G = (5.f + 1.5f * FMath::Sin(T * 4.f)) * S, L = 7.f * S, W = 2.f * S;                   // rohové značky pulzují
+	for (int32 I = 0; I < 4; ++I)
+	{
+		const float Cx = (I & 1) ? X + K + G : X - G, Cy = (I & 2) ? Y + K + G : Y - G, Dx = (I & 1) ? -1.f : 1.f, Dy = (I & 2) ? -1.f : 1.f;
+		H->DrawRect(FLinearColor(1.f, 0.6f, 0.2f, 0.8f * A), Dx > 0 ? Cx : Cx - L, Dy > 0 ? Cy : Cy - W, L, W);
+		H->DrawRect(FLinearColor(1.f, 0.6f, 0.2f, 0.8f * A), Dx > 0 ? Cx : Cx - W, Dy > 0 ? Cy : Cy - L, W, L);
+	}
+	UFont* F = GEngine->GetLargeFont();
+	float Tw = 0.f, Th = 0.f;
+	H->GetTextSize(TEXT("E"), Tw, Th, F, 0.95f * S);
+	H->DrawText(TEXT("E"), FLinearColor(1.f, 1.f, 1.f, A), X + (K - Tw) * 0.5f, Y + (K * 0.74f - Th) * 0.5f + 2.f * S, F, 0.95f * S);
+	H->GetTextSize(Label, Tw, Th, F, 0.5f * S);
+	const float Ly = Y + K + 10.f * S;
+	H->DrawRect(FLinearColor(0.02f, 0.025f, 0.035f, 0.7f * A), Pr.X - Tw * 0.5f - 6.f * S, Ly - 2.f * S, Tw + 12.f * S, Th + 4.f * S);
+	H->DrawRect(Or, Pr.X - Tw * 0.5f - 6.f * S, Ly - 2.f * S, 2.f * S, Th + 4.f * S);
+	H->DrawText(Label, FLinearColor(0.92f, 0.95f, 1.f, A), Pr.X - Tw * 0.5f, Ly, F, 0.5f * S);
 }
 
 // lunar.weapontest [shot]: pistole na stole (snímek), sebrání, v ruce pistole / páčidlo / nýtovačka (snímky), inventář (snímek).
@@ -134,18 +189,32 @@ static FAutoConsoleCommandWithWorldAndArgs GWeaponTest(TEXT("lunar.weapontest"),
 				auto Snap = [&](const TCHAR* Name) { if (bShot) { const FString F = FPaths::ProjectSavedDir() / FString::Printf(TEXT("Screenshots/wpn_%02d_%s.png"), N, Name); W->GetTimerManager().SetTimer(Hs, FTimerDelegate::CreateLambda([F]() { FScreenshotRequest::RequestScreenshot(F, true, false); }), 0.9f, false); } };
 				auto Log = [&](const TCHAR* What) { UE_LOG(LogTemp, Display, TEXT("Lunar: weapontest t=%d %s own1=%d own2=%d gun=%d hand=%d credits=%.0f"), N, What, LunarWeapons::Has(Eco, 1), LunarWeapons::Has(Eco, 2), LunarWeapons::Equipped(Eco), Me->GetHand(), Eco->GetCredits()); };
 				const FVector P = A->PistolSpot();
-				if (N == 2) { Cam->SetActorLocationAndRotation(P + FVector(-110.0, -70.0, 70.0), (P - (P + FVector(-110.0, -70.0, 70.0))).Rotation()); PC->SetViewTargetWithBlend(Cam.Get(), 0.f); Log(TEXT("pistol on table")); Snap(TEXT("table")); }
-				if (N == 4) { PC->SetViewTargetWithBlend(Me, 0.f); const bool bOk = A->UsePickup(nullptr, P); Log(*FString::Printf(TEXT("pickup=%d"), bOk)); Me->SetActorLocation(Pl->PoleTop() + FVector(0.0, 1500.0, 120.0)); }
+				ALunarStation* House = nullptr;
+				for (ALunarStation* St : TActorRange<ALunarStation>(W)) { if (St->Kind == 3) { House = St; } }
+				auto Look = [&](const FVector& From, const FVector& To) { Cam->SetActorLocationAndRotation(From, (To - From).Rotation()); PC->SetViewTargetWithBlend(Cam.Get(), 0.f); };
+				const FVector Pole = Pl->PoleTop();
+				const FVector2D SA(-LunarBase::HexX - LunarBase::HexAp, LunarBase::HexR * 0.5), SB(-LunarBase::HexX, LunarBase::HexR), SD = (SB - SA).GetSafeNormal(), SN(SD.Y, -SD.X);
+				const FVector Shelf = Pole + FVector(SA + SD * 760.0 + SN * 29.0, 110.0);
+				const FVector Lk = Pole + FVector(LunarBase::HexX + LunarBase::HexAp - 45.0, 0.0, 0.0);
+				if (N == 2) { Me->SetActorLocation(P + FVector(-160.0, -40.0, 60.0)); Look(P + FVector(-110.0, -70.0, 70.0), P); Log(TEXT("pistol on table")); Snap(TEXT("table")); }
+				if (N == 4) { PC->SetViewTargetWithBlend(Me, 0.f); const bool bOk = A->UsePickup(nullptr, P); Log(*FString::Printf(TEXT("pickup=%d"), bOk)); Me->SetActorLocation(Pole + FVector(0.0, 1500.0, 120.0)); }
 				if (N == 5) { Me->TestHand(2); }
 				if (N == 6) { Log(TEXT("pistol in hand")); Snap(TEXT("pistol")); }
 				if (N == 7) { Me->TestHand(1); }
 				if (N == 8) { Log(TEXT("crowbar in hand")); Snap(TEXT("crowbar")); }
-				if (N == 9) { Eco->AddCredits(20000.0); Eco->SetLevel(LunarWeapons::Owned(2), 1); Eco->SetLevel(LunarWeapons::Gun, 2); Me->TestHand(2); }
-				if (N == 10) { Log(TEXT("rifle in hand")); Snap(TEXT("rifle")); }
-				if (N == 11) { Me->TestHand(0); if (ALunarHUD* Hud = Cast<ALunarHUD>(PC->GetHUD())) { Hud->bInventory = true; } }
-				if (N == 12) { Log(TEXT("inventory")); Snap(TEXT("inventory")); }
-				if (N == 13) { if (ALunarHUD* Hud = Cast<ALunarHUD>(PC->GetHUD())) { Hud->bInventory = false; } Log(TEXT("end")); }
-				if (N == 14) { if (FApp::IsUnattended()) { FPlatformMisc::RequestExit(false); } else { W->GetTimerManager().ClearTimer(H2); if (Cam.IsValid()) { Cam->Destroy(); } } }
+				if (N == 9) { Me->TestMelee(0.3f); Snap(TEXT("swing_a")); }
+				if (N == 10) { Me->TestMelee(0.42f); Snap(TEXT("swing_b")); }
+				if (N == 11) { Me->TestMelee(-1.f); Eco->AddCredits(20000.0); Eco->SetLevel(LunarWeapons::Owned(2), 1); Eco->SetLevel(LunarWeapons::Gun, 2); Me->TestHand(2); }
+				if (N == 12) { Log(TEXT("rifle in hand")); Snap(TEXT("rifle")); }
+				if (N == 13) { Me->TestHand(0); if (ALunarHUD* Hud = Cast<ALunarHUD>(PC->GetHUD())) { Hud->bInventory = true; } }
+				if (N == 14) { Log(TEXT("inventory")); Snap(TEXT("inventory")); }
+				if (N == 15) { if (ALunarHUD* Hud = Cast<ALunarHUD>(PC->GetHUD())) { Hud->bInventory = false; } Eco->SetLevel(FName(TEXT("shrooms")), 10); Me->SetActorLocation(Pole + FVector(0.0, 0.0, 120.0)); Look(Shelf + FVector(SN * 300.0, 90.0), Shelf); Log(TEXT("shelf")); Snap(TEXT("shelf")); }
+				if (N == 16 && House) { const FVector At = Lk + FVector(-35.0, 0.0, 100.0); House->Use(Eco, PC, nullptr, &At); Me->SetActorLocation(Lk + FVector(-200.0, 60.0, 100.0)); }
+				if (N == 17) { Look(Lk + FVector(-210.0, -50.0, 150.0), Lk + FVector(-10.0, 0.0, 95.0)); Log(*FString::Printf(TEXT("locker open=%d"), House ? House->IsLockerOpen() : -1)); Snap(TEXT("locker")); }
+				if (N == 18) { Look(House->LockerButton() + FVector(-55.0, -10.0, 45.0), House->LockerButton()); Snap(TEXT("button")); }
+				if (N == 19 && House) { const FVector At = House->LockerButton(); House->Use(Eco, PC, nullptr, &At); ALunarBasement* Bs = ALunarBasement::Get(W); Log(*FString::Printf(TEXT("button pressed, basement unlocked=%d"), Bs ? Bs->bUnlocked : -1)); }
+				if (N == 20) { Log(TEXT("end")); }
+				if (N == 21) { if (FApp::IsUnattended()) { FPlatformMisc::RequestExit(false); } else { W->GetTimerManager().ClearTimer(H2); if (Cam.IsValid()) { Cam->Destroy(); } } }
 			}), 1.5f, true);
 		}), 7.f, false);
 	}));
