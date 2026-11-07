@@ -97,19 +97,22 @@ Z první osoby ho vidíš jen jako stín a ruce, třetí osobu zapneš klávesou
 | WASD, myš, mezerník | pohyb, rozhlížení, skok |
 | levé tlačítko | vysávání (rámeček na zemi ukazuje záběr), ve vozidle sání |
 | R (držet) | natočení rámečku záběru (když na hledí nesedí skákač) |
-| 1, 2, kolečko | nástroj ve slotu 1 / 2 (výměna ve stanici NÁSTROJE) |
+| 1, 2, kolečko | úklidový nástroj ve slotu 1 / 2 (výměna ve stanici NÁSTROJE) |
+| 3 | páčidlo (zbraň na blízko, vždy u sebe), LMB úder |
+| 4 nebo pravé tlačítko | vytáhne vybavenou střelnou zbraň (Signálka leží na stole s hologramem, Nýtovačka se kupuje v inventáři), LMB/PMB střílí |
+| I | inventář: Úklid (sloty, suroviny) a Souboj (páčidlo, vybavení a koupě střelné zbraně) |
 | E | stanice, garáž, vysypat prach do kontejneru, skladu munice nebo Prachometu, nasednout a vystoupit z vozidla |
 | Tab | menu Stavět (pás, lis, kontejner, robot, Prachomet, Těžká věž, Reflektor, sklad munice) |
 | U | u věže: vylepšení za chitin |
 | R (mačkat) | skákači na hledí: plní ukazatel, plný = rukou je smeteš (čím víc skákačů, tím pomaleji); omráčeného zastřel, vrátí vysáté |
 | E u páky (místnost s VYLEPŠENÍM) | nouzové napájení: pásy, lis a roboti stojí, světla základny rudnou |
 | X | tanker (1 kg) v náručí, LMB ho položí na pás |
-| pravé tlačítko | blaster v noci; podržením na robotu ho vezmeš do inventáře |
+| pravé tlačítko | bez zbraně střílí vysavač (blaster); podržením na robotu ho vezmeš do inventáře |
 | J | seznam achievementů |
 | V | první / třetí osoba |
 | Esc (v editoru P) | pauza: pokračovat, uložit, načíst, nastavení, hlavní menu, vypnout |
 | M | mapa (pohled shora, celý Měsíc) |
-| ~ | konzole (jen vývojová verze): `lunar.add`, `lunar.cleanall`, `lunar.event stars/meteors/storm`, `lunar.skytest`, `lunar.twilight`, `lunar.night`, `lunar.towertest`, `lunar.nest list/goto 3/clear/grow`, `lunar.nesttest`, `lunar.broodtest`, `lunar.bell start/hunt/catch/leave`, `lunar.belltest` (jen automatický test, přesouvá hráče), `lunar.ach 3`, `lunar.belttest`, `lunar.pshot hall` … |
+| ~ | konzole (jen vývojová verze): `lunar.add`, `lunar.cleanall`, `lunar.event stars/meteors/storm`, `lunar.skytest`, `lunar.twilight`, `lunar.night`, `lunar.towertest`, `lunar.nest list/goto 3/clear/grow`, `lunar.nesttest`, `lunar.broodtest`, `lunar.bell start/hunt/catch/ending/leave` (catch = jen chycení bez trestu), `lunar.belltest` (jen automatický test, přesouvá hráče), `lunar.weapontest`, `lunar.ach 3`, `lunar.belttest`, `lunar.pshot hall` … |
 
 ## Pro vývojáře
 
@@ -142,6 +145,7 @@ Grafy `BP_EventDirector` (události na obloze), `BP_Tower` (efekty výstřelu v�
 | `ALunarHUD` | HUD, hlavní menu s CRT úvodem, pauza, nastavení, achievementy (ikony z `UI/Icons`) |
 | `LunarSettings` | nastavení hry (rozlišení, FOV, citlivost, hlasitosti, retro filtr) |
 | `ADayNightDirector`, `AEnemyUnit` | den, soumrak a noc, ranní hlášení; pavouci (`ESpiderKind`: obyčejný, královna, skákač) s výběrem cíle, cestou A*, žraním prachu a pavučinou na roboty; skákač skáče na hledí a vysává (BP potomek `BP_DayNight`) |
+| `ALunarArmory`, `LunarWeapons` | zbraně (páčidlo, Signálka, Nýtovačka), pistole na stole s hologramem; přepínání a střelba jsou v `AMyProjectCharacter` |
 | `ALunarBellwether` | entita č. 02: pozorovatel, rušení, lov, tři dotyky a skrytý konec; nouzová páka v hale, houstnoucí tma (post-process) |
 | `ALunarNest` | pavoučí hnízda: rozmístění podle vzdálenosti, stavby se životy, stráže a královna, pavučina pod kterou nejde vysávat, růst za úsvitu (BP potomek `BP_Nest`) |
 | `ALunarTower`, `ALunarPickup` | věže noční obrany a sklad munice (BP potomek `BP_Tower`), chitin a pytel prachu z pavouka |
@@ -152,8 +156,8 @@ Grafy `BP_EventDirector` (události na obloze), `BP_Tower` (efekty výstřelu v�
 
 Starší plochá aréna (voxelový terén, drony, noční vlny) zůstává v kódu, zapne se `lunar.flat 1`.
 
-Modely a materiály se generují skripty v `Tools/` (Blender: `make_models_v3_blender.py`, `make_vehicles_blender.py`, `make_towers_blender.py`, `make_nest_blender.py`, `make_brood_blender.py`, `make_bellwether_blender.py` + sdílené `blender_lib.py`; Unreal:
-`make_moon_material.py`, `import_models_v3.py`, `import_nest.py`, `import_brood.py`, `import_bellwether.py`). Zvuky Bellwethera syntetizuje `make_bell_audio.py` (numpy).
+Modely a materiály se generují skripty v `Tools/` (Blender: `make_models_v3_blender.py`, `make_vehicles_blender.py`, `make_towers_blender.py`, `make_nest_blender.py`, `make_brood_blender.py`, `make_bellwether_blender.py`, `make_weapons_blender.py` + sdílené `blender_lib.py`; Unreal:
+`make_moon_material.py`, `import_models_v3.py`, `import_nest.py`, `import_brood.py`, `import_bellwether.py`, `import_weapons.py`). Zvuky Bellwethera syntetizuje `make_bell_audio.py` (numpy).
 
 ## Dokumentace
 

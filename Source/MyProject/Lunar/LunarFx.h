@@ -23,6 +23,8 @@ namespace LunarFx
 			C->SetStaticMesh(Cube);
 			A->SetActorScale3D(FVector(0.1f));
 			C->SetCollisionProfileName(TEXT("PhysicsActor"));
+			C->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);   // úlomky nesmí hráče nadhazovat (ve vzduchu ho výbuch věže vystřelil do nebe)
+			C->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore);
 			C->SetSimulatePhysics(true);
 			C->SetCastShadow(false);
 			LunarVisual::Tint(C, Color);

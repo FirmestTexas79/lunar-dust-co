@@ -206,11 +206,21 @@ public:
 	/** R: zběsilé mačkání plní ukazatel; plný = rukou si přetáhneš přes hledí a smeteš všechny skákače. */
 	float GetShakeBar() const { return ShakeBar; }
 	bool IsSwiping() const { return SwipeT >= 0.f; }
+	/** V ruce: 0 úklidový nástroj, 1 páčidlo, 2 střelná zbraň. */
+	int32 GetHand() const { return Hand; }
+	void TestHand(int32 NewHand) { RequestHand(NewHand); }
 private:
 	TWeakObjectPtr<AEnemyUnit> Jumpers[3];
 	bool bCine = false;
 	float WebT = 0.f, HurtT = 0.f, WalkBase = 0.f;
 	float ShakeBar = 0.f, SwipeT = -1.f;
+	// zbraně: v ruce 0 úklidový nástroj, 1 páčidlo, 2 střelná zbraň; přepnutí = schovat (0..0,22 s) a vytáhnout (0,22..0,45 s)
+	int32 Hand = 0, HandNext = 0;
+	float HandT = -1.f, GunCool = 0.f, MeleeT = 0.f, Recoil = 0.f;
+	UPROPERTY() UStaticMeshComponent* WeaponMesh = nullptr;
+	void RequestHand(int32 NewHand);
+	void TickCombat(class APlayerController* PC, class ULunarEconomySubsystem* Eco, float Dt, bool bCanAct);
+	float ToolDrop() const { return Hand != 0 ? 1.f : HandT < 0.f ? 0.f : HandNext != Hand ? FMath::Min(HandT / 0.22f, 1.f) : 1.f - FMath::Clamp((HandT - 0.22f) / 0.23f, 0.f, 1.f); }
 	bool bSwipeTorn = false;
 	void TickShakeOff(class APlayerController* PC, float Dt);
 public:

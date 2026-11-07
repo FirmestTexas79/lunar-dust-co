@@ -24,6 +24,7 @@
 #include "Misc/Paths.h"
 #include "Camera/CameraActor.h"
 #include "InputCoreTypes.h"
+#include "Engine/Font.h"
 #include "Camera/CameraComponent.h"
 #include "Misc/App.h"
 
@@ -34,7 +35,7 @@ namespace
 	const FVector BwChest[3] = { FVector(36.3, 0, 408.9), FVector(61.9, 0, 227.2), FVector(72.1, 0, 378.4) };
 	const FVector BwFace[3] = { FVector(61.0, 0, 462.3), FVector(104.1, 0, 250.3), FVector(141.1, 0.1, 375.5) };
 	const FVector BwLook[3] = { FVector(0.958, 0, -0.287), FVector(0.944, 0, -0.33), FVector(0.871, -0.105, -0.479) };
-	constexpr float BwCatchLen = 5.4f;   // délka chycení [s]
+	constexpr float BwCatchLen = 11.f;   // délka chycení [s]: drapne, pomalu zvedne, pomalu otočí, pomalu přitáhne k hvězdám
 	const FName BwContacts(TEXT("bell_contacts")), BwMet(TEXT("bell_met"));
 	const FLinearColor BwRed(1.f, 0.06f, 0.03f);
 
@@ -104,6 +105,9 @@ void ALunarBellwether::Init(ALunarPlanet* InPlanet)
 	StarsChest = BwMesh(this, Body, TEXT("SM_Bell_Stars"));
 	StarsFace = BwMesh(this, Body, TEXT("SM_Bell_Stars"));
 	StarsChest->SetCastShadow(false); StarsFace->SetCastShadow(false);
+	FaceLight = NewObject<UPointLightComponent>(this);
+	FaceLight->SetupAttachment(StarsFace); FaceLight->SetIntensityUnits(ELightUnits::Candelas); FaceLight->SetIntensity(0.f);
+	FaceLight->SetAttenuationRadius(500.f); FaceLight->SetLightColor(FLinearColor(0.6f, 0.75f, 1.f)); FaceLight->SetCastShadows(false); FaceLight->RegisterComponent();
 	// houstnoucí tma: celoplošný post-process, váhu zvedá Tick (pomalu, ať si toho hráč hned nevšimne)
 	Gloom = NewObject<UPostProcessComponent>(this);
 	Gloom->SetupAttachment(RootComponent);
@@ -234,7 +238,7 @@ void ALunarBellwether::Enter(EBell S)
 	case EBell::Hunt: HopCool = 4.f; NextBlack = 3.f; SafeT = 0.f; RingsLeft = 3; RingT = 0.f; break;
 	case EBell::Contact:
 		ContactT = 0.f; Blackout = 0.f;
-		if (Eco) { Eco->SetLevel(BwContacts, Eco->GetLevel(BwContacts) + 1); }
+		if (Eco && !bPreview) { Eco->SetLevel(BwContacts, Eco->GetLevel(BwContacts) + 1); }
 		BeginCatch();
 		break;
 	case EBell::Leave:
@@ -352,11 +356,11 @@ void ALunarBellwether::Tick(float Dt)
 	const bool bSafe = Eco->bEmergency && Pl->IsInBase(MeLoc);
 	const bool bClock = !bTestIgnoreClock, bDarkNow = DN && DN->IsDark(), bNightNow = DN && DN->IsNight();
 	// hvězdy se pomalu točí (v obličeji kolem osy pohledu)
-	StarSpin += Dt * 9.f;
+	StarSpin += Dt * (State == EBell::Contact ? 9.f + 4.f * ContactT : 9.f); // při chycení se hvězdy roztáčejí
 	StarsChest->SetRelativeRotation(FRotator(StarSpin * 0.7f, StarSpin, 0.f));
 	StarsFace->SetRelativeRotation((FQuat(BwLook[Pose].Rotation()) * FQuat(FVector::ForwardVector, FMath::DegreesToRadians(StarSpin))).Rotator());
 	// páka a lampa
-	LeverAngle = FMath::FInterpTo(LeverAngle, Eco->bEmergency ? -45.f : 45.f, Dt, 8.f); // páka se přehodí o 90°
+	LeverAngle = FMath::FInterpTo(LeverAngle, Eco->bEmergency ? -135.f : -45.f, Dt, 8.f); // vypnuto: šikmo ven nahoru, zapnuto: sklopená o 90° dolů
 	LeverPivot->SetRelativeRotation(FRotator(LeverAngle, 0.f, 0.f));
 	LeverLamp->SetIntensity(Eco->bEmergency ? 25.f * (0.5f + 0.5f * FMath::Sin(T * 5.f)) : 0.f);
 
@@ -450,7 +454,8 @@ void ALunarBellwether::Tick(float Dt)
 		if (ContactT > BwCatchLen)
 		{
 			EndCatch();
-			if (Contacts() >= 3) { Enter(EBell::Ending); }
+			if (bPreview) { bPreview = false; Enter(EBell::Leave); }
+			else if (Contacts() >= 3) { Enter(EBell::Ending); }
 			else { Punish(); Enter(EBell::Leave); }
 		}
 		break;
@@ -503,20 +508,30 @@ void ALunarBellwether::UpdateCatch()
 	if (!Cam) { return; }
 	const float Tc = ContactT;
 	auto Ease = [](float X) { X = FMath::Clamp(X, 0.f, 1.f); return X * X * (3.f - 2.f * X); };
-	const FVector Lift = CatchFace + CatchLook * 170.f, Close = CatchFace + CatchLook * 80.f; // blíž ne: hvězdy by se rozpadly na plošky
+	const FVector Stars = StarsFace ? StarsFace->GetComponentLocation() : CatchFace;                   // hvězdy v obličeji = středobod
+	const FVector Lift = CatchFace + CatchLook * 260.f + CatchUp * 80.f, Close = CatchFace + CatchLook * 70.f;
 	FVector P = CatchEye, Look = CatchF; float Shake = 0.f, Fov = 90.f;
-	if (Tc < 0.5f) { Shake = 3.f; }                                                         // něco tě drapne zezadu
-	else if (Tc < 1.5f) { const float A = Ease((Tc - 0.5f) / 1.f); P = FMath::Lerp(CatchEye, Lift, A); Look = (CatchF - CatchUp * 0.45f * A).GetSafeNormal(); Shake = 1.6f; } // zvedá tě
-	else if (Tc < 2.7f)                                                                    // otáčí tě k sobě
+	if (Tc < 0.8f) { Shake = 3.f * (1.f - Tc / 0.8f) + 0.6f; }                                           // něco tě drapne zezadu
+	else if (Tc < 3.3f)                                                                                  // pomalu tě zvedá (nohy ve vzduchu)
 	{
-		const float A = Ease((Tc - 1.5f) / 1.2f);
-		P = Lift; Look = (CatchF.RotateAngleAxis(180.f * A, CatchUp) + CatchUp * (0.55f * A - 0.45f * (1.f - A))).GetSafeNormal(); Shake = 0.9f;
+		const float A = Ease((Tc - 0.8f) / 2.5f);
+		P = FMath::Lerp(CatchEye, Lift, A); Look = (CatchF - CatchUp * 0.5f * A).GetSafeNormal(); Shake = 0.8f;
 	}
-	else                                                                                   // pomalu si tě přitahuje k obličeji
+	else if (Tc < 6.2f)                                                                                  // pomalu tě otáčí k sobě: vidíš celou stvůru
 	{
-		const float A = FMath::Clamp((Tc - 2.7f) / (BwCatchLen - 3.f), 0.f, 1.f);
-		P = FMath::Lerp(Lift, Close, FMath::Pow(A, 1.7f)); Look = (CatchFace - P).GetSafeNormal(); Fov = 90.f - 52.f * A; Shake = 0.3f + 1.2f * A * A;
+		const float A = Ease((Tc - 3.3f) / 2.9f);
+		P = Lift;
+		const FVector Turned = CatchF.RotateAngleAxis(180.f * A, CatchUp) - CatchUp * 0.5f * (1.f - A);
+		Look = FMath::Lerp(Turned.GetSafeNormal(), (Stars - P).GetSafeNormal(), A * A).GetSafeNormal();
+		Fov = 90.f + 12.f * FMath::Sin(PI * A); Shake = 0.5f;
 	}
+	else                                                                                                 // pomalu si tě přitahuje k obličeji, až zbydou jen hvězdy
+	{
+		const float A = FMath::Clamp((Tc - 6.2f) / (BwCatchLen - 7.2f), 0.f, 1.f);
+		P = FMath::Lerp(Lift, Close, A * A * (3.f - 2.f * A)); Look = (Stars - P).GetSafeNormal(); Fov = 90.f - 62.f * A; Shake = 0.25f + 0.8f * A * A;
+	}
+	if (StarsFace) { StarsFace->SetRelativeScale3D(FVector(0.04f, 0.2f, 0.25f) * (1.f + 0.35f * FMath::Clamp((Tc - 5.f) / 5.f, 0.f, 1.f))); }
+	if (FaceLight) { FaceLight->SetIntensity(30.f * FMath::Clamp((Tc - 3.f) / 4.f, 0.f, 1.f)); }
 	const FRotator R = FRotationMatrix::MakeFromXZ(Look, CatchUp).Rotator() + FRotator(FMath::FRandRange(-Shake, Shake), FMath::FRandRange(-Shake, Shake), FMath::FRandRange(-Shake, Shake) * 0.6f);
 	Cam->SetActorLocationAndRotation(P, R);
 	Cam->GetCameraComponent()->SetFieldOfView(Fov);
@@ -624,13 +639,16 @@ void ALunarBellwether::DrawEnding(ALunarHUD* H, float SX, float SY)
 		}
 	}
 	// zrnitý, problikávající text jako z rozbité kazety
-	const bool bDrop = FMath::FRand() < 0.07f;                            // celý snímek vypadne
+	const bool bDrop = FMath::FRand() < 0.025f;                           // občas celý snímek vypadne
+	static UFont* Mono = LoadObject<UFont>(nullptr, TEXT("/Engine/EngineFonts/DroidSansMono.DroidSansMono")); // psací stroj spisu
+	if (Mono) { Font = Mono; }
 	// záznam jako ze spisu (P.R.I.S.M.A): rámeček, velký nápis, citát, údaje; vše se vypisuje, problikává a rozpadá
 	auto Line = [&](const FString& Full, float From, float X0, float Y, float Sc, const FLinearColor& Col, int32 Align, float Spacing = 0.f)
 	{
 		if (Tm < From || bDrop) { return; }
 		const int32 Chars = FMath::Min(Full.Len(), static_cast<int32>((Tm - From) * 24.f));
-		const FString Tx = BwGarble(Full.Left(Chars), 0.03f + (FMath::FRand() < 0.1f ? 0.22f : 0.f));
+		const bool bSettled = Tm > From + Full.Len() / 24.f + 1.5f;           // dopsaný řádek se uklidní, ať jde dočíst
+		const FString Tx = BwGarble(Full.Left(Chars), bSettled ? (FMath::FRand() < 0.04f ? 0.15f : 0.f) : 0.03f + (FMath::FRand() < 0.1f ? 0.22f : 0.f));
 		float W = 0.f, Hh = 0.f; H->GetTextSize(Tx, W, Hh, Font, Sc * S);
 		W += Spacing * S * FMath::Max(Tx.Len() - 1, 0);
 		float X = Align == 0 ? X0 : Align == 1 ? X0 - W * 0.5f : X0 - W;
@@ -667,14 +685,14 @@ void ALunarBellwether::DrawEnding(ALunarHUD* H, float SX, float SY)
 	Line(TEXT("než hrůza prastarých bytostí."), 9.2f, SX * 0.5f, FY + FH * 0.63f, 1.25f, Ash, 1);
 	Line(FString::Printf(TEXT("DEN %d    DOTYKY 3 / 3    ZVON ZNÍ DÁL"), DNe ? DNe->GetDay() : 0), 12.f, FX + 24 * S, FY + FH * 0.83f, 0.7f, Ash, 0);
 	Line(TEXT("SKRYTÝ KONEC"), 13.f, FX + FW - 24 * S, FY + FH * 0.83f, 0.9f, Blood, 2, 4.f);
-	if (Tm > 15.f && FMath::Fmod(Tm, 1.2f) < 0.8f) { Line(TEXT("[Enter] zpět do menu"), 15.f, SX * 0.5f, FY + FH + 26 * S, 0.75f, FLinearColor(0.6f, 0.6f, 0.6f), 1); }
+	if (Tm > 24.f && FMath::Fmod(Tm, 1.2f) < 0.8f) { Line(TEXT("[Enter] zpět do menu"), 24.f, SX * 0.5f, FY + FH + 26 * S, 0.75f, FLinearColor(0.6f, 0.6f, 0.6f), 1); }
 	// zrno, řádky, putující pruh
 	for (int32 I = 0; I < 900; ++I) { const float G = FMath::FRand(); H->DrawRect(FLinearColor(G, G, G, 0.1f), FMath::FRand() * SX, FMath::FRand() * SY, (1 + FMath::FRand() * 3) * S, 1.f * S); }
 	for (float Y = 0; Y < SY; Y += 3.f * S) { H->DrawRect(FLinearColor(0, 0, 0, 0.18f), 0, Y, SX, 1.f * S); }
 	H->DrawRect(FLinearColor(1, 1, 1, 0.04f), 0, FMath::Fmod(Tm * 90.f * S, SY), SX, 9.f * S);
 	if (FMath::FRand() < 0.012f) { H->DrawRect(FLinearColor(0.9f, 0.9f, 0.9f, 0.85f), 0, 0, SX, SY); } // záblesk
 	APlayerController* PC = H->GetOwningPlayerController();
-	if (PC && Tm > 15.f && !bTestNoEnd && (PC->WasInputKeyJustPressed(EKeys::Enter) || PC->WasInputKeyJustPressed(EKeys::SpaceBar) || PC->WasInputKeyJustPressed(EKeys::LeftMouseButton)))
+	if (PC && Tm > 24.f && !bTestNoEnd && PC->WasInputKeyJustPressed(EKeys::Enter)) // jen Enter: kliknutí ani mezerník konec nepřeskočí
 	{
 		UGameplayStatics::SetGamePaused(GetWorld(), false);
 		UGameplayStatics::OpenLevel(GetWorld(), FName(*UGameplayStatics::GetCurrentLevelName(GetWorld(), true))); // bez uložení: pozice zůstává, jak byla
@@ -785,7 +803,7 @@ static FAutoConsoleCommandWithWorldAndArgs GBellTest(TEXT("lunar.belltest"), TEX
 	}));
 
 // lunar.bell start|hunt|catch|leave: Bellwether naostro u hráče (nic nepřesouvá, den a noc nehlídá, dokud neodejde)
-static FAutoConsoleCommandWithWorldAndArgs GBellCmd(TEXT("lunar.bell"), TEXT("lunar.bell start|hunt|catch|leave"),
+static FAutoConsoleCommandWithWorldAndArgs GBellCmd(TEXT("lunar.bell"), TEXT("lunar.bell start|hunt|catch|ending|leave"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* W)
 	{
 		ALunarBellwether* B = ALunarBellwether::Get(W);
@@ -795,7 +813,8 @@ static FAutoConsoleCommandWithWorldAndArgs GBellCmd(TEXT("lunar.bell"), TEXT("lu
 		FVector Eye; FRotator VR; PC->GetPlayerViewPoint(Eye, VR);
 		if (Cmd == TEXT("leave")) { B->bTestIgnoreClock = false; B->TestState(ALunarBellwether::EBell::Leave); return; }
 		B->bTestIgnoreClock = true;
-		if (Cmd == TEXT("catch")) { B->TestContact(); return; }
+		if (Cmd == TEXT("catch")) { B->PreviewCatch(); return; }   // jen chycení: zvedne, otočí, přitáhne (bez trestu)
+		if (Cmd == TEXT("ending")) { B->PreviewEnding(); return; } // rovnou skrytý konec (Enter ho zavře do menu)
 		B->TestStart(Cmd == TEXT("hunt") ? 30.f : 50.f, VR.Vector());
 		if (Cmd == TEXT("hunt")) { B->TestState(ALunarBellwether::EBell::Hunt); }
 	}));

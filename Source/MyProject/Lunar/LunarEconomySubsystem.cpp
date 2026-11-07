@@ -22,6 +22,7 @@
 #include "Lunar/LunarSettings.h"
 #include "Lunar/LunarBasement.h"
 #include "Lunar/LunarBellwether.h"
+#include "Lunar/LunarArmory.h"
 #include "Lunar/LunarVehicle.h"
 #include "MyProjectCharacter.h"
 #include "Lunar/LunarAudio.h"
@@ -666,7 +667,19 @@ void ULunarEconomySubsystem::Tick(float DeltaTime)
 				}
 				C->EnterPlanet(Pl, FVector(0, 0, 1), FVector(1, 0, 0));
 				bPlanetTools = true;
-				for (ALunarTerrain* Tr : TActorRange<ALunarTerrain>(GetWorld())) { Tr->SetActorHiddenInGame(true); Tr->SetActorEnableCollision(false); } // plochý terén staré arény visel v prostoru jako obdélník (a neviditelná zeď)
+				// zbytky ploché arény (terén, rámečky kopacích míst, kameny) visely ve vesmíru pod Měsícem jako obdélník: skrýt vše malé
+				// v její výšce (Měsíc je na Z = 200 000, aréna kolem Z = 50 000; obloha a světla se nechávají), znovu po 3 s
+				auto HideArena = [W = GetWorld()]()
+				{
+					for (AActor* A : TActorRange<AActor>(W))
+					{
+						if (!Cast<ALunarTerrain>(A) && !Cast<AStaticMeshActor>(A)) { continue; }
+						FVector O, E; A->GetActorBounds(false, O, E);
+						if (O.Z < 150000.0 && E.GetMax() < 60000.0) { A->SetActorHiddenInGame(true); A->SetActorEnableCollision(false); }
+					}
+				};
+				HideArena();
+				FTimerHandle HideT; GetWorld()->GetTimerManager().SetTimer(HideT, FTimerDelegate::CreateLambda(HideArena), 3.f, false);
 				ALunarBelts* Bl = GetWorld()->SpawnActor<ALunarBelts>(FVector::ZeroVector, FRotator::ZeroRotator);
 				if (Bl) { Bl->Planet = Pl; }
 				if (ALunarRobots* Rb = GetWorld()->SpawnActor<ALunarRobots>(FVector::ZeroVector, FRotator::ZeroRotator)) { Rb->Planet = Pl; Rb->Belts = Bl; }
@@ -683,6 +696,7 @@ void ULunarEconomySubsystem::Tick(float DeltaTime)
 					if (ALunarFinale* Fin = GetWorld()->SpawnActor<ALunarFinale>(FVector::ZeroVector, FRotator::ZeroRotator)) { Fin->Init(Pl); } // BATSIGNAL a konec hry
 					if (ALunarBasement* Bs = GetWorld()->SpawnActor<ALunarBasement>(FVector::ZeroVector, FRotator::ZeroRotator)) { Bs->Init(Pl); } // tajný výtah a sklep
 					if (ALunarBellwether* Bw = GetWorld()->SpawnActor<ALunarBellwether>(FVector::ZeroVector, FRotator::ZeroRotator)) { Bw->Init(Pl); } // entita č. 02 a nouzová páka
+					if (ALunarArmory* Arm = GetWorld()->SpawnActor<ALunarArmory>(FVector::ZeroVector, FRotator::ZeroRotator)) { Arm->Init(Pl); } // pistole na stole s hologramem
 				}
 				bTeleported = true;
 			}

@@ -77,6 +77,7 @@ void AEnemyUnit::Tick(float DeltaSeconds)
 
 bool AEnemyUnit::TakeHit(float Damage)
 {
+	if (bDead) { return true; }
 	Health -= Damage;
 	if (Health > 0.f)
 	{
@@ -100,8 +101,16 @@ bool AEnemyUnit::TakeHit(float Damage)
 		Eco->AddCredits(Bounty + StolenKr); // skákač vrátí vysáté kredity
 		if (StolenKr >= 1.0) { Eco->ShowMessage(FText::FromString(FString::Printf(TEXT("Skákač mrtvý: vrátil %.0f kr, které ti vysál."), StolenKr)), 3.f); }
 	}
-	if (Slot >= 0) { Detach(false); }
 	LunarAudio::Play2D(this, TEXT("SFX_Hit"), 0.6f);
+	if (Kind == ESpiderKind::Jumper) // mrtvolka: z hledí odletí, chvíli leží na zádech, pak zmizí
+	{
+		bDead = true;
+		if (Slot >= 0) { Detach(true); } else { JState = EJump::Dead; JT = 0.f; }
+		if (UStaticMeshComponent* B = Cast<UStaticMeshComponent>(RootComponent)) { B->SetCollisionEnabled(ECollisionEnabled::NoCollision); }
+		SetLifeSpan(4.f);
+		return true;
+	}
+	if (Slot >= 0) { Detach(false); }
 	Destroy();
 	return true;
 }
@@ -753,7 +762,7 @@ bool AEnemyUnit::TickJumper(float Dt, const FVector& Pos, const FVector& Up)
 		{
 			if (!bThrown) { const FVector Sd = FVector::CrossProduct(U0, V).GetSafeNormal() * (FMath::RandBool() ? 220.f : -220.f); Leap(Ground(P + Sd), 0.3f, true); StunFor = 0.15f; return true; } // minul: spadne vedle hráče
 			SetActorLocationAndRotation(Ground(JTo), FRotationMatrix::MakeFromXZ(Fw, (JTo - Planet->Center()).GetSafeNormal()).ToQuat());
-			JState = EJump::Stunned; JT = 0.f; JumpCool = FMath::Max(JumpCool, 1.f + FMath::FRand());
+			JState = bDead ? EJump::Dead : EJump::Stunned; JT = 0.f; JumpCool = FMath::Max(JumpCool, 1.f + FMath::FRand());
 		}
 		return true;
 	}
@@ -762,6 +771,12 @@ bool AEnemyUnit::TickJumper(float Dt, const FVector& Pos, const FVector& Up)
 		// leží, nohy stažené a škubou sebou; pak se postaví a pokračuje
 		PoseLegs(RootComponent->GetComponentTransform(), StunFor > 1.f ? 0.45f : 0.9f, StunFor > 1.f ? 0.7f : 0.f, StunFor > 1.f ? 2.5f : 0.f);
 		if (JT >= StunFor) { JState = EJump::Ground; PoseLegs(RootComponent->GetComponentTransform(), 1.f, 0.f, 0.f); }
+		return true;
+	}
+	case EJump::Dead: // nohy stažené k tělu, už se nehýbe; poslední dvě vteřiny se propadá do prachu
+	{
+		PoseLegs(RootComponent->GetComponentTransform(), 0.35f, 0.95f, JT < 0.6f ? 1.5f * (0.6f - JT) : 0.f);
+		if (JT > 2.f) { SetActorLocation(GetActorLocation() - Up * Dt * 6.f); }
 		return true;
 	}
 	default: break;

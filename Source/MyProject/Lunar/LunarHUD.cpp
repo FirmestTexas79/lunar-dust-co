@@ -7,6 +7,8 @@
 #include "Lunar/LunarNest.h"
 #include "Lunar/LunarFinale.h"
 #include "Lunar/LunarBellwether.h"
+#include "Lunar/LunarArmory.h"
+#include "Lunar/LunarVehicle.h"
 #include "Lunar/LunarBasement.h"
 #include "Lunar/LunarVisual.h"
 #include "Lunar/LunarBelts.h"
@@ -168,7 +170,7 @@ void ALunarHUD::DrawHUD()
 
 	float MX = 0.f, MY = 0.f;
 	PC->GetMousePosition(MX, MY);
-	const bool bClick = (bPause || Eco->IsShopOpen() || Eco->IsMenuOpen() || Eco->StationMenu != 0) && PC->WasInputKeyJustPressed(EKeys::LeftMouseButton);
+	const bool bClick = (bPause || bInventory || Eco->IsShopOpen() || Eco->IsMenuOpen() || Eco->StationMenu != 0) && PC->WasInputKeyJustPressed(EKeys::LeftMouseButton);
 	auto Button = [&](float X, float Y, float W, float H, const FString& Label, bool bOn, const FLinearColor& Fill) -> bool
 	{
 		const bool bHover = MX >= X * S && MX <= (X + W) * S && MY >= Y * S && MY <= (Y + H) * S;
@@ -409,6 +411,7 @@ void ALunarHUD::DrawHUD()
 
 	// Bellwether: rušení, výpadky, dotyk; skrytý konec zakryje vše (před pauzou, ať ho ESC nepřebije)
 	if (ALunarBellwether* Bw = ALunarBellwether::Get(GetWorld()); Bw && Bw->Draw(this)) { return; }
+	if (ALunarArmory* Arm = ALunarArmory::Get(GetWorld())) { Arm->Draw(this); } // [E] Vzít pistoli
 	// pauza: ESC (v editoru ESC ukončí hru, tam funguje P)
 	if (PC->WasInputKeyJustPressed(EKeys::Escape) || PC->WasInputKeyJustPressed(EKeys::P))
 	{
@@ -730,8 +733,18 @@ void ALunarHUD::DrawHUD()
 		}
 	}
 
-	if (Me0 && Me0->GetMapView() != 0) // mapa: hnízda jako fialové značky s názvem úrovně
+	if (Me0 && Me0->GetMapView() != 0) // mapa: hnízda jako fialové značky s názvem úrovně, vozidlo oranžově
 	{
+		if (!Eco->bDriving)
+		{
+			for (const ALunarVehicle* V : TActorRange<ALunarVehicle>(GetWorld()))
+			{
+				const FVector P = Project(V->GetActorLocation() + V->GetActorUpVector() * 300.0);
+				if (P.Z <= 0.f) { continue; }
+				Box(Orange, P.X / S - 8, P.Y / S - 8, 16, 16, 4.f);
+				Text(TEXT("VOZIDLO"), P.X / S - TextW(TEXT("VOZIDLO"), 0.45f) * 0.5f, P.Y / S + 10, Orange, 0.45f);
+			}
+		}
 		for (const ALunarNest* Ne : TActorRange<ALunarNest>(GetWorld()))
 		{
 			const FVector P = Project(Ne->Center() + Ne->Dir * 300.0);
@@ -800,14 +813,29 @@ void ALunarHUD::DrawHUD()
 		}
 		else
 		{
+			// lišta: 1 a 2 úklid, 3 páčidlo (vždy), 4 střelná zbraň (vybavená v inventáři)
+			const float HX0 = Canvas->SizeX / S * 0.5f - 412.f;
+			const int32 Hand = HMe ? HMe->GetHand() : 0, Gun = LunarWeapons::Equipped(Eco);
+			for (int32 I = 2; I < 4; ++I)
+			{
+				const bool bOn = Hand == I - 1 && (I == 2 || Gun > 0);
+				const float SlX = HX0 + I * 208, SlY = 626;
+				const int32 Wp = I == 2 ? 0 : Gun;
+				Box(bOn ? Orange : Panel, SlX, SlY, 200, 56, 12.f);
+				if (!bOn) { Frame(Border, SlX, SlY, 200, 56, 12.f); }
+				Box(Chip, SlX + 7, SlY + 7, 42, 42, 9.f);
+				if (I == 2 || Gun > 0) { Icon(LunarWeapons::Defs[Wp].Icon, SlX + 8, SlY + 8, 40); }
+				Text(FString::Printf(TEXT("%d"), I + 1), SlX + 58, SlY + 6, bOn ? Dark : Dim, 0.5f);
+				Text(I == 2 || Gun > 0 ? FString(LunarWeapons::Defs[Wp].Name) : FString(TEXT("(bez zbraně)")), SlX + 58, SlY + 25, bOn ? Dark : (I == 2 || Gun > 0 ? Light : Dim), 0.58f);
+			}
 			for (int32 I = 0; I < 2; ++I) // jen dva nástroje u sebe (slot 1 a 2)
 			{
 				const int32 T = Eco->Slots[I];
-				const bool bOn = T >= 0 && Eco->ActiveTool == T && HMe && HMe->GetTool() == 0;
-				const float SlX = PX + 236 + I * 248, SlY = 626;
+				const bool bOn = T >= 0 && Eco->ActiveTool == T && HMe && HMe->GetTool() == 0 && Hand == 0;
+				const float SlX = HX0 + I * 208, SlY = 626;
 				static const TCHAR* const SlotIco[LunarTools::Count] = { TEXT("tool_0"), TEXT("tool_1"), TEXT("tool_2"), TEXT("tool_3"), TEXT("tool_4"), TEXT("tool_5") };
-				Box(bOn ? Orange : Panel, SlX, SlY, 240, 56, 12.f);
-				if (!bOn) { Frame(Border, SlX, SlY, 240, 56, 12.f); }
+				Box(bOn ? Orange : Panel, SlX, SlY, 200, 56, 12.f);
+				if (!bOn) { Frame(Border, SlX, SlY, 200, 56, 12.f); }
 				Box(Chip, SlX + 7, SlY + 7, 42, 42, 9.f);
 				if (T >= 0) { Icon(SlotIco[T], SlX + 8, SlY + 8, 40); }
 				Text(FString::Printf(TEXT("%d"), I + 1), SlX + 58, SlY + 6, bOn ? Dark : Dim, 0.5f);
@@ -841,8 +869,81 @@ void ALunarHUD::DrawHUD()
 	}
 
 	// Inventory (I): tools, resources, buyable items and automation at a glance.
-	if (!Eco->IsMenuOpen() && !Eco->IsShopOpen() && PC->WasInputKeyJustPressed(EKeys::I)) { bInventory = !bInventory; }
-	if (bInventory && !Eco->IsMenuOpen() && !Eco->IsShopOpen())
+	if (!Eco->IsMenuOpen() && !Eco->IsShopOpen() && Eco->StationMenu == 0 && (PC->WasInputKeyJustPressed(EKeys::I) || (bInventory && PC->WasInputKeyJustPressed(EKeys::Escape))))
+	{
+		bInventory = !bInventory;
+		if (Eco->bPlanetTools) // myš na tlačítka, pohled stojí
+		{
+			PC->bShowMouseCursor = bInventory; PC->SetIgnoreLookInput(bInventory);
+			if (bInventory) { FInputModeGameAndUI M; M.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock); M.SetHideCursorDuringCapture(false); PC->SetInputMode(M); }
+			else { PC->SetInputMode(FInputModeGameOnly()); }
+		}
+	}
+	if (bInventory && Eco->bPlanetTools && !Eco->IsMenuOpen())
+	{
+		const float PW = 800.f, PH = 452.f, PX = (Canvas->SizeX / S - PW) * 0.5f, PY = 110.f;
+		Shadow(PX, PY, PW, PH);
+		Box(Panel, PX, PY, PW, PH, 14.f);
+		Rect(Orange, PX + 16, PY, PW - 32, 4);
+		Text(TEXT("INVENTÁŘ"), PX + 24, PY + 16, Orange, 0.9f);
+		Text(TEXT("[I] zavřít"), PX + PW - 110, PY + 24, Dim, 0.5f);
+		auto Card = [&](float X, float Y, float W, float Hh, const TCHAR* Ico, const FString& Num, const FString& Name, const FString& Info, bool bHi)
+		{
+			Box(bHi ? Orange : Row, X, Y, W, Hh, 10.f);
+			Box(Chip, X + 8, Y + (Hh - 48) * 0.5f, 48, 48, 9.f);
+			if (Ico) { Icon(Ico, X + 10, Y + (Hh - 44) * 0.5f, 44); }
+			if (!Num.IsEmpty()) { Text(Num, X + 66, Y + 8, bHi ? Dark : Dim, 0.45f); }
+			Text(Name, X + 66, Y + 22, bHi ? Dark : Light, 0.62f);
+			Text(Info, X + 66, Y + Hh - 24, bHi ? Dark : Dim, 0.44f);
+		};
+		const AMyProjectCharacter* IMe = Cast<AMyProjectCharacter>(PC->GetPawn());
+		const int32 IHand = IMe ? IMe->GetHand() : 0;
+		// ÚKLID
+		const float LX = PX + 24, RX = PX + 412, CW = 364;
+		Text(TEXT("ÚKLID"), LX, PY + 62, Dim, 0.55f);
+		static const TCHAR* const ToolIco[LunarTools::Count] = { TEXT("tool_0"), TEXT("tool_1"), TEXT("tool_2"), TEXT("tool_3"), TEXT("tool_4"), TEXT("tool_5") };
+		for (int32 I = 0; I < 2; ++I)
+		{
+			const int32 T = Eco->Slots[I];
+			const bool bHi = T >= 0 && Eco->ActiveTool == T && IHand == 0;
+			Card(LX, PY + 86 + I * 76, CW, 68, T >= 0 ? ToolIco[T] : nullptr, FString::Printf(TEXT("%d"), I + 1), T >= 0 ? FString(LunarTools::Defs[T].Name) : FString(TEXT("(prázdný slot)")),
+				T >= 0 ? FString::Printf(TEXT("záběr %.0f x %.0f cm, dosah %.1f m"), LunarTools::Defs[T].Width, LunarTools::Defs[T].Depth, LunarTools::Defs[T].Reach / 100.f) : FString(TEXT("nástroj si vezmi ve stanici NÁSTROJE")), bHi);
+		}
+		Text(TEXT("Nástroje vyměníš ve stanici NÁSTROJE v hale."), LX, PY + 246, Dim, 0.46f);
+		Box(Row, LX, PY + 276, CW, 150, 10.f);
+		const FString Res[4][2] = {
+			{ TEXT("Prach v nádrži"), FString::Printf(TEXT("%.1f / %.0f kg"), Eco->GetInventory(), Eco->GetInventoryCapacity()) },
+			{ TEXT("Kredity"), FString::Printf(TEXT("%.0f kr"), Eco->GetCredits()) },
+			{ TEXT("Chitin"), FString::Printf(TEXT("%d"), Eco->Chitin) },
+			{ TEXT("Roboti v inventáři"), FString::Printf(TEXT("%d"), Eco->RobotStock) },
+		};
+		for (int32 I = 0; I < 4; ++I) { Text(Res[I][0], LX + 16, PY + 290 + I * 32, Dim, 0.55f); Text(Res[I][1], LX + CW - 16 - TextW(Res[I][1], 0.6f), PY + 289 + I * 32, Light, 0.6f); }
+		// SOUBOJ
+		Text(TEXT("SOUBOJ"), RX, PY + 62, Dim, 0.55f);
+		Card(RX, PY + 86, CW, 68, LunarWeapons::Defs[0].Icon, TEXT("3"), LunarWeapons::Defs[0].Name, TEXT("vždy u sebe  ·  LMB úder  ·  45 poškození"), IHand == 1);
+		Text(TEXT("STŘELNÁ ZBRAŇ  (klávesa 4 nebo PMB)"), RX, PY + 170, Dim, 0.5f);
+		const int32 Gun = LunarWeapons::Equipped(Eco);
+		for (int32 G = 1; G <= 2; ++G)
+		{
+			const LunarWeapons::FDef& D = LunarWeapons::Defs[G];
+			const bool bOwn = LunarWeapons::Has(Eco, G), bEq = Gun == G;
+			const float Y = PY + 194 + (G - 1) * 116;
+			const FString Info = bOwn || G == 2 ? FString::Printf(TEXT("%s  ·  %.0f poškození  ·  %.1f ran/s"), D.bAuto ? TEXT("automatická") : TEXT("poloautomatická"), D.Damage, 1.f / D.Cooldown)
+				: FString(TEXT("nenalezeno: někde v základně leží..."));
+			Card(RX, Y, CW, 68, bOwn ? D.Icon : nullptr, TEXT("4"), bOwn || G == 2 ? FString(D.Name) : FString(TEXT("???")), Info, bEq && IHand == 2);
+			if (bEq) { Text(TEXT("VYBAVENO"), RX + CW - 16 - TextW(TEXT("VYBAVENO"), 0.5f), Y + 8, Green, 0.5f); }
+			else if (bOwn) { if (Button(RX, Y + 74, CW, 32, TEXT("VYBAVIT"), true, Orange)) { Eco->SetLevel(LunarWeapons::Gun, G); } }
+			else if (G == 2)
+			{
+				const bool bCan = Eco->GetCredits() >= D.Price;
+				if (Button(RX, Y + 74, CW, 32, FString::Printf(TEXT("KOUPIT ZA %.0f kr"), D.Price), bCan, Orange) && bCan)
+				{
+					Eco->AddCredits(-D.Price); Eco->SetLevel(LunarWeapons::Owned(G), 1); Eco->SetLevel(LunarWeapons::Gun, G);
+				}
+			}
+		}
+	}
+	else if (bInventory && !Eco->IsMenuOpen() && !Eco->IsShopOpen())
 	{
 		const AMyProjectCharacter* Me = Cast<AMyProjectCharacter>(PC->GetPawn());
 		const float PX = 340.f, PY = 100.f, PW = 600.f, PH = 500.f;

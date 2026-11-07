@@ -293,18 +293,25 @@ export("SM_Nest_Crown")
 
 
 # ======================= Zapředené krátery =======================
-def crater(R, depth=0.7, rim=0.55, seed=1.0):
-    """Kráter: miska s valem (Rock), hrbolatý; vrací funkci výšky povrchu v poloměru r."""
-    # dno misky leží na zemi (z = 0): koule Měsíce je pod kráterem plná, takže kráter stojí na povrchu jako val s miskou,
-    # vnější svah zajede 0,3 m pod povrch (žádná mezera)
-    prof = [(0.0, 0.0), (R * 0.35, depth * 0.08), (R * 0.65, depth * 0.4), (R * 0.85, depth * 0.9), (R, depth + rim), (R * 1.12, depth + rim * 0.75),
-            (R * 1.3, (depth + rim) * 0.45), (R * 1.5, 0.08), (R * 1.62, -0.3)]
-    o = lathe(prof, 32, "Rock", True)
-    bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.to_mesh(o.data); bm.free()  # normály ven: Unreal kreslí jen přední stranu (bližší val chyběl)
-    lumpy(o, 0.09, 1.3, seed, 1)
+def crater(R, depth=0.5, rim=0.35, seed=1.0):
+    """Kráter: nízká miska s pozvolným valem, který se na okraji ztratí v povrchu; vrací funkci výšky povrchu v poloměru r.
+    Do koule Měsíce díra nejde, takže je to mělký val s miskou. Barva přes vertex color: uvnitř tmavé podloží, val a svah
+    přechází do barvy prachu (M_NestRegolith), aby nebyl vidět šev se zemí."""
+    prof = [(0.0, 0.0), (R * 0.35, depth * 0.06), (R * 0.65, depth * 0.36), (R * 0.85, depth * 0.82), (R, depth + rim), (R * 1.12, depth + rim * 0.72),
+            (R * 1.35, (depth + rim) * 0.42), (R * 1.6, (depth + rim) * 0.2), (R * 1.85, (depth + rim) * 0.07), (R * 2.1, -0.04), (R * 2.25, -0.35)]
+    o = lathe(prof, 40, "Regolith", True)
+    bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.to_mesh(o.data); bm.free()  # normály ven: Unreal kreslí jen přední stranu
+    lumpy(o, 0.05, 1.3, seed, 1)
+    dark, dust = Vector((0.2, 0.2, 0.22)), Vector((0.78, 0.76, 0.72))
+    ca = o.data.color_attributes.new("Col", 'BYTE_COLOR', 'POINT')
+    for v in o.data.vertices:
+        rr = math.hypot(v.co.x, v.co.y)
+        t = min(max((rr - R * 0.7) / (R * 1.1), 0.0), 1.0); t = t * t * (3 - 2 * t)
+        c = dark.lerp(dust, t) * rnd.uniform(0.93, 1.05)
+        ca.data[v.index].color = (c.x, c.y, c.z, 1.0)
     for k in range(int(R * 2)):                                   # kameny na valu
         a = rnd.uniform(0, 2 * math.pi); r = R * rnd.uniform(1.0, 1.45)
-        blob((math.cos(a) * r, math.sin(a) * r, (depth + rim) * (1.0 - (r / R - 1.0) * 1.6)), (rnd.uniform(0.15, 0.4),) * 2 + (rnd.uniform(0.1, 0.25),), "Rock", 2, 0.04, k + seed)
+        blob((math.cos(a) * r, math.sin(a) * r, (depth + rim) * (1.0 - (r / R - 1.0) * 1.2) - 0.05), (rnd.uniform(0.12, 0.32),) * 2 + (rnd.uniform(0.08, 0.2),), "Rock", 2, 0.04, k + seed)
     def h(r):
         for (r0, z0), (r1, z1) in zip(prof, prof[1:]):
             if r0 <= r <= r1: return z0 + (z1 - z0) * (r - r0) / (r1 - r0)
@@ -337,7 +344,7 @@ def sheet(pts_a, pts_b, sag=0.15, tear=0.0, seed=0):
 
 # A: opředený (lehce)
 reset()
-h = crater(3.5, 0.6, 0.45, 2.0)
+h = crater(3.5, 0.4, 0.3, 2.0)
 for k in range(7):
     a = rnd.uniform(0, 2 * math.pi); b = a + math.pi + rnd.uniform(-0.9, 0.9)
     strand(rim_pt(3.5, a, h), rim_pt(3.5, b, h), 0.06, 0.016)
@@ -355,7 +362,7 @@ export("SM_NestCrater_A")
 # B: zapředený (kruhová síť přes kráter)
 reset()
 R = 5.0
-h = crater(R, 0.8, 0.55, 5.0)
+h = crater(R, 0.5, 0.38, 5.0)
 sp = 16; anchors = []
 for k in range(sp):
     a = 2 * math.pi * k / sp + rnd.uniform(-0.05, 0.05)
@@ -383,7 +390,7 @@ export("SM_NestCrater_B")
 # C: zakuklený (stan z blan)
 reset()
 R = 6.0
-h = crater(R, 0.9, 0.6, 8.0)
+h = crater(R, 0.6, 0.42, 8.0)
 ribs = 10; apex = Vector((0.4, 0.2, 4.2)); ribpts = []
 for k in range(ribs):
     a = 2 * math.pi * k / ribs
@@ -421,7 +428,7 @@ export("SM_NestCrater_C")
 # D: kokonová jáma (kráter zarostlý pavučinovou kupou)
 reset()
 R = 7.0
-h = crater(R, 1.0, 0.65, 13.0)
+h = crater(R, 0.7, 0.45, 13.0)
 mound = lathe([(R * 1.05, h(R) - 0.1), (R * 0.95, 1.9), (R * 0.75, 2.9), (R * 0.5, 3.6), (R * 0.25, 4.0), (0.0, 4.1)], 26, "Sheet", True)
 lumpy(mound, 0.55, 0.35, 21.0, 2)
 for k in range(40):                                               # vlákna přes kupu

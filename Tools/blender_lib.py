@@ -8,7 +8,7 @@ OUT = os.environ.get("LUNAR_OUT", os.path.join(os.path.dirname(os.path.abspath(_
 SLOTS = ["Chitin", "Bone", "Web", "Glow", "Flesh", "Egg", "Prey", "Rock", "Sheet"]
 PREVIEW = {"Chitin": (0.05, 0.045, 0.06), "Bone": (0.62, 0.57, 0.47), "Web": (0.85, 0.85, 0.88), "Glow": (1.0, 0.6, 0.12),
            "Flesh": (0.25, 0.03, 0.04), "Egg": (0.75, 0.55, 0.18), "Prey": (1.0, 0.38, 0.04),
-           "Rock": (0.3, 0.29, 0.28), "Sheet": (0.8, 0.8, 0.84), "Eye": (1.0, 0.75, 0.2)}
+           "Rock": (0.3, 0.29, 0.28), "Regolith": (0.6, 0.58, 0.55), "Sheet": (0.8, 0.8, 0.84), "Eye": (1.0, 0.75, 0.2)}
 P = []
 rnd = random.Random(7)
 

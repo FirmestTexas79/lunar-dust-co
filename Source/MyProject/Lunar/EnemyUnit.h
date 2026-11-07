@@ -31,6 +31,9 @@ public:
 	ESpiderKind GetKind() const { return Kind; }
 	/** Skákač sedí hráči na hledí (věže na něj nestřílí, nejde trefit). */
 	bool IsAttached() const { return JState == EJump::Attached; }
+	bool IsDead() const { return bDead; }
+	/** Věže a zbraně: ne skákač na hledí, ne mrtvolka. */
+	bool IsTargetable() const { return JState != EJump::Attached && !bDead; }
 	/** Hráč skákače strhl (F): odhodí ho před sebe, chvíli leží omráčený. */
 	void TearOff();
 
@@ -71,7 +74,8 @@ private:
 	bool bBeetle = false; // SM_Beetle found: no tint, wades lower
 	ESpiderKind Kind = ESpiderKind::Spider;
 	// skákač: cupitá v trhaných dávkách, přikrčí se a skočí hráči na hledí; přisátý vysává prach a kredity
-	enum class EJump : uint8 { Ground, Crouch, Air, Attached, Stunned };
+	enum class EJump : uint8 { Ground, Crouch, Air, Attached, Stunned, Dead };
+	bool bDead = false;  // mrtvý skákač: chvíli leží na zádech se staženýma nohama, pak zmizí
 	EJump JState = EJump::Ground;
 	float JT = 0.f, JDur = 0.f, JumpCool = 2.f, BurstT = 0.f, Twitch = 0.f, DrainT = 0.f, StunFor = 0.f;
 	bool bBurst = true, bThrown = false, bChasePlayer = false;

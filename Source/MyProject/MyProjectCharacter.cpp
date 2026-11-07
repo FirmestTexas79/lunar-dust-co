@@ -10,6 +10,8 @@
 #include "Lunar/LunarSettings.h"
 #include "Lunar/LunarFinale.h"
 #include "Lunar/LunarBellwether.h"
+#include "Lunar/LunarArmory.h"
+#include "Lunar/LunarHUD.h"
 #include "Lunar/LunarTower.h"
 #include "Lunar/LunarNest.h"
 #include "Animation/AnimInstance.h"
@@ -232,7 +234,7 @@ void AMyProjectCharacter::UpdateBrush(bool bShow, int32 ToolIdx, bool bScrub, fl
 		BrushRoot->RegisterComponent();
 	}
 	BrushRoot->SetVisibility(bShow, true);
-	ArmR->SetVisibility(!bShow && MapView == 0); ArmL->SetVisibility(!bShow && MapView == 0); // s kartáčem jen nástroj, bez rukávů (jako Moon Sweepers)
+	ArmR->SetVisibility(!bShow && MapView == 0 && Hand == 0); ArmL->SetVisibility(!bShow && MapView == 0 && Hand == 0); // s kartáčem jen nástroj, bez rukávů (jako Moon Sweepers)
 	if (!bShow) { return; }
 	if (BrushFor != ToolIdx) // postav model pro tento nástroj: násada podél X, hlava na konci, štětiny dolů (oranžové)
 	{
@@ -270,7 +272,7 @@ void AMyProjectCharacter::UpdateBrush(bool bShow, int32 ToolIdx, bool bScrub, fl
 	}
 	// drhnutí: kartáček kmitá do stran, když bere prach
 	BrushT = bScrub ? BrushT + Dt * 16.f : 0.f;
-	BrushRoot->SetRelativeLocation(FVector(30.f, 15.f, -10.f) + (bScrub ? FVector(FMath::Cos(BrushT) * 1.2f, FMath::Sin(BrushT) * 2.5f, 0.f) : FVector::ZeroVector));
+	BrushRoot->SetRelativeLocation(FVector(30.f, 15.f, -10.f) - FVector(0.f, 0.f, 40.f * ToolDrop()) + (bScrub ? FVector(FMath::Cos(BrushT) * 1.2f, FMath::Sin(BrushT) * 2.5f, 0.f) : FVector::ZeroVector));
 }
 
 void AMyProjectCharacter::Webbed(float Secs)
@@ -313,13 +315,111 @@ int32 AMyProjectCharacter::AttachJumper(AEnemyUnit* E)
 void AMyProjectCharacter::DetachJumper(const AEnemyUnit* E) { for (TWeakObjectPtr<AEnemyUnit>& J : Jumpers) { if (J.Get() == E) { J.Reset(); } } }
 int32 AMyProjectCharacter::JumperCount() const { int32 N = 0; for (const TWeakObjectPtr<AEnemyUnit>& J : Jumpers) { N += J.IsValid() ? 1 : 0; } return N; }
 
+void AMyProjectCharacter::RequestHand(int32 NewHand)
+{
+	if (NewHand == HandNext && (HandT >= 0.f || NewHand == Hand)) { return; }
+	HandNext = NewHand;
+	if (NewHand == Hand) { HandT = -1.f; return; }
+	HandT = 0.f;
+	LunarAudio::Play2D(this, TEXT("SFX_Clunk"), 0.18f, 1.6f);
+}
+
+void AMyProjectCharacter::TickCombat(APlayerController* PC, ULunarEconomySubsystem* Eco, float Dt, bool bCanAct)
+{
+	using namespace LunarWeapons;
+	if (!Eco || !Eco->bPlanetTools || !PC) { return; }
+	if (HandT >= 0.f) // schovat staré, vytáhnout nové
+	{
+		HandT += Dt;
+		if (Hand != HandNext && HandT >= 0.22f) { Hand = HandNext; }
+		if (HandT >= 0.45f) { HandT = -1.f; }
+	}
+	const int32 G = Equipped(Eco);
+	if ((Hand == 2 && G == 0) || bBuild || bDrive) { Hand = HandNext = 0; HandT = -1.f; }
+	if (!WeaponMesh)
+	{
+		WeaponMesh = NewObject<UStaticMeshComponent>(this);
+		WeaponMesh->SetupAttachment(FirstPersonCameraComponent);
+		WeaponMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision); WeaponMesh->SetCastShadow(false); WeaponMesh->SetOnlyOwnerSee(true);
+		WeaponMesh->RegisterComponent();
+	}
+	const int32 W = Hand == 1 ? 0 : Hand == 2 ? G : -1;
+	WeaponMesh->SetVisibility(W >= 0 && MapView == 0 && !bDrive && !bCine && SwipeT < 0.f);
+	if (W >= 0)
+	{
+		const FDef& D = Defs[W];
+		if (UStaticMesh* M = LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/Art/Meshes/%s.%s"), D.Mesh, D.Mesh)); M && WeaponMesh->GetStaticMesh() != M) { WeaponMesh->SetStaticMesh(M); }
+		const float Drop = HandT < 0.f ? 0.f : Hand != HandNext ? FMath::Min(HandT / 0.22f, 1.f) : 1.f - FMath::Clamp((HandT - 0.22f) / 0.23f, 0.f, 1.f);
+		const float Ease = Drop * Drop * (3.f - 2.f * Drop);
+		FVector Loc = D.Hold - FVector(0.f, 0.f, 40.f * Ease) + FVector(-4.f * Recoil, 0.f, 1.2f * Recoil);
+		FRotator Rot = D.HoldRot + FRotator(-50.f * Ease + 9.f * Recoil, 0.f, 0.f);
+		if (W == 0 && MeleeT > 0.f) // úder páčidlem: napřáhnout a švihnout šikmo přes střed obrazu
+		{
+			const float A = FMath::Sin((1.f - MeleeT / 0.4f) * PI);
+			Rot += FRotator(-100.f * A, -40.f * A, -20.f * A); Loc += FVector(12.f * A, -14.f * A, 4.f * A);
+		}
+		const float Bob = FMath::Sin(GetWorld()->GetTimeSeconds() * 1.7f) * 0.4f;
+		WeaponMesh->SetRelativeLocationAndRotation(Loc + FVector(0.f, 0.f, Bob), Rot);
+	}
+	Recoil = FMath::FInterpTo(Recoil, 0.f, Dt, 14.f); MeleeT -= Dt; GunCool -= Dt;
+	if (!bCanAct || bDrive || MapView != 0 || bCine || SwipeT >= 0.f) { return; }
+	if (PC->WasInputKeyJustPressed(EKeys::Three)) { RequestHand(1); }
+	if (PC->WasInputKeyJustPressed(EKeys::Four))
+	{
+		if (G) { RequestHand(2); }
+		else if (ULunarEconomySubsystem* E2 = GetWorld()->GetSubsystem<ULunarEconomySubsystem>()) { E2->ShowMessage(FText::FromString(TEXT("Nemáš střelnou zbraň. Možná se nějaká válí v základně...")), 3.f); }
+	}
+	if (G && Hand != 2 && PC->WasInputKeyJustPressed(EKeys::RightMouseButton)) { RequestHand(2); } // PMB: schová kartáč a vytáhne zbraň
+	const bool bReady = HandT < 0.f;
+	if (Hand == 2 && bReady && G && GunCool <= 0.f)
+	{
+		const FDef& D = Defs[G];
+		const bool bTrig = D.bAuto ? (PC->IsInputKeyDown(EKeys::LeftMouseButton) || PC->IsInputKeyDown(EKeys::RightMouseButton))
+			: (PC->WasInputKeyJustPressed(EKeys::LeftMouseButton) || PC->WasInputKeyJustPressed(EKeys::RightMouseButton));
+		if (bTrig)
+		{
+			GunCool = D.Cooldown; Recoil = 1.f;
+			FVector VL; FRotator VR; PC->GetPlayerViewPoint(VL, VR);
+			const FVector Dir = D.bAuto ? FMath::VRandCone(VR.Vector(), FMath::DegreesToRadians(1.2f)) : VR.Vector();
+			FHitResult Hit;
+			FCollisionQueryParams Q(SCENE_QUERY_STAT(Gun), false, this);
+			const bool bHit = GetWorld()->LineTraceSingleByChannel(Hit, VL, VL + Dir * 7000.f, ECC_Visibility, Q);
+			const FVector Muzzle = WeaponMesh->GetComponentTransform().TransformPosition(D.Muzzle);
+			LunarFx::Tracer(GetWorld(), Muzzle, bHit ? FVector(Hit.ImpactPoint) : VL + Dir * 7000.f, G == 1 ? FLinearColor(2.4f, 3.2f, 6.f) : FLinearColor(6.f, 3.5f, 1.f));
+			LunarAudio::Play2D(this, TEXT("SFX_Shoot"), G == 1 ? 0.7f : 0.45f, D.Pitch);
+			if (AEnemyUnit* Enemy = bHit ? Cast<AEnemyUnit>(Hit.GetActor()) : nullptr) { Enemy->TakeHit(D.Damage); }
+			else if (ALunarNest* Nest = bHit ? Cast<ALunarNest>(Hit.GetActor()) : nullptr) { Nest->HitComponent(Hit.GetComponent(), D.Damage); }
+		}
+	}
+	if (Hand == 1 && bReady && MeleeT <= 0.f && PC->WasInputKeyJustPressed(EKeys::LeftMouseButton)) // páčidlo
+	{
+		MeleeT = 0.4f;
+		LunarAudio::Play2D(this, TEXT("SFX_Hit"), 0.45f, 0.8f);
+		FVector VL; FRotator VR; PC->GetPlayerViewPoint(VL, VR);
+		const FVector Push = (VR.Vector() - GetActorUpVector() * FVector::DotProduct(VR.Vector(), GetActorUpVector())).GetSafeNormal() * 140.0;
+		TArray<AEnemyUnit*> Hits;
+		for (AEnemyUnit* E : TActorRange<AEnemyUnit>(GetWorld()))
+		{
+			const FVector To = E->GetActorLocation() - VL;
+			if (E->IsTargetable() && To.Size() < 300.f && FVector::DotProduct(To.GetSafeNormal(), VR.Vector()) > 0.35f) { Hits.Add(E); }
+		}
+		for (AEnemyUnit* E : Hits) { E->SetActorLocation(E->GetActorLocation() + Push); E->TakeHit(Defs[0].Damage); }
+		FHitResult Hit;
+		FCollisionQueryParams Q(SCENE_QUERY_STAT(Melee), false, this);
+		if (Hits.Num() == 0 && GetWorld()->LineTraceSingleByChannel(Hit, VL, VL + VR.Vector() * 320.f, ECC_Visibility, Q))
+		{
+			if (ALunarNest* Nest = Cast<ALunarNest>(Hit.GetActor())) { Nest->HitComponent(Hit.GetComponent(), Defs[0].Damage); }
+		}
+	}
+}
+
 void AMyProjectCharacter::TickShakeOff(APlayerController* PC, float Dt)
 {
 	const int32 N = JumperCount();
 	if (SwipeT >= 0.f) // ruka přejede přes hledí; v půlce pohybu skákače smete
 	{
 		SwipeT += Dt;
-		if (!bSwipeTorn && SwipeT > 0.2f) { bSwipeTorn = true; for (int32 I = 2; I >= 0; --I) { if (AEnemyUnit* J = Jumpers[I].Get()) { J->TearOff(); } } }
+		if (!bSwipeTorn && SwipeT > 0.2f) { bSwipeTorn = true; for (int32 I = 2; I >= 0; --I) { if (AEnemyUnit* J = Jumpers[I].Get()) { J->TakeHit(1e6f); } } } // smetení je zabije
 		if (SwipeT > 0.55f) { SwipeT = -1.f; ApplyTool(); } // ruce zpět podle nástroje
 		return;
 	}
@@ -392,7 +492,8 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 			if (Eco->StationMenu == 0 && !Eco->IsShopOpen()) { Eco->BuildItem = 0; LunarStationUi::Open(Eco, PC, 3); }
 			else if (Eco->StationMenu == 3) { LunarStationUi::Close(Eco, PC); }
 		}
-		const bool bFree = !Eco->IsShopOpen() && Eco->StationMenu == 0 && !bDrive && !Eco->bShowEnd;
+		const ALunarHUD* InvHud = Cast<ALunarHUD>(PC->GetHUD());
+		const bool bFree = !Eco->IsShopOpen() && Eco->StationMenu == 0 && !bDrive && !Eco->bShowEnd && !(InvHud && InvHud->bInventory); // otevřený inventář: myš kliká na tlačítka
 		const bool bHasDrill = Eco->GetLevel(FName(TEXT("drill"))) > 0;
 		ALunarFactory* Fab = TActorIterator<ALunarFactory>(GetWorld()) ? *TActorIterator<ALunarFactory>(GetWorld()) : nullptr;
 		if (bFree && Eco->bPlanetTools) // na planetě klávesy 1-6 a kolečko přepínají nástroje na vysávání
@@ -403,13 +504,15 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 				for (int32 I = 0; I < 6; ++I) // u sebe jsou jen dva nástroje: 1 = slot 1, 2 = slot 2
 				{
 					if (!PC->WasInputKeyJustPressed(Keys[I])) { continue; }
-					if (I >= 2) { LockedMsg(TEXT("U sebe máš jen dva nástroje (klávesy 1 a 2). Vyměníš je ve stanici NÁSTROJE.")); }
-					else if (Eco->Slots[I] >= 0) { Want = Eco->Slots[I]; NewTool = 0; Eco->BuildItem = 0; }
+					if (I == 2 || I == 3) { continue; } // 3 páčidlo, 4 střelná zbraň (TickCombat)
+					if (I >= 4) { LockedMsg(TEXT("Klávesy: 1 a 2 úklid, 3 páčidlo, 4 střelná zbraň.")); }
+					else if (Eco->Slots[I] >= 0) { Want = Eco->Slots[I]; NewTool = 0; Eco->BuildItem = 0; RequestHand(0); }
 					else { LockedMsg(TEXT("Slot 2 je prázdný. Druhý nástroj si vezmi ve stanici NÁSTROJE.")); }
 				}
 				const bool bWheel = PC->WasInputKeyJustPressed(EKeys::MouseScrollDown) || PC->WasInputKeyJustPressed(EKeys::MouseScrollUp);
 				if (bWheel) { const int32 Other = Eco->Slots[0] == Want ? Eco->Slots[1] : Eco->Slots[0]; if (Other >= 0) { Want = Other; } } // kolečko přepíná mezi sloty
 				if (bWheel || PC->WasInputKeyJustPressed(EKeys::Q)) { NewTool = 0; Eco->BuildItem = 0; } // kolečko / Q: konec stavění
+				if (bWheel) { RequestHand(0); }
 			Eco->SelectTool(Want);
 			if (NewTool != Tool)
 			{
@@ -548,7 +651,7 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 		// Vacuum: LMB sucks the top dust layers of the ground where the crosshair points, in any unlocked location.
 		FVector SuckPoint = FVector::ZeroVector;
 		bool bSuck = false;
-		const bool bHeld = bFree && !bBuild && !bCarry && Tool == 0 && PC->IsInputKeyDown(EKeys::LeftMouseButton);
+		const bool bHeld = bFree && !bBuild && !bCarry && Tool == 0 && (!Eco->bPlanetTools || (Hand == 0 && HandT < 0.f)) && PC->IsInputKeyDown(EKeys::LeftMouseButton);
 			Eco->SetVacuuming(bHeld);
 			if (!bHeld && !bDrive) { VacRate = 0.f; }
 			Eco->SetVacFlow(VacRate);
@@ -631,7 +734,7 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 			if (bFree && !bBuild && Tool == 0 && JumperCount() == 0 && PC->IsInputKeyDown(EKeys::R)) { SweepYaw = FMath::Fmod(SweepYaw + 120.f * DeltaSeconds, 360.f); }
 			FVector Aim = FVector::ZeroVector;
 			ALunarPlanet* Pl = Planet.Get();
-			const bool bShowFrame = Pl && bFree && !bBuild && !bCarry && Tool == 0 && MapView == 0
+			const bool bShowFrame = Pl && bFree && !bBuild && !bCarry && Tool == 0 && MapView == 0 && Hand == 0 && HandT < 0.f
 				&& Pl->AimAt(FirstPersonCameraComponent->GetComponentLocation(), FirstPersonCameraComponent->GetForwardVector(), LunarTools::Defs[Eco->ActiveTool].Reach, Aim);
 			SweepFrame->SetVisibility(bShowFrame, true);
 			if (bShowFrame)
@@ -649,12 +752,12 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 			}
 		}
 		{
-			const bool bBrush = Tool == 0 && Eco->bPlanetTools && Eco->ActiveTool < 5 && MapView == 0 && !bDrive;
+			const bool bBrush = Tool == 0 && Eco->bPlanetTools && Eco->ActiveTool < 5 && MapView == 0 && !bDrive && Hand == 0;
 				UpdateBrush(bBrush, Eco->ActiveTool, bSuck, DeltaSeconds);
 				if (bDrive) { ArmR->SetVisibility(false); ArmL->SetVisibility(false); }
-				if (Tool == 0 && Eco->bPlanetTools) { VacuumMesh->SetVisibility(!bBrush && MapView == 0 && !bDrive); VacuumMesh->SetRelativeScale3D(FVector(1.f)); } // vysavač = nástroj 6
+				if (Tool == 0 && Eco->bPlanetTools) { VacuumMesh->SetVisibility(!bBrush && MapView == 0 && !bDrive && Hand == 0); VacuumMesh->SetRelativeScale3D(FVector(1.f)); } // vysavač = nástroj 6
 		}
-		if (Tool == 0) { VacuumMesh->SetRelativeLocation(FVector(48.f, 22.f, -9.f) + (bSuck ? FVector(3.f, 0.f, 0.f) + FMath::VRand() * 0.8f : FVector::ZeroVector)); }
+		if (Tool == 0) { VacuumMesh->SetRelativeLocation(FVector(48.f, 22.f, -9.f) - FVector(0.f, 0.f, 40.f * ToolDrop()) + (bSuck ? FVector(3.f, 0.f, 0.f) + FMath::VRand() * 0.8f : FVector::ZeroVector)); }
 
 		// Dust motes: ~12 per second from random piles to the nozzle (the Blender nozzle tip is at about -48 cm on local Y).
 		FxSpawn = bSuck ? FxSpawn + 12.f * DeltaSeconds : 0.f;
@@ -735,7 +838,8 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 			GetCharacterMovement()->MaxWalkSpeed = WalkBase * (WebT > 0.f ? 0.35f : 1.f) * (ALunarNest::IsWebbed(GetWorld(), GetActorLocation()) ? 0.7f : 1.f);
 		}
 		FireCooldown -= DeltaSeconds;
-		if (bFree && !bBuild && !bAimRobot && FireCooldown <= 0.f && PC->IsInputKeyDown(EKeys::RightMouseButton))
+		TickCombat(PC, Eco, DeltaSeconds, bFree && !bBuild && !bAimRobot);
+		if (bFree && !bBuild && !bAimRobot && FireCooldown <= 0.f && LunarWeapons::Equipped(Eco) == 0 && Hand == 0 && PC->IsInputKeyDown(EKeys::RightMouseButton)) // bez zbraně střílí vysavač (blaster)
 		{
 			FireCooldown = 0.35f;
 			FVector ViewLoc; FRotator ViewRot;
@@ -839,6 +943,7 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 				ALunarBellwether* Bw = bDrive ? nullptr : ALunarBellwether::Get(GetWorld());
 				if (Fin && Fin->Use(bHit ? SH.GetComponent() : nullptr, GetActorLocation())) {} // BATSIGNAL, auto v kráteru (konec hry)
 				else if (Bw && Bw->UseLever(bHit ? SH.GetComponent() : nullptr, GetActorLocation())) {} // nouzová páka v hale
+				else if (ALunarArmory* Arm = bDrive ? nullptr : ALunarArmory::Get(GetWorld()); Arm && Arm->UsePickup(bHit ? SH.GetComponent() : nullptr, GetActorLocation())) {} // pistole na stole
 				else if (Tw && (Tw->Kind == ETowerKind::Heavy || Tw->Kind == ETowerKind::Light)) { Eco->ShowMessage(FText::FromString(Tw->Kind == ETowerKind::Heavy ? TEXT("Těžká věž střílí cihly: veď k ní pás z lisu, nebo ji postav k plnému skladu munice.") : TEXT("Reflektor munici nepotřebuje.")), 3.f); }
 				else if (Tw)
 				{

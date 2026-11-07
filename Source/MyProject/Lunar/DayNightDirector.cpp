@@ -278,6 +278,13 @@ void ADayNightDirector::SpawnEnemy()
 			const FVector Lu = (Lairs[FMath::RandRange(0, Lairs.Num() - 1)] - Pl->Center()).GetSafeNormal();
 			const FVector Tx = FVector::CrossProduct(Lu, FVector::ForwardVector).GetSafeNormal(), Ty = FVector::CrossProduct(Lu, Tx);
 			D = (Lu + (Tx * FMath::FRandRange(-1.0, 1.0) + Ty * FMath::FRandRange(-1.0, 1.0)) * (600.0 / Pl->Radius)).GetSafeNormal();
+			const FVector Pole = (Pl->PoleTop() - Pl->Center()).GetSafeNormal();
+			const double Th = FMath::Acos(FMath::Clamp(FVector::DotProduct(D, Pole), -1.0, 1.0)), Max = FMath::FRandRange(5200.0, 6800.0) / Pl->Radius;
+			if (Th > Max) // doupě je daleko: vyleze na cestě od něj k základně, aby do rána došel
+			{
+				const FVector Side = (D - Pole * FVector::DotProduct(D, Pole)).GetSafeNormal();
+				D = (Pole * FMath::Cos(Max) + Side * FMath::Sin(Max)).GetSafeNormal();
+			}
 		}
 		else
 		{

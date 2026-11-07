@@ -196,13 +196,13 @@ void ALunarTower::PickTarget()
 {
 	const float R = GetRange();
 	AEnemyUnit* Old = Target.Get();
-	if (Old && !Old->IsAttached() && FVector::Dist(Old->GetActorLocation(), GetActorLocation()) < R) { return; }
+	if (Old && Old->IsTargetable() && FVector::Dist(Old->GetActorLocation(), GetActorLocation()) < R) { return; }
 	AEnemyUnit* Best = nullptr;
 	double BestD = R;
 	for (AEnemyUnit* E : TActorRange<AEnemyUnit>(GetWorld()))
 	{
 		const double D = FVector::Dist(E->GetActorLocation(), GetActorLocation());
-		if (D < BestD && !E->IsAttached()) { BestD = D; Best = E; } // skákač na hledí hráče: nestřílet
+		if (D < BestD && E->IsTargetable()) { BestD = D; Best = E; } // skákač na hledí hráče: nestřílet
 	}
 	Target = Best;
 	if (Best && Best != Old) { OnTargetAcquired(Best); }
@@ -257,7 +257,7 @@ void ALunarTower::TickShells(float Dt)
 		if (S.T < 1.f) { continue; }
 		const float Rad = 320.f * (1.f + 0.15f * Level), Dmg = 55.f * (1.f + 0.4f * Level);
 		TArray<AEnemyUnit*> Hit;
-		for (AEnemyUnit* E : TActorRange<AEnemyUnit>(GetWorld())) { if (!E->IsAttached() && FVector::Dist(E->GetActorLocation(), S.To) < Rad) { Hit.Add(E); } }
+		for (AEnemyUnit* E : TActorRange<AEnemyUnit>(GetWorld())) { if (E->IsTargetable() && FVector::Dist(E->GetActorLocation(), S.To) < Rad) { Hit.Add(E); } }
 		for (AEnemyUnit* E : Hit) { E->TakeHit(Dmg * (1.f - 0.5f * static_cast<float>(FVector::Dist(E->GetActorLocation(), S.To)) / Rad)); }
 		for (ALunarNest* N : TActorRange<ALunarNest>(GetWorld())) // stavby hnízda v okruhu výbuchu
 		{

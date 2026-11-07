@@ -90,7 +90,24 @@ def sheet_mat():
     return m
 
 
+def regolith_mat():
+    """Val kráteru: barva z vertex color (uvnitř tmavé podloží, na okraji barva prachu) a jemné kolísání šumem podle polohy."""
+    m, path = fresh("M_NestRegolith")
+    m.set_editor_property("two_sided", True)
+    vc = L.create_material_expression(m, unreal.MaterialExpressionVertexColor, -700, 0)
+    nz = L.create_material_expression(m, unreal.MaterialExpressionNoise, -700, 200)
+    nz.set_editor_property("scale", 0.02); nz.set_editor_property("output_min", 0.82); nz.set_editor_property("output_max", 1.06)
+    mul = L.create_material_expression(m, unreal.MaterialExpressionMultiply, -400, 0)
+    L.connect_material_expressions(vc, "", mul, "A"); L.connect_material_expressions(nz, "", mul, "B")
+    L.connect_material_property(mul, "", MP.MP_BASE_COLOR)
+    L.connect_material_property(scalar(m, 0.97, -400, 150), "", MP.MP_ROUGHNESS)
+    L.connect_material_property(scalar(m, 0.2, -400, 220), "", MP.MP_SPECULAR)
+    L.recompile_material(m); unreal.EditorAssetLibrary.save_asset(path)
+    return m
+
+
 MATS = {
+    "Regolith": regolith_mat(),
     "Chitin": surface("M_NestChitin", (0.03, 0.026, 0.038), 0.25),
     "Bone": surface("M_NestBone", (0.55, 0.5, 0.4), 0.7),
     "Web": surface("M_NestWeb", (0.78, 0.78, 0.8), 0.9, (0.07, 0.07, 0.08), None, True),
@@ -98,10 +115,13 @@ MATS = {
     "Flesh": surface("M_NestFlesh", (0.16, 0.012, 0.018), 0.3),
     "Egg": surface("M_NestEgg", (0.55, 0.4, 0.12), 0.18, (1.6, 0.9, 0.18), (1.3, 0.45)),
     "Prey": surface("M_NestPrey", (1.0, 0.38, 0.04), 0.6),
-    "Rock": surface("M_NestRock", (0.2, 0.19, 0.18), 0.95, None, None, True),   # oboustranný: val kráteru je vidět z obou stran
+    "Rock": surface("M_NestRock", (0.34, 0.33, 0.31), 0.95, None, None, True),   # oboustranný: val kráteru je vidět z obou stran
     "Sheet": sheet_mat(),
 }
 
+for n in NAMES:                                       # reimport přes existující asset nechává starou geometrii: nejdřív smazat
+    if unreal.EditorAssetLibrary.does_asset_exist("/Game/Art/Meshes/" + n):
+        unreal.EditorAssetLibrary.delete_asset("/Game/Art/Meshes/" + n)
 tasks = []
 for n in NAMES:
     t = unreal.AssetImportTask()
@@ -111,6 +131,7 @@ for n in NAMES:
     o.set_editor_property("import_mesh", True); o.set_editor_property("import_materials", False)
     o.set_editor_property("import_textures", False); o.set_editor_property("import_as_skeletal", False)
     o.static_mesh_import_data.set_editor_property("combine_meshes", True)
+    o.static_mesh_import_data.set_editor_property("vertex_color_import_option", unreal.VertexColorImportOption.REPLACE)  # barva valu kráteru
     t.options = o
     tasks.append(t)
 at.import_asset_tasks(tasks)

@@ -52,6 +52,9 @@ public:
 	void TestState(EBell S) { Enter(S); }
 	void TestPose(int32 P, const FVector& At, const FVector& Fw) { SetPose(P); Place(At, Fw); Show(true); }
 	void TestContact() { Enter(EBell::Contact); }
+	void PreviewCatch() { bPreview = true; Enter(EBell::Contact); }  // lunar.bell catch: jen chycení, bez trestu a bez konce
+	void PreviewEnding() { bTestNoEnd = false; Enter(EBell::Ending); }
+	bool bPreview = false;
 	bool bTestNoEnd = false;       // test: skrytý konec nepřepne úroveň ani nepozastaví hru
 	bool bTestIgnoreClock = false; // test: fáze nepřepíná den a noc
 
@@ -61,6 +64,7 @@ private:
 	UPROPERTY() TArray<UStaticMeshComponent*> Poses;     // Stand, Crouch, Lean
 	UPROPERTY() UStaticMeshComponent* StarsChest = nullptr;
 	UPROPERTY() UStaticMeshComponent* StarsFace = nullptr;
+	UPROPERTY() class UPointLightComponent* FaceLight = nullptr;  // studené světlo z díry při chycení
 	UPROPERTY() class UPostProcessComponent* Gloom = nullptr; // houstnoucí tma
 	UPROPERTY() USceneComponent* Lever = nullptr;
 	UPROPERTY() UStaticMeshComponent* LeverPanel = nullptr;
@@ -78,7 +82,7 @@ private:
 	float Dist = 0.f;                         // vzdálenost po povrchu od hráče [cm]
 	bool bShown = false, bSeen = false, bVanish = false;
 	float T = 0.f, StateT = 0.f, HopCool = 0.f, SeenT = 0.f, HiddenFor = 0.f, Dark = 0.f, Interf = 0.f, Flicker = 0.f, Blackout = 0.f,
-		NextBlack = 0.f, BellT = 0.f, RadioT = 0.f, RxShow = 0.f, SafeT = 0.f, ContactT = 0.f, StarSpin = 0.f, LeverAngle = 45.f, HintT = 0.f;
+		NextBlack = 0.f, BellT = 0.f, RadioT = 0.f, RxShow = 0.f, SafeT = 0.f, ContactT = 0.f, StarSpin = 0.f, LeverAngle = -45.f, HintT = 0.f;
 	int32 TriedDay = -1, LastDay = -100, RingsLeft = 0;
 	float RingT = 0.f;
 	bool bHintShown = false;

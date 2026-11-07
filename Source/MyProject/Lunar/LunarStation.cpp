@@ -411,7 +411,7 @@ void ALunarStation::Tick(float Dt)
 		if (const APawn* P = UGameplayStatics::GetPlayerPawn(this, 0))
 		{
 			const FVector L = GetActorTransform().InverseTransformPosition(P->GetActorLocation());
-			bOpen = (Eco->bDriving && L.X > -400.f && L.X < 1600.f && FMath::Abs(L.Y) < 700.f) || (L.X > -420.f && L.X < 420.f && FMath::Abs(L.Y) < 460.f && FMath::Abs(L.Z) < 600.f);
+			bOpen = (Eco->bDriving && L.X > -400.f && L.X < 1600.f && FMath::Abs(L.Y) < 700.f) || (L.X > -420.f && L.X < 900.f && FMath::Abs(L.Y) < 460.f && FMath::Abs(L.Z) < 600.f); // i pěšky: dojdi k vratům
 		}
 		const float Prev = DoorOpen;
 		DoorOpen = FMath::FInterpConstantTo(DoorOpen, bOpen ? 1.f : 0.f, Dt, 0.8f);
