@@ -230,6 +230,7 @@ void ALunarBellwether::Begin(float Meters, const FVector& InBearing)
 void ALunarBellwether::Enter(EBell S)
 {
 	ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>();
+	if (State == EBell::Contact && S != EBell::Contact) { EndCatch(); if (FaceLight) { FaceLight->SetIntensity(0.f); } } // přerušené chycení: vrátit kameru a ovládání
 	State = S; StateT = 0.f;
 	switch (S)
 	{
@@ -531,7 +532,7 @@ void ALunarBellwether::UpdateCatch()
 		P = FMath::Lerp(Lift, Close, A * A * (3.f - 2.f * A)); Look = (Stars - P).GetSafeNormal(); Fov = 90.f - 62.f * A; Shake = 0.25f + 0.8f * A * A;
 	}
 	if (StarsFace) { StarsFace->SetRelativeScale3D(FVector(0.04f, 0.2f, 0.25f) * (1.f + 0.35f * FMath::Clamp((Tc - 5.f) / 5.f, 0.f, 1.f))); }
-	if (FaceLight) { FaceLight->SetIntensity(30.f * FMath::Clamp((Tc - 3.f) / 4.f, 0.f, 1.f)); }
+	if (FaceLight) { FaceLight->SetIntensity(10.f * FMath::Clamp((Tc - 3.f) / 4.f, 0.f, 1.f)); }
 	const FRotator R = FRotationMatrix::MakeFromXZ(Look, CatchUp).Rotator() + FRotator(FMath::FRandRange(-Shake, Shake), FMath::FRandRange(-Shake, Shake), FMath::FRandRange(-Shake, Shake) * 0.6f);
 	Cam->SetActorLocationAndRotation(P, R);
 	Cam->GetCameraComponent()->SetFieldOfView(Fov);
