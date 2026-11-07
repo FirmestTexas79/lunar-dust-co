@@ -42,7 +42,7 @@ public:
 	bool IsSeen() const { return bSeen; }
 
 	// testy (lunar.belltest)
-	void TestStart(float Meters, const FVector& Bearing) { Begin(Meters, Bearing); }
+	void TestStart(float Meters, const FVector& Br) { Begin(Meters, Br); }
 	void TestState(EBell S) { Enter(S); }
 	void TestPose(int32 P, const FVector& At, const FVector& Fw) { SetPose(P); Place(At, Fw); Show(true); }
 	void TestContact() { Enter(EBell::Contact); }
