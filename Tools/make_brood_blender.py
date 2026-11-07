@@ -48,6 +48,7 @@ def ell_tube(pts, rx, rz, slot, sides=14, smooth=True, cap=True):
         for k in range(sides): bm.faces.new((a[k], a[(k + 1) % sides], b[(k + 1) % sides], b[k]))
     if cap:
         bm.faces.new(list(reversed(rings[0]))); bm.faces.new(rings[-1])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)                     # normály ven (Unreal kreslí jen přední stranu)
     return own(mesh_obj(bm), slot, smooth)
 
 
