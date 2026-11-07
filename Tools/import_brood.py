@@ -7,6 +7,9 @@ NAMES = ["SM_%s_%s" % (k, p) for k in ("Queen", "Jumper") for p in ("Body", "Seg
 MATS = {k: unreal.load_asset("/Game/Materials/M_Nest" + k) for k in ("Chitin", "Bone", "Web", "Glow", "Flesh", "Egg")}
 MATS["Eye"] = unreal.load_asset("/Game/Materials/M_SpiderEye")
 at = unreal.AssetToolsHelpers.get_asset_tools()
+for n in NAMES:                                       # reimport přes existující asset nechával starou geometrii: nejdřív smazat
+    if unreal.EditorAssetLibrary.does_asset_exist("/Game/Art/Meshes/" + n):
+        unreal.EditorAssetLibrary.delete_asset("/Game/Art/Meshes/" + n)
 tasks = []
 for n in NAMES:
     t = unreal.AssetImportTask()

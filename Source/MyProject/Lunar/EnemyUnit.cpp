@@ -632,6 +632,7 @@ void AEnemyUnit::Detach(bool bThrow)
 	SetActorLocation(Cam->GetComponentLocation() + Cam->GetForwardVector() * 40.f);
 	Leap(Ground(Ch->GetActorLocation() + Fwd * (bThrow ? 380.f : 220.f) + Right * FMath::FRandRange(-150.f, 150.f)), bThrow ? 0.55f : 0.4f, true);
 	StunFor = bThrow ? 1.8f : 0.3f;
+	JumpCool = bThrow ? 4.f : 2.f; // po strhnutí má hráč chvíli na výstřel, než skočí znovu
 }
 
 void AEnemyUnit::TearOff()
@@ -736,7 +737,7 @@ bool AEnemyUnit::TickJumper(float Dt, const FVector& Pos, const FVector& Up)
 		{
 			if (!bThrown) { Leap(Ground(P), 0.3f, true); StunFor = 0.15f; return true; } // minul: spadne na zem
 			SetActorLocationAndRotation(Ground(JTo), FRotationMatrix::MakeFromXZ(Fw, (JTo - Planet->Center()).GetSafeNormal()).ToQuat());
-			JState = EJump::Stunned; JT = 0.f; JumpCool = 1.f + FMath::FRand();
+			JState = EJump::Stunned; JT = 0.f; JumpCool = FMath::Max(JumpCool, 1.f + FMath::FRand());
 		}
 		return true;
 	}
