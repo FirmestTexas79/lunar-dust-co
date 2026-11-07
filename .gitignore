@@ -29,3 +29,6 @@ Thumbs.db
 
 # Visual Studio (nové formáty øešení)
 *.slnx
+
+# Python cache (skripty v Tools)
+__pycache__/
