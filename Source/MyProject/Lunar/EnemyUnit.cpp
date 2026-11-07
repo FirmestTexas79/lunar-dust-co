@@ -639,7 +639,7 @@ void AEnemyUnit::TearOff()
 	if (JState != EJump::Attached) { return; }
 	Detach(true);
 	LunarAudio::Play2D(this, TEXT("SFX_Bite"), 0.6f);
-	if (ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>()) { Eco->ShowMessage(FText::FromString(TEXT("Strhl jsi skákače z hledí! Chvíli leží omráčený: zastřel ho a vrátí, co vysál.")), 3.f); }
+	if (ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>()) { Eco->ShowMessage(FText::FromString(TEXT("Strhnutý skákač leží omráčený. Zastřel ho!")), 3.f); }
 }
 
 bool AEnemyUnit::TickJumper(float Dt, const FVector& Pos, const FVector& Up)
@@ -878,8 +878,8 @@ static FAutoConsoleCommandWithWorldAndArgs GBroodTest(TEXT("lunar.broodtest"), T
 					for (AEnemyUnit* E : TActorRange<AEnemyUnit>(W)) { if (E->GetKind() == ESpiderKind::Jumper && E != J.Get()) { ++Js; St += FString::Printf(TEXT(" [%s %.1fm]"), E->IsAttached() ? TEXT("ON") : TEXT("ground"), FVector::Dist(E->GetActorLocation(), Me->GetActorLocation()) / 100.0); } }
 					UE_LOG(LogTemp, Display, TEXT("Lunar: broodtest t=%d attached=%d jumpers=%d%s inventory=%.2f credits=%.0f"), N, On, Js, *St, Eco->GetInventory(), Eco->GetCredits());
 					if (On > MaxOn) { MaxOn = On; Snap(*FString::Printf(TEXT("face_%d"), On)); }
-					if (N == 20) { const double Kr = Eco->GetCredits(); const bool bT = Me->TearJumper(); UE_LOG(LogTemp, Display, TEXT("Lunar: broodtest tear=%d attachedNow=%d credits=%.0f"), bT, Me->JumperCount(), Kr); Snap(TEXT("tear")); }
-					if (N == 22)
+					if (N == 9) { const double Kr = Eco->GetCredits(); const bool bT = Me->TearJumper(); UE_LOG(LogTemp, Display, TEXT("Lunar: broodtest tear=%d attachedNow=%d credits=%.0f"), bT, Me->JumperCount(), Kr); Snap(TEXT("tear")); }
+					if (N == 11)
 					{
 						for (AEnemyUnit* E : TActorRange<AEnemyUnit>(W))
 						{
@@ -891,7 +891,7 @@ static FAutoConsoleCommandWithWorldAndArgs GBroodTest(TEXT("lunar.broodtest"), T
 							break;
 						}
 					}
-					if (N > 26) { FPlatformMisc::RequestExit(false); }
+					if (N > 20) { FPlatformMisc::RequestExit(false); }
 				}
 			}), 1.5f, true);
 		}), 7.f, false);

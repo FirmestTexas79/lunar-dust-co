@@ -294,8 +294,8 @@ int32 AMyProjectCharacter::AttachJumper(AEnemyUnit* E)
 		Jumpers[I] = E;
 		if (ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>())
 		{
-			Eco->ShowMessage(FText::FromString(JumperCount() > 1 ? FString::Printf(TEXT("Na hledí máš už %d skákače! Vysávají tě rychleji. F = strhnout."), JumperCount())
-				: FString(TEXT("Skákač ti skočil na hledí a vysává prach (pak kredity)! F = strhnout."))), 4.f);
+			Eco->ShowMessage(FText::FromString(JumperCount() > 1 ? FString::Printf(TEXT("Na hledí máš %d skákače! F = strhnout."), JumperCount())
+				: FString(TEXT("Skákač na hledí vysává prach! F = strhnout."))), 4.f);
 		}
 		return I;
 	}
