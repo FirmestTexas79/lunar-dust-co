@@ -40,6 +40,8 @@ public:
 	float Distance() const { return Dist; }
 	bool IsShown() const { return bShown; }
 	bool IsSeen() const { return bSeen; }
+	bool IsRendered() const { return Poses.IsValidIndex(Pose) && Poses[Pose] && Poses[Pose]->WasRecentlyRendered(0.3f); }
+	FVector BodyLocation() const;
 
 	// testy (lunar.belltest)
 	void TestStart(float Meters, const FVector& Br) { Begin(Meters, Br); }

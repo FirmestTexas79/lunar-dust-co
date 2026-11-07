@@ -73,6 +73,7 @@ ALunarBellwether* ALunarBellwether::Get(const UWorld* W)
 }
 
 AMyProjectCharacter* ALunarBellwether::Player() const { return Cast<AMyProjectCharacter>(UGameplayStatics::GetPlayerPawn(this, 0)); }
+FVector ALunarBellwether::BodyLocation() const { return Body ? Body->GetComponentLocation() : FVector::ZeroVector; }
 int32 ALunarBellwether::Contacts() const { const ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>(); return Eco ? Eco->GetLevel(BwContacts) : 0; }
 
 void ALunarBellwether::Init(ALunarPlanet* InPlanet)
@@ -540,10 +541,10 @@ void ALunarBellwether::DrawEnding(ALunarHUD* H, float SX, float SY)
 		H->DrawText(Tx, FLinearColor(0.f, 1.f, 1.f, 0.45f * A), X - 3 * S, Y + 1 * S, Font, Sc * S);
 		H->DrawText(Tx, FLinearColor(Col.R, Col.G, Col.B, A), X, Y, Font, Sc * S);
 	};
-	Line(TEXT("Pohltil tě Vesmírný horor."), 2.5f, SY * 0.36f, 1.15f, FLinearColor(0.95f, 0.93f, 0.9f));
-	Line(TEXT("Tvoje utrpění bude větší než hrůza prastarých bytostí."), 6.f, SY * 0.47f, 0.75f, FLinearColor(0.8f, 0.78f, 0.75f));
-	Line(TEXT("SKRYTÝ KONEC: POHLCEN"), 12.f, SY * 0.68f, 0.55f, FLinearColor(0.7f, 0.15f, 0.1f));
-	if (Tm > 15.f && FMath::Fmod(Tm, 1.2f) < 0.8f) { Line(TEXT("[Enter] zpět do menu"), 15.f, SY * 0.86f, 0.45f, FLinearColor(0.6f, 0.6f, 0.6f)); }
+	Line(TEXT("Pohltil tě Vesmírný horor."), 2.5f, SY * 0.34f, 1.8f, FLinearColor(0.95f, 0.93f, 0.9f));
+	Line(TEXT("Tvoje utrpění bude větší než hrůza prastarých bytostí."), 6.f, SY * 0.47f, 1.15f, FLinearColor(0.8f, 0.78f, 0.75f));
+	Line(TEXT("SKRYTÝ KONEC: POHLCEN"), 12.f, SY * 0.68f, 0.85f, FLinearColor(0.7f, 0.15f, 0.1f));
+	if (Tm > 15.f && FMath::Fmod(Tm, 1.2f) < 0.8f) { Line(TEXT("[Enter] zpět do menu"), 15.f, SY * 0.86f, 0.6f, FLinearColor(0.6f, 0.6f, 0.6f)); }
 	// zrno, řádky, putující pruh
 	for (int32 I = 0; I < 900; ++I) { const float G = FMath::FRand(); H->DrawRect(FLinearColor(G, G, G, 0.1f), FMath::FRand() * SX, FMath::FRand() * SY, (1 + FMath::FRand() * 3) * S, 1.f * S); }
 	for (float Y = 0; Y < SY; Y += 3.f * S) { H->DrawRect(FLinearColor(0, 0, 0, 0.18f), 0, Y, SX, 1.f * S); }
@@ -594,8 +595,14 @@ static FAutoConsoleCommandWithWorldAndArgs GBellTest(TEXT("lunar.belltest"), TEX
 					const FVector Up = (Me->GetActorLocation() - Pl->Center()).GetSafeNormal();
 					PC->SetControlRotation(FRotationMatrix::MakeFromXZ(Target - Me->GetActorLocation() - Up * 150.0, Up).Rotator());
 				};
-				auto Log = [&](const TCHAR* What) { UE_LOG(LogTemp, Display, TEXT("Lunar: belltest t=%d %s state=%d dist=%.1fm shown=%d seen=%d contacts=%d credits=%.0f dust=%.2f emergency=%d"), N, What, static_cast<int32>(B->State), B->Distance() / 100.f, B->IsShown(), B->IsSeen(), B->Contacts(), Eco->GetCredits(), Eco->GetInventory(), Eco->bEmergency); };
-				const FVector Spot = Dir(35.0, 0.6), Up = Spot.GetSafeNormal(), Fw = FVector::CrossProduct(Up, FVector::RightVector).GetSafeNormal();
+				auto Log = [&](const TCHAR* What)
+				{
+					FVector Eye; FRotator VR; PC->GetPlayerViewPoint(Eye, VR);
+					const float Deg = FMath::RadiansToDegrees(FMath::Acos(FVector::DotProduct(VR.Vector(), (B->BodyLocation() - Eye).GetSafeNormal())));
+					UE_LOG(LogTemp, Display, TEXT("Lunar: belltest t=%d %s state=%d dist=%.1fm real=%.1fm angle=%.0f shown=%d seen=%d rendered=%d contacts=%d credits=%.0f dust=%.2f emergency=%d"), N, What, static_cast<int32>(B->State), B->Distance() / 100.f,
+						FVector::Dist(Eye, B->BodyLocation()) / 100.f, Deg, B->IsShown(), B->IsSeen(), B->IsRendered(), B->Contacts(), Eco->GetCredits(), Eco->GetInventory(), Eco->bEmergency);
+				};
+				const FVector Spot = Dir(80.0, 0.6), Up = Spot.GetSafeNormal(), Fw = FVector::CrossProduct(Up, FVector::RightVector).GetSafeNormal();
 				const FVector Ground = Pl->SurfacePoint(Spot);
 				if (N <= 4) // pózy zblízka za denního světla
 				{
@@ -619,10 +626,11 @@ static FAutoConsoleCommandWithWorldAndArgs GBellTest(TEXT("lunar.belltest"), TEX
 					Face(Me->GetActorLocation() + Fw * 4500.0);
 					Log(TEXT("observe start")); D0 = B->Distance(); Snap(TEXT("observe"));
 				}
+				if (N == 6) { Log(TEXT("observe")); }
 				if (N == 7) { Face(Me->GetActorLocation() - Fw * 4500.0); Log(TEXT("turned away")); }
 				if (N == 11) { Face(Me->GetActorLocation() + Fw * 4500.0); Log(*FString::Printf(TEXT("turned back (was %.1fm)"), D0 / 100.f)); Snap(TEXT("observe_closer")); }
 				if (N == 13) { B->TestState(ALunarBellwether::EBell::Disturb); Log(TEXT("disturb")); }
-				if (N == 15) { Snap(TEXT("disturb")); }
+				if (N == 15) { Log(TEXT("disturb shot")); Snap(TEXT("disturb")); }
 				if (N == 17) { B->TestState(ALunarBellwether::EBell::Hunt); Face(Me->GetActorLocation() - Fw * 4500.0); Log(TEXT("hunt (looking away)")); }
 				if (N > 17 && N < 32 && B->State == ALunarBellwether::EBell::Hunt) { Log(TEXT("hunt")); }
 				if (N > 17 && N < 32 && B->State == ALunarBellwether::EBell::Contact) { Log(TEXT("CONTACT")); Snap(TEXT("contact")); }
