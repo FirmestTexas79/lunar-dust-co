@@ -300,6 +300,7 @@ def crater(R, depth=0.7, rim=0.55, seed=1.0):
     prof = [(0.0, 0.0), (R * 0.35, depth * 0.08), (R * 0.65, depth * 0.4), (R * 0.85, depth * 0.9), (R, depth + rim), (R * 1.12, depth + rim * 0.75),
             (R * 1.3, (depth + rim) * 0.45), (R * 1.5, 0.08), (R * 1.62, -0.3)]
     o = lathe(prof, 32, "Rock", True)
+    bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.to_mesh(o.data); bm.free()  # normály ven: Unreal kreslí jen přední stranu (bližší val chyběl)
     lumpy(o, 0.09, 1.3, seed, 1)
     for k in range(int(R * 2)):                                   # kameny na valu
         a = rnd.uniform(0, 2 * math.pi); r = R * rnd.uniform(1.0, 1.45)

@@ -43,6 +43,9 @@ public:
 	bool IsRendered() const { return Poses.IsValidIndex(Pose) && Poses[Pose] && Poses[Pose]->WasRecentlyRendered(0.3f); }
 	FVector BodyLocation() const;
 	FString SightBlocker() const; // test: co stojí mezi okem a obličejem
+	FVector LeverLocation() const;
+	FVector LeverForward() const;
+	bool IsCatching() const { return State == EBell::Contact; }
 
 	// testy (lunar.belltest)
 	void TestStart(float Meters, const FVector& Br) { Begin(Meters, Br); }
@@ -75,11 +78,17 @@ private:
 	float Dist = 0.f;                         // vzdálenost po povrchu od hráče [cm]
 	bool bShown = false, bSeen = false, bVanish = false;
 	float T = 0.f, StateT = 0.f, HopCool = 0.f, SeenT = 0.f, HiddenFor = 0.f, Dark = 0.f, Interf = 0.f, Flicker = 0.f, Blackout = 0.f,
-		NextBlack = 0.f, BellT = 0.f, RadioT = 0.f, RxShow = 0.f, SafeT = 0.f, ContactT = 0.f, StarSpin = 0.f, LeverAngle = 40.f, HintT = 0.f;
+		NextBlack = 0.f, BellT = 0.f, RadioT = 0.f, RxShow = 0.f, SafeT = 0.f, ContactT = 0.f, StarSpin = 0.f, LeverAngle = 45.f, HintT = 0.f;
 	int32 TriedDay = -1, LastDay = -100, RingsLeft = 0;
 	float RingT = 0.f;
 	bool bHintShown = false;
 	FString Transmission;
+	// chycení: zvedne tě, otočí k sobě a přitáhne k díře v obličeji (kamera mimo hráče)
+	TWeakObjectPtr<class ACameraActor> CatchCam;
+	FVector CatchEye, CatchF, CatchUp, CatchFace, CatchLook;
+	void BeginCatch();
+	void UpdateCatch();
+	void EndCatch();
 	double EndStart = -1.0;
 
 	void Begin(float Meters, const FVector& InBearing);

@@ -189,6 +189,13 @@ void AMyProjectCharacter::PoseArms()
 	// right hand on the tool (follows its shake and swing), left hand resting forward; with an item in hand (slots 4-6) both rest
 	const FVector Grip = bBrushOn ? FVector(BrushRoot->GetRelativeLocation()) + FVector(4.f, 0.f, 2.f) : Tool < 3 ? FVector(VacuumMesh->GetRelativeLocation()) + FVector(0.f, 0.f, 4.f) : FVector(48.f, 16.f, -5.f);
 	Reach(ArmR, FVector(-12.f, 30.f, -46.f), Grip);
+	if (SwipeT >= 0.f) // setřesení skákačů: pravá ruka přejede zprava doleva přes hledí
+	{
+		const float K = FMath::SmoothStep(0.f, 1.f, FMath::Clamp(SwipeT / 0.45f, 0.f, 1.f));
+		const float Lift = FMath::Sin(PI * FMath::Clamp(SwipeT / 0.55f, 0.f, 1.f));
+		ArmR->SetVisibility(true);
+		Reach(ArmR, FVector(-12.f, 30.f, -46.f), FMath::Lerp(FVector(24.f, 36.f, 10.f), FVector(24.f, -42.f, -4.f), K) + FVector(0.f, 0.f, 6.f * Lift));
+	}
 	Reach(ArmL, FVector(-12.f, -30.f, -46.f), Tool < 3 ? FVector(48.f, -16.f, -5.f) : FVector(48.f, -16.f, -5.f));
 }
 
@@ -295,8 +302,8 @@ int32 AMyProjectCharacter::AttachJumper(AEnemyUnit* E)
 		Jumpers[I] = E;
 		if (ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>())
 		{
-			Eco->ShowMessage(FText::FromString(JumperCount() > 1 ? FString::Printf(TEXT("Na hledí máš %d skákače! F = strhnout."), JumperCount())
-				: FString(TEXT("Skákač na hledí vysává prach! F = strhnout."))), 4.f);
+			Eco->ShowMessage(FText::FromString(JumperCount() > 1 ? FString::Printf(TEXT("Na hledí máš %d skákače! Mačkej R a setřes je."), JumperCount())
+				: FString(TEXT("Skákač na hledí vysává prach! Mačkej R a setřes ho."))), 4.f);
 		}
 		return I;
 	}
@@ -305,6 +312,27 @@ int32 AMyProjectCharacter::AttachJumper(AEnemyUnit* E)
 
 void AMyProjectCharacter::DetachJumper(const AEnemyUnit* E) { for (TWeakObjectPtr<AEnemyUnit>& J : Jumpers) { if (J.Get() == E) { J.Reset(); } } }
 int32 AMyProjectCharacter::JumperCount() const { int32 N = 0; for (const TWeakObjectPtr<AEnemyUnit>& J : Jumpers) { N += J.IsValid() ? 1 : 0; } return N; }
+
+void AMyProjectCharacter::TickShakeOff(APlayerController* PC, float Dt)
+{
+	const int32 N = JumperCount();
+	if (SwipeT >= 0.f) // ruka přejede přes hledí; v půlce pohybu skákače smete
+	{
+		SwipeT += Dt;
+		if (!bSwipeTorn && SwipeT > 0.2f) { bSwipeTorn = true; for (int32 I = 2; I >= 0; --I) { if (AEnemyUnit* J = Jumpers[I].Get()) { J->TearOff(); } } }
+		if (SwipeT > 0.55f) { SwipeT = -1.f; ApplyTool(); } // ruce zpět podle nástroje
+		return;
+	}
+	if (N == 0) { ShakeBar = 0.f; return; }
+	// víc skákačů = každé zmáčknutí přidá méně a ukazatel padá rychleji
+	if (PC && PC->WasInputKeyJustPressed(EKeys::R)) { ShakeBar += 0.16f / FMath::Pow(static_cast<float>(N), 0.75f); HurtT = FMath::Max(HurtT, 0.1f); }
+	ShakeBar = FMath::Max(0.f, ShakeBar - Dt * 0.11f * N);
+	if (ShakeBar >= 1.f)
+	{
+		ShakeBar = 0.f; SwipeT = 0.f; bSwipeTorn = false;
+		LunarAudio::Play2D(this, TEXT("SFX_Bite"), 0.5f, 1.4f);
+	}
+}
 
 bool AMyProjectCharacter::TearJumper()
 {
@@ -600,7 +628,7 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 					LunarVisual::Tint(Bar, FLinearColor(1.f, 0.85f, 0.4f), 3.f);
 				}
 			}
-			if (bFree && !bBuild && Tool == 0 && PC->IsInputKeyDown(EKeys::R)) { SweepYaw = FMath::Fmod(SweepYaw + 120.f * DeltaSeconds, 360.f); }
+			if (bFree && !bBuild && Tool == 0 && JumperCount() == 0 && PC->IsInputKeyDown(EKeys::R)) { SweepYaw = FMath::Fmod(SweepYaw + 120.f * DeltaSeconds, 360.f); }
 			FVector Aim = FVector::ZeroVector;
 			ALunarPlanet* Pl = Planet.Get();
 			const bool bShowFrame = Pl && bFree && !bBuild && !bCarry && Tool == 0 && MapView == 0
@@ -830,7 +858,7 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 				else if (ALunarVehicle* Veh = bHit ? Cast<ALunarVehicle>(SH.GetActor()) : nullptr) { EnterVehicle(Veh, Eco); }
 				else if (ALunarStation* St = bHit ? Cast<ALunarStation>(SH.GetActor()) : nullptr) { const FVector At = SH.ImpactPoint; St->Use(Eco, PC, SH.GetComponent(), &At); }
 			}
-		if (Eco->bPlanetTools && PC->WasInputKeyJustPressed(EKeys::F)) { TearJumper(); } // F: strhnout skákače z hledí
+		if (Eco->bPlanetTools) { TickShakeOff(PC, DeltaSeconds); } // R: setřást skákače z hledí
 		if (Eco->bPlanetTools && bFree && !bBuild && PC->WasInputKeyJustPressed(EKeys::U)) // U u věže: vylepšení za chitin
 		{
 			if (ALunarTower* T = ALunarTower::Near(GetWorld(), GetActorLocation(), 520.f)) { T->Upgrade(); }

@@ -96,20 +96,20 @@ Z první osoby ho vidíš jen jako stín a ruce, třetí osobu zapneš klávesou
 |---|---|
 | WASD, myš, mezerník | pohyb, rozhlížení, skok |
 | levé tlačítko | vysávání (rámeček na zemi ukazuje záběr), ve vozidle sání |
-| R (držet) | natočení rámečku záběru |
+| R (držet) | natočení rámečku záběru (když na hledí nesedí skákač) |
 | 1, 2, kolečko | nástroj ve slotu 1 / 2 (výměna ve stanici NÁSTROJE) |
 | E | stanice, garáž, vysypat prach do kontejneru, skladu munice nebo Prachometu, nasednout a vystoupit z vozidla |
 | Tab | menu Stavět (pás, lis, kontejner, robot, Prachomet, Těžká věž, Reflektor, sklad munice) |
 | U | u věže: vylepšení za chitin |
-| F | strhnout skákače z hledí (pak ho zastřel, vrátí vysáté) |
-| E u páky v hale | nouzové napájení: pásy, lis a roboti stojí, světla základny rudnou |
+| R (mačkat) | skákači na hledí: plní ukazatel, plný = rukou je smeteš (čím víc skákačů, tím pomaleji); omráčeného zastřel, vrátí vysáté |
+| E u páky (místnost s VYLEPŠENÍM) | nouzové napájení: pásy, lis a roboti stojí, světla základny rudnou |
 | X | tanker (1 kg) v náručí, LMB ho položí na pás |
 | pravé tlačítko | blaster v noci; podržením na robotu ho vezmeš do inventáře |
 | J | seznam achievementů |
 | V | první / třetí osoba |
 | Esc (v editoru P) | pauza: pokračovat, uložit, načíst, nastavení, hlavní menu, vypnout |
 | M | mapa (pohled shora, celý Měsíc) |
-| ~ | konzole (jen vývojová verze): `lunar.add`, `lunar.cleanall`, `lunar.event stars/meteors/storm`, `lunar.skytest`, `lunar.twilight`, `lunar.night`, `lunar.towertest`, `lunar.nest list/goto 3/clear/grow`, `lunar.nesttest`, `lunar.broodtest`, `lunar.belltest`, `lunar.ach 3`, `lunar.belttest`, `lunar.pshot hall` … |
+| ~ | konzole (jen vývojová verze): `lunar.add`, `lunar.cleanall`, `lunar.event stars/meteors/storm`, `lunar.skytest`, `lunar.twilight`, `lunar.night`, `lunar.towertest`, `lunar.nest list/goto 3/clear/grow`, `lunar.nesttest`, `lunar.broodtest`, `lunar.bell start/hunt/catch/leave`, `lunar.belltest` (jen automatický test, přesouvá hráče), `lunar.ach 3`, `lunar.belttest`, `lunar.pshot hall` … |
 
 ## Pro vývojáře
 

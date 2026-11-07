@@ -59,6 +59,7 @@ private:
 	UPROPERTY() UInstancedStaticMeshComponent* Dust = nullptr;
 	TArray<FMote> Motes;
 	float StormLeft = 0.f, StormAlpha = 0.f, StormPower = 1.f, StormT = 0.f;
+	float Indoor = 0.f; // 0 venku, 1 v základně / garáži (bouře dovnitř nefouká)
 	FVector WindRef = FVector::ForwardVector;
 	void TickStorm(float Dt);
 	void PlaceMote(FMote& M, const FVector& Eye, const FVector& Up, const FVector& Ctr, const FVector& Wind, bool bUpwind);

@@ -201,12 +201,18 @@ public:
 	bool JumperFree() const { return !bDrive && MapView == 0 && !bCine && JumperCount() < 3; }
 	/** Skákač vysává: červené pulzování okraje obrazovky. */
 	void Drained() { HurtT = FMath::Max(HurtT, 0.3f); }
-	/** F: strhne posledního skákače z hledí (vrátí false, když na hledí nikdo není). */
+	/** Strhne posledního skákače z hledí (vrátí false, když na hledí nikdo není). */
 	bool TearJumper();
+	/** R: zběsilé mačkání plní ukazatel; plný = rukou si přetáhneš přes hledí a smeteš všechny skákače. */
+	float GetShakeBar() const { return ShakeBar; }
+	bool IsSwiping() const { return SwipeT >= 0.f; }
 private:
 	TWeakObjectPtr<AEnemyUnit> Jumpers[3];
 	bool bCine = false;
 	float WebT = 0.f, HurtT = 0.f, WalkBase = 0.f;
+	float ShakeBar = 0.f, SwipeT = -1.f;
+	bool bSwipeTorn = false;
+	void TickShakeOff(class APlayerController* PC, float Dt);
 public:
 };
 

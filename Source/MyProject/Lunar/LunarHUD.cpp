@@ -495,6 +495,16 @@ void ALunarHUD::DrawHUD()
 		Text(Msg, 54, 119, Orange, 0.72f);
 	}
 
+	// skákači na hledí: ukazatel setřesení (mačkej R)
+	if (Me0 && Me0->JumperCount() > 0 && !Me0->IsSwiping())
+	{
+		const float BW = 380.f, BX = MidX - BW * 0.5f, BY = 520.f, Fill = FMath::Clamp(Me0->GetShakeBar(), 0.f, 1.f);
+		const bool bBlink = FMath::Fmod(GetWorld()->GetRealTimeSeconds(), 0.5f) < 0.3f;
+		const FString L = FString::Printf(TEXT("[R] MAČKEJ  -  SETŘES SKÁKAČE  (%d)"), Me0->JumperCount());
+		Text(L, MidX - TextW(L, 0.62f) * 0.5f, BY - 30.f, bBlink ? FLinearColor(1.f, 0.85f, 0.3f) : Light, 0.62f);
+		Box(Panel, BX, BY, BW, 22.f, 8.f);
+		Rect(FLinearColor(0.95f, 0.72f, 0.2f), BX + 4.f, BY + 4.f, (BW - 8.f) * Fill, 14.f);
+	}
 	// pavučina na obrazovce (zalepený hráč) a rudý záblesk po kousnutí stráže
 	if (Me0 && Me0->WebLeft() > 0.f)
 	{
@@ -683,27 +693,40 @@ void ALunarHUD::DrawHUD()
 		Rect(HP > 0.5f ? Green : Red, DX + 16, DY + 66, 208 * HP, 8);
 		if (bNight) { Text(FString::Printf(TEXT("nep\u0159\u00e1tel\u00e9: %d"), DN->GetEnemiesAlive()), DX + 16, DY + 80, Light, 0.5f); }
 		if (bDusk) { Text(TEXT("pavouci brzy vylezou!"), DX + 16, DY + 80, FLinearColor(1.f, 0.45f, 0.25f), 0.5f); }
-		if (DN->ReportLeft > 0.f && Eco->StationMenu == 0) // ranní hlášení
+		if (DN->ReportLeft > 0.f && Eco->StationMenu == 0) // ranní hlášení: účtenka, která vyjede zleva mezi panelem příjmu a nádrží
 		{
 			const FNightReport& R = DN->GetReport();
-			const float RW = 420.f, RX = MidX - RW * 0.5f, RY = 196.f, A = FMath::Clamp(DN->ReportLeft, 0.f, 1.f);
-			Box(FLinearColor(Panel.R, Panel.G, Panel.B, Panel.A * A), RX, RY, RW, 236, 14.f);
-			Rect(FLinearColor(R.bHeld ? Green.R : Red.R, R.bHeld ? Green.G : Red.G, R.bHeld ? Green.B : Red.B, A), RX + 16, RY, RW - 32, 4);
-			Text(R.bHeld ? FString::Printf(TEXT("ÚSVIT - NOC %d PŘEŽITA"), R.Day) : FString::Printf(TEXT("ÚSVIT - ZÁKLADNA PADLA (NOC %d)"), R.Day), RX + 20, RY + 14, R.bHeld ? Green : Red, 0.8f);
+			const float Age = 14.f - DN->ReportLeft, In = FMath::SmoothStep(0.f, 1.f, FMath::Clamp(Age / 0.6f, 0.f, 1.f)), Out = FMath::SmoothStep(0.f, 1.f, FMath::Clamp(DN->ReportLeft / 0.6f, 0.f, 1.f));
+			const float RW = 250.f, RH = 262.f, RX = 32.f - (RW + 40.f) * (1.f - FMath::Min(In, Out)), RY = 162.f;
+			const FLinearColor Paper(0.94f, 0.92f, 0.86f), Ink(0.13f, 0.13f, 0.15f), InkDim(0.42f, 0.41f, 0.4f), InkRed(0.72f, 0.12f, 0.08f);
+			Rect(FLinearColor(0.f, 0.f, 0.f, 0.35f), RX + 5.f, RY + 5.f, RW, RH);   // stín
+			Rect(Paper, RX, RY, RW, RH);
+			for (float X = 0.f; X < RW; X += 2.f) { const float Tooth = 7.f * (1.f - FMath::Abs(FMath::Fmod(X, 14.f) / 7.f - 1.f)); Rect(Paper, RX + X, RY + RH, 2.f, Tooth); } // utržený okraj
+			auto Mid = [&](const FString& T, float Y, float Sc, const FLinearColor& C) { Text(T, RX + (RW - TextW(T, Sc)) * 0.5f, Y, C, Sc); };
+			auto Dash = [&](float Y) { for (float X = 12.f; X < RW - 12.f; X += 8.f) { Rect(InkDim, RX + X, Y, 4.f, 1.f); } };
+			Mid(TEXT("LUNAR DUST CO."), RY + 10.f, 0.62f, Ink);
+			Mid(FString::Printf(TEXT("ÚČTENKA  ·  NOC %d"), R.Day), RY + 34.f, 0.48f, InkDim);
+			Dash(RY + 56.f);
 			const FString Rows[6][2] = {
 				{ TEXT("Zabití pavouci"), FString::Printf(TEXT("%d"), R.Kills) },
 				{ TEXT("Sebraný chitin"), FString::Printf(TEXT("%d"), R.Chitin) },
 				{ TEXT("Snědený prach"), FString::Printf(TEXT("%.1f kg"), R.Eaten) },
 				{ TEXT("Omráčení roboti"), FString::Printf(TEXT("%d"), R.Stunned) },
-				{ TEXT("Opravy (věže, základna)"), FString::Printf(TEXT("-%.0f kr"), R.Repair) },
+				{ TEXT("Opravy"), FString::Printf(TEXT("-%.0f kr"), R.Repair) },
 				{ TEXT("Odměna za noc"), FString::Printf(TEXT("+%.0f kr"), R.Bonus) },
 			};
 			for (int32 I = 0; I < 6; ++I)
 			{
-				const float Ry = RY + 56 + I * 28;
-				Text(Rows[I][0], RX + 24, Ry, Dim, 0.55f);
-				Text(Rows[I][1], RX + RW - 24 - TextW(Rows[I][1], 0.6f), Ry, I == 4 ? Red : I == 5 ? Gold : Light, 0.6f);
+				const float Ry = RY + 64.f + I * 22.f;
+				Text(Rows[I][0], RX + 14.f, Ry, Ink, 0.48f);
+				Text(Rows[I][1], RX + RW - 14.f - TextW(Rows[I][1], 0.5f), Ry, I == 4 ? InkRed : Ink, 0.5f);
 			}
+			Dash(RY + 200.f);
+			const float Total = static_cast<float>(R.Bonus - R.Repair);
+			const FString Tot = FString::Printf(TEXT("%+.0f kr"), Total);
+			Text(TEXT("CELKEM"), RX + 14.f, RY + 208.f, Ink, 0.62f);
+			Text(Tot, RX + RW - 14.f - TextW(Tot, 0.64f), RY + 207.f, Total < 0.f ? InkRed : Ink, 0.64f);
+			Mid(R.bHeld ? FString(TEXT("Základna vydržela. Děkujeme.")) : FString(TEXT("ZÁKLADNA PADLA")), RY + 238.f, 0.42f, R.bHeld ? InkDim : InkRed);
 		}
 	}
 

@@ -399,6 +399,11 @@ void ALunarSkyFx::TickStorm(float Dt)
 	// vítr v nárazech: síla se vlní, směr se pomalu stáčí
 	const float Gust = FMath::Max(0.15f, StormPower * (0.55f + 0.45f * FMath::Sin(StormT * 0.9f + 2.f * FMath::Sin(StormT * 0.31f))));
 	const FVector Wind = FQuat(Up, 0.35f * FMath::Sin(StormT * 0.13f)).RotateVector(WindRef);
+	// hráč v základně nebo v garáži: bouře venku jen šumí, dovnitř nefouká (zrnka i nažloutlý obraz zmizí)
+	const ALunarPlanet* Pl = TActorIterator<ALunarPlanet>(GetWorld()) ? *TActorIterator<ALunarPlanet>(GetWorld()) : nullptr;
+	const FVector GaragePos = Pl ? Pl->PoleTop() + LunarBase::Garage : FVector(1e9);
+	const bool bInside = Pl && (Pl->IsInBase(Eye) || FVector::DistSquared(Eye, GaragePos) < FMath::Square(1100.f));
+	Indoor = FMath::FInterpConstantTo(Indoor, bInside ? 1.f : 0.f, Dt, 2.f);
 	for (int32 I = 0; I < Motes.Num(); ++I)
 	{
 		FMote& M = Motes[I];
@@ -415,12 +420,13 @@ void ALunarSkyFx::TickStorm(float Dt)
 		}
 		else
 		{
-			const float Th = 8.f + M.Size * 0.05f;
-			X = FTransform(FRotationMatrix::MakeFromZ(W).ToQuat(), M.P, FVector(Th / 100.f, Th / 100.f, M.Size * (0.5f + Gust) / 100.f));
+			const float Th = 2.2f + M.Size * 0.012f;                       // drobná zrnka, ne "párky"
+			X = FTransform(FRotationMatrix::MakeFromZ(W).ToQuat(), M.P, FVector(Th / 100.f, Th / 100.f, M.Size * (0.18f + 0.22f * Gust) / 100.f));
 			Op = M.Op * StormAlpha * (0.35f + 0.65f * Gust);
 		}
+		if (Pl && (Pl->IsInBase(M.P) || FVector::DistSquared(M.P, GaragePos) < FMath::Square(1300.f))) { Op = 0.f; } // v budovách se nepráší
 		Dust->UpdateInstanceTransform(I, X, true, false, true);
-		Dust->SetCustomDataValue(I, 0, Op, false);
+		Dust->SetCustomDataValue(I, 0, Op * (1.f - Indoor), false);
 	}
 	Dust->MarkRenderStateDirty();
 	// nažloutlý obraz: jen decentně (nejvýš asi třetina cesty k pískové barvě)
@@ -428,7 +434,7 @@ void ALunarSkyFx::TickStorm(float Dt)
 	{
 		if (UCameraComponent* Cam = P->FindComponentByClass<UCameraComponent>())
 		{
-			const float K = 0.3f * StormAlpha * (0.7f + 0.3f * FMath::Min(Gust, 1.f));
+			const float K = 0.3f * StormAlpha * (0.7f + 0.3f * FMath::Min(Gust, 1.f)) * (1.f - Indoor);
 			Cam->PostProcessSettings.bOverride_SceneColorTint = K > 0.001f;
 			Cam->PostProcessSettings.SceneColorTint = FMath::Lerp(FLinearColor::White, StormTint, K);
 		}

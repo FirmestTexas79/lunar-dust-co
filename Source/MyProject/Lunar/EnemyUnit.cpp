@@ -225,7 +225,7 @@ bool AEnemyUnit::TickGuard(float Dt, const FVector& Pos, const FVector& Up)
 			WebPos = Mouth; WebVel = (Me->GetActorLocation() + Me->GetVelocity() * Tf - Mouth) / Tf; WebT = 0.f; WebBot = -2; WebCool = 4.f;
 			LunarAudio::PlayAt(this, TEXT("SFX_Web"), Pos, 1.f, 4000.f);
 		}
-		if (D < (bQueen ? 560.f : 250.f))
+		if (D < (bQueen ? 560.f : 250.f) && Kind != ESpiderKind::Jumper) // skákač nekouše (jen skáče na hledí): kousnutí hráče nadhazuje
 		{
 			if (BiteCool <= 0.f)
 			{
@@ -560,7 +560,17 @@ void AEnemyUnit::TickSpider(float Dt)
 	FVector Face = bHold ? (GoalP - Pos) : Dir; Face -= Up * FVector::DotProduct(Face, Up);
 	if (bJumper && !bBurst) { Face = Face.RotateAngleAxis(Twitch, Up); } // skákač: mezi dávkami cukne hlavou do strany
 	const FVector Fwd = FMath::Lerp(GetActorForwardVector(), Face.GetSafeNormal(), FMath::Min(1.f, Dt * (bJumper ? 18.f : 6.f))).GetSafeNormal();
-	const FVector Next = Ground(Pos + Dir * Sp * Dt);
+	FVector Next = Ground(Pos + Dir * Sp * Dt);
+	if (Pl->IsInBase(Next) && !Pl->IsInBase(Pos)) // zeď základny: zkusit obejít do strany, jinak stát (kousat jde i zvenku)
+	{
+		bool bOk = false;
+		for (const float Turn : { 60.f, -60.f, 110.f, -110.f })
+		{
+			const FVector Alt = Ground(Pos + Dir.RotateAngleAxis(Turn, Up) * Sp * Dt);
+			if (!Pl->IsInBase(Alt)) { Next = Alt; bOk = true; break; }
+		}
+		if (!bOk) { Next = Pos; }
+	}
 	MoveVel = (Next - Pos) / FMath::Max(Dt, 0.001f);
 	const FVector Up2 = (Next - Pl->Center()).GetSafeNormal();
 	const float Bob = bJumper ? 1.2f * FMath::Sin(GetWorld()->GetTimeSeconds() * 38.f + GetUniqueID()) : 4.f * BaseScale * FMath::Sin(GetWorld()->GetTimeSeconds() * 9.f + GetUniqueID());
@@ -741,7 +751,7 @@ bool AEnemyUnit::TickJumper(float Dt, const FVector& Pos, const FVector& Up)
 		}
 		if (K >= 1.f)
 		{
-			if (!bThrown) { Leap(Ground(P), 0.3f, true); StunFor = 0.15f; return true; } // minul: spadne na zem
+			if (!bThrown) { const FVector Sd = FVector::CrossProduct(U0, V).GetSafeNormal() * (FMath::RandBool() ? 220.f : -220.f); Leap(Ground(P + Sd), 0.3f, true); StunFor = 0.15f; return true; } // minul: spadne vedle hráče
 			SetActorLocationAndRotation(Ground(JTo), FRotationMatrix::MakeFromXZ(Fw, (JTo - Planet->Center()).GetSafeNormal()).ToQuat());
 			JState = EJump::Stunned; JT = 0.f; JumpCool = FMath::Max(JumpCool, 1.f + FMath::FRand());
 		}

@@ -666,6 +666,7 @@ void ULunarEconomySubsystem::Tick(float DeltaTime)
 				}
 				C->EnterPlanet(Pl, FVector(0, 0, 1), FVector(1, 0, 0));
 				bPlanetTools = true;
+				for (ALunarTerrain* Tr : TActorRange<ALunarTerrain>(GetWorld())) { Tr->SetActorHiddenInGame(true); Tr->SetActorEnableCollision(false); } // plochý terén staré arény visel v prostoru jako obdélník (a neviditelná zeď)
 				ALunarBelts* Bl = GetWorld()->SpawnActor<ALunarBelts>(FVector::ZeroVector, FRotator::ZeroRotator);
 				if (Bl) { Bl->Planet = Pl; }
 				if (ALunarRobots* Rb = GetWorld()->SpawnActor<ALunarRobots>(FVector::ZeroVector, FRotator::ZeroRotator)) { Rb->Planet = Pl; Rb->Belts = Bl; }

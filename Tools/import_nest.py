@@ -98,7 +98,7 @@ MATS = {
     "Flesh": surface("M_NestFlesh", (0.16, 0.012, 0.018), 0.3),
     "Egg": surface("M_NestEgg", (0.55, 0.4, 0.12), 0.18, (1.6, 0.9, 0.18), (1.3, 0.45)),
     "Prey": surface("M_NestPrey", (1.0, 0.38, 0.04), 0.6),
-    "Rock": surface("M_NestRock", (0.2, 0.19, 0.18), 0.95),
+    "Rock": surface("M_NestRock", (0.2, 0.19, 0.18), 0.95, None, None, True),   # oboustranný: val kráteru je vidět z obou stran
     "Sheet": sheet_mat(),
 }
 
