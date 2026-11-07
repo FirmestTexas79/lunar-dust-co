@@ -271,29 +271,48 @@ void ALunarStation::BuildLocker()
 void ALunarStation::BuildShelf()
 {
 	using namespace LunarBase;
-	// šikmá zeď levého šestiúhelníku na straně +Y (vlevo, když stojíš u NÁSTROJŮ čelem k nim), pod oknem
+	// vitrína ve zdi: 4 x 3 boxíky v betonovém bloku na šikmé zdi levého šestiúhelníku (vlevo, když stojíš u NÁSTROJŮ čelem k nim),
+	// každý boxík svítí jinou barvou, na dně se objeví sebraná houba z meteoritu
 	const FVector2D A(-HexX - HexAp, HexR * 0.5), Bv(-HexX, HexR), D = (Bv - A).GetSafeNormal(), N(D.Y, -D.X); // N = dovnitř místnosti
 	const FRotator Rot(0.f, FMath::RadiansToDegrees(FMath::Atan2(D.Y, D.X)), 0.f);
-	const FVector2D C0 = A + D * 760.0 + N * 29.0;
-	Part(TEXT("Cube"), FVector(C0, 95), FVector(8.0f, 0.34f, 0.04f), ScWhite, Rot);                         // deska
-	Part(TEXT("Cube"), FVector(C0 + N * 17.5, 93), FVector(8.0f, 0.02f, 0.05f), ScOrange, Rot, 0.6f);    // svítící hrana
-	for (const double U : { -360.0, 0.0, 360.0 }) { Part(TEXT("Cube"), FVector(C0 + D * U - N * 8.0, 70), FVector(0.06f, 0.16f, 0.46f), ScSteel, Rot); } // konzole
-	UStaticMesh* SM = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Art/Meshes/SM_MeteorSecret.SM_MeteorSecret"));
-	const float Sc = SM ? 24.f / FMath::Max(1.f, static_cast<float>(SM->GetBounds().BoxExtent.Z) * 2.f) : 0.2f; // houba vysoká 24 cm
-	for (int32 K = 0; K < 10; ++K)
+	const FVector2D C0 = A + D * 600.0;                                                  // střed zdi (blok zakryje okno)
+	const FLinearColor Concrete(0.2f, 0.2f, 0.21f);
+	constexpr float Op = 64.f, Bar = 31.f, Step = Op + Bar, Z0 = 40.f, V0 = 14.f, V1 = 54.f; // otvor, příčka, krok, spodek bloku, hloubka bloku od osy zdi
+	const float W = 4 * Op + 5 * Bar, Hh = 3 * Op + 4 * Bar;
+	auto Box = [&](float U, float V, float Z, float SU, float SV, float SZ, const FLinearColor& Col, float Glow)
 	{
-		const FVector2D P = C0 + D * (-342.0 + 76.0 * K);
-		Part(TEXT("Cylinder"), FVector(P, 103), FVector(0.2f, 0.2f, 0.12f), ScWhite);                       // podstavec
-		Part(TEXT("Cylinder"), FVector(P, 109.5), FVector(0.22f, 0.22f, 0.012f), ScOrange, FRotator::ZeroRotator, 0.5f);
+		return Part(TEXT("Cube"), FVector(C0 + D * U + N * V, Z), FVector(SU / 100.f, SV / 100.f, SZ / 100.f), Col, Rot, Glow);
+	};
+	for (int32 K = 0; K <= 4; ++K) { Box(-W * 0.5f + Bar * 0.5f + Step * K, (V0 + V1) * 0.5f, Z0 + Hh * 0.5f, Bar, V1 - V0, Hh, Concrete, 0.f); } // svislé příčky
+	for (int32 K = 0; K <= 3; ++K) { Box(0.f, (V0 + V1) * 0.5f, Z0 + Bar * 0.5f + Step * K, W, V1 - V0, Bar, Concrete, 0.f); }       // vodorovné příčky
+	static const FLinearColor Cols[12] = {
+		{ 1.f, 0.45f, 0.75f }, { 0.35f, 1.f, 0.75f }, { 0.75f, 0.85f, 1.f }, { 1.f, 0.3f, 0.45f },
+		{ 0.25f, 0.9f, 1.f }, { 0.2f, 0.45f, 1.f }, { 0.12f, 0.12f, 0.2f }, { 0.75f, 0.55f, 1.f },
+		{ 1.f, 0.55f, 0.35f }, { 1.f, 0.72f, 0.15f }, { 1.f, 0.92f, 0.75f }, { 0.35f, 0.85f, 0.25f } };
+	UStaticMesh* SM = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Art/Meshes/SM_MeteorSecret.SM_MeteorSecret"));
+	const float Sc = SM ? 30.f / FMath::Max(1.f, static_cast<float>(SM->GetBounds().BoxExtent.Z) * 2.f) : 0.2f; // houba vysoká 30 cm
+	for (int32 K = 0; K < 12; ++K) // pořadí: zleva doprava, shora dolů
+	{
+		const int32 Cl = K % 4, Rw = 2 - K / 4;
+		const float U = -W * 0.5f + Bar + Op * 0.5f + Step * Cl, Zb = Z0 + Bar + Step * Rw; // střed otvoru, dno otvoru
+		const FLinearColor& Col = Cols[K];
+		Box(U, V0 + 2.f, Zb + Op * 0.5f, Op, 4.f, Op, Col, 1.1f);                                      // svítící zadní stěna
+		Box(U, (V0 + V1) * 0.5f, Zb + 1.f, Op, V1 - V0, 2.f, Col * 0.5f + FLinearColor(0.1f, 0.1f, 0.1f), 0.25f); // světlé dno
+		Box(U, V1 - 3.f, Zb + Op - 2.f, Op - 6.f, 3.f, 2.f, FLinearColor::White, 3.f);                 // světelný pásek nahoře vpředu
+		Box(U, V1 + 4.f, Zb - 3.f, Op + 14.f, 9.f, 5.f, FLinearColor(0.13f, 0.13f, 0.14f), 0.f);       // vystouplý parapet
+		UPointLightComponent* L = NewObject<UPointLightComponent>(this);
+		L->SetupAttachment(RootComponent); L->SetRelativeLocation(FVector(C0 + D * U + N * (V1 - 12.f), Zb + Op - 12.f));
+		L->SetIntensityUnits(ELightUnits::Candelas); L->SetIntensity(1.6f); L->SetAttenuationRadius(110.f); L->SetLightColor(Col); L->SetCastShadows(false);
+		L->RegisterComponent();
 		if (!SM) { continue; }
 		UStaticMeshComponent* M = NewObject<UStaticMeshComponent>(this);
 		M->SetStaticMesh(SM); M->SetupAttachment(RootComponent);
-		M->SetRelativeLocationAndRotation(FVector(P, 110.0 - SM->GetBounds().Origin.Z * Sc + SM->GetBounds().BoxExtent.Z * Sc), FRotator(0.f, 37.f * K, 0.f));
+		M->SetRelativeLocationAndRotation(FVector(C0 + D * U + N * ((V0 + V1) * 0.5f), Zb + 2.0 - SM->GetBounds().Origin.Z * Sc + SM->GetBounds().BoxExtent.Z * Sc), FRotator(0.f, Rot.Yaw - 90.f + 25.f * ((K % 3) - 1), 0.f));
 		M->SetRelativeScale3D(FVector(Sc)); M->SetCollisionEnabled(ECollisionEnabled::NoCollision); M->SetCastShadow(false);
 		M->SetVisibility(false); M->RegisterComponent();
 		Shrooms.Add(M);
 	}
-	Text(FVector(C0 + N * 4.0, 250), 14.f, ScOrange, TEXT("VZORKY Z METEORITŮ"));
+	Text(FVector(C0 + N * (V1 + 4.0), Z0 + Hh + 30.f), 14.f, ScOrange, TEXT("VZORKY Z METEORITŮ"));
 }
 
 FVector ALunarStation::LockerButton() const { return BtnRoot ? BtnRoot->GetComponentLocation() : FVector::ZeroVector; }

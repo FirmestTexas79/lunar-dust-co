@@ -340,10 +340,10 @@ bool ALunarSkyFx::PickShroom(const FVector& PlayerPos)
 	if (!Shroom || !Eco || FVector::Dist(PlayerPos, Shroom->GetComponentLocation()) > 450.f) { return false; }
 	LunarFx::Burst(GetWorld(), Shroom->GetComponentLocation(), FLinearColor(0.3f, 1.6f, 0.4f), 8);
 	Shroom->DestroyComponent(); Shroom = nullptr;
-	const int32 N = FMath::Min(Eco->GetLevel(FName(TEXT("shrooms"))) + 1, 10);
+	const int32 N = FMath::Min(Eco->GetLevel(FName(TEXT("shrooms"))) + 1, 12);
 	Eco->SetLevel(FName(TEXT("shrooms")), N);
 	LunarAudio::Play2D(this, TEXT("SFX_Clunk"), 0.6f, 1.6f);
-	Eco->ShowMessage(FText::FromString(FString::Printf(TEXT("Sebral jsi houbu z meteoritu. Doma ji najdeš na poličce u NÁSTROJŮ (%d / 10)."), N)), 5.f);
+	Eco->ShowMessage(FText::FromString(FString::Printf(TEXT("Sebral jsi houbu z meteoritu. Doma ji najdeš na poličce u NÁSTROJŮ (%d / 12)."), N)), 5.f);
 	return true;
 }
 

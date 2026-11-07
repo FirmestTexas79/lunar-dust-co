@@ -65,7 +65,7 @@ private:
 	UPROPERTY() TArray<UStaticMeshComponent*> Rings;
 	float LockYaw = 100.f, LockOpen = 0.f, BtnPress = 0.f;
 	bool bLockOpen = false;
-	// polička se vzorky hub z meteoritů vlevo od NÁSTROJŮ (10 podstavců, ukáže tolik hub, kolik jich hráč sebral)
+	// vitrína se vzorky hub z meteoritů vlevo od NÁSTROJŮ (vitrína 4 x 3 boxíky ve zdi, každý jinak barevně nasvícený; ukáže tolik hub, kolik jich hráč sebral)
 	void BuildShelf();
 	UPROPERTY() TArray<UStaticMeshComponent*> Shrooms;
 	int32 ShownShrooms = -1;
