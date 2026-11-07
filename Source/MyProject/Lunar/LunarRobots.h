@@ -12,11 +12,12 @@ class UStaticMeshComponent;
 
 namespace LunarRobot
 {
-	constexpr double Price = 2500.0;  // kreditů za robota
-	constexpr double Cap = 10.0;      // kg v robotu
-	constexpr float Speed = 200.f;    // cm/s
-	constexpr float Width = 90.f;     // šířka sání v cm
-	constexpr float Spacing = 80.f;   // rozestup závitů spirály
+	constexpr double Price = 2500.0;  // kreditů za prvního robota, každý další o 7 % dražší (s autem doklidí Měsíc, viz Tools/economy_sim.py)
+	inline double PriceFor(int32 Owned) { return FMath::RoundToDouble(Price * FMath::Pow(1.07, Owned) / 50.0) * 50.0; }
+	constexpr double Cap = 15.0;      // kg v robotu
+	constexpr float Speed = 280.f;    // cm/s
+	constexpr float Width = 180.f;    // šířka sání v cm
+	constexpr float Spacing = 160.f;  // rozestup závitů spirály (o kus menší než záběr)
 	constexpr float RMin = 250.f, RMax = 3000.f; // spirála od 2,5 m do 30 m od kontejneru (základ)
 	constexpr int32 ReachMax = 5;                // vylepšení dosahu: každá úroveň +10 m, tedy až 80 m
 	inline float Reach(int32 Level) { return RMax + 1000.f * Level; }
@@ -38,6 +39,8 @@ public:
 	void Add(const FVector& Home, float Theta = 0.f);
 	void Export(TArray<FVector>& OutHome, TArray<float>& OutTheta) const;
 	int32 Count() const { return Bots.Num(); }
+	/** Všichni roboti hráče (v provozu + v inventáři): podle nich roste cena dalšího. */
+	static int32 Owned(const UWorld* W, int32 Stock);
 	int32 CountAt(const FVector& Home) const;
 	/** Odebere roboty od kontejneru na Home (Max = kolik, -1 = všechny). Vrátí počet; jejich náklad přičte do OutKg. */
 	int32 RemoveAt(const FVector& Home, int32 Max, double& OutKg);

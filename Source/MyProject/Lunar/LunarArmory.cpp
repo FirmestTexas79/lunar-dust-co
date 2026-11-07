@@ -128,7 +128,9 @@ void ALunarArmory::Draw(ALunarHUD* H)
 		const FVector S = Fx->GetShroom()->GetComponentLocation();
 		Try(S + (S - Pl->Center()).GetSafeNormal() * 60.0, TEXT("Sebrat houbu"), 450.f);
 	}
-	for (const ALunarStation* St : TActorRange<ALunarStation>(GetWorld())) { FVector A; FString L; if (St->Kind == 3 && St->Prompt(P, A, L)) { Try(A, L, 300.f); } }
+	FVector Eye = P; FRotator VR = FRotator::ZeroRotator;
+	if (H->PlayerOwner) { H->PlayerOwner->GetPlayerViewPoint(Eye, VR); }
+	for (const ALunarStation* St : TActorRange<ALunarStation>(GetWorld())) { FVector A; FString L; if (St->Kind == 3 && St->Prompt(Eye, VR.Vector(), A, L)) { Try(A, L, 300.f); } }
 	for (const ALunarRobots* R : TActorRange<ALunarRobots>(GetWorld())) { FVector A; if (R->StunnedNear(P, 350.f, A)) { Try(A, TEXT("Strhnout pavučinu"), 350.f); } }
 	if (BestF < 1.f) { DrawKey(H, Best, Label, BestF); }
 }
@@ -209,12 +211,13 @@ static FAutoConsoleCommandWithWorldAndArgs GWeaponTest(TEXT("lunar.weapontest"),
 				if (N == 13) { Me->TestHand(0); if (ALunarHUD* Hud = Cast<ALunarHUD>(PC->GetHUD())) { Hud->bInventory = true; } }
 				if (N == 14) { Log(TEXT("inventory")); Snap(TEXT("inventory")); }
 				if (N == 15) { if (ALunarHUD* Hud = Cast<ALunarHUD>(PC->GetHUD())) { Hud->bInventory = false; } Eco->SetLevel(FName(TEXT("shrooms")), 12); Me->SetActorLocation(Pole + FVector(0.0, 0.0, 120.0)); Look(Shelf + FVector(SN * 420.0 + SD * 120.0, 10.0), Shelf); Log(TEXT("shelf")); Snap(TEXT("shelf")); }
-				if (N == 16 && House) { const FVector At = Lk + FVector(-35.0, 0.0, 100.0); House->Use(Eco, PC, nullptr, &At); Me->SetActorLocation(Lk + FVector(-200.0, 60.0, 100.0)); }
-				if (N == 17) { Look(Lk + FVector(-210.0, -50.0, 150.0), Lk + FVector(-10.0, 0.0, 95.0)); Log(*FString::Printf(TEXT("locker open=%d"), House ? House->IsLockerOpen() : -1)); Snap(TEXT("locker")); }
-				if (N == 18) { Look(House->LockerButton() + FVector(-55.0, -10.0, 45.0), House->LockerButton()); Snap(TEXT("button")); }
-				if (N == 19 && House) { const FVector At = House->LockerButton(); House->Use(Eco, PC, nullptr, &At); ALunarBasement* Bs = ALunarBasement::Get(W); Log(*FString::Printf(TEXT("button pressed, basement unlocked=%d"), Bs ? Bs->bUnlocked : -1)); }
-				if (N == 20) { Log(TEXT("end")); }
-				if (N == 21) { if (FApp::IsUnattended()) { FPlatformMisc::RequestExit(false); } else { W->GetTimerManager().ClearTimer(H2); if (Cam.IsValid()) { Cam->Destroy(); } } }
+				if (N == 16) { Me->SetActorLocation(Lk + FVector(-200.0, 60.0, 100.0)); Look(Lk + FVector(-200.0, -40.0, 150.0), Lk + FVector(-30.0, 0.0, 110.0)); }
+				if (N == 17 && House) { House->Use(Eco, PC, nullptr, nullptr); Log(*FString::Printf(TEXT("aimed at door, locker open=%d"), House->IsLockerOpen())); }
+				if (N == 18) { Look(Lk + FVector(-210.0, -50.0, 150.0), Lk + FVector(-10.0, 0.0, 95.0)); Snap(TEXT("locker")); }
+				if (N == 19) { Look(House->LockerButton() + FVector(-55.0, -10.0, 45.0), House->LockerButton()); Snap(TEXT("button")); }
+				if (N == 20 && House) { House->Use(Eco, PC, nullptr, nullptr); ALunarBasement* Bs = ALunarBasement::Get(W); Log(*FString::Printf(TEXT("aimed at button, basement unlocked=%d locker still open=%d"), Bs ? Bs->bUnlocked : -1, House->IsLockerOpen())); }
+				if (N == 21) { Log(TEXT("end")); }
+				if (N == 22) { if (FApp::IsUnattended()) { FPlatformMisc::RequestExit(false); } else { W->GetTimerManager().ClearTimer(H2); if (Cam.IsValid()) { Cam->Destroy(); } } }
 			}), 1.5f, true);
 		}), 7.f, false);
 	}));

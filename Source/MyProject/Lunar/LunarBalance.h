@@ -1,7 +1,7 @@
 // THE LAST SWEEP - tabulka vyváženosti boje: všechna poškození a životy na jednom místě (odkazují se na ni zbraně, vozidlo,
 // noční vlny, hnízda i stráže). Čím větší a důležitější nepřítel, tím víc života; stavby hnízd vydrží víc než pavouci.
 // Rychlý přehled (den 1 / den 5):
-//   skákač 20 / 20 (1 rána, nýtovačkou 2)   pavouk 30 / 62   stráž hnízda 1,2-1,8x pavouka   královna 2600
+//   skákač 17 / 17 (1 rána čímkoli)   pavouk 30 / 62   stráž hnízda 1,2-1,8x pavouka   královna 2600
 //   páčidlo 45, signálka 34, nýtovačka 17 (11 ran/s), vysavač-blaster 20, vozidlo 60-140 podle rychlosti
 #pragma once
 #include "CoreMinimal.h"
@@ -18,7 +18,7 @@ namespace LunarBalance
 	constexpr float RamMinSpeed = 350.f;
 
 	// ---------- životy nepřátel ----------
-	constexpr float Jumper = 20.f;                                                      // malý skákač: jedna rána
+	constexpr float Jumper = 17.f;                                                      // malý skákač: jedna rána
 	inline float Spider(int32 Day) { return 30.f + 8.f * (Day - 1); }                   // noční pavouk
 	inline float Guard(int32 Day, int32 Tier) { return Spider(Day) * (1.f + 0.2f * Tier); } // stráž hnízda (větší hnízdo = silnější)
 	constexpr float Queen = 2600.f;                                                     // královna (trůn)

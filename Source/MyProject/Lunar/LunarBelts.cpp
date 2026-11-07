@@ -520,7 +520,9 @@ void ALunarBelts::BuildTick(APlayerController* PC, AMyProjectCharacter* Ch, ULun
 		{
 			double Kg = 0.0; int32 N = 0;
 			for (ALunarRobots* R : TActorRange<ALunarRobots>(GetWorld())) { N += R->RemoveAt(Segs[Id].Pos, -1, Kg); }
-			Eco->AddCredits(N * LunarRobot::Price + Kg * LunarTools::KrPerKg);
+			const int32 Left = ALunarRobots::Owned(GetWorld(), Eco->RobotStock);
+			for (int32 K = 0; K < N; ++K) { Eco->AddCredits(LunarRobot::PriceFor(Left + K)); } // cena posledních koupených
+			Eco->AddCredits(Kg * LunarTools::KrPerKg);
 		}
 		if (Id >= 0) { Eco->AddCredits(IsPress(Segs[Id]) ? PressPrice : IsContainer(Segs[Id]) ? ContainerPrice + Segs[Id].Store * LunarTools::KrPerKg : BeltPrice); Remove(Id); } // zbourání vrací celou cenu (i prach z kontejneru)
 		return;

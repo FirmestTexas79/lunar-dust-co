@@ -84,7 +84,7 @@ public:
 	TArray<FVector> PendBeltPos, PendBeltDir; TArray<int32> PendBeltCurve; // uložené pásy čekající na vytvoření světa
 	double MachineKg = 0.0;                          // prach vysypaný do přijímače
 	int32 CapLevel = 0;                              // celkový upgrade kapacity (všechny nástroje)
-	double CapMult() const { return FMath::Pow(1.5, CapLevel); }
+	double CapMult() const { return FMath::Pow(1.25, CapLevel); }
 	double ToolCapacity(int32 I) const { return LunarTools::Capacity(I, ToolLevel[I]) * CapMult(); }
 	bool UpgradeCap();
 	int32 FinaleStage = 0;                           // konec hry: 1 = BATSIGNAL stisknut, auto stojí v kráteru

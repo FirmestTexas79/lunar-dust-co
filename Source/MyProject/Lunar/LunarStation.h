@@ -29,7 +29,9 @@ public:
 	int32 Kind = 0;
 
 	/** Budova (Kind 3): výzva [E] u skříňky za VYLEPŠENÍM / u duhového tlačítka v ní (At = kde kreslit klávesu). */
-	bool Prompt(const FVector& Eye, FVector& At, FString& Label) const;
+	bool Prompt(const FVector& Eye, const FVector& Dir, FVector& At, FString& Label) const;
+	/** Na co hráč u skříňky míří: 2 = tlačítko (dvířka otevřená), 1 = dvířka, 0 = nic. */
+	int32 LockerAim(const FVector& Eye, const FVector& Dir) const;
 	bool IsLockerOpen() const { return bLockOpen; }
 	FVector LockerButton() const;
 

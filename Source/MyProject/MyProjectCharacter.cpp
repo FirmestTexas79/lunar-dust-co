@@ -606,10 +606,10 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 						const int32 Ct = GetWorld()->LineTraceSingleByChannel(RH, RL, RL + RR.Vector() * 800.f, ECC_Visibility, RQ) && RH.GetActor() == Bl ? Bl->ContainerOf(RH.GetComponent()) : -1;
 						ALunarRobots* Rb = TActorIterator<ALunarRobots>(GetWorld()) ? *TActorIterator<ALunarRobots>(GetWorld()) : nullptr;
 						if (Ct < 0 || !Rb) { LockedMsg(TEXT("Zamiř na prachový kontejner: robot k němu bude vozit prach.")); }
-						else if (Eco->RobotStock <= 0 && Eco->GetCredits() < LunarRobot::Price) { LockedMsg(TEXT("Na robota nemáš dost kreditů.")); }
+						else if (Eco->RobotStock <= 0 && Eco->GetCredits() < LunarRobot::PriceFor(ALunarRobots::Owned(GetWorld(), Eco->RobotStock))) { LockedMsg(TEXT("Na robota nemáš dost kreditů.")); }
 						else
 						{
-							if (Eco->RobotStock > 0) { --Eco->RobotStock; } else { Eco->AddCredits(-LunarRobot::Price); } // nejdřív sebraní roboti z inventáře
+							if (Eco->RobotStock > 0) { --Eco->RobotStock; } else { Eco->AddCredits(-LunarRobot::PriceFor(ALunarRobots::Owned(GetWorld(), Eco->RobotStock))); } // nejdřív sebraní roboti z inventáře
 							LunarAudio::Play2D(this, TEXT("SFX_Buy"));
 							Rb->Add(Bl->ContainerPos(Ct));
 							Eco->ShowMessage(FText::FromString(FString::Printf(TEXT("Robot vyjel. U tohoto kontejneru uklízí %d robotů."), Rb->CountAt(Bl->ContainerPos(Ct)))), 4.f);
@@ -628,10 +628,11 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 						else if (Rb->RemoveAt(Bl->ContainerPos(Ct), 1, Kg) == 0) { LockedMsg(TEXT("U tohoto kontejneru žádný robot není.")); }
 						else
 						{
-							Eco->AddCredits(LunarRobot::Price);
+							const double Back = LunarRobot::PriceFor(ALunarRobots::Owned(GetWorld(), Eco->RobotStock)); // cena posledního koupeného
+							Eco->AddCredits(Back);
 							Bl->ContainerAdd(Ct, Kg);
 							LunarAudio::Play2D(this, TEXT("SFX_Sell"));
-							Eco->ShowMessage(FText::FromString(FString::Printf(TEXT("Robot odebrán (+%.0f kr). U kontejneru zbývá %d robotů."), LunarRobot::Price, Rb->CountAt(Bl->ContainerPos(Ct)))), 4.f);
+							Eco->ShowMessage(FText::FromString(FString::Printf(TEXT("Robot odebrán (+%.0f kr). U kontejneru zbývá %d robotů."), Back, Rb->CountAt(Bl->ContainerPos(Ct)))), 4.f);
 						}
 					}
 				}
@@ -772,7 +773,7 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 				double Got = 0.0;
 				const FVector Loc = FirstPersonCameraComponent->GetComponentLocation(), Dr = FirstPersonCameraComponent->GetForwardVector();
 				const FVector Right = FirstPersonCameraComponent->GetRightVector().RotateAngleAxis(SweepYaw, (GetActorLocation() - Pl->Center()).GetSafeNormal()); // natočení rámečku (R)
-				if (Room > 0.0 && Pl->VacuumAtView(Loc, Dr, Right, TD.Width, TD.Depth, TD.Reach, Room, Got, SuckPoint)) { bSuck = true; Sucked += Got; Eco->AddDust(Got); }
+				if (Room > 0.0 && Pl->VacuumAtView(Loc, Dr, Right, LunarTools::Width(Eco->ActiveTool, Eco->ToolLevel[Eco->ActiveTool]), TD.Depth, TD.Reach, Room, Got, SuckPoint)) { bSuck = true; Sucked += Got; Eco->AddDust(Got); }
 				else if (Pl->bLastWebbed) { LockedMsg(TEXT("Prach je zapředený pavučinou hnízda. Znič jeho Úl (pravé tlačítko) a pavučina zmizí.")); }
 				break;
 			}
@@ -818,7 +819,7 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 				FVector R = FirstPersonCameraComponent->GetRightVector().RotateAngleAxis(SweepYaw, (GetActorLocation() - Pl->Center()).GetSafeNormal());
 				R = (R - Nrm * FVector::DotProduct(R, Nrm)).GetSafeNormal();
 				SweepFrame->SetWorldLocationAndRotation(Aim + Nrm * 1.5f, FRotationMatrix::MakeFromYZ(R, Nrm).Rotator());
-				const float W = TD.Width, D = TD.Depth, T = 1.2f;
+				const float W = LunarTools::Width(Eco->ActiveTool, Eco->ToolLevel[Eco->ActiveTool]), D = TD.Depth, T = 1.2f;
 				SweepBars[0]->SetRelativeLocation(FVector(D * 0.5f, 0, 0)); SweepBars[0]->SetRelativeScale3D(FVector(T, W + T, 0.5f) / 100.f);
 				SweepBars[1]->SetRelativeLocation(FVector(-D * 0.5f, 0, 0)); SweepBars[1]->SetRelativeScale3D(FVector(T, W + T, 0.5f) / 100.f);
 				SweepBars[2]->SetRelativeLocation(FVector(0, W * 0.5f, 0)); SweepBars[2]->SetRelativeScale3D(FVector(D, T, 0.5f) / 100.f);

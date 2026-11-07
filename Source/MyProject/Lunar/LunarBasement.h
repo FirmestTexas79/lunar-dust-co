@@ -42,6 +42,8 @@ public:
 
 	/** Duhové tlačítko „lolxd“ ve skříňce za VYLEPŠENÍM odemkne výtah (poprvé s cutscénou). */
 	void Unlock();
+	/** Znovu otevře výtah v hale (tlačítko po odemčení). */
+	void OpenHallLift() { HallLift.Target = 1.f; }
 	/** Překryv: značky u výtahu, bublina nad Lenkou, zatmívačka při jízdě. True = je černo, zbytek HUDu se nekreslí. */
 	bool Draw(ALunarHUD* Hud);
 

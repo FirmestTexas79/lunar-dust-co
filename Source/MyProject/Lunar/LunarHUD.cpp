@@ -792,7 +792,7 @@ void ALunarHUD::DrawHUD()
 				const float BW = 6 * 118 + 12;
 				Box(Panel, PX, 586, BW, 34, 10.f);
 				Rect(Orange, PX + 10, 594, 4, 18);
-				Text(Eco->BuildItem >= 5 ? FString(TEXT("LMB postavit věž   R otočit   PMB na věž = zbourat (cena zpět)   Q konec")) : Eco->BuildItem == 4 ? (Eco->RobotStock > 0 ? FString::Printf(TEXT("Robot (v invent\u00e1\u0159i %d, zdarma): zami\u0159 na prachov\u00fd kontejner, LMB p\u0159idat, PMB odebrat   Q konec"), Eco->RobotStock) : FString::Printf(TEXT("Robot (%.0f kr): zami\u0159 na prachov\u00fd kontejner, LMB p\u0159idat, PMB odebrat   Q konec"), LunarRobot::Price)) : FString(TEXT("LMB polo\u017eit (dr\u017e a t\u00e1hni)   R oto\u010dit   PMB zbourat   Q konec")), PX + 24, 594, Light, 0.5f);
+				Text(Eco->BuildItem >= 5 ? FString(TEXT("LMB postavit věž   R otočit   PMB na věž = zbourat (cena zpět)   Q konec")) : Eco->BuildItem == 4 ? (Eco->RobotStock > 0 ? FString::Printf(TEXT("Robot (v invent\u00e1\u0159i %d, zdarma): zami\u0159 na prachov\u00fd kontejner, LMB p\u0159idat, PMB odebrat   Q konec"), Eco->RobotStock) : FString::Printf(TEXT("Robot (%.0f kr): zami\u0159 na prachov\u00fd kontejner, LMB p\u0159idat, PMB odebrat   Q konec"), LunarRobot::PriceFor(ALunarRobots::Owned(GetWorld(), Eco->RobotStock)))) : FString(TEXT("LMB polo\u017eit (dr\u017e a t\u00e1hni)   R oto\u010dit   PMB zbourat   Q konec")), PX + 24, 594, Light, 0.5f);
 				if (Eco->BuildCount > 0) // součet ceny nad ukazatelem
 				{
 					const FString Info = FString::Printf(TEXT("%d ks = %.0f kr%s"), Eco->BuildCount, Eco->BuildCost, Eco->BuildNote.IsEmpty() ? TEXT("") : *(FString(TEXT("  -  ")) + Eco->BuildNote));
@@ -907,7 +907,7 @@ void ALunarHUD::DrawHUD()
 			const int32 T = Eco->Slots[I];
 			const bool bHi = T >= 0 && Eco->ActiveTool == T && IHand == 0;
 			Card(LX, PY + 86 + I * 76, CW, 68, T >= 0 ? ToolIco[T] : nullptr, FString::Printf(TEXT("%d"), I + 1), T >= 0 ? FString(LunarTools::Defs[T].Name) : FString(TEXT("(prázdný slot)")),
-				T >= 0 ? FString::Printf(TEXT("záběr %.0f x %.0f cm, dosah %.1f m"), LunarTools::Defs[T].Width, LunarTools::Defs[T].Depth, LunarTools::Defs[T].Reach / 100.f) : FString(TEXT("nástroj si vezmi ve stanici NÁSTROJE")), bHi);
+				T >= 0 ? FString::Printf(TEXT("záběr %.0f x %.0f cm, dosah %.1f m"), LunarTools::Width(T, Eco->ToolLevel[T]), LunarTools::Defs[T].Depth, LunarTools::Defs[T].Reach / 100.f) : FString(TEXT("nástroj si vezmi ve stanici NÁSTROJE")), bHi);
 		}
 		Text(TEXT("Nástroje vyměníš ve stanici NÁSTROJE v hale."), LX, PY + 246, Dim, 0.46f);
 		Box(Row, LX, PY + 276, CW, 150, 10.f);
@@ -1217,7 +1217,7 @@ void ALunarHUD::DrawHUD()
 
 		if (bBuildMenu) // pás, lis, kontejner, robot; kliknutí na dlaždici rovnou staví
 		{
-			const double Prices[8] = { BeltPrice, PressPrice, ContainerPrice, LunarRobot::Price, LunarTowers::Price[0], LunarTowers::Price[1], LunarTowers::Price[2], LunarTowers::Price[3] };
+			const double Prices[8] = { BeltPrice, PressPrice, ContainerPrice, LunarRobot::PriceFor(ALunarRobots::Owned(GetWorld(), Eco->RobotStock)), LunarTowers::Price[0], LunarTowers::Price[1], LunarTowers::Price[2], LunarTowers::Price[3] };
 			static const TCHAR* const Names[8] = { TEXT("Pás"), TEXT("Lis na cihly"), TEXT("Kontejner"), TEXT("Robot"), TEXT("Prachomet"), TEXT("Těžká věž"), TEXT("Reflektor"), TEXT("Sklad munice") };
 			static const TCHAR* const Icos[8] = { TEXT("build_belt"), TEXT("build_press"), TEXT("build_container"), TEXT("build_robot"), TEXT("build_agile"), TEXT("build_heavy"), TEXT("build_light"), TEXT("build_depot") };
 			bool bBuild = false;
@@ -1404,10 +1404,10 @@ void ALunarHUD::DrawHUD()
 				const bool bMaxC = Eco->CapLevel >= LunarTools::CapMax;
 				const int32 CCost = bMaxC ? 0 : LunarTools::CapCost(Eco->CapLevel);
 				const bool bCanC = !bMaxC && Eco->GetCredits() >= CCost;
-				float Y = FMath::Max(Detail(TEXT("up_capacity"), TEXT("Celková kapacita"), TEXT("Zvětší kontejner všech nástrojů o 50 % za každý nákup.")) + 8.f, 420.f);
+				float Y = FMath::Max(Detail(TEXT("up_capacity"), TEXT("Celková kapacita"), TEXT("Zvětší kontejner všech nástrojů o 25 % za každý nákup.")) + 8.f, 420.f);
 				Stat(Y, TEXT("Úroveň"), FString::Printf(TEXT("%d / %d"), Eco->CapLevel, LunarTools::CapMax), Light); Y += 30.f;
 				Stat(Y, TEXT("Teď"), FString::Printf(TEXT("x%.2f"), Eco->CapMult()), Light); Y += 30.f;
-				Stat(Y, TEXT("Další"), bMaxC ? FString(TEXT("-")) : FString::Printf(TEXT("x%.2f"), Eco->CapMult() * 1.5), Green); Y += 30.f;
+				Stat(Y, TEXT("Další"), bMaxC ? FString(TEXT("-")) : FString::Printf(TEXT("x%.2f"), Eco->CapMult() * 1.25), Green); Y += 30.f;
 				Stat(Y, TEXT("Cena"), bMaxC ? FString(TEXT("-")) : FString::Printf(TEXT("%d kr"), CCost), Coin);
 				if (Button(DX + 16, 572, 208, 44, TEXT("NAINSTALOVAT"), bCanC, Orange) || (bCanC && bEnter))
 				{
@@ -1420,10 +1420,10 @@ void ALunarHUD::DrawHUD()
 				const bool bOwn = Eco->ToolOwned[StSel], bMax = L >= LunarTools::MaxLevel;
 				const int32 Cost = bMax ? 0 : LunarTools::UpgradeCost(StSel, L);
 				const bool bCan = bOwn && !bMax && Eco->GetCredits() >= Cost;
-				float Y = FMath::Max(Detail(ToolIco[StSel], LunarTools::Defs[StSel].Name, TEXT("Každé vylepšení zvětší kontejner nástroje pětkrát.")) + 8.f, 400.f);
+				float Y = FMath::Max(Detail(ToolIco[StSel], LunarTools::Defs[StSel].Name, TEXT("Každé vylepšení rozšíří záběr o čtvrtinu a zvětší kontejner o 40 %.")) + 8.f, 400.f);
 				Stat(Y, TEXT("Úroveň"), FString::Printf(TEXT("%d / %d"), L, LunarTools::MaxLevel), Light); Y += 30.f;
-				Stat(Y, TEXT("Teď"), FString::Printf(TEXT("%.0f kg"), Eco->ToolCapacity(StSel)), Light); Y += 30.f;
-				Stat(Y, TEXT("Další"), bMax ? FString(TEXT("-")) : FString::Printf(TEXT("%.0f kg"), LunarTools::Capacity(StSel, L + 1) * Eco->CapMult()), Green); Y += 30.f;
+				Stat(Y, TEXT("Teď"), FString::Printf(TEXT("%.0f kg, záběr %.0f cm"), Eco->ToolCapacity(StSel), LunarTools::Width(StSel, L)), Light); Y += 30.f;
+				Stat(Y, TEXT("Další"), bMax ? FString(TEXT("-")) : FString::Printf(TEXT("%.0f kg, záběr %.0f cm"), LunarTools::Capacity(StSel, L + 1) * Eco->CapMult(), LunarTools::Width(StSel, L + 1)), Green); Y += 30.f;
 				Stat(Y, TEXT("Cena"), bMax ? FString(TEXT("-")) : FString::Printf(TEXT("%d kr"), Cost), Coin);
 				if (!bOwn) { Text(TEXT("Nejdřív nástroj kup ve stanici NÁSTROJE."), DX + 18, 546, Red, 0.45f); }
 				if (Button(DX + 16, 572, 208, 44, TEXT("NAINSTALOVAT"), bCan, Orange) || (bCan && bEnter))

@@ -197,6 +197,13 @@ void ALunarRobots::Stun(int32 Index, float Secs)
 	LunarAudio::PlayAt(this, TEXT("SFX_Stun"), B.Pos, 0.9f, 3000.f);
 }
 
+int32 ALunarRobots::Owned(const UWorld* W, int32 Stock)
+{
+	int32 N = Stock;
+	for (const ALunarRobots* R : TActorRange<ALunarRobots>(const_cast<UWorld*>(W))) { N += R->Count(); }
+	return N;
+}
+
 bool ALunarRobots::StunnedNear(const FVector& P, float R, FVector& Out) const
 {
 	for (const FBot& B : Bots) { if (B.Stun > 0.f && FVector::Dist(B.Pos, P) < R) { Out = B.Pos + UpAt(B.Pos) * 80.0; return true; } }

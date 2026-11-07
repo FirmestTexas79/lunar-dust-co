@@ -317,13 +317,21 @@ void ALunarStation::BuildShelf()
 
 FVector ALunarStation::LockerButton() const { return BtnRoot ? BtnRoot->GetComponentLocation() : FVector::ZeroVector; }
 
-bool ALunarStation::Prompt(const FVector& Eye, FVector& At, FString& Label) const
+int32 ALunarStation::LockerAim(const FVector& Eye, const FVector& Dir) const
 {
-	if (!LockDoor || !BtnRoot) { return false; }
-	const FVector Up = GetActorUpVector();
-	if (LockOpen > 0.8f && FVector::Dist(Eye, BtnRoot->GetComponentLocation()) < 230.f) { At = BtnRoot->GetComponentLocation() + Up * 16.0; Label = TEXT("Zmáčknout"); return true; }
-	const FVector Dc = LockDoor->Bounds.Origin;
-	if (FVector::Dist(Eye, Dc) < 240.f) { At = Dc + Up * 30.0; Label = bLockOpen ? TEXT("Zavřít") : TEXT("Otevřít"); return true; }
+	if (!LockDoor || !BtnRoot) { return 0; }
+	// tlačítko: paprsek pohledu prochází do 30 cm od něj (rozhoduje pohled, ne kolize: obal skříňky tlačítko zakrývá)
+	const FVector B = BtnRoot->GetComponentLocation() + GetActorUpVector() * 5.0;
+	const double Tb = FVector::DotProduct(B - Eye, Dir);
+	if (LockOpen > 0.8f && Tb > 0.0 && Tb < 300.0 && FVector::Dist(Eye + Dir * Tb, B) < 30.0) { return 2; }
+	return FVector::Dist(Eye, LockDoor->Bounds.Origin) < 260.f ? 1 : 0;
+}
+
+bool ALunarStation::Prompt(const FVector& Eye, const FVector& Dir, FVector& At, FString& Label) const
+{
+	const int32 A = LockerAim(Eye, Dir);
+	if (A == 2) { At = BtnRoot->GetComponentLocation() + GetActorUpVector() * 16.0; Label = TEXT("Zmáčknout"); return true; }
+	if (A == 1) { At = LockDoor->Bounds.Origin + GetActorUpVector() * 30.0; Label = bLockOpen ? TEXT("Zavřít") : TEXT("Otevřít"); return true; }
 	return false;
 }
 
@@ -480,16 +488,20 @@ void ALunarStation::Use(ULunarEconomySubsystem* Eco, APlayerController* PC, UPri
 	if (Kind == 3) // budova: skříňka za VYLEPŠENÍM a duhové tlačítko v ní
 	{
 		if (!LockDoor || !BtnRoot) { return; }
-		const bool bBtn = LockOpen > 0.8f && (Hit == BtnBase || (HitAt && FVector::Dist(*HitAt, BtnRoot->GetComponentLocation()) < 35.0));
-		if (bBtn)
+		FVector Eye = HitAt ? *HitAt : FVector::ZeroVector, Dir = FVector::ForwardVector;
+		if (PC) { FRotator R; PC->GetPlayerViewPoint(Eye, R); Dir = R.Vector(); }
+		const int32 Aim = (Hit == BtnBase && LockOpen > 0.8f) ? 2 : LockerAim(Eye, Dir);
+		if (Aim == 2) // tlačítko: odemkne (poprvé s cutscénou) a otevře výtah do sklepa
 		{
 			BtnPress = 1.f;
 			LunarAudio::Play2D(this, TEXT("SFX_Clunk"), 0.8f, 1.9f);
-			ALunarBasement* Bs = ALunarBasement::Get(GetWorld());
-			if (Bs && !Bs->bUnlocked) { Bs->Unlock(); }
-			else { Eco->ShowMessage(FText::FromString(TEXT("lolxd")), 2.f); }
+			if (ALunarBasement* Bs = ALunarBasement::Get(GetWorld()))
+			{
+				if (!Bs->bUnlocked) { Bs->Unlock(); }
+				else { Bs->OpenHallLift(); Eco->ShowMessage(FText::FromString(TEXT("lolxd. Někde v hale se otevřel výtah.")), 3.f); }
+			}
 		}
-		else if (Hit == LockDoor || (HitAt && FVector::Dist(*HitAt, LockDoor->Bounds.Origin) < 110.0))
+		else if (Aim == 1)
 		{
 			bLockOpen = !bLockOpen;
 			LunarAudio::Play2D(this, TEXT("SFX_Clunk"), 0.5f, bLockOpen ? 1.25f : 0.9f);
