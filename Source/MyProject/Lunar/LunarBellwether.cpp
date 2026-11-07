@@ -503,7 +503,7 @@ void ALunarBellwether::UpdateCatch()
 	if (!Cam) { return; }
 	const float Tc = ContactT;
 	auto Ease = [](float X) { X = FMath::Clamp(X, 0.f, 1.f); return X * X * (3.f - 2.f * X); };
-	const FVector Lift = CatchFace + CatchLook * 170.f, Close = CatchFace + CatchLook * 26.f;
+	const FVector Lift = CatchFace + CatchLook * 170.f, Close = CatchFace + CatchLook * 80.f; // blíž ne: hvězdy by se rozpadly na plošky
 	FVector P = CatchEye, Look = CatchF; float Shake = 0.f, Fov = 90.f;
 	if (Tc < 0.5f) { Shake = 3.f; }                                                         // něco tě drapne zezadu
 	else if (Tc < 1.5f) { const float A = Ease((Tc - 0.5f) / 1.f); P = FMath::Lerp(CatchEye, Lift, A); Look = (CatchF - CatchUp * 0.45f * A).GetSafeNormal(); Shake = 1.6f; } // zvedá tě
@@ -515,7 +515,7 @@ void ALunarBellwether::UpdateCatch()
 	else                                                                                   // pomalu si tě přitahuje k obličeji
 	{
 		const float A = FMath::Clamp((Tc - 2.7f) / (BwCatchLen - 3.f), 0.f, 1.f);
-		P = FMath::Lerp(Lift, Close, FMath::Pow(A, 1.7f)); Look = (CatchFace - P).GetSafeNormal(); Fov = 90.f - 38.f * A; Shake = 0.3f + 1.2f * A * A;
+		P = FMath::Lerp(Lift, Close, FMath::Pow(A, 1.7f)); Look = (CatchFace - P).GetSafeNormal(); Fov = 90.f - 52.f * A; Shake = 0.3f + 1.2f * A * A;
 	}
 	const FRotator R = FRotationMatrix::MakeFromXZ(Look, CatchUp).Rotator() + FRotator(FMath::FRandRange(-Shake, Shake), FMath::FRandRange(-Shake, Shake), FMath::FRandRange(-Shake, Shake) * 0.6f);
 	Cam->SetActorLocationAndRotation(P, R);
