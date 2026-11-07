@@ -41,7 +41,8 @@ Co začne jako klidné čištění, se časem změní na továrnu. A když je uk
 
 - **Kulatý Měsíc, ne plochá mapa.** Chodíš po povrchu koule, gravitace míří vždy do středu a zóny mění barvu podle toho, jak moc jsou čisté.
 - **Inkrementální smyčka.** Vysaj, prodej, vylepši. Dva nástroje u sebe, od kartáčku po vysavač, každý se třemi vylepšeními.
-- **Pavoučí hnízda jako ve Factoriu.** Po Měsíci stojí základny frakce Snovačů: čím dál od nás, tím větší (Zámotek, Doupě, Hnízdiště, Královnin trůn na odvrácené straně). Úl, líhně, snovací věže, oční totemy, kokony a zapředené krátery. Pod pavučinou nejde vysávat, takže kdo chce uklidit celý Měsíc, musí hnízda vyčistit. Za úsvitu se rozrůstají. Na odvrácené straně čeká obří královna a z hnízd lezou skákači, kteří ti skočí na hledí a vysávají prach i kredity.
+- **Pavoučí hnízda jako ve Factoriu.** Po Měsíci stojí základny frakce Snovačů: čím dál od nás, tím větší (Zámotek, Doupě, Hnízdiště, Královnin trůn na odvrácené straně). Úl, líhně, snovací věže, oční totemy, kokony a zapředené krátery. Pod pavučinou nejde vysávat, takže kdo chce uklidit celý Měsíc, musí hnízda vyčistit. Za úsvitu se rozrůstají. Na odvrácené straně čeká obří královna a z hnízd lezou skákači, kteří ti skočí na hledí a vysávají prach i kredity (2 % za sekundu, každou sekundou víc).
+- **The Bellwether.** Od třetí noci se na obzoru objeví vysoká postava bez obličeje. Když se nedíváš, je blíž. Tma houstne, světla blikají, vysílačka přehrává tvé vlastní zvuky a zvon zní odevšad. Potřetí už neodejde s prázdnou.
 - **Automatizace.** Pásy bez mřížky se zatáčkami, tankery, lis na cihly, kontejnery daleko od základny a roboti, kteří kolem nich uklízejí sami.
 - **Vozidlo Zametač Z-1** s vlastními vylepšeními pro dlouhé jízdy.
 - **Odměny za zóny.** Dokončená zóna zeleně zabliká a vyplatí podle vzdálenosti od základny.
@@ -101,13 +102,14 @@ Z první osoby ho vidíš jen jako stín a ruce, třetí osobu zapneš klávesou
 | Tab | menu Stavět (pás, lis, kontejner, robot, Prachomet, Těžká věž, Reflektor, sklad munice) |
 | U | u věže: vylepšení za chitin |
 | F | strhnout skákače z hledí (pak ho zastřel, vrátí vysáté) |
+| E u páky v hale | nouzové napájení: pásy, lis a roboti stojí, světla základny rudnou |
 | X | tanker (1 kg) v náručí, LMB ho položí na pás |
 | pravé tlačítko | blaster v noci; podržením na robotu ho vezmeš do inventáře |
 | J | seznam achievementů |
 | V | první / třetí osoba |
 | Esc (v editoru P) | pauza: pokračovat, uložit, načíst, nastavení, hlavní menu, vypnout |
 | M | mapa (pohled shora, celý Měsíc) |
-| ~ | konzole (jen vývojová verze): `lunar.add`, `lunar.cleanall`, `lunar.event stars/meteors/storm`, `lunar.skytest`, `lunar.twilight`, `lunar.night`, `lunar.towertest`, `lunar.nest list/goto 3/clear/grow`, `lunar.nesttest`, `lunar.broodtest`, `lunar.belttest`, `lunar.pshot hall` … |
+| ~ | konzole (jen vývojová verze): `lunar.add`, `lunar.cleanall`, `lunar.event stars/meteors/storm`, `lunar.skytest`, `lunar.twilight`, `lunar.night`, `lunar.towertest`, `lunar.nest list/goto 3/clear/grow`, `lunar.nesttest`, `lunar.broodtest`, `lunar.belltest`, `lunar.ach 3`, `lunar.belttest`, `lunar.pshot hall` … |
 
 ## Pro vývojáře
 
@@ -119,7 +121,7 @@ Podrobně v technické dokumentaci.
 
 ### Zabalení hry pro jiné PC
 
-Zavři editor a dvojklikni na `Tools/zabalit.bat`. Vznikne `Build/TheLastSweep.zip` (asi 455 MB): stačí ho poslat, na druhém PC
+Zavři editor a dvojklikni na `Tools/zabalit.bat`. Vznikne `Build/TheLastSweep.zip` (asi 470 MB): stačí ho poslat, na druhém PC
 rozbalit a spustit `TheLastSweep/MyProject.exe`. Unreal ani Visual Studio tam není potřeba.
 
 ### Blueprinty
@@ -140,6 +142,7 @@ Grafy `BP_EventDirector` (události na obloze), `BP_Tower` (efekty výstřelu v�
 | `ALunarHUD` | HUD, hlavní menu s CRT úvodem, pauza, nastavení, achievementy (ikony z `UI/Icons`) |
 | `LunarSettings` | nastavení hry (rozlišení, FOV, citlivost, hlasitosti, retro filtr) |
 | `ADayNightDirector`, `AEnemyUnit` | den, soumrak a noc, ranní hlášení; pavouci (`ESpiderKind`: obyčejný, královna, skákač) s výběrem cíle, cestou A*, žraním prachu a pavučinou na roboty; skákač skáče na hledí a vysává (BP potomek `BP_DayNight`) |
+| `ALunarBellwether` | entita č. 02: pozorovatel, rušení, lov, tři dotyky a skrytý konec; nouzová páka v hale, houstnoucí tma (post-process) |
 | `ALunarNest` | pavoučí hnízda: rozmístění podle vzdálenosti, stavby se životy, stráže a královna, pavučina pod kterou nejde vysávat, růst za úsvitu (BP potomek `BP_Nest`) |
 | `ALunarTower`, `ALunarPickup` | věže noční obrany a sklad munice (BP potomek `BP_Tower`), chitin a pytel prachu z pavouka |
 | `AEventDirector`, `ALunarSkyFx` | události: bouře, hvězdný déšť, meteority (BP potomek `BP_EventDirector`) |
@@ -149,8 +152,8 @@ Grafy `BP_EventDirector` (události na obloze), `BP_Tower` (efekty výstřelu v�
 
 Starší plochá aréna (voxelový terén, drony, noční vlny) zůstává v kódu, zapne se `lunar.flat 1`.
 
-Modely a materiály se generují skripty v `Tools/` (Blender: `make_models_v3_blender.py`, `make_vehicles_blender.py`, `make_towers_blender.py`, `make_nest_blender.py`, `make_brood_blender.py` + sdílené `blender_lib.py`; Unreal:
-`make_moon_material.py`, `import_models_v3.py`, `import_nest.py`, `import_brood.py`).
+Modely a materiály se generují skripty v `Tools/` (Blender: `make_models_v3_blender.py`, `make_vehicles_blender.py`, `make_towers_blender.py`, `make_nest_blender.py`, `make_brood_blender.py`, `make_bellwether_blender.py` + sdílené `blender_lib.py`; Unreal:
+`make_moon_material.py`, `import_models_v3.py`, `import_nest.py`, `import_brood.py`, `import_bellwether.py`). Zvuky Bellwethera syntetizuje `make_bell_audio.py` (numpy).
 
 ## Dokumentace
 
