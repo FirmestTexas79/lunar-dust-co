@@ -589,11 +589,10 @@ static FAutoConsoleCommandWithWorldAndArgs GBellTest(TEXT("lunar.belltest"), TEX
 					Cam->SetActorLocationAndRotation(Eye, FRotationMatrix::MakeFromXZ(Target - Eye, (Eye - Pl->Center()).GetSafeNormal()).Rotator());
 					PC->SetViewTargetWithBlend(Cam.Get(), 0.f);
 				};
-				auto Face = [&](const FVector& Target) // hráč se otočí k cíli (ovladač, kamera hráče)
+				auto Face = [&](const FVector& Target) // pohled z očí hráče k cíli (kamera v hlavě; rotace ovladače je na kouli vůči gravitaci)
 				{
-					PC->SetViewTargetWithBlend(Me, 0.f);
-					const FVector Up = (Me->GetActorLocation() - Pl->Center()).GetSafeNormal();
-					PC->SetControlRotation(FRotationMatrix::MakeFromXZ(Target - Me->GetActorLocation() - Up * 150.0, Up).Rotator());
+					const FVector EyeUp = (Me->GetActorLocation() - Pl->Center()).GetSafeNormal();
+					Look(Target - EyeUp * 250.0, Me->GetActorLocation() + EyeUp * 70.0);
 				};
 				auto Log = [&](const TCHAR* What)
 				{
@@ -619,9 +618,9 @@ static FAutoConsoleCommandWithWorldAndArgs GBellTest(TEXT("lunar.belltest"), TEX
 				}
 				if (N == 5) // pozorovatel: hráč na pláni, entita 45 m před ním
 				{
-					PC->SetViewTargetWithBlend(Me, 0.f);
 					Me->SetActorLocation(Ground + Up * 120.0);
 					Eco->AddDust(Eco->GetInventoryCapacity()); Eco->AddCredits(1000.0);
+					Eco->SetLevel(FName(TEXT("bell_contacts")), 0); // test začíná bez dotyků (hra mezitím mohla uložit)
 					B->TestStart(45.f, Fw);
 					Face(Me->GetActorLocation() + Fw * 4500.0);
 					Log(TEXT("observe start")); D0 = B->Distance(); Snap(TEXT("observe"));
@@ -643,8 +642,8 @@ static FAutoConsoleCommandWithWorldAndArgs GBellTest(TEXT("lunar.belltest"), TEX
 					const bool bUsed = B->UseLever(nullptr, Hall);
 					Log(*FString::Printf(TEXT("lever used=%d"), bUsed));
 				}
-				if (N == 34) { PC->SetControlRotation(FRotator(5.0, 90.0, 0.0)); Snap(TEXT("emergency_hall")); }
-				if (N == 35) { B->TestStart(30.f, Fw); B->TestState(ALunarBellwether::EBell::Hunt); Log(TEXT("hunt while safe")); }
+				if (N == 34) { const FVector P0 = Pl->PoleTop(); Look(P0 + FVector(-400.0, 0.0, 250.0), P0 + FVector(450.0, -LunarBase::HallY + 120.0, 170.0)); Snap(TEXT("emergency_hall")); }
+				if (N == 35) { B->TestStart(55.f, Fw); B->TestState(ALunarBellwether::EBell::Hunt); Log(TEXT("hunt while safe")); }
 				if (N > 35 && N < 52 && N % 2 == 0) { Log(TEXT("safe")); }
 				if (N == 52) { B->UseLever(nullptr, Pl->PoleTop() + FVector(100.0, -LunarBase::HallY + 160.0, 100.0)); Eco->SetLevel(FName(TEXT("bell_contacts")), 2); B->TestContact(); Log(TEXT("third contact")); }
 				if (N == 55) { Log(TEXT("ending")); Snap(TEXT("ending")); }
