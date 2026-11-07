@@ -21,7 +21,7 @@
 namespace LunarWeapons
 {
 	const FDef Defs[Count] = {
-		{ TEXT("Páčidlo"), TEXT("SM_Wpn_Crowbar"), TEXT("wpn_crowbar"), 45.f, 0.55f, false, 0.0, FVector(30.f, 20.f, -14.f), FRotator(55.f, -8.f, 0.f), FVector(52.f, 0.f, 0.f), 1.f },
+		{ TEXT("Páčidlo"), TEXT("SM_Wpn_Crowbar"), TEXT("wpn_crowbar"), 45.f, 0.55f, false, 0.0, FVector(26.f, 22.f, -26.f), FRotator(38.f, -14.f, 0.f), FVector(52.f, 0.f, 0.f), 1.f },
 		{ TEXT("Signálka"), TEXT("SM_Wpn_Pistol"), TEXT("wpn_pistol"), 34.f, 0.32f, false, 0.0, FVector(36.f, 17.f, -13.f), FRotator(2.f, -2.f, 0.f), FVector(20.f, 0.f, 4.2f), 0.75f },
 		{ TEXT("Nýtovačka NV-2"), TEXT("SM_Wpn_Rifle"), TEXT("wpn_rifle"), 13.f, 0.09f, true, 15000.0, FVector(34.f, 15.f, -15.f), FRotator(1.f, -2.f, 0.f), FVector(44.f, 0.f, 6.f), 1.35f },
 	};
