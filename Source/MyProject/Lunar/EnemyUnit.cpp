@@ -861,7 +861,7 @@ static FAutoConsoleCommandWithWorldAndArgs GBroodTest(TEXT("lunar.broodtest"), T
 				if (N == 6) // hon: hráč na pláni s plnou nádrží, tři skákači 12 m kolem
 				{
 					W->GetFirstPlayerController()->SetViewTargetWithBlend(Me, 0.f);
-					const FVector D = Dir(70.0, 0.9), Up = D.GetSafeNormal();
+					const FVector D = Dir(32.0, 0.9), Up = D.GetSafeNormal(); // hnízda jsou až od ~90 m
 					const FVector Fw = FVector::CrossProduct(Up, FVector::RightVector).GetSafeNormal();
 					Me->SetActorLocationAndRotation(Pl->SurfacePoint(D) + Up * 120.0, FRotationMatrix::MakeFromZX(Up, Fw).ToQuat());
 					Eco->AddDust(Eco->GetInventoryCapacity());
