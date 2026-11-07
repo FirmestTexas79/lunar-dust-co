@@ -285,6 +285,32 @@ void AMyProjectCharacter::Bitten(float Frac, const FVector& From)
 	Eco->ShowMessage(FText::FromString(Kg >= 0.01 ? FString::Printf(TEXT("Pavouk tě kousl a vyžral %.1f kg prachu z nádrže!"), Kg) : FString(TEXT("Pavouk tě kousl! (nádrž je prázdná, neměl co sníst)"))), 2.5f);
 }
 
+int32 AMyProjectCharacter::AttachJumper(AEnemyUnit* E)
+{
+	if (!JumperFree()) { return -1; }
+	for (int32 I = 0; I < 3; ++I)
+	{
+		if (Jumpers[I].IsValid()) { continue; }
+		Jumpers[I] = E;
+		if (ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>())
+		{
+			Eco->ShowMessage(FText::FromString(JumperCount() > 1 ? FString::Printf(TEXT("Na hledí máš už %d skákače! Vysávají tě rychleji. F = strhnout."), JumperCount())
+				: FString(TEXT("Skákač ti skočil na hledí a vysává prach (pak kredity)! F = strhnout."))), 4.f);
+		}
+		return I;
+	}
+	return -1;
+}
+
+void AMyProjectCharacter::DetachJumper(const AEnemyUnit* E) { for (TWeakObjectPtr<AEnemyUnit>& J : Jumpers) { if (J.Get() == E) { J.Reset(); } } }
+int32 AMyProjectCharacter::JumperCount() const { int32 N = 0; for (const TWeakObjectPtr<AEnemyUnit>& J : Jumpers) { N += J.IsValid() ? 1 : 0; } return N; }
+
+bool AMyProjectCharacter::TearJumper()
+{
+	for (int32 I = 2; I >= 0; --I) { if (AEnemyUnit* J = Jumpers[I].Get()) { J->TearOff(); return true; } }
+	return false;
+}
+
 void AMyProjectCharacter::EnterPlanet(ALunarPlanet* P, const FVector& Dir, const FVector& Fwd)
 {
 	Planet = P;
@@ -801,6 +827,7 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 				else if (ALunarVehicle* Veh = bHit ? Cast<ALunarVehicle>(SH.GetActor()) : nullptr) { EnterVehicle(Veh, Eco); }
 				else if (ALunarStation* St = bHit ? Cast<ALunarStation>(SH.GetActor()) : nullptr) { const FVector At = SH.ImpactPoint; St->Use(Eco, PC, SH.GetComponent(), &At); }
 			}
+		if (Eco->bPlanetTools && PC->WasInputKeyJustPressed(EKeys::F)) { TearJumper(); } // F: strhnout skákače z hledí
 		if (Eco->bPlanetTools && bFree && !bBuild && PC->WasInputKeyJustPressed(EKeys::U)) // U u věže: vylepšení za chitin
 		{
 			if (ALunarTower* T = ALunarTower::Near(GetWorld(), GetActorLocation(), 520.f)) { T->Upgrade(); }

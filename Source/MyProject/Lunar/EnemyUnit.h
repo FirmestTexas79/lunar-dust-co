@@ -10,6 +10,10 @@
 class ADayNightDirector;
 class UStaticMeshComponent;
 
+/** Druh pavouka: obyčejný noční, královna (obří, žije v trůnu), skákač (malý, rychlý, skáče hráči na hledí a vysává ho). */
+UENUM(BlueprintType)
+enum class ESpiderKind : uint8 { Spider, Queen, Jumper };
+
 UCLASS()
 class MYPROJECT_API AEnemyUnit : public AActor
 {
@@ -23,7 +27,12 @@ public:
 	void Init(ADayNightDirector* InDirector, const FVector& InGoal, float InHealth, float InSpeed, double InBounty);
 
 	/** Kulatý Měsíc: z brouka udělá pavouka (model, nohy) a chůzi vede po povrchu planety k Goal (PoleTop). */
-	void InitSpider(class ALunarPlanet* InPlanet);
+	void InitSpider(class ALunarPlanet* InPlanet, ESpiderKind InKind = ESpiderKind::Spider);
+	ESpiderKind GetKind() const { return Kind; }
+	/** Skákač sedí hráči na hledí (věže na něj nestřílí, nejde trefit). */
+	bool IsAttached() const { return JState == EJump::Attached; }
+	/** Hráč skákače strhl (F): odhodí ho před sebe, chvíli leží omráčený. */
+	void TearOff();
 
 	/** Returns true if this hit killed it (and pays the bounty). */
 	bool TakeHit(float Damage);
@@ -60,6 +69,19 @@ private:
 	float FlashLeft = 0.f; // white hit flash
 private:
 	bool bBeetle = false; // SM_Beetle found: no tint, wades lower
+	ESpiderKind Kind = ESpiderKind::Spider;
+	// skákač: cupitá v trhaných dávkách, přikrčí se a skočí hráči na hledí; přisátý vysává prach a kredity
+	enum class EJump : uint8 { Ground, Crouch, Air, Attached, Stunned };
+	EJump JState = EJump::Ground;
+	float JT = 0.f, JDur = 0.f, JumpCool = 2.f, BurstT = 0.f, Twitch = 0.f, DrainT = 0.f, StunFor = 0.f;
+	bool bBurst = true, bThrown = false, bChasePlayer = false;
+	int32 Slot = -1;
+	FVector JFrom = FVector::ZeroVector, JTo = FVector::ZeroVector;
+	double StolenKr = 0.0;
+	bool TickJumper(float Dt, const FVector& Pos, const FVector& Up);   // true = pohyb vyřešil sám (skok, přisátí)
+	void Leap(const FVector& To, float Dur, bool bThrow);
+	void Detach(bool bThrow);
+	void PoseLegs(const FTransform& T, float Spread, float Lift, float Wiggle);
 	// pavouk na planetě
 	struct FLeg
 	{

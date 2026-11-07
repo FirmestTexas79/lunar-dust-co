@@ -14,6 +14,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "Camera/CameraComponent.h"
 #include "UObject/ConstructorHelpers.h"
 #include "EngineUtils.h"
 #include "TimerManager.h"
@@ -22,6 +23,7 @@
 #include "Misc/Paths.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/Pawn.h"
+#include "Camera/CameraActor.h"
 
 AEnemyUnit::AEnemyUnit()
 {
@@ -78,6 +80,7 @@ bool AEnemyUnit::TakeHit(float Damage)
 	Health -= Damage;
 	if (Health > 0.f)
 	{
+		if (IsAttached()) { return false; } // na hledí se nenafukuje (měřítko drží TickJumper)
 		FlashLeft = 0.08f;
 		if (bBeetle || Planet.IsValid()) { SetActorScale3D(FVector(BaseScale * 1.15f)); } // hit: a short swell (the palette/texture material has no tint)
 		else { LunarVisual::Tint(Cast<UStaticMeshComponent>(RootComponent), FLinearColor(4.f, 4.f, 4.f)); }
@@ -92,7 +95,12 @@ bool AEnemyUnit::TakeHit(float Damage)
 	}
 	if (Director.IsValid()) { Director->NoteKill(); }
 	if (GuardNest.IsValid()) { GuardNest->GuardDied(this, bQueen); }
-	if (ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>()) { Eco->AddCredits(Bounty); }
+	if (ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>())
+	{
+		Eco->AddCredits(Bounty + StolenKr); // skákač vrátí vysáté kredity
+		if (StolenKr >= 1.0) { Eco->ShowMessage(FText::FromString(FString::Printf(TEXT("Skákač mrtvý: vrátil %.0f kr, které ti vysál."), StolenKr)), 3.f); }
+	}
+	if (Slot >= 0) { Detach(false); }
 	LunarAudio::Play2D(this, TEXT("SFX_Hit"), 0.6f);
 	Destroy();
 	return true;
@@ -102,8 +110,19 @@ namespace
 {
 	constexpr float SpLA = 130.f, SpLB = 150.f, SpLC = 75.f;              // délky článků (cm, jako v Art/Spider_v2.blend)
 	constexpr float SpAnkle = -60.f;                                       // poslední článek míří 60° šikmo dolů
-	constexpr float SpScale = 0.6f;                                         // model má rozpětí ~5 m, ve hře ~3 m
-	const float SpYaw[4] = { 38.f, 72.f, 108.f, 145.f }, SpReach[4] = { 255.f, 225.f, 220.f, 240.f };
+	// druhy pavouků: modely <Mesh>_Body a _SegA/B/C (Tools/make_spider_blender.py, make_brood_blender.py), kyčle na kruhu kolem HipC,
+	// úhly a dosahy nohou (cm modelu, jako KINDS v make_brood_blender.py), měřítko ve hře, delší kroky, tlama (dopředu, nahoru)
+	struct FSpKind { const TCHAR* Mesh; FVector HipC; float HipR; float Yaw[4]; float Reach[4]; float Scale; float StepMul; FVector Mouth; };
+	const FSpKind SpKinds[3] = {
+		{ TEXT("SM_Spider"), FVector(5.f, 0.f, 100.f), 30.f, { 38.f, 72.f, 108.f, 145.f }, { 255.f, 225.f, 220.f, 240.f }, 0.6f, 1.f, FVector(150.f, 0.f, 70.f) },  // model ~5 m, ve hře ~3 m
+		{ TEXT("SM_Queen"), FVector(15.f, 0.f, 100.f), 55.f, { 38.f, 72.f, 108.f, 145.f }, { 260.f, 235.f, 230.f, 255.f }, 1.7f, 1.f, FVector(150.f, 0.f, 92.f) },  // ve hře ~11 m napříč
+		{ TEXT("SM_Jumper"), FVector(30.f, 0.f, 95.f), 50.f, { 32.f, 70.f, 112.f, 150.f }, { 195.f, 180.f, 180.f, 200.f }, 0.11f, 2.2f, FVector(135.f, 0.f, 95.f) }, // ~55 cm
+	};
+	const FSpKind& SpK(ESpiderKind K) { return SpKinds[static_cast<int32>(K)]; }
+	FVector SpMouth(const AActor* A, ESpiderKind K, float S, const FVector& Pos, const FVector& Up) { return Pos + Up * (SpK(K).Mouth.Z * S) + A->GetActorForwardVector() * (SpK(K).Mouth.X * S); }
+	// skákač na hledí: místa v prostoru kamery (X dopředu, Y doprava, Z nahoru, cm) a měřítko
+	const FVector JumperSlot[3] = { FVector(30.f, -13.f, -8.f), FVector(32.f, 14.f, 7.f), FVector(29.f, 11.f, -11.f) };
+	constexpr float JumperFaceScale = 0.05f;
 	UStaticMeshComponent* SpPart(AActor* Owner, USceneComponent* Parent, const TCHAR* Mesh, const FVector& Loc)
 	{
 		UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(Owner);
@@ -123,15 +142,19 @@ FVector AEnemyUnit::Ground(const FVector& P) const
 	return Pl->Center() + D * Pl->SurfaceRadius(D);
 }
 
-void AEnemyUnit::InitSpider(ALunarPlanet* InPlanet)
+void AEnemyUnit::InitSpider(ALunarPlanet* InPlanet, ESpiderKind InKind)
 {
-	Planet = InPlanet;
+	Planet = InPlanet; Kind = InKind;
 	UStaticMeshComponent* Body = Cast<UStaticMeshComponent>(RootComponent);
-	UStaticMesh* M = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Art/Meshes/SM_Spider_Body.SM_Spider_Body"));
+	auto Load = [](const TCHAR* Mesh, const TCHAR* Part) { return LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/Art/Meshes/%s_%s.%s_%s"), Mesh, Part, Mesh, Part)); };
+	UStaticMesh* M = Load(SpK(Kind).Mesh, TEXT("Body"));
+	const FSpKind& K = M ? SpK(Kind) : SpKinds[0];       // chybí model druhu: obyčejný pavouk ve velikosti druhu
+	if (!M) { M = Load(K.Mesh, TEXT("Body")); }
 	if (!Body || !M || !InPlanet) { Planet = nullptr; return; } // bez modelu zůstane brouk (a chodí po ploše)
 	Body->SetStaticMesh(M); Body->SetRelativeScale3D(FVector(1.0)); Body->SetCastShadow(false);
-	BaseScale = SpScale; SetActorScale3D(FVector(BaseScale));
-	SpPart(this, Body, TEXT("SM_Spider_Eyes"), FVector::ZeroVector);
+	BaseScale = SpK(Kind).Scale; SetActorScale3D(FVector(BaseScale));
+	if (&K == &SpKinds[0]) { SpPart(this, Body, TEXT("SM_Spider_Eyes"), FVector::ZeroVector); }
+	const FString SegA = FString(K.Mesh) + TEXT("_SegA"), SegB = FString(K.Mesh) + TEXT("_SegB"), SegC = FString(K.Mesh) + TEXT("_SegC");
 	SetActorLocation(Ground(GetActorLocation()));
 	Home = GetActorLocation(); Seed = FMath::FRand() * 10.f;
 	const FTransform T = Body->GetComponentTransform();
@@ -140,15 +163,15 @@ void AEnemyUnit::InitSpider(ALunarPlanet* InPlanet)
 		for (int32 I = 0; I < 4; ++I)
 		{
 			FLeg L;
-			L.Yaw = (Side == 0 ? -1.f : 1.f) * SpYaw[I];    // Unreal Y = -Blender y: levá strana pavouka je -Y
-			L.Reach = SpReach[I];
+			L.Yaw = (Side == 0 ? -1.f : 1.f) * K.Yaw[I];    // Unreal Y = -Blender y: levá strana pavouka je -Y
+			L.Reach = K.Reach[I];
 			L.Group = (I + Side) % 2;                       // střídavé skupiny jako u skutečného pavouka
 			const float R = FMath::DegreesToRadians(L.Yaw);
-			L.HipLocal = FVector(5.f, 0.f, 100.f) + FVector(FMath::Cos(R), FMath::Sin(R), 0.f) * 30.f;
+			L.HipLocal = K.HipC + FVector(FMath::Cos(R), FMath::Sin(R), 0.f) * K.HipR;
 			L.Hip = NewObject<USceneComponent>(this); L.Hip->SetupAttachment(Body); L.Hip->SetRelativeLocation(L.HipLocal); L.Hip->RegisterComponent();
-			L.A = SpPart(this, L.Hip, TEXT("SM_Spider_SegA"), FVector::ZeroVector);
-			L.B = SpPart(this, L.A, TEXT("SM_Spider_SegB"), FVector(SpLA, 0, 0));
-			L.C = SpPart(this, L.B, TEXT("SM_Spider_SegC"), FVector(SpLB, 0, 0));
+			L.A = SpPart(this, L.Hip, *SegA, FVector::ZeroVector);
+			L.B = SpPart(this, L.A, *SegB, FVector(SpLA, 0, 0));
+			L.C = SpPart(this, L.B, *SegC, FVector(SpLB, 0, 0));
 			L.Foot = Ground(T.TransformPosition(L.HipLocal + FVector(FMath::Cos(R), FMath::Sin(R), 0.f) * L.Reach - FVector(0, 0, L.HipLocal.Z)));
 			SolveLeg(L, T);
 			Legs.Add(L);
@@ -179,12 +202,7 @@ ALunarBelts* AEnemyUnit::Belts() const { return TActorIterator<ALunarBelts>(GetW
 void AEnemyUnit::InitGuard(ALunarNest* N, bool bInQueen)
 {
 	GuardNest = N; bGuardMode = true; bQueen = bInQueen;
-	if (bQueen && Planet.IsValid())
-	{
-		BaseScale = 1.5f; SetActorScale3D(FVector(BaseScale)); // 2,5x větší než obyčejný pavouk
-		BaseDamage = 30.f;
-		SpPart(this, RootComponent, TEXT("SM_Nest_Crown"), FVector(-15.f, 0.f, 168.f))->SetRelativeScale3D(FVector(1.2f));
-	}
+	if (bQueen) { BaseDamage = 30.f; } // model a velikost dává druh (InitSpider s ESpiderKind::Queen)
 }
 
 // stráž: hráč blízko hnízda = pronásledovat a kousat, jinak se toulat kolem líhní
@@ -201,12 +219,12 @@ bool AEnemyUnit::TickGuard(float Dt, const FVector& Pos, const FVector& Up)
 		const float D = static_cast<float>(FVector::Dist(Pos, TPos));
 		if (bQueen && WebCool <= 0.f && WebT < 0.f && D > 500.f && D < 2200.f) // královna plive pavučinu
 		{
-			const FVector Mouth = Pos + Up * (70.0 * BaseScale) + GetActorForwardVector() * (150.0 * BaseScale);
+			const FVector Mouth = SpMouth(this, Kind, BaseScale, Pos, Up);
 			const float Tf = FMath::Max(D / 1700.f, 0.1f);
 			WebPos = Mouth; WebVel = (Me->GetActorLocation() + Me->GetVelocity() * Tf - Mouth) / Tf; WebT = 0.f; WebBot = -2; WebCool = 4.f;
 			LunarAudio::PlayAt(this, TEXT("SFX_Web"), Pos, 1.f, 4000.f);
 		}
-		if (D < (bQueen ? 450.f : 250.f))
+		if (D < (bQueen ? 560.f : 250.f))
 		{
 			if (BiteCool <= 0.f)
 			{
@@ -233,7 +251,8 @@ bool AEnemyUnit::TickGuard(float Dt, const FVector& Pos, const FVector& Up)
 void AEnemyUnit::Retreat()
 {
 	if (bRetreat || !Planet.IsValid()) { return; }
-	bRetreat = true; TKind = ETarget::None; RetreatT = 0.f;
+	if (JState == EJump::Attached) { Detach(false); } // ráno skákač pustí hledí a uteče
+	bRetreat = true; bChasePlayer = false; TKind = ETarget::None; RetreatT = 0.f;
 	PlanPath(Home);
 }
 
@@ -418,7 +437,7 @@ bool AEnemyUnit::Act(float Dt, const FVector& Pos, const FVector& Up)
 	const ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>();
 	const int32 Day = Eco ? Eco->GetDay() : 1;
 	const double BellyCap = 12.0 + 2.0 * Day;
-	const FVector Mouth = Pos + Up * (70.0 * BaseScale) + GetActorForwardVector() * (150.0 * BaseScale);
+	const FVector Mouth = SpMouth(this, Kind, BaseScale, Pos, Up);
 	ActT -= Dt;
 	auto Eat = [&](double Got)
 	{
@@ -498,14 +517,17 @@ void AEnemyUnit::TickSpider(float Dt)
 	const FVector Pos = GetActorLocation(), Up = (Pos - Pl->Center()).GetSafeNormal();
 	LitT -= Dt; if (LitT <= 0.f) { Lit = 0.f; }
 	WebCool -= Dt;
-	TickWeb(Dt, Pos + Up * (70.0 * BaseScale) + GetActorForwardVector() * (150.0 * BaseScale));
+	TickWeb(Dt, SpMouth(this, Kind, BaseScale, Pos, Up));
 	if (Speed <= 0.f) { return; } // stojící pavouk z testu
+	if (Kind == ESpiderKind::Jumper && TickJumper(Dt, Pos, Up)) { return; }
+	const bool bJumper = Kind == ESpiderKind::Jumper;
 	bool bHold = false;
 	if (bRetreat)
 	{
 		RetreatT += Dt;
 		if (FVector::Dist(Pos, Home) < 450.0 || RetreatT > 30.f) { Destroy(); return; } // zalezl do doupěte (se snědeným prachem)
 	}
+	else if (bChasePlayer) {} // skákač běží rovnou na hráče (cíl nastavil TickJumper)
 	else if (bGuardMode)
 	{
 		bHold = TickGuard(Dt, Pos, Up);
@@ -519,38 +541,41 @@ void AEnemyUnit::TickSpider(float Dt)
 	}
 	const FVector GoalP = bRetreat ? Home : TPos;
 	Repath -= Dt;
-	if (Repath <= 0.f || Path.Num() == 0 || FVector::Dist(Path.Last(), GoalP) > 500.0) { PlanPath(GoalP); }
+	if (!bChasePlayer && (Repath <= 0.f || Path.Num() == 0 || FVector::Dist(Path.Last(), GoalP) > 500.0)) { PlanPath(GoalP); }
 	while (PathI < Path.Num() - 1 && FVector::Dist(Pos, Path[PathI]) < 230.0) { ++PathI; }
-	const FVector Way = Path.IsValidIndex(PathI) ? Path[PathI] : GoalP;
+	const FVector Way = !bChasePlayer && Path.IsValidIndex(PathI) ? Path[PathI] : GoalP;
 	FVector Dir = Way - Pos; Dir -= Up * FVector::DotProduct(Dir, Up); Dir = Dir.GetSafeNormal();
 	const FVector Side = FVector::CrossProduct(Up, Dir);
-	Dir += Side * (FMath::Sin(GetWorld()->GetTimeSeconds() * 1.7f + Seed) * 0.45f); // kroucení: pavouk nejde jako po pravítku
+	Dir += Side * (FMath::Sin(GetWorld()->GetTimeSeconds() * (bJumper ? 4.3f : 1.7f) + Seed) * 0.45f); // kroucení: pavouk nejde jako po pravítku
+	const double Gap = 320.0 * FMath::Max(BaseScale / 0.6f, 0.35f);
 	for (const AEnemyUnit* O : TActorRange<AEnemyUnit>(GetWorld())) // rozestup od ostatních
 	{
 		const FVector V = Pos - O->GetActorLocation();
 		const double D = V.Size();
-		if (O != this && D > 1.0 && D < 320.0) { Dir += V / D * (1.0 - D / 320.0) * 0.9; }
+		if (O != this && !O->IsAttached() && D > 1.0 && D < Gap) { Dir += V / D * (1.0 - D / Gap) * 0.9; }
 	}
 	Dir -= Up * FVector::DotProduct(Dir, Up); Dir = Dir.GetSafeNormal();
-	const float Sp = bHold ? 0.f : Speed * (1.f - 0.55f * Lit) * (bRetreat ? 0.85f : 1.f);
+	const float Sp = bHold || (bJumper && !bBurst) ? 0.f : Speed * (1.f - 0.55f * Lit) * (bRetreat ? 0.85f : 1.f);
 	FVector Face = bHold ? (GoalP - Pos) : Dir; Face -= Up * FVector::DotProduct(Face, Up);
-	const FVector Fwd = FMath::Lerp(GetActorForwardVector(), Face.GetSafeNormal(), FMath::Min(1.f, Dt * 6.f)).GetSafeNormal();
+	if (bJumper && !bBurst) { Face = Face.RotateAngleAxis(Twitch, Up); } // skákač: mezi dávkami cukne hlavou do strany
+	const FVector Fwd = FMath::Lerp(GetActorForwardVector(), Face.GetSafeNormal(), FMath::Min(1.f, Dt * (bJumper ? 18.f : 6.f))).GetSafeNormal();
 	const FVector Next = Ground(Pos + Dir * Sp * Dt);
 	MoveVel = (Next - Pos) / FMath::Max(Dt, 0.001f);
 	const FVector Up2 = (Next - Pl->Center()).GetSafeNormal();
-	const float Bob = 4.f * BaseScale * FMath::Sin(GetWorld()->GetTimeSeconds() * 9.f + GetUniqueID());
-	SetActorLocationAndRotation(Next + Up2 * Bob, FRotationMatrix::MakeFromXZ(Fwd - Up2 * FVector::DotProduct(Fwd, Up2), Up2).ToQuat());
+	const float Bob = bJumper ? 1.2f * FMath::Sin(GetWorld()->GetTimeSeconds() * 38.f + GetUniqueID()) : 4.f * BaseScale * FMath::Sin(GetWorld()->GetTimeSeconds() * 9.f + GetUniqueID());
+	const FVector Shake = bJumper ? FVector(FMath::FRandRange(-0.7f, 0.7f), FMath::FRandRange(-0.7f, 0.7f), 0.f) : FVector::ZeroVector; // skákač se třese
+	SetActorLocationAndRotation(Next + Up2 * Bob + Shake, FRotationMatrix::MakeFromXZ(Fwd - Up2 * FVector::DotProduct(Fwd, Up2), Up2).ToQuat());
 
 	// kroky: noha, která zůstala moc daleko za svou klidovou polohou, přeskočí kousek před ni (jen když druhá skupina stojí)
 	const FTransform T = RootComponent->GetComponentTransform();
 	bool bMoving[2] = { false, false };
 	for (const FLeg& L : Legs) { bMoving[L.Group] |= L.StepT >= 0.f; }
-	const float StepDist = 70.f * BaseScale, StepTime = FMath::Clamp(StepDist / FMath::Max(Speed, 1.f) * 0.55f, 0.12f, 0.3f);
+	const float StepDist = 70.f * BaseScale * SpK(Kind).StepMul, StepTime = FMath::Clamp(StepDist / FMath::Max(Speed, 1.f) * 0.55f, bJumper ? 0.035f : 0.12f, 0.3f);
 	for (FLeg& L : Legs)
 	{
 		const float R = FMath::DegreesToRadians(L.Yaw);
 		const FVector Rest = Ground(T.TransformPosition(L.HipLocal + FVector(FMath::Cos(R), FMath::Sin(R), 0.f) * L.Reach - FVector(0, 0, L.HipLocal.Z)));
-		if (L.StepT < 0.f && !bMoving[1 - L.Group] && FVector::Dist(L.Foot, Rest) > StepDist)
+		if (L.StepT < 0.f && (!bMoving[1 - L.Group] || FVector::Dist(L.Foot, Rest) > StepDist * 3.f) && FVector::Dist(L.Foot, Rest) > StepDist)
 		{
 			L.From = L.Foot; L.To = Ground(Rest + Dir * StepDist * 0.6f * (Sp > 0.f ? 1.f : 0.f)); L.StepT = 0.f; bMoving[L.Group] = true;
 		}
@@ -563,6 +588,188 @@ void AEnemyUnit::TickSpider(float Dt)
 		}
 		SolveLeg(L, T);
 	}
+}
+
+// ---------- skákač: cupitá v trhaných dávkách, přikrčí se a skočí hráči na hledí, přisátý vysává prach (pak kredity) ----------
+// nohy podle těla (bez došlapů): Spread = jak daleko od kyčle (1 = klidová poloha), Lift = výška chodidel (0 = rovina pod tělem,
+// 1 = výška kyčle), Wiggle = škubání. Ve vzduchu míří přední pár dopředu.
+void AEnemyUnit::PoseLegs(const FTransform& T, float Spread, float Lift, float Wiggle)
+{
+	for (int32 J = 0; J < Legs.Num(); ++J)
+	{
+		FLeg& L = Legs[J];
+		float Yaw = L.Yaw + Wiggle * 9.f * FMath::Sin(JT * 23.f + J * 1.7f);
+		if (Lift > 0.3f && J % 4 == 0) { Yaw *= 0.5f; }
+		const float R = FMath::DegreesToRadians(Yaw);
+		L.Foot = T.TransformPosition(FVector(L.HipLocal.X, L.HipLocal.Y, L.HipLocal.Z * Lift) + FVector(FMath::Cos(R), FMath::Sin(R), 0.f) * L.Reach * Spread);
+		L.StepT = -1.f;
+		SolveLeg(L, T);
+	}
+}
+
+void AEnemyUnit::Leap(const FVector& To, float Dur, bool bThrow)
+{
+	JFrom = GetActorLocation(); JTo = To; JT = 0.f; JDur = Dur; bThrown = bThrow; JState = EJump::Air;
+	LunarAudio::PlayAt(this, TEXT("SFX_Hatch"), JFrom, 0.45f, 1800.f);
+}
+
+void AEnemyUnit::Detach(bool bThrow)
+{
+	AMyProjectCharacter* Ch = Cast<AMyProjectCharacter>(GetAttachParentActor());
+	if (!Ch) { Ch = GetWorld()->GetFirstPlayerController() ? Cast<AMyProjectCharacter>(GetWorld()->GetFirstPlayerController()->GetPawn()) : nullptr; }
+	if (Ch) { Ch->DetachJumper(this); }
+	Slot = -1;
+	DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
+	SetActorHiddenInGame(false);
+	SetActorScale3D(FVector(BaseScale));
+	if (UStaticMeshComponent* Body = Cast<UStaticMeshComponent>(RootComponent)) { Body->SetCollisionEnabled(ECollisionEnabled::QueryOnly); }
+	if (!Ch || !Planet.IsValid()) { JState = EJump::Ground; return; }
+	// odhodí ho před hráče (strhnutí dál, samo seskočí blíž), chvíli leží omráčený na zádech
+	const UCameraComponent* Cam = Ch->GetFirstPersonCameraComponent();
+	const FVector Up = (Ch->GetActorLocation() - Planet->Center()).GetSafeNormal();
+	FVector Fwd = Cam->GetForwardVector(); Fwd = (Fwd - Up * FVector::DotProduct(Fwd, Up)).GetSafeNormal();
+	const FVector Right = FVector::CrossProduct(Up, Fwd);
+	SetActorLocation(Cam->GetComponentLocation() + Cam->GetForwardVector() * 40.f);
+	Leap(Ground(Ch->GetActorLocation() + Fwd * (bThrow ? 380.f : 220.f) + Right * FMath::FRandRange(-150.f, 150.f)), bThrow ? 0.55f : 0.4f, true);
+	StunFor = bThrow ? 1.8f : 0.3f;
+}
+
+void AEnemyUnit::TearOff()
+{
+	if (JState != EJump::Attached) { return; }
+	Detach(true);
+	LunarAudio::Play2D(this, TEXT("SFX_Bite"), 0.6f);
+	if (ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>()) { Eco->ShowMessage(FText::FromString(TEXT("Strhl jsi skákače z hledí! Chvíli leží omráčený: zastřel ho a vrátí, co vysál.")), 3.f); }
+}
+
+bool AEnemyUnit::TickJumper(float Dt, const FVector& Pos, const FVector& Up)
+{
+	JumpCool -= Dt;
+	JT += Dt;
+	APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	AMyProjectCharacter* Ch = PC ? Cast<AMyProjectCharacter>(PC->GetPawn()) : nullptr;
+	UCameraComponent* Cam = Ch ? Ch->GetFirstPersonCameraComponent() : nullptr;
+	switch (JState)
+	{
+	case EJump::Attached:
+	{
+		if (!Ch || !Cam) { Detach(false); return true; }
+		// místo na hledí: hlava míří ke středu obrazu a trochu k nám (jsou vidět oči a břicho), jemné chvění a dýchání
+		const FVector S = JumperSlot[FMath::Clamp(Slot, 0, 2)];
+		const FVector ToC = FVector(0.f, -S.Y, -S.Z).GetSafeNormal();
+		const FVector F = (ToC * 0.75f - FVector::ForwardVector * 0.65f).GetSafeNormal();
+		const FVector U = (FVector::ForwardVector - F * FVector::DotProduct(FVector::ForwardVector, F)).GetSafeNormal();
+		const FQuat Q = FQuat(U, FMath::DegreesToRadians(5.f * FMath::Sin(JT * 3.1f + Slot))) * FRotationMatrix::MakeFromXZ(F, U).ToQuat();
+		const FVector Jit(0.f, 0.35f * FMath::Sin(JT * 17.f + Slot * 2.f), 0.35f * FMath::Sin(JT * 13.f + Slot));
+		SetActorRelativeLocation(S + Jit);
+		SetActorRelativeRotation(Q);
+		SetActorRelativeScale3D(FVector(JumperFaceScale * (1.f + 0.035f * FMath::Sin(JT * 7.f))));
+		SetActorHiddenInGame(Ch->GetMapView() != 0);
+		PoseLegs(RootComponent->GetComponentTransform(), 0.92f, 0.05f, 1.f);
+		// vysávání: prach z nádrže, když je prázdná, tak kredity; nažraný sám seskočí a uteče do hnízda
+		DrainT -= Dt;
+		if (DrainT <= 0.f)
+		{
+			DrainT = 0.5f;
+			ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>();
+			if (!Eco) { return true; }
+			const int32 Day = Eco->GetDay();
+			const double Kg = Eco->TakeDust(0.5 * (0.15 + 0.05 * Eco->GetInventory()));
+			if (Kg > 0.001) { Belly += Kg; if (Director.IsValid()) { Director->NoteEaten(Kg); } }
+			else
+			{
+				const double Kr = FMath::Min(Eco->GetCredits(), 0.5 * (2.0 + 0.003 * Eco->GetCredits()));
+				if (Kr > 0.0) { Eco->AddCredits(-Kr); StolenKr += Kr; }
+			}
+			Ch->Drained();
+			if (Belly >= 1.0 + 0.5 * Day || StolenKr >= 40.0 + 25.0 * Day) { Retreat(); }
+		}
+		return true;
+	}
+	case EJump::Crouch:
+	{
+		// přikrčí se (tělo klesne, nohy stojí, kolena se ohnou) a natočí se na hráče
+		if (!Ch) { JState = EJump::Ground; return false; }
+		const float K = FMath::Min(JT / 0.28f, 1.f);
+		const FVector G = Ground(Pos), Aim = Ch->GetActorLocation() - G;
+		const FVector Fw = (Aim - Up * FVector::DotProduct(Aim, Up)).GetSafeNormal();
+		SetActorLocationAndRotation(G - Up * (Legs.Num() ? Legs[0].HipLocal.Z * 0.45f * BaseScale * K : 0.f), FRotationMatrix::MakeFromXZ(Fw, Up).ToQuat());
+		const FTransform T = RootComponent->GetComponentTransform();
+		for (FLeg& L : Legs) { SolveLeg(L, T); }
+		if (JT >= 0.28f)
+		{
+			// skok na hledí s částečným předstihem: kdo uhne do strany, toho mine
+			const FVector Head = Cam ? Cam->GetComponentLocation() : Ch->GetActorLocation();
+			const float D = static_cast<float>(FVector::Dist(G, Head));
+			const float Dur = FMath::Clamp(D / 1000.f, 0.35f, 0.75f);
+			SetActorLocation(G);
+			Leap(Head + Ch->GetVelocity() * Dur * 0.5f, Dur, false);
+		}
+		return true;
+	}
+	case EJump::Air:
+	{
+		const float K = FMath::Min(JT / JDur, 1.f);
+		const FVector U0 = (FMath::Lerp(JFrom, JTo, 0.5f) - Planet->Center()).GetSafeNormal();
+		const float Arc = 60.f + 0.18f * static_cast<float>(FVector::Dist(JFrom, JTo));
+		auto At = [&](float X) { return FMath::Lerp(JFrom, JTo, X) + U0 * (Arc * 4.f * X * (1.f - X)); };
+		const FVector P = At(K), V = (At(FMath::Min(K + 0.05f, 1.f)) - At(FMath::Max(K - 0.05f, 0.f))).GetSafeNormal();
+		const FVector Fw = bThrown ? (V - U0 * FVector::DotProduct(V, U0)).GetSafeNormal() : V;
+		const FVector Ru = (U0 - Fw * FVector::DotProduct(U0, Fw)).GetSafeNormal();
+		// odhozený se ve vzduchu převrací, skákající letí hlavou napřed s nataženýma předníma nohama
+		const FQuat Q = bThrown ? FQuat(Fw, K * 2.f * PI) * FRotationMatrix::MakeFromXZ(Fw, Ru).ToQuat() : FRotationMatrix::MakeFromXZ(Fw, Ru).ToQuat();
+		SetActorLocationAndRotation(P, Q);
+		PoseLegs(RootComponent->GetComponentTransform(), bThrown ? 0.55f : 1.05f, bThrown ? 0.6f : 0.65f, bThrown ? 2.f : 0.3f);
+		if (!bThrown && Cam && FVector::Dist(P, Cam->GetComponentLocation()) < 110.f) // trefil hledí
+		{
+			const int32 S = Ch->AttachJumper(this);
+			if (S >= 0)
+			{
+				Slot = S; JState = EJump::Attached; JT = 0.f; DrainT = 0.6f; bChasePlayer = false;
+				if (UStaticMeshComponent* Body = Cast<UStaticMeshComponent>(RootComponent)) { Body->SetCollisionEnabled(ECollisionEnabled::NoCollision); }
+				AttachToComponent(Cam, FAttachmentTransformRules::KeepWorldTransform);
+				LunarAudio::Play2D(this, TEXT("SFX_Bite"), 0.9f);
+				return true;
+			}
+		}
+		if (K >= 1.f)
+		{
+			if (!bThrown) { Leap(Ground(P), 0.3f, true); StunFor = 0.15f; return true; } // minul: spadne na zem
+			SetActorLocationAndRotation(Ground(JTo), FRotationMatrix::MakeFromXZ(Fw, (JTo - Planet->Center()).GetSafeNormal()).ToQuat());
+			JState = EJump::Stunned; JT = 0.f; JumpCool = 1.f + FMath::FRand();
+		}
+		return true;
+	}
+	case EJump::Stunned:
+	{
+		// leží, nohy stažené a škubou sebou; pak se postaví a pokračuje
+		PoseLegs(RootComponent->GetComponentTransform(), StunFor > 1.f ? 0.45f : 0.9f, StunFor > 1.f ? 0.7f : 0.f, StunFor > 1.f ? 2.5f : 0.f);
+		if (JT >= StunFor) { JState = EJump::Ground; PoseLegs(RootComponent->GetComponentTransform(), 1.f, 0.f, 0.f); }
+		return true;
+	}
+	default: break;
+	}
+	// na zemi: hráče blízko pronásleduje rovnou (bez A*), jinak se chová jako obyčejný pavouk (stráž / noční cíle)
+	bChasePlayer = false;
+	if (Ch && !bRetreat && Ch->JumperFree())
+	{
+		const FVector Me = Ch->GetActorLocation();
+		const double D = FVector::Dist(Pos, Me);
+		const double Range = bGuardMode && GuardNest.IsValid() ? GuardNest->AggroRadius() + 1500.0 : 4500.0;
+		if (D < Range)
+		{
+			bChasePlayer = true; TKind = ETarget::None; TPos = Ground(Me); Path.Reset();
+			if (D < 750.0 && JumpCool <= 0.f) { JState = EJump::Crouch; JT = 0.f; return true; }
+		}
+	}
+	BurstT -= Dt;
+	if (BurstT <= 0.f) // cupitání: krátké dávky, mezi nimi zastaví a cukne sebou
+	{
+		bBurst = !bBurst;
+		BurstT = bBurst ? FMath::FRandRange(0.25f, 0.7f) : FMath::FRandRange(0.08f, 0.3f);
+		Twitch = bBurst ? 0.f : FMath::FRandRange(-40.f, 40.f);
+	}
+	return false;
 }
 
 // lunar.spidertest [shot]: tři pavouci 25 m od základny jdou k ní; log vzdálenosti, jeden se zastřelí. S "shot" jeden pavouk
@@ -604,4 +811,88 @@ static FAutoConsoleCommandWithWorldAndArgs GSpiderTest(TEXT("lunar.spidertest"),
 				if (++N > 14) { FPlatformMisc::RequestExit(false); }
 			}), 1.f, true);
 		}), 6.f, false);
+	}));
+
+// lunar.broodtest [shot]: královna a skákač stojí na pláni (snímky zblízka), pak tři skákači honí hráče, skočí mu na hledí,
+// vysávají prach a kredity; jeden se strhne (F) a zastřelí, log kreditů a pytlů prachu.
+static FAutoConsoleCommandWithWorldAndArgs GBroodTest(TEXT("lunar.broodtest"), TEXT("Headless test of the spider queen and jumpers"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* W)
+	{
+		static FTimerHandle H1, H2, Hs;
+		static int32 N = 0, Shot = 0, MaxOn = 0;
+		static bool bShot = false;
+		static TWeakObjectPtr<ACameraActor> Cam;
+		static TWeakObjectPtr<AEnemyUnit> Q, J;
+		bShot = Args.Contains(TEXT("shot")); N = 0; Shot = 0; MaxOn = 0;
+		W->GetTimerManager().SetTimer(H1, FTimerDelegate::CreateLambda([W]()
+		{
+			ALunarPlanet* Pl = TActorIterator<ALunarPlanet>(W) ? *TActorIterator<ALunarPlanet>(W) : nullptr;
+			ADayNightDirector* DN = TActorIterator<ADayNightDirector>(W) ? *TActorIterator<ADayNightDirector>(W) : nullptr;
+			AMyProjectCharacter* Me = W->GetFirstPlayerController() ? Cast<AMyProjectCharacter>(W->GetFirstPlayerController()->GetPawn()) : nullptr;
+			ULunarEconomySubsystem* Eco = W->GetSubsystem<ULunarEconomySubsystem>();
+			if (!Pl || !DN || !Me || !Eco) { UE_LOG(LogTemp, Display, TEXT("Lunar: broodtest missing planet/director/player")); FPlatformMisc::RequestExit(false); return; }
+			auto Dir = [Pl](double Meters, double Az) { const double Th = Meters * 100.0 / Pl->Radius; return FVector(FMath::Sin(Th) * FMath::Cos(Az), FMath::Sin(Th) * FMath::Sin(Az), FMath::Cos(Th)); };
+			const FVector QP = Pl->SurfacePoint(Dir(40.0, 2.2)), JP = QP + FVector::CrossProduct((QP - Pl->Center()).GetSafeNormal(), FVector::ForwardVector).GetSafeNormal() * 900.0;
+			if (AEnemyUnit* E = W->SpawnActor<AEnemyUnit>(QP, FRotator::ZeroRotator)) { E->Init(DN, Pl->PoleTop(), 2600.f, 0.f, 0.0); E->InitSpider(Pl, ESpiderKind::Queen); Q = E; }
+			if (AEnemyUnit* E = W->SpawnActor<AEnemyUnit>(Pl->SurfacePoint((JP - Pl->Center()).GetSafeNormal()), FRotator::ZeroRotator)) { E->Init(DN, Pl->PoleTop(), 20.f, 0.f, 0.0); E->InitSpider(Pl, ESpiderKind::Jumper); J = E; }
+			Cam = W->SpawnActor<ACameraActor>(QP, FRotator::ZeroRotator);
+			W->GetTimerManager().SetTimer(H2, FTimerDelegate::CreateLambda([W, Pl, DN, Me, Eco, Dir]()
+			{
+				++N;
+				auto Look = [&](const FVector& Target, const FVector& Eye)
+				{
+					if (!Cam.IsValid()) { return; }
+					Cam->SetActorLocationAndRotation(Eye, FRotationMatrix::MakeFromXZ(Target - Eye, (Eye - Pl->Center()).GetSafeNormal()).Rotator());
+					W->GetFirstPlayerController()->SetViewTargetWithBlend(Cam.Get(), 0.f);
+				};
+				auto Snap = [&](const TCHAR* Name) { if (bShot) { const FString F = FPaths::ProjectSavedDir() / FString::Printf(TEXT("Screenshots/brood_%02d_%s.png"), ++Shot, Name); W->GetTimerManager().SetTimer(Hs, FTimerDelegate::CreateLambda([F]() { FScreenshotRequest::RequestScreenshot(F, false, false); }), 1.1f, false); } };
+				if (N <= 5 && Q.IsValid() && J.IsValid()) // snímky modelů (královna stojí, skákač stojí)
+				{
+					const FVector QP = Q->GetActorLocation(), Up = (QP - Pl->Center()).GetSafeNormal(), F = Q->GetActorForwardVector(), R = Q->GetActorRightVector();
+					const FVector JP = J->GetActorLocation(), JU = (JP - Pl->Center()).GetSafeNormal(), JF = J->GetActorForwardVector(), JR = J->GetActorRightVector();
+					Me->SetActorLocation(Pl->SurfacePoint(Dir(90.0, -0.8)) + Dir(90.0, -0.8) * 150.0); // hráč stranou
+					if (N == 1) { Look(QP + Up * 200.0, QP + F * 1500.0 + R * 900.0 + Up * 450.0); Snap(TEXT("queen_front")); }
+					if (N == 2) { Look(QP + Up * 250.0 - F * 150.0, QP + R * 1800.0 + Up * 500.0 - F * 150.0); Snap(TEXT("queen_side")); }
+					if (N == 3) { Look(QP + Up * 200.0 + F * 180.0, QP + F * 650.0 + R * 160.0 + Up * 230.0); Snap(TEXT("queen_face")); }
+					if (N == 4) { Look(JP + JU * 12.0, JP + JF * 110.0 + JR * 55.0 + JU * 45.0); Snap(TEXT("jumper_front")); }
+					if (N == 5) { Look(JP + JU * 12.0, JP - JF * 60.0 + JR * 110.0 + JU * 80.0); Snap(TEXT("jumper_back")); }
+					UE_LOG(LogTemp, Display, TEXT("Lunar: broodtest view %d queenHP=%.0f"), N, Q->Health);
+				}
+				if (N == 6) // hon: hráč na pláni s plnou nádrží, tři skákači 12 m kolem
+				{
+					W->GetFirstPlayerController()->SetViewTargetWithBlend(Me, 0.f);
+					const FVector D = Dir(70.0, 0.9), Up = D.GetSafeNormal();
+					const FVector Fw = FVector::CrossProduct(Up, FVector::RightVector).GetSafeNormal();
+					Me->SetActorLocationAndRotation(Pl->SurfacePoint(D) + Up * 120.0, FRotationMatrix::MakeFromZX(Up, Fw).ToQuat());
+					Eco->AddDust(Eco->GetInventoryCapacity());
+					for (int32 K = 0; K < 3; ++K)
+					{
+						const FVector P = Pl->SurfacePoint(Up * Pl->Radius + Fw.RotateAngleAxis(-50.f + 50.f * K, Up) * 1200.0);
+						if (AEnemyUnit* E = W->SpawnActor<AEnemyUnit>(P, FRotator::ZeroRotator)) { E->Init(DN, Pl->PoleTop(), 20.f, 480.f, 2.0); E->InitSpider(Pl, ESpiderKind::Jumper); }
+					}
+					UE_LOG(LogTemp, Display, TEXT("Lunar: broodtest chase start inventory=%.2f/%.2f credits=%.0f"), Eco->GetInventory(), Eco->GetInventoryCapacity(), Eco->GetCredits());
+				}
+				if (N >= 7)
+				{
+					int32 On = Me->JumperCount(), Js = 0; FString St;
+					for (AEnemyUnit* E : TActorRange<AEnemyUnit>(W)) { if (E->GetKind() == ESpiderKind::Jumper && E != J.Get()) { ++Js; St += FString::Printf(TEXT(" [%s %.1fm]"), E->IsAttached() ? TEXT("ON") : TEXT("ground"), FVector::Dist(E->GetActorLocation(), Me->GetActorLocation()) / 100.0); } }
+					UE_LOG(LogTemp, Display, TEXT("Lunar: broodtest t=%d attached=%d jumpers=%d%s inventory=%.2f credits=%.0f"), N, On, Js, *St, Eco->GetInventory(), Eco->GetCredits());
+					if (On > MaxOn) { MaxOn = On; Snap(*FString::Printf(TEXT("face_%d"), On)); }
+					if (N == 20) { const double Kr = Eco->GetCredits(); const bool bT = Me->TearJumper(); UE_LOG(LogTemp, Display, TEXT("Lunar: broodtest tear=%d attachedNow=%d credits=%.0f"), bT, Me->JumperCount(), Kr); Snap(TEXT("tear")); }
+					if (N == 22)
+					{
+						for (AEnemyUnit* E : TActorRange<AEnemyUnit>(W))
+						{
+							if (E->GetKind() != ESpiderKind::Jumper || E->IsAttached() || E == J.Get()) { continue; }
+							const double Before = Eco->GetCredits(); int32 Hits = 0;
+							while (IsValid(E) && !E->IsActorBeingDestroyed() && !E->TakeHit(20.f)) { ++Hits; }
+							int32 Bags = 0; for (ALunarPickup* P : TActorRange<ALunarPickup>(W)) { ++Bags; }
+							UE_LOG(LogTemp, Display, TEXT("Lunar: broodtest shot torn jumper after %d hits, credits %.0f -> %.0f, pickups=%d"), Hits + 1, Before, Eco->GetCredits(), Bags);
+							break;
+						}
+					}
+					if (N > 26) { FPlatformMisc::RequestExit(false); }
+				}
+			}), 1.5f, true);
+		}), 7.f, false);
 	}));

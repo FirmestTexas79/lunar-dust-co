@@ -286,8 +286,9 @@ void ADayNightDirector::SpawnEnemy()
 		}
 		if (AEnemyUnit* E = GetWorld()->SpawnActor<AEnemyUnit>(Pl->Center() + D * Pl->Radius, FRotator::ZeroRotator))
 		{
-			E->Init(this, Pl->PoleTop(), LunarWaves::EnemyHealth(Day), LunarWaves::EnemySpeed(Day), 4.0 + Day);
-			E->InitSpider(Pl);
+			const bool bJumper = Day >= 2 && FMath::FRand() < FMath::Min(0.12f + 0.04f * Day, 0.35f); // od druhé noci i skákači
+			E->Init(this, Pl->PoleTop(), LunarWaves::EnemyHealth(Day) * (bJumper ? 0.35f : 1.f), LunarWaves::EnemySpeed(Day) * (bJumper ? 2.6f : 1.f), (bJumper ? 2.0 : 4.0) + Day);
+			E->InitSpider(Pl, bJumper ? ESpiderKind::Jumper : ESpiderKind::Spider);
 		}
 		return;
 	}

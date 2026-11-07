@@ -423,9 +423,10 @@ void ALunarNest::SpawnGuard(const FVector& At, bool bQueen)
 	FActorSpawnParameters P; P.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 	AEnemyUnit* E = GetWorld()->SpawnActor<AEnemyUnit>(At, FRotator::ZeroRotator, P);
 	if (!E) { return; }
-	const float Hp = bQueen ? 2600.f : LunarWaves::EnemyHealth(Day) * (0.8f + 0.25f * Tier);
-	E->Init(DN, Pl->PoleTop(), Hp, bQueen ? 200.f : LunarWaves::EnemySpeed(Day) * 1.1f, bQueen ? 500.0 : 3.0 + Tier);
-	E->InitSpider(Pl);
+	const bool bJumper = !bQueen && FMath::FRand() < 0.25f + 0.08f * Tier; // čím větší hnízdo, tím víc skákačů
+	const float Hp = bQueen ? 2600.f : LunarWaves::EnemyHealth(Day) * (0.8f + 0.25f * Tier) * (bJumper ? 0.35f : 1.f);
+	E->Init(DN, Pl->PoleTop(), Hp, bQueen ? 200.f : LunarWaves::EnemySpeed(Day) * (bJumper ? 2.6f : 1.1f), bQueen ? 500.0 : (bJumper ? 2.0 : 3.0) + Tier);
+	E->InitSpider(Pl, bQueen ? ESpiderKind::Queen : bJumper ? ESpiderKind::Jumper : ESpiderKind::Spider);
 	E->InitGuard(this, bQueen);
 	if (bQueen) { Queen = E; } else { Guards.Add(E); }
 	LunarFx::Burst(GetWorld(), At, FLinearColor(1.6f, 0.9f, 0.2f), 8);
@@ -488,7 +489,7 @@ void ALunarNest::Tick(float Dt)
 			SpawnGuard(PartsArr[Ids[FMath::RandRange(0, Ids.Num() - 1)]].Pos + PartsArr[0].Up * 80.0, false);
 		}
 		ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>();
-		if (Tier >= 4 && !Queen.IsValid() && Eco && !Eco->bQueenSlain) { SpawnGuard(Center() + Dir * 200.0 + T1 * 1100.0, true); } // královna vyleze z trůnu
+		if (Tier >= 4 && !Queen.IsValid() && Eco && !Eco->bQueenSlain) { SpawnGuard(Center() + Dir * 200.0 + T1 * 1500.0, true); } // královna vyleze z trůnu
 		FarT = 0.f;
 	}
 	else if ((FarT += Dt) > 25.f) // hráč odešel: stráže zalezou zpátky

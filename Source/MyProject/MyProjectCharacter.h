@@ -15,6 +15,7 @@ class UNiagaraComponent;
 class UPointLightComponent;
 class UAudioComponent;
 class UInputAction;
+class AEnemyUnit;
 struct FInputActionValue;
 
 DECLARE_LOG_CATEGORY_EXTERN(LogTemplateCharacter, Log, All);
@@ -193,7 +194,17 @@ public:
 	void Bitten(float Frac, const FVector& From);
 	float HurtLeft() const { return HurtT; }
 	int32 GetMapView() const { return MapView; }
+	/** Skákač doskočil na hledí: vrátí místo (0..2), nebo -1 (plno, řídíš, mapa). */
+	int32 AttachJumper(AEnemyUnit* E);
+	void DetachJumper(const AEnemyUnit* E);
+	int32 JumperCount() const;
+	bool JumperFree() const { return !bDrive && MapView == 0 && !bCine && JumperCount() < 3; }
+	/** Skákač vysává: červené pulzování okraje obrazovky. */
+	void Drained() { HurtT = FMath::Max(HurtT, 0.3f); }
+	/** F: strhne posledního skákače z hledí (vrátí false, když na hledí nikdo není). */
+	bool TearJumper();
 private:
+	TWeakObjectPtr<AEnemyUnit> Jumpers[3];
 	bool bCine = false;
 	float WebT = 0.f, HurtT = 0.f, WalkBase = 0.f;
 public:
