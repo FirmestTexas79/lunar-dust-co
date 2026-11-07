@@ -74,6 +74,19 @@ ALunarBellwether* ALunarBellwether::Get(const UWorld* W)
 
 AMyProjectCharacter* ALunarBellwether::Player() const { return Cast<AMyProjectCharacter>(UGameplayStatics::GetPlayerPawn(this, 0)); }
 FVector ALunarBellwether::BodyLocation() const { return Body ? Body->GetComponentLocation() : FVector::ZeroVector; }
+FString ALunarBellwether::SightBlocker() const
+{
+	APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	if (!PC || !Body) { return TEXT("-"); }
+	FVector Eye; FRotator VR; PC->GetPlayerViewPoint(Eye, VR);
+	FCollisionQueryParams Q(SCENE_QUERY_STAT(BellwetherDbg), false, this);
+	if (const APawn* Me = PC->GetPawn()) { Q.AddIgnoredActor(Me); }
+	FHitResult H;
+	const FVector P = Body->GetComponentTransform().TransformPosition(BwFace[Pose]);
+	if (!GetWorld()->LineTraceSingleByChannel(H, Eye, P, ECC_Visibility, Q)) { return TEXT("nic"); }
+	return FString::Printf(TEXT("%s/%s at %.1fm of %.1fm"), H.GetActor() ? *H.GetActor()->GetName() : TEXT("?"), H.GetComponent() ? *H.GetComponent()->GetName() : TEXT("?"), H.Distance / 100.f, FVector::Dist(Eye, P) / 100.f);
+}
+
 int32 ALunarBellwether::Contacts() const { const ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>(); return Eco ? Eco->GetLevel(BwContacts) : 0; }
 
 void ALunarBellwether::Init(ALunarPlanet* InPlanet)
@@ -625,7 +638,7 @@ static FAutoConsoleCommandWithWorldAndArgs GBellTest(TEXT("lunar.belltest"), TEX
 					Face(Me->GetActorLocation() + Fw * 4500.0);
 					Log(TEXT("observe start")); D0 = B->Distance(); Snap(TEXT("observe"));
 				}
-				if (N == 6) { Log(TEXT("observe")); }
+				if (N == 6) { Log(*FString::Printf(TEXT("observe blocker=%s"), *B->SightBlocker())); }
 				if (N == 7) { Face(Me->GetActorLocation() - Fw * 4500.0); Log(TEXT("turned away")); }
 				if (N == 11) { Face(Me->GetActorLocation() + Fw * 4500.0); Log(*FString::Printf(TEXT("turned back (was %.1fm)"), D0 / 100.f)); Snap(TEXT("observe_closer")); }
 				if (N == 13) { B->TestState(ALunarBellwether::EBell::Disturb); Log(TEXT("disturb")); }
