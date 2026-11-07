@@ -114,6 +114,7 @@ public:
 	void EnterVehicle() { if (bDriving) { return; } ToolKg[ActiveTool] = Inventory; Inventory = VehicleKg; bDriving = true; }
 	void ExitVehicle() { if (!bDriving) { return; } VehicleKg = Inventory; Inventory = ToolKg[ActiveTool]; bDriving = false; }
 	bool bShowEnd = false;                           // Měsíc je celý uklizený: HUD ukáže konec hry
+	bool bEmergency = false;                         // nouzová páka v hale: pásy, lis a roboti stojí, světla základny rudá (neukládá se)
 	TArray<FLunarTowerSave> PendTowers; bool bTowersPending = false; // věže ze savu, čekají na planetu
 	TArray<uint8> PendDust; TArray<float> PendBeltStore; TArray<FVector> PendRobotHome; TArray<float> PendRobotTheta; // ze savu, čeká na planetu
 	void SelectTool(int32 I);

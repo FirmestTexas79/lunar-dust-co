@@ -1,0 +1,96 @@
+// THE LAST SWEEP - entita č. 02: THE BELLWETHER („Něco, co slyšíš dřív, než to existuje.“). Pán Snovačů, předzvěst něčeho horšího.
+// Vysoká vyhublá postava bez obličeje (místo něj díra do vesmíru), objevuje se od 3. noci. Nechodí: když se nedíváš, je o kus blíž.
+//   Pozorovatel – konec dne: silueta v dálce, při každém dalším pohledu blíž; když na ni dlouho zíráš, zmizí (byla tam vůbec?).
+//   Rušení – soumrak a noc: tma pomalu houstne, blikají světla, šum v obraze, zvon z různých stran, vysílačka přehrává tvé vlastní
+//     zvuky z doby před pár minutami.
+//   Lov – trojí zazvonění: je blízko. Přeskakuje k tobě, kdykoli se nedíváš (i při výpadku světla). Pravé zvonění je to poslední.
+//   Dotyk – 1. a 2.: vezme prach a část kreditů a odejde. 3.: skrytý konec „Pohltil tě Vesmírný horor“.
+// Ochrana (hráči se neříká): nouzová páka na zadní zdi haly vypne pásy, lis a roboty a přepne světla základny do ruda; kdo pak
+// zůstane v základně, toho nevidí, a po chvíli odejde.
+// Kreslení (rušení, výpadky, dotyk, skrytý konec, nápověda u páky) volá HUD přes Draw().
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "LunarBellwether.generated.h"
+
+class ALunarPlanet;
+class ALunarHUD;
+class UStaticMeshComponent;
+class UPrimitiveComponent;
+
+UCLASS()
+class MYPROJECT_API ALunarBellwether : public AActor
+{
+	GENERATED_BODY()
+public:
+	ALunarBellwether();
+	virtual void Tick(float Dt) override;
+
+	static ALunarBellwether* Get(const UWorld* W);
+	void Init(ALunarPlanet* InPlanet);
+	/** E u nouzové páky: přepne nouzové napájení. Vrací true, když hráč mířil na páku. */
+	bool UseLever(UPrimitiveComponent* Hit, const FVector& PlayerPos);
+	/** Překryv přes HUD. Vrací true, když má zbytek HUDu zmizet (skrytý konec). */
+	bool Draw(ALunarHUD* H);
+
+	enum class EBell : uint8 { Idle, Observe, Disturb, Hunt, Contact, Leave, Ending };
+	EBell State = EBell::Idle;
+	int32 Contacts() const;
+	float Distance() const { return Dist; }
+	bool IsShown() const { return bShown; }
+	bool IsSeen() const { return bSeen; }
+
+	// testy (lunar.belltest)
+	void TestStart(float Meters, const FVector& Bearing) { Begin(Meters, Bearing); }
+	void TestState(EBell S) { Enter(S); }
+	void TestPose(int32 P, const FVector& At, const FVector& Fw) { SetPose(P); Place(At, Fw); Show(true); }
+	void TestContact() { Enter(EBell::Contact); }
+	bool bTestNoEnd = false;       // test: skrytý konec nepřepne úroveň ani nepozastaví hru
+	bool bTestIgnoreClock = false; // test: fáze nepřepíná den a noc
+
+private:
+	TWeakObjectPtr<ALunarPlanet> Planet;
+	UPROPERTY() USceneComponent* Body = nullptr;
+	UPROPERTY() TArray<UStaticMeshComponent*> Poses;     // Stand, Crouch, Lean
+	UPROPERTY() UStaticMeshComponent* StarsChest = nullptr;
+	UPROPERTY() UStaticMeshComponent* StarsFace = nullptr;
+	UPROPERTY() class UPostProcessComponent* Gloom = nullptr; // houstnoucí tma
+	UPROPERTY() USceneComponent* Lever = nullptr;
+	UPROPERTY() UStaticMeshComponent* LeverPanel = nullptr;
+	UPROPERTY() USceneComponent* LeverPivot = nullptr;
+	UPROPERTY() class UPointLightComponent* LeverLamp = nullptr;
+	UPROPERTY() class UAudioComponent* VoidLoop = nullptr;
+
+	struct FLightRec { TWeakObjectPtr<class ULocalLightComponent> L; float I = 0.f; FLinearColor C; bool bBase = false; };
+	TArray<FLightRec> Lights;
+	float LightScan = 0.f;
+	bool bLightsTouched = false;
+
+	int32 Pose = 0;
+	FVector Bearing = FVector::ForwardVector; // odkud přichází (tečný směr od hráče)
+	float Dist = 0.f;                         // vzdálenost po povrchu od hráče [cm]
+	bool bShown = false, bSeen = false, bVanish = false;
+	float T = 0.f, StateT = 0.f, HopCool = 0.f, SeenT = 0.f, HiddenFor = 0.f, Dark = 0.f, Interf = 0.f, Flicker = 0.f, Blackout = 0.f,
+		NextBlack = 0.f, BellT = 0.f, RadioT = 0.f, RxShow = 0.f, SafeT = 0.f, ContactT = 0.f, StarSpin = 0.f, LeverAngle = 40.f, HintT = 0.f;
+	int32 TriedDay = -1, LastDay = -100, RingsLeft = 0;
+	float RingT = 0.f;
+	bool bHintShown = false;
+	FString Transmission;
+	double EndStart = -1.0;
+
+	void Begin(float Meters, const FVector& InBearing);
+	void Enter(EBell S);
+	void SetPose(int32 P);
+	void Place(const FVector& Ground, const FVector& Fw);
+	void Show(bool bOn);
+	bool CanSee(const FVector& Eye, const FVector& Fw) const;
+	bool Hop(float NewDist, bool bJitter);
+	void RingDecoy(float Vol);
+	void RingTrue(float Vol);
+	void Radio();
+	void UpdateLights(float Dt);
+	void Punish();
+	void DrawEnding(ALunarHUD* H, float SX, float SY);
+	class AMyProjectCharacter* Player() const;
+};

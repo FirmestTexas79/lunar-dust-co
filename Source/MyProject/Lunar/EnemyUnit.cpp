@@ -123,6 +123,7 @@ namespace
 	// skákač na hledí: místa v prostoru kamery (X dopředu, Y doprava, Z nahoru, cm) a měřítko
 	const FVector JumperSlot[3] = { FVector(30.f, -13.f, -8.f), FVector(32.f, 14.f, 7.f), FVector(29.f, 11.f, -11.f) };
 	constexpr float JumperFaceScale = 0.05f;
+	constexpr double JumperDrainPct = 0.02; // sání skákače: 2 % za sekundu, roste ×1,1 za každou sekundu na hledí
 	UStaticMeshComponent* SpPart(AActor* Owner, USceneComponent* Parent, const TCHAR* Mesh, const FVector& Loc)
 	{
 		UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(Owner);
@@ -667,23 +668,28 @@ bool AEnemyUnit::TickJumper(float Dt, const FVector& Pos, const FVector& Up)
 		SetActorRelativeScale3D(FVector(JumperFaceScale * (1.f + 0.035f * FMath::Sin(JT * 7.f))));
 		SetActorHiddenInGame(Ch->GetMapView() != 0);
 		PoseLegs(RootComponent->GetComponentTransform(), 0.92f, 0.05f, 1.f);
-		// vysávání: prach z nádrže, když je prázdná, tak kredity; nažraný sám seskočí a uteče do hnízda
+		// vysávání v procentech: 2 % za sekundu a každou sekundou na hledí ×1,1 (2 % + 2,2 % + 2,42 % …), každý skákač zvlášť,
+		// takže tři skákači berou od začátku 6 %/s. Nejdřív prach z nádrže, když je prázdná, tak kredity. Nikdy sám neodejde,
+		// dokud je co sát: jediná obrana je strhnout ho (F) nebo zastřelit
 		DrainT -= Dt;
 		if (DrainT <= 0.f)
 		{
 			DrainT = 0.5f;
 			ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>();
 			if (!Eco) { return true; }
-			const int32 Day = Eco->GetDay();
-			const double Kg = Eco->TakeDust(0.5 * (0.15 + 0.05 * Eco->GetInventory()));
-			if (Kg > 0.001) { Belly += Kg; if (Director.IsValid()) { Director->NoteEaten(Kg); } }
-			else
+			const double Pct = FMath::Min(0.5 * JumperDrainPct * FMath::Pow(1.1, static_cast<double>(JT)), 1.0); // podíl za tento půlsekundový krok
+			if (Eco->GetInventory() > 0.02)
 			{
-				const double Kr = FMath::Min(Eco->GetCredits(), 0.5 * (2.0 + 0.003 * Eco->GetCredits()));
-				if (Kr > 0.0) { Eco->AddCredits(-Kr); StolenKr += Kr; }
+				const double Kg = Eco->TakeDust(FMath::Max(Eco->GetInventory() * Pct, 0.01));
+				Belly += Kg; if (Director.IsValid()) { Director->NoteEaten(Kg); }
 			}
+			else if (Eco->GetCredits() >= 0.5)
+			{
+				const double Kr = FMath::Min(Eco->GetCredits(), FMath::Max(Eco->GetCredits() * Pct, 1.0));
+				Eco->AddCredits(-Kr); StolenKr += Kr;
+			}
+			else { Retreat(); return true; } // není co sát: seskočí a uteče do hnízda
 			Ch->Drained();
-			if (Belly >= 1.0 + 0.5 * Day || StolenKr >= 40.0 + 25.0 * Day) { Retreat(); }
 		}
 		return true;
 	}

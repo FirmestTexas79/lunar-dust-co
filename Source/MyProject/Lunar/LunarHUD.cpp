@@ -6,6 +6,7 @@
 #include "Lunar/LunarTower.h"
 #include "Lunar/LunarNest.h"
 #include "Lunar/LunarFinale.h"
+#include "Lunar/LunarBellwether.h"
 #include "Lunar/LunarBasement.h"
 #include "Lunar/LunarVisual.h"
 #include "Lunar/LunarBelts.h"
@@ -45,10 +46,10 @@ UTexture2D* ALunarHUD::UiTex(const TCHAR* Name)
 }
 
 // ponytail: achievementy = bitová maska v ini + jedno vyskakovací okno; seznam/obrazovka achievementů až bude potřeba
-namespace { double GAchT = -1.0; int32 GAchId = 0; const TCHAR* const GAchIcon[3] = { TEXT("ach_musk"), TEXT("ach_lenka"), TEXT("ach_queen") };
-	const TCHAR* const GAchName[3] = { TEXT("Odlet s Elonem"), TEXT("Objevila jsi Lenku Blue"), TEXT("Královrah") };
-	const TCHAR* const GAchText[3] = { TEXT("Dokonči hru: odleť s Elonem."), TEXT("Najdi tajný sklep pod základnou."), TEXT("Zabij pavoučí královnu na odvrácené straně Měsíce.") };
-	constexpr int32 GAchN = 3; }
+namespace { double GAchT = -1.0; int32 GAchId = 0; const TCHAR* const GAchIcon[4] = { TEXT("ach_musk"), TEXT("ach_lenka"), TEXT("ach_queen"), TEXT("ach_void") };
+	const TCHAR* const GAchName[4] = { TEXT("Odlet s Elonem"), TEXT("Objevila jsi Lenku Blue"), TEXT("Královrah"), TEXT("Pohlcen") };
+	const TCHAR* const GAchText[4] = { TEXT("Dokonči hru: odleť s Elonem."), TEXT("Najdi tajný sklep pod základnou."), TEXT("Zabij pavoučí královnu na odvrácené straně Měsíce."), TEXT("Skrytý konec: něco tě potřetí dostihlo.") };
+	constexpr int32 GAchN = 4; }
 
 void ALunarHUD::Achieve(int32 Id)
 {
@@ -58,7 +59,7 @@ void ALunarHUD::Achieve(int32 Id)
 	GAchId = Id; GAchT = FPlatformTime::Seconds();
 }
 
-static FAutoConsoleCommandWithWorldAndArgs GAchCmd(TEXT("lunar.ach"), TEXT("lunar.ach <0|1|2> unlock (test) | reset"),
+static FAutoConsoleCommandWithWorldAndArgs GAchCmd(TEXT("lunar.ach"), TEXT("lunar.ach <0|1|2|3> unlock (test) | reset"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld*)
 	{
 		if (A.Num() && A[0] == TEXT("reset")) { GConfig->SetInt(TEXT("Lunar"), TEXT("Ach"), 0, GGameUserSettingsIni); GConfig->Flush(false, GGameUserSettingsIni); }
@@ -406,6 +407,8 @@ void ALunarHUD::DrawHUD()
 	}
 	if (!bFovApplied && PC->GetPawn()) { bFovApplied = true; LunarSettings::Apply(GetWorld()); }
 
+	// Bellwether: rušení, výpadky, dotyk; skrytý konec zakryje vše (před pauzou, ať ho ESC nepřebije)
+	if (ALunarBellwether* Bw = ALunarBellwether::Get(GetWorld()); Bw && Bw->Draw(this)) { return; }
 	// pauza: ESC (v editoru ESC ukončí hru, tam funguje P)
 	if (PC->WasInputKeyJustPressed(EKeys::Escape) || PC->WasInputKeyJustPressed(EKeys::P))
 	{

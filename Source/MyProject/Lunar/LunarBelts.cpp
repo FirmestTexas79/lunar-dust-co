@@ -352,6 +352,7 @@ double ALunarBelts::TakeCanister(const FVector& Aim, double Room)
 void ALunarBelts::Tick(float Dt)
 {
 	Super::Tick(Dt);
+	if (const ULunarEconomySubsystem* EcoE = GetWorld()->GetSubsystem<ULunarEconomySubsystem>(); EcoE && EcoE->bEmergency) { return; } // nouzové napájení: pásy, kontejnery i lis stojí
 	for (int32 I = 0; I < Segs.Num(); ++I)
 	{
 		FSeg& S = Segs[I];

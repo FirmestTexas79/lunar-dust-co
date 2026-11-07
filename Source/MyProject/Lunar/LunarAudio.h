@@ -34,8 +34,17 @@ namespace LunarAudio
 		return LoadObject<USoundBase>(nullptr, *FString::Printf(TEXT("/Game/Audio/%s.%s"), Name, Name));
 	}
 
+	/** Posledních 64 zvuků přehraných přes Play2D (jméno, čas): vysílačka Bellwethera je hráči pouští znovu. */
+	inline TArray<TPair<FString, double>>& Heard() { static TArray<TPair<FString, double>> H; return H; }
+
 	inline void Play2D(const UObject* WorldContext, const TCHAR* Name, float Volume = 1.f, float Pitch = 1.f)
 	{
+		if (Pitch == 1.f && !FCString::Strstr(Name, TEXT("Bell")) && !FCString::Strstr(Name, TEXT("Radio")) && !FCString::Strstr(Name, TEXT("music")))
+		{
+			TArray<TPair<FString, double>>& H = Heard();
+			if (H.Num() >= 64) { H.RemoveAt(0); }
+			H.Emplace(Name, FPlatformTime::Seconds());
+		}
 		if (USoundBase* S = Load(Name); S && Mult(CatOf(Name)) > 0.001f) { UGameplayStatics::PlaySound2D(WorldContext, S, Volume * Mult(CatOf(Name)), Pitch); }
 	}
 

@@ -9,6 +9,7 @@
 #include "Lunar/LunarRobots.h"
 #include "Lunar/LunarSettings.h"
 #include "Lunar/LunarFinale.h"
+#include "Lunar/LunarBellwether.h"
 #include "Lunar/LunarTower.h"
 #include "Lunar/LunarNest.h"
 #include "Animation/AnimInstance.h"
@@ -807,7 +808,9 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 				double TankerGot = 0.0;
 				ALunarTower* Tw = bHit ? Cast<ALunarTower>(SH.GetActor()) : nullptr; // věž / sklad munice: vysypat prach
 				if (!Tw && !bDrive && Ct < 0) { Tw = ALunarTower::Near(GetWorld(), bHit ? FVector(SH.ImpactPoint) : GetActorLocation(), 260.f); }
+				ALunarBellwether* Bw = bDrive ? nullptr : ALunarBellwether::Get(GetWorld());
 				if (Fin && Fin->Use(bHit ? SH.GetComponent() : nullptr, GetActorLocation())) {} // BATSIGNAL, auto v kráteru (konec hry)
+				else if (Bw && Bw->UseLever(bHit ? SH.GetComponent() : nullptr, GetActorLocation())) {} // nouzová páka v hale
 				else if (Tw && (Tw->Kind == ETowerKind::Heavy || Tw->Kind == ETowerKind::Light)) { Eco->ShowMessage(FText::FromString(Tw->Kind == ETowerKind::Heavy ? TEXT("Těžká věž střílí cihly: veď k ní pás z lisu, nebo ji postav k plnému skladu munice.") : TEXT("Reflektor munici nepotřebuje.")), 3.f); }
 				else if (Tw)
 				{

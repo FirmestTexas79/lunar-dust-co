@@ -1,0 +1,647 @@
+#include "Lunar/LunarBellwether.h"
+#include "Lunar/LunarPlanet.h"
+#include "Lunar/LunarHUD.h"
+#include "Lunar/LunarAudio.h"
+#include "Lunar/LunarStation.h"
+#include "Lunar/LunarEconomySubsystem.h"
+#include "Lunar/DayNightDirector.h"
+#include "MyProjectCharacter.h"
+#include "Components/StaticMeshComponent.h"
+#include "Components/PointLightComponent.h"
+#include "Components/LocalLightComponent.h"
+#include "Components/AudioComponent.h"
+#include "Components/PostProcessComponent.h"
+#include "Components/TextRenderComponent.h"
+#include "GameFramework/PlayerController.h"
+#include "Engine/Canvas.h"
+#include "Engine/Engine.h"
+#include "Engine/StaticMesh.h"
+#include "EngineUtils.h"
+#include "UObject/UObjectIterator.h"
+#include "Kismet/GameplayStatics.h"
+#include "HAL/IConsoleManager.h"
+#include "UnrealClient.h"
+#include "Misc/Paths.h"
+#include "Camera/CameraActor.h"
+#include "InputCoreTypes.h"
+
+namespace
+{
+	// póza: model a místa z make_bellwether_blender.py (BELL_SOCKETS, cm; osa Y obrácená proti Blenderu)
+	const TCHAR* const BwPoseMesh[3] = { TEXT("SM_Bell_Stand"), TEXT("SM_Bell_Crouch"), TEXT("SM_Bell_Lean") };
+	const FVector BwChest[3] = { FVector(36.3, 0, 408.9), FVector(61.9, 0, 227.2), FVector(72.1, 0, 378.4) };
+	const FVector BwFace[3] = { FVector(61.0, 0, 462.3), FVector(104.1, 0, 250.3), FVector(141.1, 0.1, 375.5) };
+	const FVector BwLook[3] = { FVector(0.958, 0, -0.287), FVector(0.944, 0, -0.33), FVector(0.871, -0.105, -0.479) };
+	const FVector BwLeverSpot(100.0, -LunarBase::HallY + 10.0, 0.0); // vnitřní líc zadní zdi haly, mezi tabulí BATSIGNAL a výtahem
+	const FName BwContacts(TEXT("bell_contacts")), BwMet(TEXT("bell_met"));
+	const FLinearColor BwRed(1.f, 0.06f, 0.03f);
+
+	UStaticMeshComponent* BwMesh(AActor* Owner, USceneComponent* Parent, const TCHAR* Name, const FVector& Loc = FVector::ZeroVector, const FRotator& Rot = FRotator::ZeroRotator)
+	{
+		UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(Owner);
+		C->SetupAttachment(Parent);
+		C->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/Art/Meshes/%s.%s"), Name, Name)));
+		C->SetRelativeLocationAndRotation(Loc, Rot);
+		C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		C->SetCastShadow(true);
+		C->RegisterComponent();
+		return C;
+	}
+
+	FVector BwTangent(const FVector& Up, const FVector& V) { return (V - Up * FVector::DotProduct(V, Up)).GetSafeNormal(); }
+
+	/** Zkomolený text vysílačky / konce: některé znaky přeskočí na šum. */
+	FString BwGarble(const FString& S, float P)
+	{
+		static const TCHAR* const Junk = TEXT("#%&@$*+=<>/\\|01_~");
+		FString O = S;
+		for (int32 I = 0; I < O.Len(); ++I) { if (O[I] != ' ' && FMath::FRand() < P) { O[I] = Junk[FMath::RandRange(0, 16)]; } }
+		return O;
+	}
+}
+
+ALunarBellwether::ALunarBellwether()
+{
+	PrimaryActorTick.bCanEverTick = true;
+	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
+	SetActorTickEnabled(true);
+}
+
+ALunarBellwether* ALunarBellwether::Get(const UWorld* W)
+{
+	return W && TActorIterator<ALunarBellwether>(const_cast<UWorld*>(W)) ? *TActorIterator<ALunarBellwether>(const_cast<UWorld*>(W)) : nullptr;
+}
+
+AMyProjectCharacter* ALunarBellwether::Player() const { return Cast<AMyProjectCharacter>(UGameplayStatics::GetPlayerPawn(this, 0)); }
+int32 ALunarBellwether::Contacts() const { const ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>(); return Eco ? Eco->GetLevel(BwContacts) : 0; }
+
+void ALunarBellwether::Init(ALunarPlanet* InPlanet)
+{
+	Planet = InPlanet;
+	if (!InPlanet) { return; }
+	// entita: tři pózy (vždy viditelná jen jedna), hvězdy v hrudi a v obličeji
+	Body = NewObject<USceneComponent>(this); Body->SetupAttachment(RootComponent); Body->RegisterComponent();
+	for (int32 P = 0; P < 3; ++P) { Poses.Add(BwMesh(this, Body, BwPoseMesh[P])); }
+	StarsChest = BwMesh(this, Body, TEXT("SM_Bell_Stars"));
+	StarsFace = BwMesh(this, Body, TEXT("SM_Bell_Stars"));
+	StarsChest->SetCastShadow(false); StarsFace->SetCastShadow(false);
+	// houstnoucí tma: celoplošný post-process, váhu zvedá Tick (pomalu, ať si toho hráč hned nevšimne)
+	Gloom = NewObject<UPostProcessComponent>(this);
+	Gloom->SetupAttachment(RootComponent);
+	Gloom->bUnbound = true; Gloom->BlendWeight = 0.f; Gloom->Priority = 5.f;
+	FPostProcessSettings& G = Gloom->Settings;
+	G.bOverride_AutoExposureBias = true; G.AutoExposureBias = -2.6f;
+	G.bOverride_VignetteIntensity = true; G.VignetteIntensity = 1.1f;
+	G.bOverride_ColorSaturation = true; G.ColorSaturation = FVector4(0.55f, 0.55f, 0.6f, 1.f);
+	G.bOverride_FilmGrainIntensity = true; G.FilmGrainIntensity = 0.7f;
+	G.bOverride_SceneColorTint = true; G.SceneColorTint = FLinearColor(0.85f, 0.88f, 1.f);
+	Gloom->RegisterComponent();
+	VoidLoop = LunarAudio::MakeLoop(RootComponent, TEXT("SFX_Void_Loop"), 0.9f, 0.f);
+	VoidLoop->bIsUISound = true; // hraje i při pauze (skrytý konec)
+	// nouzová páka na zadní zdi haly: deska, rukojeť na čepu, rudá lampa, nápis
+	Lever = NewObject<USceneComponent>(this); Lever->SetupAttachment(RootComponent); Lever->RegisterComponent();
+	Lever->SetWorldLocationAndRotation(InPlanet->PoleTop() + BwLeverSpot, FRotator(0.0, 90.0, 0.0));
+	LeverPanel = BwMesh(this, Lever, TEXT("SM_Lever_Panel"));
+	LeverPanel->SetCollisionEnabled(ECollisionEnabled::QueryOnly); LeverPanel->SetCollisionResponseToAllChannels(ECR_Block);
+	LeverPivot = NewObject<USceneComponent>(this); LeverPivot->SetupAttachment(Lever); LeverPivot->SetRelativeLocation(FVector(12, 0, 125)); LeverPivot->RegisterComponent();
+	UStaticMeshComponent* Handle = BwMesh(this, LeverPivot, TEXT("SM_Lever_Handle"));
+	Handle->SetCollisionEnabled(ECollisionEnabled::QueryOnly); Handle->SetCollisionResponseToAllChannels(ECR_Block);
+	LeverLamp = NewObject<UPointLightComponent>(this);
+	LeverLamp->SetupAttachment(Lever); LeverLamp->SetRelativeLocation(FVector(30, 0, 220));
+	LeverLamp->SetIntensityUnits(ELightUnits::Candelas); LeverLamp->SetIntensity(0.f); LeverLamp->SetAttenuationRadius(900.f);
+	LeverLamp->SetLightColor(BwRed); LeverLamp->SetCastShadows(false); LeverLamp->RegisterComponent();
+	UTextRenderComponent* Tx = NewObject<UTextRenderComponent>(this);
+	Tx->SetupAttachment(Lever); Tx->SetRelativeLocationAndRotation(FVector(10, 0, 250), FRotator::ZeroRotator);
+	Tx->SetText(FText::FromString(TEXT("NOUZOVÉ NAPÁJENÍ"))); Tx->SetTextRenderColor(FColor(255, 120, 20));
+	Tx->SetHorizontalAlignment(EHTA_Center); Tx->SetWorldSize(16.f); Tx->RegisterComponent();
+	Show(false);
+}
+
+void ALunarBellwether::SetPose(int32 P)
+{
+	Pose = FMath::Clamp(P, 0, 2);
+	for (int32 I = 0; I < Poses.Num(); ++I) { if (Poses[I]) { Poses[I]->SetVisibility(bShown && I == Pose); } }
+	const FRotator Face = BwLook[Pose].Rotation();
+	StarsChest->SetRelativeLocation(BwChest[Pose]); StarsChest->SetRelativeScale3D(FVector(0.15f));
+	StarsFace->SetRelativeLocationAndRotation(BwFace[Pose], Face); StarsFace->SetRelativeScale3D(FVector(0.04f, 0.2f, 0.25f));
+}
+
+void ALunarBellwether::Show(bool bOn)
+{
+	bShown = bOn;
+	SetPose(Pose);
+	StarsChest->SetVisibility(bOn); StarsFace->SetVisibility(bOn);
+}
+
+void ALunarBellwether::Place(const FVector& Ground, const FVector& Fw)
+{
+	const ALunarPlanet* Pl = Planet.Get();
+	const FVector Up = Pl ? (Ground - Pl->Center()).GetSafeNormal() : FVector::UpVector;
+	const FVector F = BwTangent(Up, Fw);
+	Body->SetWorldLocationAndRotation(Ground, FRotationMatrix::MakeFromXZ(F.IsNearlyZero() ? BwTangent(Up, FVector::ForwardVector) : F, Up).ToQuat());
+}
+
+bool ALunarBellwether::CanSee(const FVector& Eye, const FVector& Fw) const
+{
+	if (!bShown || !Body) { return false; }
+	const FTransform B = Body->GetComponentTransform();
+	const FVector Pts[3] = { B.TransformPosition(BwFace[Pose]), B.TransformPosition(BwChest[Pose]), B.TransformPosition(BwChest[Pose] * 0.5) };
+	FCollisionQueryParams Q(SCENE_QUERY_STAT(Bellwether), false, this);
+	if (const APawn* Me = UGameplayStatics::GetPlayerPawn(this, 0)) { Q.AddIgnoredActor(Me); }
+	for (const FVector& P : Pts)
+	{
+		const FVector D = P - Eye;
+		if (FVector::DotProduct(D.GetSafeNormal(), Fw) < 0.6f) { continue; } // mimo zorné pole (~53° od středu)
+		FHitResult H;
+		if (!GetWorld()->LineTraceSingleByChannel(H, Eye, P, ECC_Visibility, Q)) { return true; }
+	}
+	return false;
+}
+
+bool ALunarBellwether::Hop(float NewDist, bool bJitter)
+{
+	ALunarPlanet* Pl = Planet.Get();
+	APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	const ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>();
+	if (!Pl || !PC || !Eco) { return false; }
+	FVector Eye; FRotator VR; PC->GetPlayerViewPoint(Eye, VR);
+	const APawn* Me = PC->GetPawn();
+	const FVector MeLoc = Me ? Me->GetActorLocation() : Eye, Up = (MeLoc - Pl->Center()).GetSafeNormal();
+	FVector Br = BwTangent(Up, Bearing);
+	if (Br.IsNearlyZero()) { Br = BwTangent(Up, FVector::ForwardVector); }
+	if (bJitter) { Br = Br.RotateAngleAxis(FMath::FRandRange(-28.f, 28.f), Up); }
+	const double Ang = NewDist / Pl->Radius;
+	const FVector Ground = Pl->SurfacePoint(Up * FMath::Cos(Ang) + Br * FMath::Sin(Ang));
+	if (Eco->bEmergency && Pl->IsInBase(MeLoc) && Pl->IsOnPad(Ground)) { return false; } // nouzové napájení: na plošinu základny nevkročí
+	// nesmí se objevit tam, kam se hráč právě dívá
+	const int32 OldPose = Pose; const FTransform OldT = Body->GetComponentTransform(); const bool bWasShown = bShown;
+	int32 NewPose = NewDist < 900.f ? 2 : (FMath::FRand() < (NewDist < 2500.f ? 0.5f : 0.3f) ? 1 : 0);
+	SetPose(NewPose); Place(Ground, MeLoc - Ground);
+	bShown = true;
+	if (Blackout <= 0.f && CanSee(Eye, VR.Vector()))
+	{
+		bShown = bWasShown; Body->SetWorldTransform(OldT); SetPose(OldPose);
+		return false;
+	}
+	bShown = bWasShown; SetPose(NewPose);
+	Bearing = Br; Dist = NewDist;
+	return true;
+}
+
+void ALunarBellwether::Begin(float Meters, const FVector& InBearing)
+{
+	Bearing = InBearing; Dist = Meters * 100.f;
+	Enter(EBell::Observe);
+	if (!Hop(Dist, false)) { Hop(Dist, true); }
+	Show(true);
+}
+
+void ALunarBellwether::Enter(EBell S)
+{
+	ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>();
+	State = S; StateT = 0.f;
+	switch (S)
+	{
+	case EBell::Observe: HopCool = 5.f; bVanish = false; SeenT = 0.f; break;
+	case EBell::Disturb: BellT = 3.f; RadioT = 9.f; HopCool = 3.f; break;
+	case EBell::Hunt: HopCool = 4.f; NextBlack = 3.f; SafeT = 0.f; RingsLeft = 3; RingT = 0.f; break;
+	case EBell::Contact:
+		ContactT = 0.f; Blackout = 0.f;
+		if (Eco) { Eco->SetLevel(BwContacts, Eco->GetLevel(BwContacts) + 1); }
+		SetPose(2); Show(true);
+		LunarAudio::Play2D(this, TEXT("SFX_Bell_Sting"), 0.9f);
+		LunarAudio::Play2D(this, TEXT("SFX_BellNear"), 1.f, 0.85f);
+		break;
+	case EBell::Leave:
+		Show(false); Dist = 0.f;
+		if (Eco) { Eco->SetLevel(BwMet, 1); }
+		if (const ADayNightDirector* DN = TActorIterator<ADayNightDirector>(GetWorld()) ? *TActorIterator<ADayNightDirector>(GetWorld()) : nullptr) { LastDay = DN->GetDay(); }
+		break;
+	case EBell::Ending:
+		Show(false); EndStart = FPlatformTime::Seconds();
+		ALunarHUD::Achieve(3);
+		if (VoidLoop) { VoidLoop->Play(); }
+		if (!bTestNoEnd) { UGameplayStatics::SetGamePaused(GetWorld(), true); }
+		break;
+	default: break;
+	}
+}
+
+void ALunarBellwether::RingDecoy(float Vol)
+{
+	const APawn* Me = UGameplayStatics::GetPlayerPawn(this, 0);
+	const ALunarPlanet* Pl = Planet.Get();
+	if (!Me || !Pl) { return; }
+	const FVector Up = (Me->GetActorLocation() - Pl->Center()).GetSafeNormal();
+	const FVector D = BwTangent(Up, FVector(FMath::FRandRange(-1.f, 1.f), FMath::FRandRange(-1.f, 1.f), FMath::FRandRange(-1.f, 1.f)));
+	LunarAudio::PlayAt(this, TEXT("SFX_Bell"), Me->GetActorLocation() + D * FMath::FRandRange(1800.f, 3500.f) + Up * 300.f, Vol, 9000.f);
+}
+
+void ALunarBellwether::RingTrue(float Vol)
+{
+	LunarAudio::PlayAt(this, TEXT("SFX_BellNear"), Body->GetComponentLocation() + Body->GetUpVector() * 400.f, Vol, 9000.f);
+}
+
+void ALunarBellwether::Radio()
+{
+	// vysílačka přehraje zvuk, který hráč sám vydal před 40 s až 5 min, zpomaleně a přes šum
+	const double Now = FPlatformTime::Seconds();
+	TArray<FString> Old;
+	for (const TPair<FString, double>& E : LunarAudio::Heard()) { if (Now - E.Value > 40.0 && Now - E.Value < 300.0) { Old.Add(E.Key); } }
+	LunarAudio::Play2D(this, TEXT("SFX_Radio_Static"), 0.45f, 0.97f);
+	RxShow = 2.6f;
+	if (Old.Num() == 0) { return; }
+	const FString Pick = Old[FMath::RandRange(0, Old.Num() - 1)];
+	FTimerHandle H;
+	GetWorldTimerManager().SetTimer(H, FTimerDelegate::CreateWeakLambda(this, [this, Pick]()
+	{
+		LunarAudio::Play2D(this, *Pick, 0.5f, 0.78f);
+		LunarAudio::Play2D(this, TEXT("SFX_Radio_Static"), 0.25f, 1.1f);
+	}), 0.45f, false);
+}
+
+void ALunarBellwether::Punish()
+{
+	ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>();
+	if (!Eco) { return; }
+	Eco->TakeDust(Eco->GetInventory());
+	Eco->AddCredits(-Eco->GetCredits() * 0.3);
+	Eco->ShowMessage(FText::FromString(Contacts() <= 1 ? TEXT("Něco ti sáhlo do hlavy. Nádrž je prázdná a kredity chybí.") : TEXT("Zvon už zná tvé jméno. Potřetí neodejde s prázdnou.")), 6.f);
+}
+
+void ALunarBellwether::UpdateLights(float Dt)
+{
+	const ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>();
+	const ALunarPlanet* Pl = Planet.Get();
+	if (!Eco || !Pl) { return; }
+	LightScan -= Dt;
+	if (LightScan <= 0.f) // světla základny a garáže (věže a jiné systémy si svá světla řídí samy)
+	{
+		LightScan = 5.f;
+		Lights.RemoveAll([](const FLightRec& R) { return !R.L.IsValid(); });
+		for (TObjectIterator<ULocalLightComponent> It; It; ++It)
+		{
+			ULocalLightComponent* L = *It;
+			if (L->GetWorld() != GetWorld() || !L->GetOwner() || !L->GetOwner()->IsA<ALunarStation>()) { continue; }
+			if (Lights.ContainsByPredicate([L](const FLightRec& R) { return R.L.Get() == L; })) { continue; }
+			FLightRec R; R.L = L; R.I = L->Intensity; R.C = L->GetLightColor(); R.bBase = Pl->IsInBase(L->GetComponentLocation());
+			Lights.Add(R);
+		}
+	}
+	const bool bEm = Eco->bEmergency;
+	if (!bEm && Flicker <= 0.f && Blackout <= 0.f && Interf < 0.05f)
+	{
+		if (bLightsTouched) { for (FLightRec& R : Lights) { if (R.L.IsValid()) { R.L->SetIntensity(R.I); R.L->SetLightColor(R.C); } } bLightsTouched = false; }
+		return;
+	}
+	bLightsTouched = true;
+	const APawn* Me = UGameplayStatics::GetPlayerPawn(this, 0);
+	for (FLightRec& R : Lights)
+	{
+		ULocalLightComponent* L = R.L.Get();
+		if (!L) { continue; }
+		float K = 1.f; FLinearColor C = R.C;
+		if (bEm && R.bBase) { C = BwRed; K = 0.5f * (0.8f + 0.2f * FMath::Sin(T * 3.f)); } // nouzový režim: rudě a slabě
+		if (Blackout > 0.f) { K = 0.f; }
+		else if (Flicker > 0.f && Me && FVector::Dist(L->GetComponentLocation(), Me->GetActorLocation()) < 6000.f && FMath::FRand() < 0.5f) { K *= FMath::FRand() * 0.2f; }
+		else if (Interf > 0.05f && FMath::FRand() < Interf * 0.04f) { K *= 0.1f; }
+		L->SetIntensity(R.I * K); L->SetLightColor(C);
+	}
+}
+
+void ALunarBellwether::Tick(float Dt)
+{
+	Super::Tick(Dt);
+	T += Dt; StateT += Dt;
+	ALunarPlanet* Pl = Planet.Get();
+	ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>();
+	APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	if (!Pl || !Eco || !PC || !Body) { return; }
+	ADayNightDirector* DN = TActorIterator<ADayNightDirector>(GetWorld()) ? *TActorIterator<ADayNightDirector>(GetWorld()) : nullptr;
+	FVector Eye; FRotator VR; PC->GetPlayerViewPoint(Eye, VR);
+	const FVector Fw = VR.Vector();
+	const APawn* Me = PC->GetPawn();
+	const FVector MeLoc = Me ? Me->GetActorLocation() : Eye;
+	bSeen = Blackout <= 0.f && CanSee(Eye, Fw);
+	SeenT = bSeen ? SeenT + Dt : 0.f;
+	const bool bSafe = Eco->bEmergency && Pl->IsInBase(MeLoc);
+	const bool bClock = !bTestIgnoreClock, bDarkNow = DN && DN->IsDark(), bNightNow = DN && DN->IsNight();
+	// hvězdy se pomalu točí (v obličeji kolem osy pohledu)
+	StarSpin += Dt * 9.f;
+	StarsChest->SetRelativeRotation(FRotator(StarSpin * 0.7f, StarSpin, 0.f));
+	StarsFace->SetRelativeRotation((FQuat(BwLook[Pose].Rotation()) * FQuat(FVector::ForwardVector, FMath::DegreesToRadians(StarSpin))).Rotator());
+	// páka a lampa
+	LeverAngle = FMath::FInterpTo(LeverAngle, Eco->bEmergency ? -40.f : 40.f, Dt, 8.f);
+	LeverPivot->SetRelativeRotation(FRotator(LeverAngle, 0.f, 0.f));
+	LeverLamp->SetIntensity(Eco->bEmergency ? 25.f * (0.5f + 0.5f * FMath::Sin(T * 5.f)) : 0.f);
+
+	switch (State)
+	{
+	case EBell::Idle:
+		if (DN && DN->GetDay() >= 3 && !DN->IsDark() && DN->GetTimeLeft() < 70.f && TriedDay != DN->GetDay())
+		{
+			TriedDay = DN->GetDay();
+			if (Eco->GetLevel(BwMet) == 0 || (DN->GetDay() - LastDay > 1 && FMath::FRand() < 0.45f)) // poprvé 3. den, pak občas a ne dvě noci po sobě
+			{
+				const FVector Up = (MeLoc - Pl->Center()).GetSafeNormal();
+				Begin(55.f, BwTangent(Up, FVector(FMath::FRandRange(-1.f, 1.f), FMath::FRandRange(-1.f, 1.f), 0.3f)));
+			}
+		}
+		break;
+	case EBell::Observe:
+		if (bClock && bDarkNow) { Enter(EBell::Disturb); break; }
+		if (bVanish)
+		{
+			HiddenFor -= Dt;
+			if (HiddenFor <= 0.f && Hop(Dist, true)) { bVanish = false; Show(true); }
+			break;
+		}
+		if (SeenT > 2.5f) { HiddenFor = -1.f; } // zíral na ni: až se otočí, zmizí
+		if (!bSeen)
+		{
+			if (HiddenFor < 0.f) { Show(false); bVanish = true; HiddenFor = FMath::FRandRange(8.f, 15.f); break; }
+			HopCool -= Dt;
+			if (HopCool <= 0.f && Hop(FMath::Max(Dist - FMath::FRandRange(600.f, 1000.f), 3200.f), true)) { HopCool = FMath::FRandRange(4.f, 8.f); }
+		}
+		break;
+	case EBell::Disturb:
+		if (!bShown && Hop(FMath::Max(Dist, 2500.f), true)) { Show(true); }
+		Interf = FMath::FInterpConstantTo(Interf, 0.55f, Dt, 0.03f);
+		if ((BellT -= Dt) <= 0.f) { RingDecoy(0.8f); BellT = FMath::FRandRange(7.f, 13.f); }
+		if ((RadioT -= Dt) <= 0.f) { Radio(); RadioT = FMath::FRandRange(14.f, 22.f); }
+		if (FMath::FRand() < Dt * 0.25f) { Flicker = FMath::FRandRange(0.3f, 1.2f); }
+		if (!bHintShown && Eco->GetLevel(BwMet) > 0 && StateT > 8.f) // od druhého setkání: zkomolené hlášení z vysílačky (jediná nápověda)
+		{
+			bHintShown = true; HintT = 7.f; RxShow = 7.f;
+			Transmission = TEXT("...stanice volá... přepněte základnu na nouzové napájení... nevycházejte... nedívejte se...");
+			LunarAudio::Play2D(this, TEXT("SFX_Radio_Static"), 0.5f, 0.9f);
+		}
+		if (!bSeen && (HopCool -= Dt) <= 0.f && Hop(FMath::Max(Dist - FMath::FRandRange(400.f, 700.f), 1800.f), true)) { HopCool = FMath::FRandRange(3.f, 6.f); }
+		if (bClock && bNightNow && StateT > 22.f) { Enter(EBell::Hunt); }
+		else if (bClock && !bDarkNow) { Enter(EBell::Leave); }
+		break;
+	case EBell::Hunt:
+	{
+		Interf = FMath::FInterpConstantTo(Interf, 1.f, Dt, 0.1f);
+		if (bClock && !bDarkNow) { Enter(EBell::Leave); break; } // přežil do rána
+		if (RingsLeft > 0) // trojí zazvonění: je blízko (zní z jeho skutečného místa)
+		{
+			if ((RingT -= Dt) <= 0.f) { RingTrue(1.f); --RingsLeft; RingT = 1.1f; }
+			break;
+		}
+		if (RingT > 0.f && (RingT -= Dt) <= 0.f) { RingTrue(0.9f); } // pravé zvonění přijde až po falešném
+		if (FMath::FRand() < Dt * 0.5f) { Flicker = FMath::FRandRange(0.2f, 0.8f); }
+		if (bSafe)
+		{
+			SafeT += Dt;
+			if (SafeT > 15.f) { RingDecoy(0.4f); Enter(EBell::Leave); } // ve tmě základny tě ztratil
+			break;
+		}
+		SafeT = FMath::Max(0.f, SafeT - Dt);
+		if ((NextBlack -= Dt) <= 0.f && Dist < 1500.f) { Blackout = 0.35f; NextBlack = FMath::FRandRange(4.f, 7.f); LunarAudio::Play2D(this, TEXT("SFX_Radio_Static"), 0.3f, 0.6f); }
+		if (!bSeen && (HopCool -= Dt) <= 0.f)
+		{
+			const float ND = Dist * 0.62f - 100.f;
+			if (ND < 300.f) { Enter(EBell::Contact); break; }
+			if (Hop(ND, true))
+			{
+				HopCool = FMath::FRandRange(1.3f, 2.4f);
+				if (FMath::FRand() < 0.55f) { RingDecoy(0.9f); RingT = 0.6f; } else { RingTrue(0.9f); }
+			}
+		}
+		break;
+	}
+	case EBell::Contact:
+	{
+		ContactT += Dt;
+		// stojí ti přímo před obličejem, díra do vesmíru těsně před kamerou
+		const FVector Up = (Eye - Pl->Center()).GetSafeNormal(), F = BwTangent(Up, Fw);
+		const FQuat Q = FRotationMatrix::MakeFromXZ(-F, Up).ToQuat();
+		Body->SetWorldLocationAndRotation(Eye + F * 120.f - Q.RotateVector(BwFace[2]) + Up * 10.f, Q);
+		Interf = 1.f;
+		if (ContactT > 1.6f)
+		{
+			if (Contacts() >= 3) { Enter(EBell::Ending); }
+			else { Punish(); Enter(EBell::Leave); }
+		}
+		break;
+	}
+	case EBell::Leave:
+		Interf = FMath::FInterpConstantTo(Interf, 0.f, Dt, 0.15f);
+		if (StateT > 8.f) { Enter(EBell::Idle); }
+		break;
+	default: break;
+	}
+	const float DarkGoal = State == EBell::Observe ? 0.15f : State == EBell::Disturb ? 0.6f : (State == EBell::Hunt || State == EBell::Contact || State == EBell::Ending) ? 1.f : 0.f;
+	Dark = FMath::FInterpConstantTo(Dark, DarkGoal, Dt, DarkGoal > Dark ? 1.f / 50.f : 1.f / 6.f); // houstne celou minutu, ráno mizí rychle
+	Gloom->BlendWeight = Dark;
+	Blackout -= Dt; Flicker -= Dt; RxShow -= Dt; HintT -= Dt;
+	if (State == EBell::Idle && Dist <= 0.f) { Interf = FMath::FInterpConstantTo(Interf, 0.f, Dt, 0.15f); }
+	UpdateLights(Dt);
+}
+
+bool ALunarBellwether::UseLever(UPrimitiveComponent* Hit, const FVector& PlayerPos)
+{
+	ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>();
+	if (!Eco || !Lever) { return false; }
+	const bool bAt = (Hit && Hit->GetOwner() == this) || FVector::Dist(PlayerPos, Lever->GetComponentLocation() + FVector(0, 0, 120)) < 200.f;
+	if (!bAt) { return false; }
+	Eco->bEmergency = !Eco->bEmergency;
+	LunarAudio::PlayAt(this, TEXT("SFX_Clunk"), Lever->GetComponentLocation(), 1.f, 3000.f);
+	LunarAudio::Play2D(this, Eco->bEmergency ? TEXT("SFX_PowerDown") : TEXT("SFX_PowerUp"), 0.8f);
+	Eco->ShowMessage(FText::FromString(Eco->bEmergency ? TEXT("NOUZOVÉ NAPÁJENÍ: pásy, lis i roboti stojí, základna jede na rudá světla.") : TEXT("Napájení obnoveno.")), 4.f);
+	return true;
+}
+
+bool ALunarBellwether::Draw(ALunarHUD* H)
+{
+	UCanvas* C = H ? H->GetCv() : nullptr;
+	if (!C || !GEngine) { return false; }
+	const float SX = C->SizeX, SY = C->SizeY, S = SY / 720.f;
+	UFont* Font = GEngine->GetLargeFont();
+	if (State == EBell::Ending) { DrawEnding(H, SX, SY); return true; }
+	auto TW = [&](const FString& Tx, float Sc) { float W = 0.f, Hh = 0.f; H->GetTextSize(Tx, W, Hh, Font, Sc * S); return W; };
+	const ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>();
+	const APawn* Me = H->GetOwningPawn();
+	const AMyProjectCharacter* Ch = Cast<AMyProjectCharacter>(Me);
+	// páka: nápověda u ní, nouzový režim nahoře
+	if (Me && Lever && (!Ch || !Ch->IsDriving()) && FVector::Dist(Me->GetActorLocation(), Lever->GetComponentLocation() + FVector(0, 0, 120)) < 260.f)
+	{
+		const FVector P = C->Project(Lever->GetComponentLocation() + FVector(0, 0, 175) + Lever->GetForwardVector() * 30.f);
+		const FString Tx = Eco && Eco->bEmergency ? TEXT("[E] Obnovit napájení") : TEXT("[E] Nouzové napájení");
+		if (P.Z > 0.f) { H->DrawText(Tx, FLinearColor(0, 0, 0), P.X - TW(Tx, 0.6f) * 0.5f + 2, P.Y + 2, Font, 0.6f * S); H->DrawText(Tx, FLinearColor(1.f, 0.55f, 0.2f), P.X - TW(Tx, 0.6f) * 0.5f, P.Y, Font, 0.6f * S); }
+	}
+	if (Eco && Eco->bEmergency && FMath::Fmod(T, 1.f) < 0.65f)
+	{
+		const FString Tx = TEXT("NOUZOVÉ NAPÁJENÍ");
+		H->DrawText(Tx, BwRed, (SX - TW(Tx, 0.7f)) * 0.5f, 18 * S, Font, 0.7f * S);
+	}
+	// rušení: šum, trhání obrazu, výpadky signálu
+	if (Interf > 0.02f)
+	{
+		const bool bBurst = FMath::FRand() < 0.08f + Interf * 0.15f;
+		const int32 N = static_cast<int32>((bBurst ? 420.f : 90.f) * Interf);
+		for (int32 I = 0; I < N; ++I) { const float G = FMath::FRand(); H->DrawRect(FLinearColor(G, G, G, 0.18f * Interf), FMath::FRand() * SX, FMath::FRand() * SY, (2 + FMath::FRand() * 10) * S, (1 + FMath::FRand() * 2) * S); }
+		if (bBurst) { const float Y = FMath::FRand() * SY; H->DrawRect(FLinearColor(1, 1, 1, 0.07f * Interf), 0, Y, SX, (4 + FMath::FRand() * 30) * S); }
+		if (FMath::FRand() < Interf * 0.04f) { const FString Tx = TEXT("SIGNÁL ZTRACEN"); H->DrawText(Tx, FLinearColor(0.9f, 0.9f, 0.9f, 0.8f), (SX - TW(Tx, 0.9f)) * 0.5f, SY * 0.3f, Font, 0.9f * S); }
+	}
+	if (RxShow > 0.f && FMath::Fmod(T, 0.5f) < 0.35f) { H->DrawText(TEXT("RX  ))) VYSÍLAČKA"), FLinearColor(0.5f, 1.f, 0.55f, 0.85f), 40 * S, SY - 150 * S, Font, 0.55f * S); }
+	if (HintT > 0.f)
+	{
+		const FString Tx = BwGarble(Transmission, 0.22f);
+		H->DrawText(Tx, FLinearColor(0.6f, 1.f, 0.65f, FMath::Min(HintT, 1.f)), (SX - TW(Tx, 0.62f)) * 0.5f, SY - 110 * S, Font, 0.62f * S);
+	}
+	if (Blackout > 0.f) { H->DrawRect(FLinearColor(0, 0, 0, 0.97f), 0, 0, SX, SY); }
+	if (State == EBell::Contact)
+	{
+		if (ContactT < 0.12f) { H->DrawRect(FLinearColor(1, 1, 1, 0.9f), 0, 0, SX, SY); }
+		for (int32 I = 0; I < 700; ++I) { const float G = FMath::FRand(); H->DrawRect(FLinearColor(G, G, G, 0.35f), FMath::FRand() * SX, FMath::FRand() * SY, 12 * S, 3 * S); }
+		if (ContactT > 1.3f) { H->DrawRect(FLinearColor(0, 0, 0, (ContactT - 1.3f) / 0.3f), 0, 0, SX, SY); }
+	}
+	return false;
+}
+
+void ALunarBellwether::DrawEnding(ALunarHUD* H, float SX, float SY)
+{
+	UFont* Font = GEngine->GetLargeFont();
+	const float S = SY / 720.f, Tm = static_cast<float>(FPlatformTime::Seconds() - EndStart);
+	const FVector2D Mid(SX * 0.5f, SY * 0.5f);
+	H->DrawRect(FLinearColor(0.f, 0.f, 0.01f), 0, 0, SX, SY);
+	// let do díry: hvězdy se rozbíhají ze středu, soustředné prstence se propadají
+	for (int32 I = 0; I < 260; ++I)
+	{
+		const float A = FMath::Frac(FMath::Sin(I * 12.9898f) * 43758.5453f) * 2.f * PI;
+		const float Z = FMath::Frac(FMath::Frac(FMath::Sin(I * 78.233f) * 12345.678f) + Tm * 0.07f);
+		const float R = Z * Z * SX * 0.75f, Sz = (0.6f + 3.f * Z * Z) * S;
+		const float B = 0.35f + 0.65f * Z;
+		H->DrawRect(FLinearColor(0.75f * B, 0.85f * B, B, B), Mid.X + FMath::Cos(A) * R, Mid.Y + FMath::Sin(A) * R * 0.8f, Sz, Sz);
+	}
+	for (int32 K = 0; K < 7; ++K)
+	{
+		const float Z = FMath::Frac(K / 7.f + Tm * 0.05f), R = Z * Z * SY * 0.9f;
+		const FLinearColor Rc(0.25f, 0.24f, 0.22f, 0.8f * (1.f - Z));
+		for (int32 Q = 0; Q < 48; ++Q)
+		{
+			const float A0 = Q / 48.f * 2.f * PI, A1 = (Q + 1) / 48.f * 2.f * PI;
+			H->DrawLine(Mid.X + FMath::Cos(A0) * R * 0.82f, Mid.Y + FMath::Sin(A0) * R, Mid.X + FMath::Cos(A1) * R * 0.82f, Mid.Y + FMath::Sin(A1) * R, Rc, 2.f * S);
+		}
+	}
+	// zrnitý, problikávající text jako z rozbité kazety
+	const bool bDrop = FMath::FRand() < 0.07f;                            // celý snímek vypadne
+	auto Line = [&](const FString& Full, float From, float Y, float Sc, const FLinearColor& Col)
+	{
+		if (Tm < From || bDrop) { return; }
+		const int32 Chars = FMath::Min(Full.Len(), static_cast<int32>((Tm - From) * 22.f));
+		const FString Tx = BwGarble(Full.Left(Chars), 0.035f + (FMath::FRand() < 0.1f ? 0.25f : 0.f));
+		float W = 0.f, Hh = 0.f; H->GetTextSize(Tx, W, Hh, Font, Sc * S);
+		const float X = (SX - W) * 0.5f + FMath::FRandRange(-2.f, 2.f) * S * (FMath::FRand() < 0.2f ? 6.f : 1.f);
+		const float A = FMath::FRand() < 0.12f ? 0.25f : 1.f;
+		H->DrawText(Tx, FLinearColor(1.f, 0.f, 0.f, 0.55f * A), X + 3 * S, Y, Font, Sc * S);
+		H->DrawText(Tx, FLinearColor(0.f, 1.f, 1.f, 0.45f * A), X - 3 * S, Y + 1 * S, Font, Sc * S);
+		H->DrawText(Tx, FLinearColor(Col.R, Col.G, Col.B, A), X, Y, Font, Sc * S);
+	};
+	Line(TEXT("Pohltil tě Vesmírný horor."), 2.5f, SY * 0.36f, 1.15f, FLinearColor(0.95f, 0.93f, 0.9f));
+	Line(TEXT("Tvoje utrpění bude větší než hrůza prastarých bytostí."), 6.f, SY * 0.47f, 0.75f, FLinearColor(0.8f, 0.78f, 0.75f));
+	Line(TEXT("SKRYTÝ KONEC: POHLCEN"), 12.f, SY * 0.68f, 0.55f, FLinearColor(0.7f, 0.15f, 0.1f));
+	if (Tm > 15.f && FMath::Fmod(Tm, 1.2f) < 0.8f) { Line(TEXT("[Enter] zpět do menu"), 15.f, SY * 0.86f, 0.45f, FLinearColor(0.6f, 0.6f, 0.6f)); }
+	// zrno, řádky, putující pruh
+	for (int32 I = 0; I < 900; ++I) { const float G = FMath::FRand(); H->DrawRect(FLinearColor(G, G, G, 0.1f), FMath::FRand() * SX, FMath::FRand() * SY, (1 + FMath::FRand() * 3) * S, 1.f * S); }
+	for (float Y = 0; Y < SY; Y += 3.f * S) { H->DrawRect(FLinearColor(0, 0, 0, 0.18f), 0, Y, SX, 1.f * S); }
+	H->DrawRect(FLinearColor(1, 1, 1, 0.04f), 0, FMath::Fmod(Tm * 90.f * S, SY), SX, 9.f * S);
+	if (FMath::FRand() < 0.012f) { H->DrawRect(FLinearColor(0.9f, 0.9f, 0.9f, 0.85f), 0, 0, SX, SY); } // záblesk
+	APlayerController* PC = H->GetOwningPlayerController();
+	if (PC && Tm > 15.f && !bTestNoEnd && (PC->WasInputKeyJustPressed(EKeys::Enter) || PC->WasInputKeyJustPressed(EKeys::SpaceBar) || PC->WasInputKeyJustPressed(EKeys::LeftMouseButton)))
+	{
+		UGameplayStatics::SetGamePaused(GetWorld(), false);
+		UGameplayStatics::OpenLevel(GetWorld(), FName(*UGameplayStatics::GetCurrentLevelName(GetWorld(), true))); // bez uložení: pozice zůstává, jak byla
+	}
+}
+
+// lunar.belltest [shot]: Bellwether na pláni ve třech pózách zblízka (snímky), pak událost: pozorovatel (otočení = přiblížení),
+// rušení, lov bez dívání až do dotyku (trest), nouzová páka v hale (rudá světla, pásy stojí, odejde), třetí dotyk = skrytý konec.
+static FAutoConsoleCommandWithWorldAndArgs GBellTest(TEXT("lunar.belltest"), TEXT("Headless test of the Bellwether entity"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* W)
+	{
+		static FTimerHandle H1, H2, Hs;
+		static int32 N = 0, Shot = 0;
+		static bool bShot = false;
+		static float D0 = 0.f;
+		static TWeakObjectPtr<ACameraActor> Cam;
+		bShot = Args.Contains(TEXT("shot")); N = 0; Shot = 0;
+		W->GetTimerManager().SetTimer(H1, FTimerDelegate::CreateLambda([W]()
+		{
+			ALunarPlanet* Pl = TActorIterator<ALunarPlanet>(W) ? *TActorIterator<ALunarPlanet>(W) : nullptr;
+			ALunarBellwether* B = ALunarBellwether::Get(W);
+			AMyProjectCharacter* Me = W->GetFirstPlayerController() ? Cast<AMyProjectCharacter>(W->GetFirstPlayerController()->GetPawn()) : nullptr;
+			ULunarEconomySubsystem* Eco = W->GetSubsystem<ULunarEconomySubsystem>();
+			if (!Pl || !B || !Me || !Eco) { UE_LOG(LogTemp, Display, TEXT("Lunar: belltest missing planet/bellwether/player")); FPlatformMisc::RequestExit(false); return; }
+			B->bTestNoEnd = true; B->bTestIgnoreClock = true;
+			Cam = W->SpawnActor<ACameraActor>(Pl->PoleTop(), FRotator::ZeroRotator);
+			W->GetTimerManager().SetTimer(H2, FTimerDelegate::CreateLambda([W, Pl, B, Me, Eco]()
+			{
+				++N;
+				APlayerController* PC = W->GetFirstPlayerController();
+				auto Dir = [Pl](double Meters, double Az) { const double Th = Meters * 100.0 / Pl->Radius; return FVector(FMath::Sin(Th) * FMath::Cos(Az), FMath::Sin(Th) * FMath::Sin(Az), FMath::Cos(Th)); };
+				auto Snap = [&](const TCHAR* Name) { if (bShot) { const FString F = FPaths::ProjectSavedDir() / FString::Printf(TEXT("Screenshots/bell_%02d_%s.png"), ++Shot, Name); W->GetTimerManager().SetTimer(Hs, FTimerDelegate::CreateLambda([F]() { FScreenshotRequest::RequestScreenshot(F, true, false); }), 1.1f, false); } };
+				auto Look = [&](const FVector& Target, const FVector& Eye)
+				{
+					Cam->SetActorLocationAndRotation(Eye, FRotationMatrix::MakeFromXZ(Target - Eye, (Eye - Pl->Center()).GetSafeNormal()).Rotator());
+					PC->SetViewTargetWithBlend(Cam.Get(), 0.f);
+				};
+				auto Face = [&](const FVector& Target) // hráč se otočí k cíli (ovladač, kamera hráče)
+				{
+					PC->SetViewTargetWithBlend(Me, 0.f);
+					const FVector Up = (Me->GetActorLocation() - Pl->Center()).GetSafeNormal();
+					PC->SetControlRotation(FRotationMatrix::MakeFromXZ(Target - Me->GetActorLocation() - Up * 150.0, Up).Rotator());
+				};
+				auto Log = [&](const TCHAR* What) { UE_LOG(LogTemp, Display, TEXT("Lunar: belltest t=%d %s state=%d dist=%.1fm shown=%d seen=%d contacts=%d credits=%.0f dust=%.2f emergency=%d"), N, What, static_cast<int32>(B->State), B->Distance() / 100.f, B->IsShown(), B->IsSeen(), B->Contacts(), Eco->GetCredits(), Eco->GetInventory(), Eco->bEmergency); };
+				const FVector Spot = Dir(35.0, 0.6), Up = Spot.GetSafeNormal(), Fw = FVector::CrossProduct(Up, FVector::RightVector).GetSafeNormal();
+				const FVector Ground = Pl->SurfacePoint(Spot);
+				if (N <= 4) // pózy zblízka za denního světla
+				{
+					Me->SetActorLocation(Pl->SurfacePoint(Dir(70.0, -1.5)) + Dir(70.0, -1.5) * 150.0);
+					B->TestPose(N == 4 ? 0 : N - 1, Ground, Fw);
+					B->bTestNoEnd = true;
+					if (N <= 3) { B->TestState(ALunarBellwether::EBell::Idle); }
+					const FVector R = FVector::CrossProduct(Up, Fw);
+					if (N == 1) { Look(Ground + Up * 280.0, Ground + Fw * 900.0 + R * 300.0 + Up * 200.0); Snap(TEXT("stand")); }
+					if (N == 2) { Look(Ground + Up * 170.0, Ground + Fw * 650.0 - R * 250.0 + Up * 150.0); Snap(TEXT("crouch")); }
+					if (N == 3) { Look(Ground + Up * 300.0 + Fw * 80.0, Ground + Fw * 700.0 + R * 200.0 + Up * 250.0); Snap(TEXT("lean")); }
+					if (N == 4) { Look(Ground + Up * 455.0 + Fw * 60.0, Ground + Fw * 260.0 + Up * 430.0); Snap(TEXT("face")); }
+					return;
+				}
+				if (N == 5) // pozorovatel: hráč na pláni, entita 45 m před ním
+				{
+					PC->SetViewTargetWithBlend(Me, 0.f);
+					Me->SetActorLocation(Ground + Up * 120.0);
+					Eco->AddDust(Eco->GetInventoryCapacity()); Eco->AddCredits(1000.0);
+					B->TestStart(45.f, Fw);
+					Face(Me->GetActorLocation() + Fw * 4500.0);
+					Log(TEXT("observe start")); D0 = B->Distance(); Snap(TEXT("observe"));
+				}
+				if (N == 7) { Face(Me->GetActorLocation() - Fw * 4500.0); Log(TEXT("turned away")); }
+				if (N == 11) { Face(Me->GetActorLocation() + Fw * 4500.0); Log(*FString::Printf(TEXT("turned back (was %.1fm)"), D0 / 100.f)); Snap(TEXT("observe_closer")); }
+				if (N == 13) { B->TestState(ALunarBellwether::EBell::Disturb); Log(TEXT("disturb")); }
+				if (N == 15) { Snap(TEXT("disturb")); }
+				if (N == 17) { B->TestState(ALunarBellwether::EBell::Hunt); Face(Me->GetActorLocation() - Fw * 4500.0); Log(TEXT("hunt (looking away)")); }
+				if (N > 17 && N < 32 && B->State == ALunarBellwether::EBell::Hunt) { Log(TEXT("hunt")); }
+				if (N > 17 && N < 32 && B->State == ALunarBellwether::EBell::Contact) { Log(TEXT("CONTACT")); Snap(TEXT("contact")); }
+				if (N == 32) // nouzová páka: hráč v hale, přepne páku, lov ho nenajde
+				{
+					B->TestState(ALunarBellwether::EBell::Idle);
+					const FVector Hall = Pl->PoleTop() + FVector(100.0, -LunarBase::HallY + 160.0, 100.0);
+					Me->SetActorLocation(Hall);
+					PC->SetControlRotation(FRotator(0.0, -90.0, 0.0));
+					const bool bUsed = B->UseLever(nullptr, Hall);
+					Log(*FString::Printf(TEXT("lever used=%d"), bUsed));
+				}
+				if (N == 34) { PC->SetControlRotation(FRotator(5.0, 90.0, 0.0)); Snap(TEXT("emergency_hall")); }
+				if (N == 35) { B->TestStart(30.f, Fw); B->TestState(ALunarBellwether::EBell::Hunt); Log(TEXT("hunt while safe")); }
+				if (N > 35 && N < 52 && N % 2 == 0) { Log(TEXT("safe")); }
+				if (N == 52) { B->UseLever(nullptr, Pl->PoleTop() + FVector(100.0, -LunarBase::HallY + 160.0, 100.0)); Eco->SetLevel(FName(TEXT("bell_contacts")), 2); B->TestContact(); Log(TEXT("third contact")); }
+				if (N == 55) { Log(TEXT("ending")); Snap(TEXT("ending")); }
+				if (N == 59) { Snap(TEXT("ending_text")); }
+				if (N > 61) { Log(TEXT("end")); FPlatformMisc::RequestExit(false); }
+			}), 1.5f, true);
+		}), 7.f, false);
+	}));
