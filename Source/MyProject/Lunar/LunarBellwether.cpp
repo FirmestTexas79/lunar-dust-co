@@ -27,6 +27,7 @@
 #include "Engine/Font.h"
 #include "Camera/CameraComponent.h"
 #include "Misc/App.h"
+#include "GameFramework/CharacterMovementComponent.h"
 
 namespace
 {
@@ -240,6 +241,7 @@ void ALunarBellwether::Enter(EBell S)
 	case EBell::Contact:
 		ContactT = 0.f; Blackout = 0.f;
 		if (Eco && !bPreview) { Eco->SetLevel(BwContacts, Eco->GetLevel(BwContacts) + 1); }
+		if (!bPreview && Contacts() >= 3) { Enter(EBell::Devour); return; } // potřetí: místo chycení celá filmová scéna
 		BeginCatch();
 		break;
 	case EBell::Leave:
@@ -247,6 +249,7 @@ void ALunarBellwether::Enter(EBell S)
 		if (Eco) { Eco->SetLevel(BwMet, 1); }
 		if (const ADayNightDirector* DN = TActorIterator<ADayNightDirector>(GetWorld()) ? *TActorIterator<ADayNightDirector>(GetWorld()) : nullptr) { LastDay = DN->GetDay(); }
 		break;
+	case EBell::Devour: BeginDevour(); break;
 	case EBell::Ending:
 		Show(false); EndStart = FPlatformTime::Seconds();
 		ALunarHUD::Achieve(3);
@@ -461,13 +464,16 @@ void ALunarBellwether::Tick(float Dt)
 		}
 		break;
 	}
+	case EBell::Devour:
+		UpdateDevour(Dt);
+		break;
 	case EBell::Leave:
 		Interf = FMath::FInterpConstantTo(Interf, 0.f, Dt, 0.15f);
 		if (StateT > 8.f) { Enter(EBell::Idle); }
 		break;
 	default: break;
 	}
-	const float DarkGoal = State == EBell::Observe ? 0.15f : State == EBell::Disturb ? 0.6f : (State == EBell::Hunt || State == EBell::Contact || State == EBell::Ending) ? 1.f : 0.f;
+	const float DarkGoal = State == EBell::Devour ? 0.f : State == EBell::Observe ? 0.15f : State == EBell::Disturb ? 0.6f : (State == EBell::Hunt || State == EBell::Contact || State == EBell::Ending) ? 1.f : 0.f;
 	Dark = FMath::FInterpConstantTo(Dark, DarkGoal, Dt, DarkGoal > Dark ? 1.f / 50.f : 1.f / 6.f); // houstne celou minutu, ráno mizí rychle
 	Gloom->BlendWeight = Dark;
 	Blackout -= Dt; Flicker -= Dt; RxShow -= Dt; HintT -= Dt;
@@ -570,6 +576,7 @@ bool ALunarBellwether::Draw(ALunarHUD* H)
 	const float SX = C->SizeX, SY = C->SizeY, S = SY / 720.f;
 	UFont* Font = GEngine->GetLargeFont();
 	if (State == EBell::Ending) { DrawEnding(H, SX, SY); return true; }
+	if (State == EBell::Devour) { DrawDevour(H, SX, SY); return true; }
 	if (State == EBell::Contact) // chycení: bez HUDu, jen šum, vinětace a na konci tma
 	{
 		if (ContactT < 0.12f) { H->DrawRect(FLinearColor(0, 0, 0, 0.7f), 0, 0, SX, SY); } // drapnutí: krátké zatmění (dřív bílý záblesk)
@@ -825,7 +832,329 @@ static FAutoConsoleCommandWithWorldAndArgs GBellCmd(TEXT("lunar.bell"), TEXT("lu
 		if (Cmd == TEXT("leave")) { B->bTestIgnoreClock = false; B->TestState(ALunarBellwether::EBell::Leave); return; }
 		B->bTestIgnoreClock = true;
 		if (Cmd == TEXT("catch")) { B->PreviewCatch(); return; }   // jen chycení: zvedne, otočí, přitáhne (bez trestu)
+		if (Cmd == TEXT("devour")) { B->PreviewDevour(); return; } // filmová scéna třetího chycení (pak konec)
 		if (Cmd == TEXT("ending")) { B->PreviewEnding(); return; } // rovnou skrytý konec (Enter ho zavře do menu)
 		B->TestStart(Cmd == TEXT("hunt") ? 30.f : 50.f, VR.Vector());
 		if (Cmd == TEXT("hunt")) { B->TestState(ALunarBellwether::EBell::Hunt); }
+	}));
+
+// ---------------------------------------------------------------------------------------------------------------------
+// TŘETÍ CHYCENÍ: filmová scéna (asi 50 s), pak spis POHLCEN. Postava se nehýbe, když se na ni díváš: hýbe se ve střizích.
+//   0  průmyslová kamera: stojíš pod lampou, daleko za tebou hvězdy v jeho hrudi     6  totéž, je blíž     9  stojí nad tebou
+//   12.5 z očí: dech, tlukot, pomalu se otáčíš (nechceš), až mu hledíš do tváře       19  tma, úder
+//   19.4 podhled: zvedá tě k obličeji     26  z očí do tunelu prstenců, hledí praská, podprahové záběry prázdné základny
+//   31.5 pozření: prstence zubů se zavírají, střihy na kameru (stojí tam shrbený, „OSOB V ZÁBĚRU: 1“)
+//   38  tma a pískání v uších     40  kamera: nikdo, lampa svítí dál     45  lampa zhasne     46.2 jeho tvář přímo v kameře
+// Zvuky SFX_Cine_* z ElevenLabs (C:\dev\audio_cine). Ručně: lunar.bell devour, test: lunar.devourtest [shot].
+namespace
+{
+	const float DevCut[] = { 0.f, 6.f, 9.f, 12.5f, 19.f, 19.4f, 26.f, 31.5f, 38.f, 40.f, 46.2f, 46.7f, 50.f };
+	constexpr int32 DevShots = 12;
+	struct FDevCue { float At; const TCHAR* Name; float Vol; float Pitch; };
+	const FDevCue DevCues[] = {
+		{ 0.f, TEXT("SFX_Cine_Tape"), 0.7f, 1.f }, { 6.f, TEXT("SFX_Cine_Tape"), 0.8f, 0.9f }, { 9.f, TEXT("SFX_Cine_Tape"), 0.9f, 0.8f }, { 9.f, TEXT("SFX_Cine_Boom"), 0.7f, 1.f },
+		{ 12.5f, TEXT("SFX_Cine_Breath"), 1.f, 1.f }, { 18.6f, TEXT("SFX_Bell_Sting"), 1.f, 1.f }, { 19.f, TEXT("SFX_Cine_Boom"), 1.f, 0.85f }, { 19.4f, TEXT("SFX_Catch_Grab"), 1.f, 1.f },
+		{ 24.f, TEXT("SFX_Cine_Breath"), 0.8f, 1.15f }, { 27.3f, TEXT("SFX_Static_Burst"), 0.5f, 1.4f }, { 28.f, TEXT("SFX_Cine_Crack"), 1.f, 1.f }, { 28.6f, TEXT("SFX_Static_Burst"), 0.5f, 1.2f },
+		{ 29.f, TEXT("SFX_Cine_Riser"), 0.9f, 1.f }, { 29.5f, TEXT("SFX_Static_Burst"), 0.6f, 1.f }, { 30.2f, TEXT("SFX_Static_Burst"), 0.6f, 0.8f }, { 30.8f, TEXT("SFX_Cine_Crack"), 1.f, 0.8f },
+		{ 31.5f, TEXT("SFX_Catch_Devour"), 1.f, 1.f }, { 33.5f, TEXT("SFX_Cine_Tape"), 1.f, 1.f }, { 34.6f, TEXT("SFX_Catch_Devour"), 1.f, 0.7f }, { 35.6f, TEXT("SFX_Cine_Tape"), 1.f, 0.8f },
+		{ 38.f, TEXT("SFX_Cine_Tinnitus"), 0.8f, 1.f }, { 40.f, TEXT("SFX_Cine_Tape"), 0.6f, 1.f }, { 45.f, TEXT("SFX_Clunk"), 0.5f, 0.6f },
+		{ 46.2f, TEXT("SFX_Cine_Boom"), 1.f, 0.7f }, { 46.2f, TEXT("SFX_Bell_Sting"), 1.f, 0.8f }, { 46.7f, TEXT("SFX_Cine_Tape"), 1.f, 0.7f }, { 47.8f, TEXT("SFX_BellNear"), 1.f, 0.75f } };
+	const float DevFlashAt[] = { 27.3f, 28.6f, 29.5f, 30.2f, 30.8f };
+	float DevEase(float X) { X = FMath::Clamp(X, 0.f, 1.f); return X * X * (3.f - 2.f * X); }
+}
+
+void ALunarBellwether::BeginDevour()
+{
+	ALunarPlanet* Pl = Planet.Get();
+	APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	AMyProjectCharacter* Ch = Player();
+	if (!Pl || !PC || !Ch) { Enter(EBell::Ending); return; }
+	FVector Eye; FRotator VR; PC->GetPlayerViewPoint(Eye, VR);
+	DevUp = (Eye - Pl->Center()).GetSafeNormal(); DevF = BwTangent(DevUp, VR.Vector());
+	if (DevF.IsNearlyZero()) { DevF = BwTangent(DevUp, FVector::ForwardVector); }
+	DevR = FVector::CrossProduct(DevUp, DevF);
+	DevO = Pl->SurfacePoint(DevUp); DevP0 = Ch->GetActorLocation(); CatchEye = Eye;
+	DevCam = Pl->SurfacePoint((DevO + DevF * 1500.0 + DevR * 500.0 - Pl->Center()).GetSafeNormal()) + DevUp * 520.0;
+	DevT = 0.f; DevShot = -1; DevCue = 0; DevFlash = -1; DevCutAt = 0.f; Dark = 0.f; Interf = 0.f; Blackout = 0.f;
+	if (!CatchCam.IsValid()) { CatchCam = GetWorld()->SpawnActor<ACameraActor>(Eye, VR); }
+	if (ACameraActor* Cam = CatchCam.Get()) { Cam->GetCameraComponent()->bConstrainAspectRatio = false; PC->SetViewTargetWithBlend(Cam, 0.f); }
+	Ch->SetCine(true, true);
+	Ch->GetCharacterMovement()->DisableMovement(); Ch->GetCharacterMovement()->Velocity = FVector::ZeroVector;
+	PC->SetIgnoreMoveInput(true); PC->SetIgnoreLookInput(true);
+	if (!DevLamp)
+	{
+		auto Lamp = [&](const FLinearColor& Col, float Radius, bool bShadow)
+		{
+			UPointLightComponent* L = NewObject<UPointLightComponent>(this);
+			L->SetupAttachment(RootComponent); L->SetIntensityUnits(ELightUnits::Candelas); L->SetIntensity(0.f); L->SetAttenuationRadius(Radius);
+			L->SetLightColor(Col); L->SetCastShadows(bShadow); L->RegisterComponent();
+			return L;
+		};
+		DevLamp = Lamp(FLinearColor(0.82f, 0.9f, 1.f), 1700.f, true);      // jediná lampa nad tebou: ostrůvek světla ve tmě
+		DevIR = Lamp(FLinearColor(0.8f, 1.f, 0.85f), 500.f, false);        // přísvit kamery (poslední záběr)
+		DevGrade = NewObject<UPostProcessComponent>(this);
+		DevGrade->SetupAttachment(RootComponent); DevGrade->bUnbound = true; DevGrade->Priority = 8.f;
+		FPostProcessSettings& G = DevGrade->Settings;
+		G.bOverride_FilmGrainIntensity = true; G.FilmGrainIntensity = 1.f;
+		G.bOverride_SceneFringeIntensity = true; G.SceneFringeIntensity = 4.f;
+		G.bOverride_VignetteIntensity = true; G.VignetteIntensity = 1.f;
+		G.bOverride_ColorSaturation = true; G.ColorSaturation = FVector4(0.2f, 0.2f, 0.2f, 1.f);
+		G.bOverride_AutoExposureBias = true; G.AutoExposureBias = -1.5f;
+		G.bOverride_AutoExposureSpeedUp = true; G.AutoExposureSpeedUp = 20.f;   // střih = hned správná expozice, žádné dojíždění
+		G.bOverride_AutoExposureSpeedDown = true; G.AutoExposureSpeedDown = 20.f;
+		DevGrade->RegisterComponent();
+		DevBed = LunarAudio::MakeLoop(RootComponent, TEXT("SFX_Cine_Bed_Loop"), 0.9f, 0.f);
+		DevHeart = LunarAudio::MakeLoop(RootComponent, TEXT("SFX_Cine_Heart_Loop"), 1.f, 0.f);
+	}
+	DevLamp->SetWorldLocation(DevO + DevUp * 480.0); DevIR->SetWorldLocation(DevCam - DevUp * 10.0);
+	DevGrade->BlendWeight = 1.f;
+	LunarAudio::SetOn(DevBed, true); if (DevBed) { DevBed->AdjustVolume(0.1f, 0.35f); }
+	if (ADayNightDirector* DN = TActorIterator<ADayNightDirector>(GetWorld()) ? *TActorIterator<ADayNightDirector>(GetWorld()) : nullptr) { DN->DuckMusic(true); }
+}
+
+void ALunarBellwether::DevSetShot(int32 S)
+{
+	ALunarPlanet* Pl = Planet.Get();
+	AMyProjectCharacter* Ch = Player();
+	if (!Pl || !Ch) { return; }
+	DevShot = S; DevCutAt = DevT;
+	auto Gnd = [&](const FVector& Off) { return Pl->SurfacePoint((DevO + Off - Pl->Center()).GetSafeNormal()); };
+	auto Face = [&](int32 P) { const FTransform B = Body->GetComponentTransform(); DevFace = B.TransformPosition(BwFace[P]); DevLook = B.TransformVectorNoScale(BwLook[P]).GetSafeNormal(); };
+	bool bMe = false;
+	switch (S)
+	{
+	case 0: SetPose(0); Show(true); Place(Gnd(DevF * -3000.0), DevF); bMe = true; break;
+	case 1: Place(Gnd(DevF * -1100.0), DevF); bMe = true; break;
+	case 2: SetPose(2); Show(true); Place(Gnd(DevF * -260.0), DevF); Face(2); CatchFace = DevFace; bMe = true; break;
+	case 3: LunarAudio::SetOn(DevHeart, true); break;
+	case 5: SetPose(0); Show(true); Place(Gnd(DevF * -330.0), DevF); Face(0); DevHold = DevFace + DevLook * 170.0 - DevUp * 110.0; bMe = true;
+		if (DevBed) { DevBed->AdjustVolume(1.5f, 1.f); }
+		break;
+	case 8: Show(false); LunarAudio::SetOn(DevBed, false, 0.02f); LunarAudio::SetOn(DevHeart, false, 0.02f); break; // tvrdý střih do ticha
+	case 10: // stojí přímo před kamerou
+	{
+		SetPose(2); Show(true); Place(Gnd(DevF * 1380.0 + DevR * 460.0), -DevF); Face(2);
+		const FVector Fw = (DevO + DevUp * 170.0 - DevCam).GetSafeNormal();
+		Body->AddWorldOffset(DevCam + Fw * 115.0 - DevFace); Face(2);
+		break;
+	}
+	case 11: Show(false); break;
+	default: break;
+	}
+	Ch->SetActorHiddenInGame(!bMe);
+	if (S <= 2) { Ch->SetActorLocation(DevP0); }
+}
+
+void ALunarBellwether::UpdateDevour(float Dt)
+{
+	DevT += Dt;
+	ALunarPlanet* Pl = Planet.Get();
+	AMyProjectCharacter* Ch = Player();
+	ACameraActor* Cam = CatchCam.Get();
+	if (!Pl || !Ch || !Cam || DevT >= DevCut[DevShots]) { EndDevour(); Enter(EBell::Ending); return; }
+	int32 S = 0; while (S + 1 < DevShots && DevT >= DevCut[S + 1]) { ++S; }
+	if (S != DevShot) { DevSetShot(S); }
+	while (DevCue < static_cast<int32>(UE_ARRAY_COUNT(DevCues)) && DevT >= DevCues[DevCue].At) { LunarAudio::Play2D(this, DevCues[DevCue].Name, DevCues[DevCue].Vol, DevCues[DevCue].Pitch); ++DevCue; }
+	const float Tm = DevT;
+	FVector P = DevCam, Look = (DevO + DevUp * 170.0 - DevCam).GetSafeNormal(), CamUp = DevUp;
+	float Fov = 55.f, Shake = 0.f, Lamp = 30.f, FaceGlow = 0.f, IR = 0.f, Sat = 0.15f;
+	bDevCctv = true;
+	const bool bInsert = S == 7 && ((Tm >= 33.5f && Tm < 33.9f) || (Tm >= 35.6f && Tm < 36.05f)); // střih na kameru: stojí tam shrbený
+	switch (S)
+	{
+	case 2: if (Tm < 9.9f && FMath::FRand() < 0.4f) { Lamp = 4.f; } break;   // lampa zakolísá, když se objeví nad tebou
+	case 3: // z očí: otáčíš se, i když nechceš
+	{
+		const float A = DevEase((Tm - 14.5f) / 4.f);
+		const FVector Turned = DevF.RotateAngleAxis(180.f * A, DevUp), ToFace = (CatchFace - CatchEye).GetSafeNormal();
+		P = CatchEye + DevUp * (1.5 * FMath::Sin(Tm * 2.2f)); Look = FMath::Lerp(Turned, ToFace, A * A * A).GetSafeNormal();
+		Fov = 82.f; Shake = 0.25f + 0.5f * A; FaceGlow = 6.f * A; bDevCctv = false; Sat = 0.6f;
+		break;
+	}
+	case 5: // podhled: zvedá tě
+	{
+		Ch->SetActorLocation(FMath::Lerp(DevP0, DevHold, DevEase((Tm - 19.4f) / 4.6f)));
+		P = Pl->SurfacePoint((DevO + DevF * (650.0 - 130.0 * DevEase((Tm - 19.4f) / 6.6f)) - DevR * 380.0 - Pl->Center()).GetSafeNormal()) + DevUp * 45.0;
+		Look = (Ch->GetActorLocation() + DevUp * 30.0 - P).GetSafeNormal();
+		Fov = 60.f; Shake = 0.35f; Lamp = FMath::FRand() < 0.06f ? 3.f : 14.f; FaceGlow = 5.f; bDevCctv = false; Sat = 0.55f;
+		break;
+	}
+	case 6: // z očí do tunelu prstenců
+	{
+		const float A = (Tm - 26.f) / 5.5f;
+		P = DevFace + DevLook * FMath::Lerp(210.f, 85.f, DevEase(A)); Look = -DevLook;
+		Fov = FMath::Lerp(78.f, 42.f, A); Shake = 0.2f + 0.5f * A; FaceGlow = 10.f; Lamp = 6.f; bDevCctv = false; Sat = 0.7f;
+		StarSpin += Dt * 25.f * A;
+		break;
+	}
+	case 7: // pozření
+	{
+		const float A = (Tm - 31.5f) / 6.5f;
+		SetPose(bInsert ? 1 : 0);
+		if (bInsert) { Lamp = 9.f; Shake = 0.3f; break; }
+		P = DevFace + DevLook * FMath::Lerp(85.f, 45.f, A); Look = -DevLook;
+		Fov = FMath::Lerp(42.f, 14.f, A * A); Shake = 0.6f + 1.6f * A; FaceGlow = 14.f + 8.f * FMath::Sin(Tm * 9.f); Lamp = 0.f; bDevCctv = false; Sat = 0.9f;
+		StarSpin += Dt * (25.f + 60.f * A);
+		if (StarsFace) { StarsFace->SetRelativeScale3D(FVector(0.04f, 0.2f, 0.25f) * (1.f + 1.2f * A)); }
+		break;
+	}
+	case 9: if (Tm > 45.f) { Lamp = FMath::FRand() < (Tm - 45.f) ? 0.f : 30.f; } break; // nikdo; pak lampa zhasne
+	case 10: Look = (DevFace - DevCam).GetSafeNormal(); Lamp = 0.f; IR = 5.f; FaceGlow = 8.f; Shake = 1.4f; break;
+	default: break;
+	}
+	DevFlash = -1;
+	if (S == 6) // podprahové záběry: prázdná základna, vitrína, ty na průmyslové kameře
+	{
+		for (int32 K = 0; K < static_cast<int32>(UE_ARRAY_COUNT(DevFlashAt)); ++K) { if (Tm >= DevFlashAt[K] && Tm < DevFlashAt[K] + 0.09f) { DevFlash = K; } }
+		const FVector Pole = Pl->PoleTop();
+		if (DevFlash == 0 || DevFlash == 4) { P = Pole + FVector(-250.0, 0.0, 170.0); Look = DevFlash == 0 ? FVector::ForwardVector : -FVector::ForwardVector; CamUp = FVector::UpVector; Fov = 85.f; Shake = 0.f; }
+		else if (DevFlash == 1) { for (const ALunarStation* St : TActorRange<ALunarStation>(GetWorld())) { if (St->Kind == 3) { P = Pole + FVector(-LunarBase::HexX, 0.0, 170.0); Look = (St->ShelfAt() - P).GetSafeNormal(); } } CamUp = FVector::UpVector; Fov = 60.f; Shake = 0.f; }
+		else if (DevFlash >= 2) { P = DevCam; Look = (DevO + DevUp * 300.0 - DevCam).GetSafeNormal(); Fov = 55.f; bDevCctv = true; Lamp = 14.f; }
+	}
+	if (ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>(); Eco && Eco->bEmergency && DevFlash >= 0) { Eco->bEmergency = false; }
+	if (DevHeart && S >= 5) { DevHeart->SetPitchMultiplier(1.f + 0.7f * FMath::Clamp((Tm - 19.4f) / 18.6f, 0.f, 1.f)); } // srdce zrychluje
+	DevLamp->SetIntensity(Lamp); DevIR->SetIntensity(IR);
+	if (FaceLight) { FaceLight->SetIntensity(FaceGlow); }
+	DevGrade->Settings.ColorSaturation = FVector4(Sat, Sat, Sat, 1.f);
+	const FRotator R = FRotationMatrix::MakeFromXZ(Look, CamUp).Rotator() + FRotator(FMath::FRandRange(-Shake, Shake), FMath::FRandRange(-Shake, Shake), FMath::FRandRange(-Shake, Shake) * 0.6f)
+		+ (bDevCctv ? FRotator(0.12f * FMath::Sin(Tm * 0.7f), 0.15f * FMath::Sin(Tm * 0.43f), 0.f) : FRotator::ZeroRotator);
+	Cam->SetActorLocationAndRotation(P, R);
+	Cam->GetCameraComponent()->SetFieldOfView(Fov);
+}
+
+void ALunarBellwether::EndDevour()
+{
+	APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	if (DevLamp) { DevLamp->SetIntensity(0.f); DevIR->SetIntensity(0.f); DevGrade->BlendWeight = 0.f; }
+	if (FaceLight) { FaceLight->SetIntensity(0.f); }
+	LunarAudio::SetOn(DevBed, false); LunarAudio::SetOn(DevHeart, false);
+	if (AMyProjectCharacter* Ch = Player())
+	{
+		Ch->SetActorLocation(DevP0); Ch->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
+		Ch->SetCine(false, false); Ch->SetActorHiddenInGame(false);
+		if (PC) { PC->SetViewTargetWithBlend(Ch, 0.f); }
+	}
+	if (PC) { PC->SetIgnoreMoveInput(false); PC->SetIgnoreLookInput(false); }
+	if (ACameraActor* Cam = CatchCam.Get()) { Cam->Destroy(); }
+	CatchCam.Reset();
+	DevT = -1.f; DevShot = -1;
+}
+
+void ALunarBellwether::DrawDevour(ALunarHUD* H, float SX, float SY)
+{
+	const float S = SY / 720.f, Tm = DevT;
+	static UFont* Mono = LoadObject<UFont>(nullptr, TEXT("/Engine/EngineFonts/DroidSansMono.DroidSansMono"));
+	UFont* Font = Mono ? Mono : GEngine->GetLargeFont();
+	const FVector2D Mid(SX * 0.5f, SY * 0.5f);
+	auto Grain = [&](int32 N, float A) { for (int32 I = 0; I < N; ++I) { const float G = FMath::FRand(); H->DrawRect(FLinearColor(G, G, G, A), FMath::FRand() * SX, FMath::FRand() * SY, (1 + FMath::FRand() * 4) * S, 1.5f * S); } };
+	if (DevShot == 4 || DevShot == 8 || DevShot == 11) { H->DrawRect(FLinearColor::Black, 0, 0, SX, SY); Grain(120, 0.05f); return; }
+	if (bDevCctv) // průmyslová kamera: zelenavý nádech, řádky, údaje
+	{
+		H->DrawRect(FLinearColor(0.05f, 0.1f, 0.06f, 0.2f), 0, 0, SX, SY);
+		for (float Y = 0; Y < SY; Y += 3.f * S) { H->DrawRect(FLinearColor(0, 0, 0, 0.22f), 0, Y, SX, 1.f * S); }
+		H->DrawRect(FLinearColor(1, 1, 1, 0.05f), 0, FMath::Fmod(Tm * 70.f * S, SY), SX, 14.f * S);
+		const int32 Sec = 31 + static_cast<int32>(Tm);
+		const FLinearColor Tc(0.85f, 0.9f, 0.85f, 0.9f);
+		auto Put = [&](const FString& Tx, float X, float Y, bool bRight) { float W = 0.f, Hh = 0.f; H->GetTextSize(Tx, W, Hh, Font, 0.8f * S); const float Px = bRight ? X - W : X; H->DrawText(Tx, FLinearColor(0, 0, 0, 0.8f), Px + 2 * S, Y + 2 * S, Font, 0.8f * S); H->DrawText(Tx, Tc, Px, Y, Font, 0.8f * S); };
+		Put(TEXT("CAM 03   PLÁŇ JIH"), 40 * S, 30 * S, false);
+		Put(FString::Printf(TEXT("02:%02d:%02d:%02d"), 17 + Sec / 60, Sec % 60, static_cast<int32>(FMath::Frac(Tm) * 25.f)), SX - 40 * S, 30 * S, true);
+		Put(FString::Printf(TEXT("OSOB V ZÁBĚRU: %d"), DevShot <= 2 || DevShot == 6 || DevShot == 7 ? 1 : 0), 40 * S, SY - 56 * S, false); // jeho kamera nevidí; při pozření pořád hlásí jednu
+		if (FMath::Fmod(Tm, 1.f) < 0.6f) { H->DrawRect(FLinearColor(0.9f, 0.1f, 0.08f), SX - 118 * S, SY - 50 * S, 12 * S, 12 * S); }
+		Put(TEXT("REC"), SX - 40 * S, SY - 56 * S, true);
+		for (int32 I = 0; I < 4; ++I) // rohové značky
+		{
+			const float Cx = (I & 1) ? SX - 24 * S : 24 * S, Cy = (I & 2) ? SY - 20 * S : 20 * S, Dx = (I & 1) ? -1.f : 1.f, Dy = (I & 2) ? -1.f : 1.f;
+			H->DrawRect(Tc, Dx > 0 ? Cx : Cx - 26 * S, Cy, 26 * S, 2 * S); H->DrawRect(Tc, Cx, Dy > 0 ? Cy : Cy - 26 * S, 2 * S, 26 * S);
+		}
+		Grain(500, 0.1f);
+	}
+	else if (DevFlash < 0)
+	{
+		if (DevShot == 3) // dech mlží hledí
+		{
+			const float B = 0.5f + 0.5f * FMath::Sin(Tm * 2.2f);
+			for (int32 K = 0; K < 8; ++K) { const float E = (0.03f + 0.025f * K) * SY * (0.6f + 0.4f * B); H->DrawRect(FLinearColor(0.7f, 0.8f, 0.9f, 0.025f), 0, SY - E, SX, E); }
+		}
+		if (DevShot >= 6) // hledí praská: praskliny přibývají
+		{
+			const float K = FMath::Clamp((Tm - 28.f) / 5.f, 0.f, 1.f);
+			const FVector2D C0(SX * 0.63f, SY * 0.38f);
+			for (int32 Ray = 0; Ray < 11 && Tm > 28.f; ++Ray)
+			{
+				FVector2D A0 = C0; float Ang = Ray * 0.571f + 0.3f * FMath::Sin(Ray * 5.1f);
+				const int32 Seg = static_cast<int32>((2 + (Ray * 7) % 6) * (0.25f + 0.75f * K) + 1);
+				for (int32 J = 0; J < Seg; ++J)
+				{
+					Ang += 0.5f * FMath::Sin(Ray * 12.9898f + J * 78.233f);
+					const FVector2D A1 = A0 + FVector2D(FMath::Cos(Ang), FMath::Sin(Ang)) * (38.f + 30.f * FMath::Frac(Ray * 0.37f + J * 0.61f)) * S;
+					H->DrawLine(A0.X + 1.5f * S, A0.Y + 1.5f * S, A1.X + 1.5f * S, A1.Y + 1.5f * S, FLinearColor(0, 0, 0, 0.5f), 2.f * S);
+					H->DrawLine(A0.X, A0.Y, A1.X, A1.Y, FLinearColor(0.85f, 0.92f, 1.f, 0.55f), 1.5f * S);
+					A0 = A1;
+				}
+			}
+		}
+		if (DevShot == 7) // prstence zubů se zavírají kolem středu (tunel jeho obličeje tě polyká)
+		{
+			const float K = FMath::Clamp((Tm - 31.5f) / 6.5f, 0.f, 1.f), Beat = 0.03f * FMath::Sin(Tm * 9.f);
+			for (int32 Ring = 0; Ring < 3; ++Ring)
+			{
+				const float Rr = SY * FMath::Max(0.f, FMath::Lerp(0.95f + 0.3f * Ring, -0.1f + 0.06f * Ring, FMath::Pow(K, 1.4f - 0.2f * Ring)) + Beat);
+				const int32 Teeth = 13 + 8 * Ring;
+				const float Rot = Tm * (Ring % 2 ? -0.5f : 0.35f) * (1.f + 2.f * K);
+				const FLinearColor Col = Ring == 0 ? FLinearColor(0, 0, 0, 1.f) : FLinearColor(0.02f * Ring, 0.f, 0.f, 0.55f);
+				for (int32 Q = 0; Q < 260; ++Q)
+				{
+					const float Ang = Q / 260.f * 2.f * PI, Saw = FMath::Abs(FMath::Frac((Ang + Rot) * Teeth / (2.f * PI)) - 0.5f) * 2.f; // 0 špička zubu, 1 mezera
+					const float R0 = Rr * (0.72f + 0.28f * Saw), R1 = SX * 0.75f;
+					H->DrawLine(Mid.X + FMath::Cos(Ang) * R0, Mid.Y + FMath::Sin(Ang) * R0, Mid.X + FMath::Cos(Ang) * R1, Mid.Y + FMath::Sin(Ang) * R1, Col, 26.f * S);
+				}
+			}
+			if (K > 0.9f) { H->DrawRect(FLinearColor(0, 0, 0, (K - 0.9f) * 10.f), 0, 0, SX, SY); }
+		}
+		const float Bar = SY * 0.115f; // filmové pruhy
+		H->DrawRect(FLinearColor::Black, 0, 0, SX, Bar); H->DrawRect(FLinearColor::Black, 0, SY - Bar, SX, Bar);
+		Grain(260, 0.07f);
+	}
+	else { Grain(900, 0.16f); H->DrawRect(FLinearColor(0.4f, 0.f, 0.f, 0.12f), 0, 0, SX, SY); } // podprahový záběr: hrubý šum
+	if (Tm - DevCutAt < 0.13f) // střih: roztržený obraz
+	{
+		for (int32 K = 0; K < 7; ++K) { const float Y = FMath::FRand() * SY, G = FMath::FRand(); H->DrawRect(FLinearColor(G, G, G, 0.5f), FMath::FRandRange(-0.2f, 0.4f) * SX, Y, SX * 0.8f, (3 + 26 * FMath::FRand()) * S); }
+		H->DrawRect(FLinearColor(0, 0, 0, 0.5f), 0, 0, SX, SY);
+	}
+}
+
+// lunar.devourtest [shot]: přesune hráče na pláň, spustí filmovou scénu třetího chycení a vyfotí každý záběr; pak spis (bez pauzy).
+static FAutoConsoleCommandWithWorldAndArgs GDevourTest(TEXT("lunar.devourtest"), TEXT("Headless test of the devour cutscene"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* W)
+	{
+		static FTimerHandle H1, H2;
+		static int32 Next = 0;
+		static bool bShot = false, bStarted = false;
+		bShot = Args.Contains(TEXT("shot")); Next = 0; bStarted = false;
+		W->GetTimerManager().SetTimer(H1, FTimerDelegate::CreateLambda([W]()
+		{
+			ALunarPlanet* Pl = TActorIterator<ALunarPlanet>(W) ? *TActorIterator<ALunarPlanet>(W) : nullptr;
+			ALunarBellwether* B = ALunarBellwether::Get(W);
+			APawn* Me = W->GetFirstPlayerController() ? W->GetFirstPlayerController()->GetPawn() : nullptr;
+			if (!Pl || !B || !Me) { UE_LOG(LogTemp, Display, TEXT("Lunar: devourtest missing")); FPlatformMisc::RequestExit(false); return; }
+			Me->SetActorLocation(Pl->SurfacePoint((Pl->PoleTop() + FVector(9000.0, 5000.0, 0.0) - Pl->Center()).GetSafeNormal()) + FVector(0, 0, 110.0));
+			W->GetTimerManager().SetTimer(H2, FTimerDelegate::CreateLambda([W, B]()
+			{
+				static const float At[] = { 3.f, 7.5f, 10.5f, 14.f, 18.8f, 23.5f, 27.33f, 29.f, 33.f, 33.6f, 36.5f, 42.f, 46.4f };
+				static const TCHAR* const Nm[] = { TEXT("cctv_far"), TEXT("cctv_near"), TEXT("cctv_over"), TEXT("eyes"), TEXT("turned"), TEXT("lift"), TEXT("flash"), TEXT("face"), TEXT("devour"), TEXT("insert"), TEXT("devour2"), TEXT("empty"), TEXT("lens") };
+				if (!bStarted) { bStarted = true; B->bTestNoEnd = true; B->PreviewDevour(); UE_LOG(LogTemp, Display, TEXT("Lunar: devourtest start state=%d"), static_cast<int32>(B->State)); return; }
+				const float Tm = B->DevourTime();
+				if (Next < static_cast<int32>(UE_ARRAY_COUNT(At)) && Tm >= At[Next])
+				{
+					UE_LOG(LogTemp, Display, TEXT("Lunar: devourtest t=%.1f %s state=%d"), Tm, Nm[Next], static_cast<int32>(B->State));
+					if (bShot) { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Screenshots/dev_%02d_%s.png"), Next, Nm[Next]), true, false); }
+					++Next;
+				}
+				if (Tm < 0.f && Next > 0) // scéna skončila: spis
+				{
+					UE_LOG(LogTemp, Display, TEXT("Lunar: devourtest done state=%d shots=%d"), static_cast<int32>(B->State), Next);
+					if (FApp::IsUnattended()) { FPlatformMisc::RequestExit(false); } else { W->GetTimerManager().ClearTimer(H2); }
+				}
+			}), 0.05f, true, 2.f);
+		}), 4.f, false);
 	}));

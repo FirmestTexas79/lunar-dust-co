@@ -34,7 +34,7 @@ public:
 	/** Překryv přes HUD. Vrací true, když má zbytek HUDu zmizet (skrytý konec). */
 	bool Draw(ALunarHUD* H);
 
-	enum class EBell : uint8 { Idle, Observe, Disturb, Hunt, Contact, Leave, Ending };
+	enum class EBell : uint8 { Idle, Observe, Disturb, Hunt, Contact, Leave, Ending, Devour };
 	EBell State = EBell::Idle;
 	int32 Contacts() const;
 	float Distance() const { return Dist; }
@@ -45,7 +45,7 @@ public:
 	FString SightBlocker() const; // test: co stojí mezi okem a obličejem
 	FVector LeverLocation() const;
 	FVector LeverForward() const;
-	bool IsCatching() const { return State == EBell::Contact; }
+	bool IsCatching() const { return State == EBell::Contact || State == EBell::Devour; }
 
 	// testy (lunar.belltest)
 	void TestStart(float Meters, const FVector& Br) { Begin(Meters, Br); }
@@ -54,6 +54,8 @@ public:
 	void TestContact() { Enter(EBell::Contact); }
 	void PreviewCatch() { bPreview = true; Enter(EBell::Contact); }  // lunar.bell catch: jen chycení, bez trestu a bez konce
 	void PreviewEnding() { bTestNoEnd = false; Enter(EBell::Ending); }
+	void PreviewDevour() { Enter(EBell::Devour); }                   // lunar.bell devour: filmová scéna třetího chycení a po ní konec
+	float DevourTime() const { return DevT; }
 	/** Spis skrytého konce (rámeček, vypisovaný a rozpadající se text, zrno). Sdílí ho i ALunarMycelium. True = hráč po dočtení stiskl Enter. */
 	struct FDossier { const TCHAR* Record; const TCHAR* Status; const TCHAR* Big; const TCHAR* L1; const TCHAR* L2; const TCHAR* L3; FString Footer; };
 	static bool DrawDossier(ALunarHUD* H, float SX, float SY, float Tm, const FDossier& D);
@@ -97,6 +99,21 @@ private:
 	void UpdateCatch();
 	void EndCatch();
 	double EndStart = -1.0;
+	// třetí chycení: filmová scéna (průmyslová kamera, střihy, zvednutí, pozření), pak spis POHLCEN
+	float DevT = -1.f, DevCutAt = 0.f;
+	int32 DevShot = -1, DevCue = 0, DevFlash = -1;
+	bool bDevCctv = false;
+	FVector DevO, DevUp, DevF, DevR, DevP0, DevHold, DevCam, DevFace, DevLook;
+	UPROPERTY() class UPointLightComponent* DevLamp = nullptr;
+	UPROPERTY() class UPointLightComponent* DevIR = nullptr;
+	UPROPERTY() class UPostProcessComponent* DevGrade = nullptr;
+	UPROPERTY() class UAudioComponent* DevBed = nullptr;
+	UPROPERTY() class UAudioComponent* DevHeart = nullptr;
+	void BeginDevour();
+	void UpdateDevour(float Dt);
+	void EndDevour();
+	void DevSetShot(int32 S);
+	void DrawDevour(ALunarHUD* H, float SX, float SY);
 	bool bDevourSnd = false;
 
 	void Begin(float Meters, const FVector& InBearing);
