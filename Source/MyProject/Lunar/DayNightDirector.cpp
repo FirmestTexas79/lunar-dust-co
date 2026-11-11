@@ -32,7 +32,7 @@ ADayNightDirector::ADayNightDirector()
 void ADayNightDirector::BeginPlay()
 {
 	Super::BeginPlay();
-	// music_main = hlavní téma (ElevenLabs, 3 min smyčka); music_night jen pro starý plochý svět.
+	// music_main = hlavní téma přes den (ElevenLabs, 3 min smyčka); music_night = temný ambient v noci (ElevenLabs, 7. 11. 2026).
 	const TCHAR* Names[] = { TEXT("music_main"), TEXT("music_night") };
 	UAudioComponent* Comps[] = { MusicDay, MusicNight };
 	for (int32 i = 0; i < 2; ++i)

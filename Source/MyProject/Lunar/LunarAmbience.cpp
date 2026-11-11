@@ -1,0 +1,208 @@
+#include "Lunar/LunarAmbience.h"
+#include "Lunar/LunarPlanet.h"
+#include "Lunar/LunarAudio.h"
+#include "Lunar/LunarStation.h"
+#include "Lunar/LunarBellwether.h"
+#include "Lunar/LunarEconomySubsystem.h"
+#include "Lunar/DayNightDirector.h"
+#include "Components/AudioComponent.h"
+#include "Components/PostProcessComponent.h"
+#include "Components/PointLightComponent.h"
+#include "GameFramework/Character.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "Kismet/GameplayStatics.h"
+#include "EngineUtils.h"
+#include "HAL/IConsoleManager.h"
+#include "Lunar/LunarSettings.h"
+#include "MyProjectCharacter.h"
+#include "UnrealClient.h"
+#include "Misc/Paths.h"
+#include "Misc/App.h"
+#include "TimerManager.h"
+
+ALunarAmbience::ALunarAmbience()
+{
+	PrimaryActorTick.bCanEverTick = true;
+	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
+}
+
+ALunarAmbience* ALunarAmbience::Get(const UWorld* W)
+{
+	return W && TActorIterator<ALunarAmbience>(const_cast<UWorld*>(W)) ? *TActorIterator<ALunarAmbience>(const_cast<UWorld*>(W)) : nullptr;
+}
+
+void ALunarAmbience::Init(ALunarPlanet* InPlanet)
+{
+	Planet = InPlanet;
+	if (!InPlanet) { return; }
+	SetActorLocation(InPlanet->PoleTop());
+	BaseTone = LunarAudio::MakeLoop(RootComponent, TEXT("SFX_Amb_Base_Loop"), 0.55f, 0.f);  // 2D: hučení prázdné budovy
+	Suit = LunarAudio::MakeLoop(RootComponent, TEXT("SFX_Amb_Suit_Loop"), 0.35f, 0.f);     // 2D: dech ve skafandru venku
+	using namespace LunarBase;
+	for (const FVector& At : { FVector(-400, 0, 620), FVector(400, 0, 620), FVector(-HexX, 0, 670), FVector(HexX, 0, 670) }) // zářivky na stropě
+	{
+		USceneComponent* S = NewObject<USceneComponent>(this);
+		S->SetupAttachment(RootComponent); S->SetRelativeLocation(At); S->RegisterComponent();
+		if (UAudioComponent* A = LunarAudio::MakeLoop(S, TEXT("SFX_Amb_Fluoro_Loop"), 0.5f, 1700.f)) { Fluoro.Add(A); }
+	}
+	for (UAudioComponent* A : { BaseTone, Suit }) { if (A && A->GetSound()) { A->Play(); A->AdjustVolume(0.f, 0.01f); } }
+	for (UAudioComponent* A : Fluoro) { if (A->GetSound()) { A->Play(FMath::FRandRange(0.f, 5.f)); } }
+	Grade = NewObject<UPostProcessComponent>(this);
+	Grade->SetupAttachment(RootComponent); Grade->bUnbound = true; Grade->Priority = -1.f; Grade->RegisterComponent();
+	FPostProcessSettings& S = Grade->Settings;
+	S.bOverride_FilmGrainIntensity = true; S.FilmGrainIntensity = 0.3f;
+	S.bOverride_VignetteIntensity = true; S.VignetteIntensity = 0.5f;
+	S.bOverride_SceneFringeIntensity = true; S.SceneFringeIntensity = 0.35f;
+	S.bOverride_ColorSaturation = true; S.bOverride_ColorGain = true; S.bOverride_ColorContrast = true;
+}
+
+void ALunarAmbience::Tick(float Dt)
+{
+	Super::Tick(Dt);
+	ALunarPlanet* Pl = Planet.Get();
+	const ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>();
+	ACharacter* Me = UGameplayStatics::GetPlayerCharacter(this, 0);
+	if (!Pl || !Eco || !Me) { return; }
+	const bool bMenu = Eco->IsMenuOpen();
+	const bool bInside = Pl->IsInBase(Me->GetActorLocation()) || FVector::Dist(Me->GetActorLocation(), Pl->PoleTop() + LunarBase::Garage) < 1100.0;
+	In = FMath::FInterpTo(In, bInside ? 1.f : 0.f, Dt, 1.5f);
+	const ADayNightDirector* DN = TActorIterator<ADayNightDirector>(GetWorld()) ? *TActorIterator<ADayNightDirector>(GetWorld()) : nullptr;
+	const bool bNight = DN && DN->IsDark();
+	const ALunarBellwether* Bw = ALunarBellwether::Get(GetWorld());
+	const bool bCatch = Bw && (Bw->IsCatching() || Bw->State == ALunarBellwether::EBell::Ending);
+	const float Mute = (bMenu || bCatch) ? 0.f : 1.f;
+	if (BaseTone) { BaseTone->AdjustVolume(0.2f, FMath::Max(0.001f, In * Mute)); }
+	if (Suit) { Suit->AdjustVolume(0.2f, FMath::Max(0.001f, (1.f - In) * Mute * (Eco->bDriving ? 0.4f : 1.f))); }
+	for (UAudioComponent* A : Fluoro) { A->AdjustVolume(0.3f, FMath::Max(0.001f, Mute * (Eco->bEmergency ? 0.f : 1.f))); } // nouzové napájení: zářivky zhasnou
+	// barvy obrazu: v základně zelenavé zářivky, venku studeno a bez barev, v noci ještě tmavší a odbarvenější
+	if (Grade)
+	{
+		FPostProcessSettings& S = Grade->Settings;
+		const float N = bNight ? 1.f : 0.f;
+		S.ColorGain = FVector4(FMath::Lerp(0.94f, 0.98f, In), FMath::Lerp(0.97f, 1.03f, In), FMath::Lerp(1.06f, 0.94f, In), 1.f);
+		S.ColorSaturation = FVector4(1.f, 1.f, 1.f, FMath::Lerp(0.78f, 0.9f, In) - 0.12f * N);
+		S.ColorContrast = FVector4(1.f, 1.f, 1.f, 1.06f + 0.06f * N);
+		S.FilmGrainIntensity = 0.25f + 0.15f * N;
+		S.VignetteIntensity = 0.45f + 0.2f * N;
+	}
+	if (bMenu || bCatch) { return; }
+	TickSteps(Me, bInside, Dt);
+	PhantomT -= Dt * (bNight ? 1.8f : 1.f);
+	if (PhantomT <= 0.f) { Phantom(false); }
+	if (!Eco->bEmergency && !(Bw && Bw->State != ALunarBellwether::EBell::Idle)) { TickFlicker(Dt); } // Bellwether si světla řídí sám
+}
+
+FString ALunarAmbience::Phantom(bool bForce)
+{
+	PhantomT = FMath::FRandRange(45.f, 110.f);
+	ALunarPlanet* Pl = Planet.Get();
+	const APawn* Me = UGameplayStatics::GetPlayerPawn(this, 0);
+	if (!Pl || !Me) { return TEXT("none"); }
+	const ADayNightDirector* DN = TActorIterator<ADayNightDirector>(GetWorld()) ? *TActorIterator<ADayNightDirector>(GetWorld()) : nullptr;
+	const bool bNight = DN && DN->IsDark();
+	const FVector P = Me->GetActorLocation();
+	using namespace LunarBase;
+	if (In < 0.5f) // venku: jen v noci, kov základny zasténá v dálce
+	{
+		if (!bNight && !bForce) { return TEXT("none"); }
+		LunarAudio::PlayAt(this, TEXT("SFX_Amb_Creak"), Pl->PoleTop() + FVector(0, 0, 300), 1.f, 9000.f);
+		return TEXT("SFX_Amb_Creak outside");
+	}
+	// uvnitř: zvuk z jiné místnosti (aspoň 9 m od hráče), jako by tam někdo byl
+	static const FVector Rooms[] = { { -600, -300, 120 }, { 600, 300, 120 }, { -HexX, 600, 120 }, { -HexX, -600, 120 }, { HexX, 600, 120 }, { HexX, -600, 120 },
+		{ HexX + 700, 0, 120 }, { -HexX - 700, 0, 120 }, { LiftX, -HallY - 120, 120 }, { 2000, 1900, 150 } };
+	TArray<FVector> Far;
+	for (const FVector& R : Rooms) { const FVector W = Pl->PoleTop() + R; if (FVector::Dist(W, P) > 900.0) { Far.Add(W); } }
+	if (Far.Num() == 0) { return TEXT("none"); }
+	const FVector At = Far[FMath::RandRange(0, Far.Num() - 1)];
+	static const TCHAR* Day[] = { TEXT("SFX_Amb_Steps"), TEXT("SFX_Amb_Knock"), TEXT("SFX_Amb_Creak"), TEXT("SFX_Door_Open"), TEXT("SFX_Radio_Static") };
+	static const TCHAR* Night[] = { TEXT("SFX_Amb_Steps"), TEXT("SFX_Amb_Knock"), TEXT("SFX_Amb_Creak"), TEXT("SFX_Amb_Whisper"), TEXT("SFX_Amb_Whisper"), TEXT("SFX_Amb_Steps") };
+	const TCHAR* S = bNight ? Night[FMath::RandRange(0, UE_ARRAY_COUNT(Night) - 1)] : Day[FMath::RandRange(0, UE_ARRAY_COUNT(Day) - 1)];
+	LunarAudio::PlayAt(this, S, At, FCString::Strcmp(S, TEXT("SFX_Amb_Whisper")) == 0 ? 0.8f : 1.f, 4500.f);
+	return FString::Printf(TEXT("%s at %.0f m"), S, FVector::Dist(At, P) / 100.0);
+}
+
+void ALunarAmbience::TickFlicker(float Dt)
+{
+	if (Flick >= 0.f) // zářivka zakolísá: pár náhodných výpadků během 0,7 s, pak zpět
+	{
+		Flick += Dt;
+		ULocalLightComponent* L = FlickLight.Get();
+		if (!L || Flick > 0.7f) { if (L) { L->SetIntensity(FlickBase); } Flick = -1.f; return; }
+		L->SetIntensity(FMath::FRand() < 0.45f ? FlickBase * FMath::FRandRange(0.f, 0.25f) : FlickBase);
+		return;
+	}
+	FlickerT -= Dt;
+	if (FlickerT > 0.f) { return; }
+	FlickerT = FMath::FRandRange(20.f, 60.f);
+	if (In < 0.5f) { return; }
+	TArray<ULocalLightComponent*> Ls;
+	for (ALunarStation* St : TActorRange<ALunarStation>(GetWorld()))
+	{
+		if (St->Kind != 3) { continue; }
+		TInlineComponentArray<UPointLightComponent*> Ps(St);
+		for (UPointLightComponent* L : Ps) { if (L->Intensity > 0.f) { Ls.Add(L); } }
+	}
+	if (Ls.Num() == 0) { return; }
+	ULocalLightComponent* L = Ls[FMath::RandRange(0, Ls.Num() - 1)];
+	FlickLight = L; FlickBase = L->Intensity; Flick = 0.f;
+	LunarAudio::PlayAt(this, TEXT("SFX_Amb_Flicker"), L->GetComponentLocation(), 0.8f, 2500.f);
+}
+
+void ALunarAmbience::TickSteps(ACharacter* Me, bool bInside, float Dt)
+{
+	const UCharacterMovementComponent* Mv = Me->GetCharacterMovement();
+	const ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>();
+	if (!Mv || !Mv->IsMovingOnGround() || (Eco && Eco->bDriving)) { StepDist = 0.f; return; }
+	const FVector V = Mv->Velocity;
+	const float Sp = static_cast<float>((V - Me->GetActorUpVector() * FVector::DotProduct(V, Me->GetActorUpVector())).Size());
+	if (Sp < 60.f) { StepDist = FMath::Min(StepDist, 150.f); return; }
+	StepDist += Sp * Dt;
+	if (StepDist < 190.f) { return; }
+	StepDist = 0.f;
+	const FString N = FString::Printf(TEXT("SFX_Step_%s_%d"), bInside ? TEXT("Hard") : TEXT("Dust"), FMath::RandRange(1, 4));
+	LunarAudio::Play2D(this, *N, bInside ? 0.35f : 0.45f, FMath::FRandRange(0.9f, 1.08f)); // výška != 1: kroky nejdou do „slyšených“ zvuků Bellwethera
+}
+
+// lunar.ambtest: ozvěna a blikání hned (do logu, co zaznělo).
+static FAutoConsoleCommandWithWorld GAmbTest(TEXT("lunar.ambtest"), TEXT("Plays an ambience phantom sound and a light flicker now"),
+	FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* W)
+	{
+		if (ALunarAmbience* A = ALunarAmbience::Get(W))
+		{
+			const FString S = A->TestPhantom();
+			A->TestFlicker();
+			UE_LOG(LogTemp, Display, TEXT("Lunar: ambtest indoor=%.2f phantom=%s"), A->Indoor(), *S);
+		}
+		else { UE_LOG(LogTemp, Display, TEXT("Lunar: ambtest no ambience actor")); }
+	}));
+
+// lunar.atmotest [shot]: hala (zářivky, barvy), venku před základnou, hala v retro režimu PSX (chvění vrcholů); do logu ozvěny. Pak skončí.
+static FAutoConsoleCommandWithWorldAndArgs GAtmoTest(TEXT("lunar.atmotest"), TEXT("Headless test of the atmosphere: ambience, grading, PSX jitter"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* W)
+	{
+		static FTimerHandle H, Hs;
+		static int32 N = 0;
+		static bool bShot = false;
+		bShot = Args.Contains(TEXT("shot")); N = 0;
+		W->GetTimerManager().SetTimer(H, FTimerDelegate::CreateLambda([W]()
+		{
+			++N;
+			AMyProjectCharacter* C = Cast<AMyProjectCharacter>(UGameplayStatics::GetPlayerPawn(W, 0));
+			ALunarPlanet* P = TActorIterator<ALunarPlanet>(W) ? *TActorIterator<ALunarPlanet>(W) : nullptr;
+			ALunarAmbience* A = ALunarAmbience::Get(W);
+			if (!C || !P || !A) { UE_LOG(LogTemp, Display, TEXT("Lunar: atmotest missing")); FPlatformMisc::RequestExit(false); return; }
+			auto Pose = [&](double X, double Y, double Yaw, float Pitch) { C->SetActorLocationAndRotation(P->PoleTop() + FVector(X, Y, 100), FRotator(0, Yaw, 0)); C->GetCharacterMovement()->Velocity = FVector::ZeroVector; C->PlanetLookDown(Pitch); };
+			auto Snap = [&](const TCHAR* Name) { if (bShot) { const FString F = FPaths::ProjectSavedDir() / FString::Printf(TEXT("Screenshots/atmo_%02d_%s.png"), N, Name); W->GetTimerManager().SetTimer(Hs, FTimerDelegate::CreateLambda([F]() { FScreenshotRequest::RequestScreenshot(F, true, false); }), 0.5f, false); } };
+			if (N == 5) { Pose(0, 520, -90, 2); }
+			if (N == 8) { UE_LOG(LogTemp, Display, TEXT("Lunar: atmotest hall indoor=%.2f phantom=%s"), A->Indoor(), *A->TestPhantom()); A->TestFlicker(); Snap(TEXT("hall")); }
+			if (N == 9) { Pose(0, 2600, -90, 4); }
+			if (N == 13) { UE_LOG(LogTemp, Display, TEXT("Lunar: atmotest outside indoor=%.2f phantom=%s"), A->Indoor(), *A->TestPhantom()); Snap(TEXT("outside")); }
+			if (N == 14) { LunarSettings::Get().bRetro = true; LunarSettings::Get().Retro = 1; LunarSettings::Apply(W); Pose(-650, 450, -55, 10); }
+			if (N == 17) { UE_LOG(LogTemp, Display, TEXT("Lunar: atmotest psx on")); Snap(TEXT("psx")); }
+			if (N == 18) { LunarSettings::Get().Retro = 0; LunarSettings::Apply(W); }
+			if (N == 19) { Snap(TEXT("vhs")); }
+			if (N == 20) { UE_LOG(LogTemp, Display, TEXT("Lunar: atmotest end")); }
+			if (N == 21 && FApp::IsUnattended()) { FPlatformMisc::RequestExit(false); }
+		}), 1.f, true);
+	}));

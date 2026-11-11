@@ -6,6 +6,8 @@
 #include "Engine/World.h"
 #include "Camera/CameraComponent.h"
 #include "Kismet/GameplayStatics.h"
+#include "Kismet/KismetMaterialLibrary.h"
+#include "Materials/MaterialParameterCollection.h"
 #include "Materials/MaterialInstanceDynamic.h"
 
 namespace LunarSettings
@@ -73,6 +75,8 @@ namespace LunarSettings
 					C->SetFieldOfView(V.Fov);
 					C->PostProcessSettings.WeightedBlendables.Array.Reset();             // retro filtr: jediný blendable na kameře hráče
 					static UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_RetroPP.M_RetroPP"));
+					static UMaterialParameterCollection* Mpc = LoadObject<UMaterialParameterCollection>(nullptr, TEXT("/Game/Materials/MPC_Lunar.MPC_Lunar"));
+					if (Mpc) { UKismetMaterialLibrary::SetScalarParameterValue(World, Mpc, TEXT("Psx"), V.bRetro && V.Retro == 1 ? 1.f : 0.f); } // PS1 chvění vrcholů (Tools/add_psx_jitter.py)
 					if (V.bRetro && Base)
 					{
 						UMaterialInstanceDynamic* M = UMaterialInstanceDynamic::Create(Base, C);

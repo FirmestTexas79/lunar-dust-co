@@ -305,7 +305,8 @@ void ALunarHUD::DrawHUD()
 		if (MenuT0 < 0.0)
 		{
 			MenuT0 = Now; MenuPage = 0;
-			if (USoundBase* M = LunarAudio::Load(TEXT("music_main")))
+			USoundBase* MM = LunarAudio::Load(TEXT("music_menu"));                                // vlastní hudba menu (ElevenLabs), záložně hlavní téma
+			if (USoundBase* M = MM ? MM : LunarAudio::Load(TEXT("music_main")))
 			{
 				MenuMusic = UGameplayStatics::CreateSound2D(this, M, 1.f, 1.f, 0.f, nullptr, true, false);
 				if (MenuMusic) { MenuMusic->bIsUISound = true; LunarAudio::Track(MenuMusic, 0.6f, 0); MenuMusic->FadeIn(6.f, 1.f); }

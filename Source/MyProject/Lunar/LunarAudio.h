@@ -15,7 +15,7 @@ namespace LunarAudio
 	{
 		const FString N(Name);
 		if (N.StartsWith(TEXT("music_"))) { return 0; }
-		for (const TCHAR* K : { TEXT("Robot"), TEXT("Drone"), TEXT("Quake"), TEXT("Press"), TEXT("Pour") }) { if (N.Contains(K)) { return 2; } }
+		for (const TCHAR* K : { TEXT("Robot"), TEXT("Drone"), TEXT("Quake"), TEXT("Press"), TEXT("Pour"), TEXT("_Amb_") }) { if (N.Contains(K)) { return 2; } }
 		return 1;
 	}
 	/** Smyčky a hudba si pamatují základní hlasitost, ať jdou přepočítat, když se v nastavení pohne posuvníkem. */

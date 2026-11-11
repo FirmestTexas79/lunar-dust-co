@@ -23,6 +23,7 @@
 #include "Lunar/LunarBasement.h"
 #include "Lunar/LunarBellwether.h"
 #include "Lunar/LunarArmory.h"
+#include "Lunar/LunarAmbience.h"
 #include "Lunar/LunarVehicle.h"
 #include "MyProjectCharacter.h"
 #include "Lunar/LunarAudio.h"
@@ -697,6 +698,7 @@ void ULunarEconomySubsystem::Tick(float DeltaTime)
 					if (ALunarBasement* Bs = GetWorld()->SpawnActor<ALunarBasement>(FVector::ZeroVector, FRotator::ZeroRotator)) { Bs->Init(Pl); } // tajný výtah a sklep
 					if (ALunarBellwether* Bw = GetWorld()->SpawnActor<ALunarBellwether>(FVector::ZeroVector, FRotator::ZeroRotator)) { Bw->Init(Pl); } // entita č. 02 a nouzová páka
 					if (ALunarArmory* Arm = GetWorld()->SpawnActor<ALunarArmory>(FVector::ZeroVector, FRotator::ZeroRotator)) { Arm->Init(Pl); } // pistole na stole s hologramem
+					if (ALunarAmbience* Amb = GetWorld()->SpawnActor<ALunarAmbience>(FVector::ZeroVector, FRotator::ZeroRotator)) { Amb->Init(Pl); } // zvuky prostředí, ozvěny, kroky, barvy obrazu
 				}
 				bTeleported = true;
 			}
