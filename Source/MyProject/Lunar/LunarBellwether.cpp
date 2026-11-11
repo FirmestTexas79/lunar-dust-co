@@ -860,6 +860,7 @@ namespace
 		{ 38.f, TEXT("SFX_Cine_Tinnitus"), 0.8f, 1.f }, { 40.f, TEXT("SFX_Cine_Tape"), 0.6f, 1.f }, { 45.f, TEXT("SFX_Clunk"), 0.5f, 0.6f },
 		{ 46.2f, TEXT("SFX_Cine_Boom"), 1.f, 0.7f }, { 46.2f, TEXT("SFX_Bell_Sting"), 1.f, 0.8f }, { 46.7f, TEXT("SFX_Cine_Tape"), 1.f, 0.7f }, { 47.8f, TEXT("SFX_BellNear"), 1.f, 0.75f } };
 	const float DevFlashAt[] = { 27.3f, 28.6f, 29.5f, 30.2f, 30.8f };
+	bool GDevFilm = false; int32 GDevFrame = 0; // lunar.devourtest film: každý snímek scény do Saved/Film (spouštět s -usefixedtimestep -fps=60)
 	float DevEase(float X) { X = FMath::Clamp(X, 0.f, 1.f); return X * X * (3.f - 2.f * X); }
 }
 
@@ -1020,6 +1021,7 @@ void ALunarBellwether::UpdateDevour(float Dt)
 		+ (bDevCctv ? FRotator(0.12f * FMath::Sin(Tm * 0.7f), 0.15f * FMath::Sin(Tm * 0.43f), 0.f) : FRotator::ZeroRotator);
 	Cam->SetActorLocationAndRotation(P, R);
 	Cam->GetCameraComponent()->SetFieldOfView(Fov);
+	if (GDevFilm) { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Film/f_%05d.jpg"), GDevFrame++), true, false); }
 }
 
 void ALunarBellwether::EndDevour()
@@ -1130,7 +1132,7 @@ static FAutoConsoleCommandWithWorldAndArgs GDevourTest(TEXT("lunar.devourtest"),
 		static FTimerHandle H1, H2;
 		static int32 Next = 0;
 		static bool bShot = false, bStarted = false;
-		bShot = Args.Contains(TEXT("shot")); Next = 0; bStarted = false;
+		bShot = Args.Contains(TEXT("shot")); Next = 0; bStarted = false; GDevFilm = Args.Contains(TEXT("film")); GDevFrame = 0;
 		W->GetTimerManager().SetTimer(H1, FTimerDelegate::CreateLambda([W]()
 		{
 			ALunarPlanet* Pl = TActorIterator<ALunarPlanet>(W) ? *TActorIterator<ALunarPlanet>(W) : nullptr;
