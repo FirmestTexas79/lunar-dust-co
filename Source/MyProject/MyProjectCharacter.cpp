@@ -717,7 +717,7 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 				if (MapView == 0) // kamera za vozidlem; když je za ním zeď (garáž, základna), přisune se blíž
 				{
 					const FTransform& CT = GetCapsuleComponent()->GetComponentTransform();
-					const FVector From = GetActorLocation() + Up * 120.0, Want = CT.TransformPosition(DriveCam());
+					const FVector From = GetActorLocation() + Up * static_cast<double>(DriveCam().Z), Want = CT.TransformPosition(DriveCam()); // nad střechou: velký sběrač jinak kameru zakryje
 					FHitResult CH;
 					FCollisionQueryParams CQ(SCENE_QUERY_STAT(DriveCam), false, this);
 					const FVector Cam = GetWorld()->LineTraceSingleByChannel(CH, From, Want, ECC_Visibility, CQ) ? FVector(CH.Location + (From - Want).GetSafeNormal() * 30.0) : Want;

@@ -67,8 +67,8 @@ static FAutoConsoleCommandWithWorldAndArgs GVehTest(TEXT("lunar.vehtest"), TEXT(
 				Cam = W->SpawnActor<ACameraActor>(From, (V->GetActorLocation() - From).Rotation());
 				PC->SetViewTargetWithBlend(Cam.Get(), 0.f); Log(TEXT("parked")); Snap(TEXT("parked"));
 			}
-			if (N == 6 && V) { PC->SetViewTargetWithBlend(Me, 0.f); Me->EnterVehicleFor(V, Eco); Log(TEXT("enter")); Snap(TEXT("cab")); }
-			if (N >= 8 && N <= 10) { Me->AddMovementInput(Me->GetActorForwardVector(), 1.f); Me->SetActorLocation(Me->GetActorLocation() + Me->GetActorForwardVector() * 400.0, true); Log(TEXT("drive")); }
+			if (N == 6 && V) { PC->SetViewTargetWithBlend(Me, 0.f); Me->EnterVehicleFor(V, Eco); Log(TEXT("enter")); }
+			if (N >= 8 && N <= 10) { Me->AddMovementInput(Me->GetActorForwardVector(), 1.f); Me->SetActorLocation(Me->GetActorLocation() + Me->GetActorForwardVector() * 400.0, true); Log(TEXT("drive")); if (N == 10) { Snap(TEXT("drive")); } }
 			if (N == 11) { Me->ExitVehicleFor(Eco); Log(TEXT("exit")); }
 			if (N == 13 && V)
 			{

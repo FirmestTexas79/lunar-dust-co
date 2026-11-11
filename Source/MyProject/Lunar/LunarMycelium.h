@@ -50,6 +50,7 @@ private:
 	UPROPERTY() TArray<UStaticMeshComponent*> Growths;
 	UPROPERTY() TArray<UPointLightComponent*> Lights;
 	UPROPERTY() UStaticMeshComponent* Bell = nullptr;
+	UPROPERTY() UPointLightComponent* BellLight = nullptr;
 	UPROPERTY() UMaterialInstanceDynamic* WallMat = nullptr;
 	UPROPERTY() UMaterialInstanceDynamic* FloorMat = nullptr;
 	UPROPERTY() UMaterialInstanceDynamic* PanelMat = nullptr;
