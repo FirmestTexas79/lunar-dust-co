@@ -36,6 +36,7 @@ namespace
 	const FVector BwChest[3] = { FVector(36.3, 0, 408.9), FVector(61.9, 0, 227.2), FVector(72.1, 0, 378.4) };
 	const FVector BwFace[3] = { FVector(61.0, 0, 462.3), FVector(104.1, 0, 250.3), FVector(141.1, 0.1, 375.5) };
 	const FVector BwLook[3] = { FVector(0.958, 0, -0.287), FVector(0.944, 0, -0.33), FVector(0.871, -0.105, -0.479) };
+	bool GDevRec = false; int32 GDevFrame = 0; // lunar.devourtest rec: každý snímek scény do Saved/Rec (spouštět s -benchmark -fps=60, pak ffmpeg)
 	constexpr float BwCatchLen = 11.f;   // délka chycení [s]: drapne, pomalu zvedne, pomalu otočí, pomalu přitáhne k hvězdám
 	const FName BwContacts(TEXT("bell_contacts")), BwMet(TEXT("bell_met"));
 	const FLinearColor BwRed(1.f, 0.06f, 0.03f);
@@ -466,6 +467,7 @@ void ALunarBellwether::Tick(float Dt)
 	}
 	case EBell::Devour:
 		UpdateDevour(Dt);
+		if (GDevRec && State == EBell::Devour) { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Rec/f_%05d.png"), GDevFrame++), true, false); }
 		break;
 	case EBell::Leave:
 		Interf = FMath::FInterpConstantTo(Interf, 0.f, Dt, 0.15f);
@@ -1132,7 +1134,7 @@ static FAutoConsoleCommandWithWorldAndArgs GDevourTest(TEXT("lunar.devourtest"),
 		static FTimerHandle H1, H2;
 		static int32 Next = 0;
 		static bool bShot = false, bStarted = false;
-		bShot = Args.Contains(TEXT("shot")); Next = 0; bStarted = false; GDevFilm = Args.Contains(TEXT("film")); GDevFrame = 0;
+		bShot = Args.Contains(TEXT("shot")); Next = 0; bStarted = false; GDevRec = Args.Contains(TEXT("rec")); GDevFrame = 0; GDevFilm = Args.Contains(TEXT("film")); GDevFrame = 0;
 		W->GetTimerManager().SetTimer(H1, FTimerDelegate::CreateLambda([W]()
 		{
 			ALunarPlanet* Pl = TActorIterator<ALunarPlanet>(W) ? *TActorIterator<ALunarPlanet>(W) : nullptr;
