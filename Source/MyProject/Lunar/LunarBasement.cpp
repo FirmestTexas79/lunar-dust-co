@@ -682,3 +682,39 @@ bool ALunarBasement::UseLore(const FVector& P)
 	++LineIdx;
 	return true;
 }
+
+// lunar.loretest [shot]: Lenčin příběh bez hráče. Odemkne sklep, sebere tři kazety (snímky u nich), sjede k Lence, projde všechny rozhovory,
+// počká na prázdnou klec a otevře deník (snímek). Loguje stav úrovní.
+#include "Lunar/LunarDiary.h"
+static FAutoConsoleCommandWithWorldAndArgs GLoreTest(TEXT("lunar.loretest"), TEXT("Headless test of Lenka's story and the diary"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* W)
+	{
+		static FTimerHandle H1;
+		static int32 N = 0;
+		static bool bShot = false;
+		bShot = Args.Contains(TEXT("shot")); N = 0;
+		W->GetTimerManager().SetTimer(H1, FTimerDelegate::CreateLambda([W]()
+		{
+			++N;
+			ALunarBasement* B = ALunarBasement::Get(W);
+			ULunarEconomySubsystem* E = W->GetSubsystem<ULunarEconomySubsystem>();
+			APlayerController* PC = W->GetFirstPlayerController();
+			APawn* Me = PC ? PC->GetPawn() : nullptr;
+			if (!B || !E || !Me) { UE_LOG(LogTemp, Display, TEXT("Lunar: loretest missing")); FPlatformMisc::RequestExit(false); return; }
+			auto Shot = [&](const TCHAR* Nm) { if (bShot) { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Screenshots/lore_%02d_%s.png"), N, Nm), true, false); } };
+			auto Log = [&](const TCHAR* What) { UE_LOG(LogTemp, Display, TEXT("Lunar: loretest t=%d %s unlocked=%d tapes=%d talk=%d free=%d diary=%d below=%d"), N, What, B->bUnlocked, E->GetLevel(TEXT("lenka_tapes")), E->GetLevel(TEXT("lenka_talk")), E->GetLevel(TEXT("lenka_free")), E->GetLevel(TEXT("diary")), B->IsBelow()); };
+			auto Look = [&](const FVector& From, const FVector& To) { Me->SetActorLocation(From); PC->SetControlRotation((To - From).Rotation()); Me->SetActorRotation(FRotator(0, (To - From).Rotation().Yaw, 0)); };
+			if (N == 1) { for (const TCHAR* L : { TEXT("lenka_tapes"), TEXT("lenka_talk"), TEXT("lenka_free") }) { E->SetLevel(L, 0); } E->SetLevel(TEXT("cellar_open"), 1); Log(TEXT("reset")); }
+			if (N == 3 || N == 6 || N == 9) // ke kazetě: snímek, sebrat
+			{
+				const int32 I = (N - 3) / 3; const FVector T = B->TapePos(I);
+				Look(T + FVector(-160, -60, 120), T); Log(*FString::Printf(TEXT("at tape %d (%.0f,%.0f,%.0f)"), I, T.X, T.Y, T.Z)); Shot(*FString::Printf(TEXT("tape%d"), I));
+			}
+			if (N == 4 || N == 7 || N == 10) { const bool bOk = B->UseLore(Me->GetActorLocation()); Log(bOk ? TEXT("took tape") : TEXT("tape FAILED")); }
+			if (N == 12) { Look(B->LenkaPos() + FVector(-230, -40, 100), B->LenkaPos() + FVector(0, 0, 150)); Log(TEXT("cellar")); }
+			if (N >= 14 && N <= 30 && N % 2 == 0) { const bool bOk = B->UseLore(Me->GetActorLocation()); Log(bOk ? TEXT("talk") : TEXT("no talk")); if (N == 14 || N == 24) { Shot(TEXT("talk")); } }
+			if (N == 34) { Log(TEXT("after vanish")); Shot(TEXT("empty")); }
+			if (N == 36) { if (ALunarDiary* D = ALunarDiary::Get(W)) { D->bOpen = true; } Log(TEXT("diary")); Shot(TEXT("diary")); }
+			if (N == 38) { if (FApp::IsUnattended()) { FPlatformMisc::RequestExit(false); } else { W->GetTimerManager().ClearTimer(H1); } }
+		}), 1.f, true, 4.f);
+	}));
