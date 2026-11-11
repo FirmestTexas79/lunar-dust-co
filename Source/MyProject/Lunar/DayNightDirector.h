@@ -60,6 +60,8 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "DayNight")
 	bool IsNight() const { return bNight; }
+	/** Souboj s královnou: denní/noční hudba ztichne (hraje hudba souboje). */
+	void DuckMusic(bool bDuck);
 
 	UFUNCTION(BlueprintPure, Category = "DayNight")
 	ENightPhase GetPhase() const { return bNight ? ENightPhase::Night : bTwilight ? ENightPhase::Twilight : ENightPhase::Day; }

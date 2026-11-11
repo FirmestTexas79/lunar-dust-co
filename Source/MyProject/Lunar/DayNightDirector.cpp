@@ -53,6 +53,11 @@ void ADayNightDirector::SetMusic(bool bNightTrack)
 	if (On && On->GetSound() && !On->IsPlaying()) { On->FadeIn(2.f, 0.35f); }
 }
 
+void ADayNightDirector::DuckMusic(bool bDuck)
+{
+	for (UAudioComponent* M : { MusicDay, MusicNight }) { if (M) { M->AdjustVolume(1.5f, bDuck ? 0.03f : 1.f); } }
+}
+
 int32 ADayNightDirector::GetDay() const
 {
 	const ULunarEconomySubsystem* Eco = GetWorld() ? GetWorld()->GetSubsystem<ULunarEconomySubsystem>() : nullptr;

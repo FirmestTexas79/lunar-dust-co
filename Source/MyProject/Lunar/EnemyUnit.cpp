@@ -3,6 +3,8 @@
 #include "Lunar/DustZone.h"
 #include "Lunar/LunarEconomySubsystem.h"
 #include "Lunar/LunarVisual.h"
+#include "Kismet/GameplayStatics.h"
+#include "Components/AudioComponent.h"
 #include "Lunar/LunarAudio.h"
 #include "Lunar/LunarFx.h"
 #include "Lunar/LunarPlanet.h"
@@ -21,6 +23,7 @@
 #include "UnrealClient.h"
 #include "HAL/IConsoleManager.h"
 #include "Misc/Paths.h"
+#include "Misc/App.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/Pawn.h"
 #include "Camera/CameraActor.h"
@@ -45,7 +48,7 @@ void AEnemyUnit::Init(ADayNightDirector* InDirector, const FVector& InGoal, floa
 {
 	Director = InDirector;
 	Goal = InGoal;
-	Health = InHealth;
+	Health = InHealth; MaxHealth = InHealth;
 	Speed = InSpeed;
 	Bounty = InBounty;
 	if (!bBeetle) { LunarVisual::Tint(Cast<UStaticMeshComponent>(RootComponent), LunarVisual::Enemy); }
@@ -79,7 +82,13 @@ void AEnemyUnit::Tick(float DeltaSeconds)
 bool AEnemyUnit::TakeHit(float Damage)
 {
 	if (bDead) { return true; }
+	if (bQueen && QState == EQueen::Rear) { Damage *= 1.5f; } // vzepnutá královna má odkryté břicho
 	Health -= Damage;
+	if (bQueen && MaxHealth > 0.f && Health > 0.f && Health / MaxHealth < QNextStag && QState != EQueen::Charge) // každých 15 %: vzepne se
+	{
+		QNextStag -= 0.15f; QState = EQueen::Rear; QT = 0.f;
+		LunarAudio::PlayAt(this, TEXT("SFX_NestRoar"), GetActorLocation(), 0.9f, 6000.f);
+	}
 	if (Health > 0.f)
 	{
 		LunarVisual::HitFlash(this, true); // rudě problikne (Tick ho po chvíli zhasne)
@@ -96,6 +105,7 @@ bool AEnemyUnit::TakeHit(float Damage)
 		for (int32 K = 0; K < N; ++K) { ALunarPickup::Drop(GetWorld(), Planet.Get(), GetActorLocation(), 0.0); }
 		if (Belly > 0.3) { ALunarPickup::Drop(GetWorld(), Planet.Get(), GetActorLocation(), Belly); }
 	}
+	if (bQueen) { BossMusicOn(false); bBossOn = false; }
 	if (Director.IsValid()) { Director->NoteKill(); }
 	if (GuardNest.IsValid()) { GuardNest->GuardDied(this, bQueen); }
 	if (ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>())
@@ -228,12 +238,14 @@ bool AEnemyUnit::TickGuard(float Dt, const FVector& Pos, const FVector& Up)
 	if (Me && FVector::Dist(Me->GetActorLocation(), N->Center()) < N->AggroRadius() + 1500.0)
 	{
 		TPos = Ground(Me->GetActorLocation());
+		bool bQHold = false;
+		if (bQueen && TickQueen(Dt, Pos, Up, Me, bQHold)) { return bQHold; }
 		const float D = static_cast<float>(FVector::Dist(Pos, TPos));
 		if (bQueen && WebCool <= 0.f && WebT < 0.f && D > 500.f && D < 2200.f) // královna plive pavučinu
 		{
 			const FVector Mouth = SpMouth(this, Kind, BaseScale, Pos, Up);
 			const float Tf = FMath::Max(D / 1700.f, 0.1f);
-			WebPos = Mouth; WebVel = (Me->GetActorLocation() + Me->GetVelocity() * Tf - Mouth) / Tf; WebT = 0.f; WebBot = -2; WebCool = 4.f;
+			WebPos = Mouth; WebVel = (Me->GetActorLocation() + Me->GetVelocity() * Tf - Mouth) / Tf; WebT = 0.f; WebBot = -2; WebCool = QPhase >= 3 ? 2.5f : 4.f;
 			LunarAudio::PlayAt(this, TEXT("SFX_Web"), Pos, 1.f, 4000.f);
 		}
 		if (D < (bQueen ? 560.f : 250.f) && Kind != ESpiderKind::Jumper) // skákač nekouše (jen skáče na hledí): kousnutí hráče nadhazuje
@@ -249,6 +261,7 @@ bool AEnemyUnit::TickGuard(float Dt, const FVector& Pos, const FVector& Up)
 		}
 		return false;
 	}
+	if (bBossOn) { bBossOn = false; BossMusicOn(false); QState = EQueen::Chase; SpeedMul = 1.f; } // hráč utekl od trůnu
 	WanderT -= Dt;
 	if (WanderT <= 0.f) // toulání kolem hnízda
 	{
@@ -258,6 +271,88 @@ bool AEnemyUnit::TickGuard(float Dt, const FVector& Pos, const FVector& Up)
 		TPos = Ground(N->Center() + (Tx * FMath::Cos(A) + Ty * FMath::Sin(A)) * Rr);
 	}
 	return FVector::Dist(Pos, TPos) < 220.0;
+}
+
+bool AEnemyUnit::TickQueen(float Dt, const FVector& Pos, const FVector& Up, APawn* Me, bool& bHold)
+{
+	ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>();
+	if (!bBossOn) // hráč přišel k trůnu: královna se probudí
+	{
+		bBossOn = true; QT = 0.f; QState = EQueen::Rear;
+		LunarAudio::PlayAt(this, TEXT("SFX_NestRoar"), Pos, 1.f, 8000.f);
+		BossMusicOn(true);
+		if (Eco) { Eco->ShowMessage(FText::FromString(TEXT("KRÁLOVNA SNOVAČŮ se probudila.")), 4.f); }
+	}
+	QT += Dt;
+	const float Frac = BossHealthFrac();
+	const int32 Phase = Frac > 0.66f ? 1 : Frac > 0.33f ? 2 : 3;
+	if (Phase > QPhase) // nová fáze: zařve, vzepne se a vyvrhne snůšku skákačů
+	{
+		QPhase = Phase; QState = EQueen::Rear; QT = 0.f; QSummon = 0.5f;
+		LunarAudio::PlayAt(this, TEXT("SFX_NestRoar"), Pos, 1.f, 8000.f);
+		if (Eco) { Eco->ShowMessage(FText::FromString(QPhase == 2 ? TEXT("Královna povolává snůšku!") : TEXT("Královna zuří!")), 3.f); }
+	}
+	SpeedMul = QPhase >= 3 ? 1.4f : 1.f;
+	const FVector ToMe = Ground(Me->GetActorLocation()) - Pos;
+	const float D = static_cast<float>(ToMe.Size());
+	auto Pulse = [&](float Hz) { LunarVisual::HitFlash(this, FMath::Frac(QT * Hz) < 0.5f); FlashLeft = 0.1f; }; // rudé pulzování = varování
+	if (QPhase >= 2) // snůška: z břicha vylezou skákači
+	{
+		QSummon -= Dt;
+		if (QSummon <= 0.f && GuardNest.IsValid())
+		{
+			QSummon = QPhase >= 3 ? 10.f : 14.f;
+			GuardNest->SpawnBrood(Pos - GetActorForwardVector() * 300.f * BaseScale + Up * 60.f, QPhase >= 3 ? 3 : 2);
+		}
+	}
+	switch (QState)
+	{
+	case EQueen::Rear: // vzepnutí: stojí a řve (okno pro útok, bere 1,5x)
+		bHold = true; Pulse(3.f); TPos = Ground(Me->GetActorLocation());
+		if (QT > 1.8f) { QState = EQueen::Chase; QT = 0.f; }
+		return true;
+	case EQueen::Windup: // nápřah před rozběhem: přikrčí se a míří
+		bHold = true; Pulse(8.f); TPos = Ground(Me->GetActorLocation());
+		if (QT > 1.f)
+		{
+			QState = EQueen::Charge; QT = 0.f;
+			QChargeDir = (ToMe - Up * FVector::DotProduct(ToMe, Up)).GetSafeNormal();
+			LunarAudio::PlayAt(this, TEXT("SFX_NestRoar"), Pos, 0.8f, 6000.f);
+		}
+		return true;
+	case EQueen::Charge: // rozběh rovně přes hráče, kdo stojí v cestě, toho pořádně kousne
+		bHold = false; SpeedMul = 3.2f;
+		TPos = Ground(Pos + QChargeDir * 1500.f);
+		if (D < 520.f * BaseScale && BiteCool <= 0.f)
+		{
+			BiteCool = 1.5f;
+			if (AMyProjectCharacter* Ch = Cast<AMyProjectCharacter>(Me)) { Ch->Bitten(0.7f, Pos); }
+			LunarAudio::PlayAt(this, TEXT("SFX_Bite"), Pos, 1.f, 3000.f);
+			QState = EQueen::Chase; QT = 0.f;
+		}
+		if (QT > 2.2f) { QState = EQueen::Chase; QT = 0.f; }
+		return true;
+	default:
+		break;
+	}
+	QChargeCool -= Dt;
+	if (QPhase >= 2 && QChargeCool <= 0.f && D > 800.f && D < 2600.f) { QState = EQueen::Windup; QT = 0.f; QChargeCool = QPhase >= 3 ? 6.f : 9.f; return true; }
+	return false;
+}
+
+void AEnemyUnit::BossMusicOn(bool bOn)
+{
+	ADayNightDirector* DN = TActorIterator<ADayNightDirector>(GetWorld()) ? *TActorIterator<ADayNightDirector>(GetWorld()) : nullptr;
+	if (DN) { DN->DuckMusic(bOn); }
+	if (bOn && !BossMusic)
+	{
+		if (USoundBase* S = LunarAudio::Load(TEXT("music_boss")))
+		{
+			BossMusic = UGameplayStatics::CreateSound2D(this, S, 1.f, 1.f, 0.f, nullptr, true, false);
+			if (BossMusic) { BossMusic->bIsUISound = true; LunarAudio::Track(BossMusic, 0.7f, 0); BossMusic->FadeIn(1.5f, 1.f); }
+		}
+	}
+	else if (!bOn && BossMusic) { BossMusic->FadeOut(3.f, 0.f); BossMusic = nullptr; }
 }
 
 void AEnemyUnit::Retreat()
@@ -567,7 +662,7 @@ void AEnemyUnit::TickSpider(float Dt)
 		if (O != this && !O->IsAttached() && D > 1.0 && D < Gap) { Dir += V / D * (1.0 - D / Gap) * 0.9; }
 	}
 	Dir -= Up * FVector::DotProduct(Dir, Up); Dir = Dir.GetSafeNormal();
-	const float Sp = bHold || (bJumper && !bBurst) ? 0.f : Speed * (1.f - 0.55f * Lit) * (bRetreat ? 0.85f : 1.f);
+	const float Sp = bHold || (bJumper && !bBurst) ? 0.f : Speed * SpeedMul * (1.f - 0.55f * Lit) * (bRetreat ? 0.85f : 1.f);
 	FVector Face = bHold ? (GoalP - Pos) : Dir; Face -= Up * FVector::DotProduct(Face, Up);
 	if (bJumper && !bBurst) { Face = Face.RotateAngleAxis(Twitch, Up); } // skákač: mezi dávkami cukne hlavou do strany
 	const FVector Fwd = FMath::Lerp(GetActorForwardVector(), Face.GetSafeNormal(), FMath::Min(1.f, Dt * (bJumper ? 18.f : 6.f))).GetSafeNormal();
@@ -929,4 +1024,61 @@ static FAutoConsoleCommandWithWorldAndArgs GBroodTest(TEXT("lunar.broodtest"), T
 				}
 			}), 1.5f, true);
 		}), 7.f, false);
+	}));
+
+// lunar.queentest [shot]: hráč u Královnina trůnu, královna se probudí; zásahy ji provedou fázemi (vzepnutí, snůška, zuřivost) až k smrti.
+static FAutoConsoleCommandWithWorldAndArgs GQueenTest(TEXT("lunar.queentest"), TEXT("Headless test of the spider queen boss fight"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* W)
+	{
+		static FTimerHandle H, Hs;
+		static int32 N = 0;
+		static bool bShot = false;
+		bShot = Args.Contains(TEXT("shot")); N = 0;
+		W->GetTimerManager().SetTimer(H, FTimerDelegate::CreateLambda([W]()
+		{
+			++N;
+			ALunarPlanet* Pl = TActorIterator<ALunarPlanet>(W) ? *TActorIterator<ALunarPlanet>(W) : nullptr;
+			AMyProjectCharacter* Me = W->GetFirstPlayerController() ? Cast<AMyProjectCharacter>(W->GetFirstPlayerController()->GetPawn()) : nullptr;
+			ULunarEconomySubsystem* Eco = W->GetSubsystem<ULunarEconomySubsystem>();
+			ALunarNest* Throne = nullptr;
+			for (ALunarNest* Ne : TActorRange<ALunarNest>(W)) { if (Ne->Tier >= 4 && !Ne->bCleared) { Throne = Ne; } }
+			if (!Pl || !Me || !Eco || !Throne) { UE_LOG(LogTemp, Display, TEXT("Lunar: queentest missing (throne=%d)"), Throne != nullptr); FPlatformMisc::RequestExit(false); return; }
+			AEnemyUnit* Q = nullptr;
+			int32 Jumpers = 0;
+			for (AEnemyUnit* E : TActorRange<AEnemyUnit>(W)) { if (E->IsQueen()) { Q = E; } else if (E->GetKind() == ESpiderKind::Jumper && !E->IsDead()) { ++Jumpers; } }
+			auto Snap = [&](const TCHAR* Name) { if (bShot) { const FString F = FPaths::ProjectSavedDir() / FString::Printf(TEXT("Screenshots/queen_%02d_%s.png"), N, Name); W->GetTimerManager().SetTimer(Hs, FTimerDelegate::CreateLambda([F]() { FScreenshotRequest::RequestScreenshot(F, true, false); }), 0.4f, false); } };
+			auto Log = [&](const TCHAR* What) { UE_LOG(LogTemp, Display, TEXT("Lunar: queentest t=%d %s queen=%s engaged=%d jumpers=%d slain=%d credits=%.0f"), N, What, Q ? *Q->BossState() : TEXT("none"), Q ? Q->IsBossEngaged() : 0, Jumpers, Eco->bQueenSlain, Eco->GetCredits()); };
+			auto Face = [&]() // hráč stojí 14 m od královny a kouká na ni
+			{
+				if (!Q) { return; }
+				const FVector Up = (Q->GetActorLocation() - Pl->Center()).GetSafeNormal();
+				FVector Away = Me->GetActorLocation() - Q->GetActorLocation(); Away -= Up * FVector::DotProduct(Away, Up); Away = Away.GetSafeNormal();
+				if (Away.IsNearlyZero()) { Away = FVector::CrossProduct(Up, FVector::ForwardVector).GetSafeNormal(); }
+				const FVector P = Pl->SurfacePoint((Q->GetActorLocation() + Away * 1400.0 - Pl->Center()).GetSafeNormal());
+				const FVector U2 = (P - Pl->Center()).GetSafeNormal();
+				Me->SetActorLocationAndRotation(P + U2 * 120.0, FRotationMatrix::MakeFromXZ(-Away, U2).ToQuat());
+				Me->PlanetLookDown(-6.f);
+			};
+			auto HitTo = [&](float Fr) { const float Max = Q->Health / FMath::Max(Q->BossHealthFrac(), 0.01f); Q->TakeHit(FMath::Max(1.f, Q->Health - Fr * Max)); };
+			if (N == 1)
+			{
+				Eco->bQueenSlain = false;
+				const FVector P = Pl->SurfacePoint((Throne->Center() - Pl->Center()).GetSafeNormal());
+				Me->SetActorLocation(P + (P - Pl->Center()).GetSafeNormal() * 150.0);
+				Log(TEXT("at throne"));
+			}
+			if (N == 4) { Face(); }
+			if (N == 6) { Face(); Log(TEXT("woke up")); Snap(TEXT("engaged")); }
+			if (N == 7 && Q) { HitTo(0.8f); }
+			if (N == 8) { Log(TEXT("hit to 80% (expect rear)")); Face(); Snap(TEXT("rear")); }
+			if (N == 10 && Q) { HitTo(0.6f); }
+			if (N == 13) { Log(TEXT("hit to 60% (expect phase 2 + brood)")); Face(); Snap(TEXT("phase2")); }
+			if (N == 15 && Q) { HitTo(0.3f); }
+			if (N == 18) { Log(TEXT("hit to 30% (expect phase 3)")); Face(); Snap(TEXT("phase3")); }
+			if (N == 22) { Log(TEXT("phase 3 behaviour")); }
+			if (N == 23 && Q) { Q->TakeHit(1e6f); }
+			if (N == 25) { Log(TEXT("killed")); }
+			if (N == 32) { Log(TEXT("after bell")); }
+			if (N == 33 && FApp::IsUnattended()) { FPlatformMisc::RequestExit(false); }
+		}), 1.f, true);
 	}));

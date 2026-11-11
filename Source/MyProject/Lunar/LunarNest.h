@@ -98,6 +98,8 @@ public:
 	int32 NearestPart(const FVector& P, float MaxDist) const;
 	/** Uložené vyčištěné hnízdo: bez staveb a bez pavučiny. */
 	void ForceGone() { bCleared = true; for (FPart& P : PartsArr) { if (P.M) { P.M->DestroyComponent(); P.M = nullptr; } P.HP = 0.f; } }
+	/** Královna vyvrhne snůšku: Count skákačů jako stráží hnízda. */
+	void SpawnBrood(const FVector& At, int32 Count);
 	/** Stráž/královna zemřela. */
 	void GuardDied(AEnemyUnit* E, bool bQueen);
 
@@ -135,6 +137,6 @@ private:
 	void Clear();
 	void TickSpires(float Dt, APawn* Me);
 	void TickShots(float Dt);
-	void SpawnGuard(const FVector& At, bool bQueen);
+	void SpawnGuard(const FVector& At, bool bQueen, bool bForceJumper = false);
 	FVector T1 = FVector::ForwardVector, T2 = FVector::RightVector;
 };

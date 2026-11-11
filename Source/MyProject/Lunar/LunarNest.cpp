@@ -414,7 +414,12 @@ void ALunarNest::PlayNestSound(FName Sound, FVector At, float Volume)
 	LunarAudio::PlayAt(this, *Sound.ToString(), At, Volume, 6000.f);
 }
 
-void ALunarNest::SpawnGuard(const FVector& At, bool bQueen)
+void ALunarNest::SpawnBrood(const FVector& At, int32 Count)
+{
+	for (int32 K = 0; K < Count; ++K) { SpawnGuard(At + FMath::VRand() * 150.f, false, true); }
+}
+
+void ALunarNest::SpawnGuard(const FVector& At, bool bQueen, bool bForceJumper)
 {
 	ADayNightDirector* DN = NestDirector(GetWorld());
 	ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>();
@@ -423,7 +428,7 @@ void ALunarNest::SpawnGuard(const FVector& At, bool bQueen)
 	FActorSpawnParameters P; P.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 	AEnemyUnit* E = GetWorld()->SpawnActor<AEnemyUnit>(At, FRotator::ZeroRotator, P);
 	if (!E) { return; }
-	const bool bJumper = !bQueen && FMath::FRand() < 0.25f + 0.08f * Tier; // čím větší hnízdo, tím víc skákačů
+	const bool bJumper = !bQueen && (bForceJumper || FMath::FRand() < 0.25f + 0.08f * Tier); // čím větší hnízdo, tím víc skákačů
 	const float Hp = bQueen ? LunarBalance::Queen : bJumper ? LunarBalance::Jumper : LunarBalance::Guard(Day, Tier);
 	E->Init(DN, Pl->PoleTop(), Hp, bQueen ? 200.f : LunarWaves::EnemySpeed(Day) * (bJumper ? 2.6f : 1.1f), bQueen ? 500.0 : (bJumper ? 2.0 : 3.0) + Tier);
 	E->InitSpider(Pl, bQueen ? ESpiderKind::Queen : bJumper ? ESpiderKind::Jumper : ESpiderKind::Spider);
@@ -439,7 +444,14 @@ void ALunarNest::GuardDied(AEnemyUnit* E, bool bQ)
 	if (ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>())
 	{
 		Eco->bQueenSlain = true;
-		Eco->ShowMessage(FText::FromString(TEXT("Pavoučí královna padla! Trůn bez ní nemá kdo bránit.")), 8.f);
+		Eco->AddCredits(8000.0);
+		Eco->ShowMessage(FText::FromString(TEXT("Pavoučí královna padla! Trůn bez ní nemá kdo bránit. (+8 000 kr)")), 8.f);
+		FTimerHandle Hb; // královna se zpovídala Bellwetherovi: daleko za obzorem zazvoní zvon
+		GetWorld()->GetTimerManager().SetTimer(Hb, FTimerDelegate::CreateWeakLambda(this, [this]()
+		{
+			LunarAudio::Play2D(this, TEXT("SFX_Bell"), 0.7f, 0.8f);
+			if (ULunarEconomySubsystem* E2 = GetWorld()->GetSubsystem<ULunarEconomySubsystem>()) { E2->ShowMessage(FText::FromString(TEXT("Někde daleko zazvonil zvon.")), 5.f); }
+		}), 6.f, false);
 	}
 	ALunarPickup::DropChitin(GetWorld(), Planet.Get(), E->GetActorLocation(), 40);
 	ALunarHUD::Achieve(2);

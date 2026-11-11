@@ -46,6 +46,12 @@ public:
 	 *  Královna (bInQueen): obří, s korunou, plive pavučinu. */
 	void InitGuard(class ALunarNest* N, bool bInQueen);
 	bool IsQueen() const { return bQueen; }
+	/** Souboj s královnou běží (hráč u trůnu): HUD kreslí její lištu životů. */
+	bool IsBossEngaged() const { return bQueen && bBossOn && !bDead && Health > 0.f; }
+	float BossHealthFrac() const { return MaxHealth > 0.f ? FMath::Clamp(Health / MaxHealth, 0.f, 1.f) : 0.f; }
+	int32 BossPhase() const { return QPhase; }
+	/** Test: stav souboje (fáze, chování). */
+	FString BossState() const { static const TCHAR* N[] = { TEXT("chase"), TEXT("rear"), TEXT("windup"), TEXT("charge") }; return FString::Printf(TEXT("phase=%d state=%s hp=%.0f/%.0f"), QPhase, N[static_cast<int32>(QState)], Health, MaxHealth); }
 	/** Nažraný nebo ráno: vrací se do doupěte a zmizí. */
 	void Retreat();
 	bool IsRetreating() const { return bRetreat; }
@@ -113,6 +119,18 @@ private:
 	TWeakObjectPtr<class ALunarNest> GuardNest;
 	float BiteCool = 0.f, WanderT = 0.f;
 	bool TickGuard(float Dt, const FVector& Pos, const FVector& Up);
+	// souboj s královnou: 3 fáze podle životů (66 % a 33 %), při každé ztrátě 15 % životů se vzepne (chvíli stojí, bere víc),
+	// od 2. fáze rozběh (nápřah 1 s, pak sprint přes hráče) a snůška skákačů, ve 3. fázi zuří (rychlejší, častěji)
+	enum class EQueen : uint8 { Chase, Rear, Windup, Charge };
+	EQueen QState = EQueen::Chase;
+	float MaxHealth = 0.f, QT = 0.f, QSummon = 8.f, QChargeCool = 6.f, QNextStag = 0.85f, SpeedMul = 1.f;
+	int32 QPhase = 1;
+	bool bBossOn = false;
+	FVector QChargeDir = FVector::ForwardVector;
+	UPROPERTY() class UAudioComponent* BossMusic = nullptr;
+	/** True = královna se teď řídí sama (vzepnutí, nápřah, rozběh); Hold = stojí. */
+	bool TickQueen(float Dt, const FVector& Pos, const FVector& Up, APawn* Me, bool& bHold);
+	void BossMusicOn(bool bOn);
 	// pavučina letící na robota (koule + vlákno)
 	UPROPERTY() UStaticMeshComponent* WebBall = nullptr;
 	UPROPERTY() UStaticMeshComponent* Thread = nullptr;

@@ -8,6 +8,7 @@
 #include "Lunar/LunarFinale.h"
 #include "Lunar/LunarBellwether.h"
 #include "Lunar/LunarArmory.h"
+#include "Lunar/EnemyUnit.h"
 #include "Lunar/LunarVehicle.h"
 #include "Lunar/LunarBasement.h"
 #include "Lunar/LunarVisual.h"
@@ -413,6 +414,30 @@ void ALunarHUD::DrawHUD()
 	// Bellwether: rušení, výpadky, dotyk; skrytý konec zakryje vše (před pauzou, ať ho ESC nepřebije)
 	if (ALunarBellwether* Bw = ALunarBellwether::Get(GetWorld()); Bw && Bw->Draw(this)) { return; }
 	if (ALunarArmory* Arm = ALunarArmory::Get(GetWorld())) { Arm->Draw(this); } // [E] Vzít pistoli
+	for (AEnemyUnit* Boss : TActorRange<AEnemyUnit>(GetWorld())) // souboj s královnou: lišta životů dole nad lištou nástrojů
+	{
+		if (!Boss->IsBossEngaged()) { continue; }
+		static float Trail = 1.f; static double Seen = 0.0;
+		const double NowB = GetWorld()->GetRealTimeSeconds();
+		const float Fr = Boss->BossHealthFrac(), DtB = static_cast<float>(FMath::Min(NowB - Seen, 0.1)); Seen = NowB;
+		Trail = Fr > Trail ? Fr : FMath::FInterpTo(Trail, Fr, DtB, 1.6f);                                     // bledá stopa ubraných životů
+		const float Sb = Canvas->SizeY / 720.f, W = 560.f * Sb, Hb = 9.f * Sb, X = (Canvas->SizeX - W) * 0.5f, Y = 590.f * Sb;
+		UFont* F = GEngine->GetLargeFont();
+		const FString Name = TEXT("K R Á L O V N A   S N O V A Č Ů");
+		float Tw = 0.f, Th = 0.f; GetTextSize(Name, Tw, Th, F, 0.55f * Sb);
+		DrawText(Name, FLinearColor(0, 0, 0, 0.8f), X + 2.f * Sb, Y - Th - 4.f * Sb + 2.f * Sb, F, 0.55f * Sb);
+		DrawText(Name, FLinearColor(0.92f, 0.86f, 0.78f), X, Y - Th - 4.f * Sb, F, 0.55f * Sb);
+		static const TCHAR* Ph[] = { TEXT(""), TEXT("I"), TEXT("II"), TEXT("III") };
+		GetTextSize(Ph[Boss->BossPhase()], Tw, Th, F, 0.55f * Sb);
+		DrawText(Ph[Boss->BossPhase()], FLinearColor(0.85f, 0.15f, 0.1f), X + W - Tw, Y - Th - 4.f * Sb, F, 0.55f * Sb);
+		DrawRect(FLinearColor(0.75f, 0.7f, 0.62f, 0.9f), X - 2.f * Sb, Y - 2.f * Sb, W + 4.f * Sb, Hb + 4.f * Sb);    // kostěný rám
+		DrawRect(FLinearColor(0.03f, 0.02f, 0.02f, 0.95f), X, Y, W, Hb);
+		DrawRect(FLinearColor(0.9f, 0.82f, 0.7f, 0.85f), X, Y, W * Trail, Hb);
+		DrawRect(FLinearColor(0.55f, 0.03f, 0.02f, 1.f), X, Y, W * Fr, Hb);
+		DrawRect(FLinearColor(0.85f, 0.12f, 0.06f, 1.f), X, Y, W * Fr, Hb * 0.35f);
+		for (const float M : { 0.66f, 0.33f }) { DrawRect(FLinearColor(0.75f, 0.7f, 0.62f, 0.9f), X + W * M - Sb, Y, 2.f * Sb, Hb); } // hranice fází
+		break;
+	}
 	// pauza: ESC (v editoru ESC ukončí hru, tam funguje P)
 	if (PC->WasInputKeyJustPressed(EKeys::Escape) || PC->WasInputKeyJustPressed(EKeys::P))
 	{

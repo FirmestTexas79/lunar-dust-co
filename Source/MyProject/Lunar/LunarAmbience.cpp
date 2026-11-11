@@ -198,10 +198,11 @@ static FAutoConsoleCommandWithWorldAndArgs GAtmoTest(TEXT("lunar.atmotest"), TEX
 			if (N == 8) { UE_LOG(LogTemp, Display, TEXT("Lunar: atmotest hall indoor=%.2f phantom=%s"), A->Indoor(), *A->TestPhantom()); A->TestFlicker(); Snap(TEXT("hall")); }
 			if (N == 9) { Pose(0, 2600, -90, 4); }
 			if (N == 13) { UE_LOG(LogTemp, Display, TEXT("Lunar: atmotest outside indoor=%.2f phantom=%s"), A->Indoor(), *A->TestPhantom()); Snap(TEXT("outside")); }
-			if (N == 14) { LunarSettings::Get().bRetro = true; LunarSettings::Get().Retro = 1; LunarSettings::Apply(W); Pose(-650, 450, -55, 10); }
+			static bool bOldRetro = true; static int32 OldRetro = 0;
+			if (N == 14) { bOldRetro = LunarSettings::Get().bRetro; OldRetro = LunarSettings::Get().Retro; LunarSettings::Get().bRetro = true; LunarSettings::Get().Retro = 1; LunarSettings::Apply(W); Pose(-650, 450, -55, 10); }
 			if (N == 17) { UE_LOG(LogTemp, Display, TEXT("Lunar: atmotest psx on")); Snap(TEXT("psx")); }
-			if (N == 18) { LunarSettings::Get().Retro = 0; LunarSettings::Apply(W); }
-			if (N == 19) { Snap(TEXT("vhs")); }
+			if (N == 18) { LunarSettings::Get().bRetro = bOldRetro; LunarSettings::Get().Retro = OldRetro; LunarSettings::Apply(W); } // původní nastavení zpět
+			if (N == 19) { Snap(TEXT("normal")); }
 			if (N == 20) { UE_LOG(LogTemp, Display, TEXT("Lunar: atmotest end")); }
 			if (N == 21 && FApp::IsUnattended()) { FPlatformMisc::RequestExit(false); }
 		}), 1.f, true);
