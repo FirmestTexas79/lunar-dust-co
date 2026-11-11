@@ -29,7 +29,7 @@ public:
 private:
 	TWeakObjectPtr<ALunarPlanet> Planet;
 	TWeakObjectPtr<ACameraActor> Cam;
-	float T = -1.f, Skip = 0.f, CheckT = 1.f, StepT = 0.f, TypeT = 0.f;
+	float T = -1.f, Skip = 0.f, CheckT = 1.f, StepT = 0.f, TypeT = 0.f, WakeT = 10.f;
 	int32 LastChars = 0;
 	bool bChecked = false;
 	FVector EyeAt = FVector::ZeroVector; FRotator EyeRot = FRotator::ZeroRotator;
