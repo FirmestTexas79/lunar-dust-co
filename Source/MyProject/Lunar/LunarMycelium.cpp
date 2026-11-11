@@ -317,7 +317,7 @@ static FAutoConsoleCommandWithWorldAndArgs GMycelTest(TEXT("lunar.myceltest"), T
 				++N;
 				auto Snap = [&](const TCHAR* Name) { if (bShot) { const FString F = FPaths::ProjectSavedDir() / FString::Printf(TEXT("Screenshots/mycel_%02d_%s.png"), N, Name); W->GetTimerManager().SetTimer(Hs, FTimerDelegate::CreateLambda([F]() { FScreenshotRequest::RequestScreenshot(F, true, false); }), 0.5f, false); } };
 				auto Log = [&](const TCHAR* What) { UE_LOG(LogTemp, Display, TEXT("Lunar: myceltest t=%d %s stage=%d ready=%d walked=%.0f p=%.2f relx=%.0f relz=%.0f"), N, What, My->GetStage(), My->Ready(), My->Walked, My->Progress(), Me->GetActorLocation().X - My->GetActorLocation().X, Me->GetActorLocation().Z - My->GetActorLocation().Z); };
-				auto View = [&]() { if (!Cam.IsValid()) { Cam = W->SpawnActor<ACameraActor>(Me->GetActorLocation(), FRotator::ZeroRotator); } Cam->SetActorLocationAndRotation(Me->GetActorLocation() + FVector(0, 0, 60), FRotator(-7.f, 5.f, 0.f)); PC->SetViewTargetWithBlend(Cam.Get(), 0.f); };
+				auto View = [&]() { if (!Cam.IsValid()) { Cam = W->SpawnActor<ACameraActor>(Me->GetActorLocation(), FRotator::ZeroRotator); } Cam->SetActorLocationAndRotation(Me->GetActorLocation() + FVector(0, 0, 60), FRotator(-7.f, 5.f, 0.f)); PC->SetViewTargetWithBlend(Cam.Get(), 0.f); Me->SetActorHiddenInGame(true); }; // ruce a nástroj by zakryly kameru
 				if (N == 1) { Eco->SetLevel(FName(TEXT("shrooms")), 5); My->bTestNoEnd = true; Log(TEXT("shrooms5")); }
 				if (N == 2) { My->Begin(); Log(TEXT("taste")); }
 				if (N == 3) { Snap(TEXT("fade")); Log(TEXT("fade")); }
