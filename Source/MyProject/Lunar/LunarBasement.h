@@ -105,7 +105,8 @@ private:
 	UPROPERTY() UPointLightComponent* TapeBeacon = nullptr;
 	bool bTapesPlaced = false;
 	int32 LineIdx = 0;
-	float SayT = 0.f, VanishT = -1.f;
+	float SayT = 0.f, VanishT = -100.f, TapeSubT = 0.f;
+	FString TapeSub;
 	void PlaceTapes();
 	int32 RecFrame = 0;
 	FString Say;

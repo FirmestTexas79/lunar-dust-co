@@ -430,12 +430,13 @@ void ALunarBasement::Tick(float Dt)
 	if (TapeBeacon) { TapeBeacon->SetIntensity(Tapes.IsValidIndex(2) && Tapes[2]->IsVisible() ? 6.f + 5.f * FMath::Sin(GetWorld()->GetTimeSeconds() * 2.f) : 0.f); }
 	if (SayT > 0.f) { SayT -= Dt; Talk = 1.f; if (SayT <= 0.f) { Say.Empty(); Talk = 0.f; } }
 	if (Pup && Eco()) { Pup->SetVisibility(!Eco()->GetLevel(FName(TEXT("lenka_free"))), true); }
+	TapeSubT -= Dt;
+	if (VanishT > -99.f) { VanishT += Dt; } // záporné = Lenka ještě dořekne poslední větu
 	if (VanishT >= 0.f) // poslední rozhovor: zhasne, a když se rozsvítí, klec je prázdná
 	{
-		VanishT += Dt;
 		if (Bulb) { Bulb->SetIntensity(VanishT < 3.2f ? 0.f : 55.f); BulbFlick = 1.f; }
 		if (VanishT > 1.5f && Eco() && !Eco()->GetLevel(FName(TEXT("lenka_free")))) { Eco()->SetLevel(FName(TEXT("lenka_free")), 1); Say.Empty(); LunarAudio::Play2D(this, TEXT("SFX_BellNear"), 0.5f, 1.2f); }
-		if (VanishT > 3.2f) { VanishT = -1.f; ALunarHUD::Achieve(5); Eco()->ShowMessage(FText::FromString(TEXT("Klec je prázdná. Zamčená zevnitř.")), 5.f); }
+		if (VanishT > 3.2f) { VanishT = -100.f; ALunarHUD::Achieve(5); Eco()->ShowMessage(FText::FromString(TEXT("Klec je prázdná. Zamčená zevnitř.")), 5.f); }
 	}
 	const FVector P = Me->GetActorLocation();
 	const FVector Rel = P - Cel;
@@ -511,6 +512,15 @@ bool ALunarBasement::Draw(ALunarHUD* H)
 			H->DrawRect(Ink, CX - B, Y + Hh + 12.f * S, 6.f * S + 2 * B, 6.f * S + B); H->DrawRect(Paper, CX, Y + Hh + 11.f * S, 6.f * S, 7.f * S);
 			H->DrawText(Msg, Ink, X + 17.f * S * Sc, Y + 6.f * S * Sc, Font, Ts * S);
 		}
+	}
+	if (TapeSubT > 0.f && !TapeSub.IsEmpty()) // titulky kazety dole
+	{
+		TArray<FString> Words; TapeSub.ParseIntoArray(Words, TEXT(" "));
+		TArray<FString> Lines; FString Ln;
+		for (const FString& Wd : Words) { const FString Tr = Ln.IsEmpty() ? Wd : Ln + TEXT(" ") + Wd; if (TW(Tr, 0.62f) > SX * 0.62f && !Ln.IsEmpty()) { Lines.Add(Ln); Ln = Wd; } else { Ln = Tr; } }
+		if (!Ln.IsEmpty()) { Lines.Add(Ln); }
+		float Yy = SY - 210 * S - Lines.Num() * 26 * S;
+		for (const FString& L2 : Lines) { Txt(L2, (SX - TW(L2, 0.62f)) * 0.5f, Yy, FLinearColor(0.95f, 0.9f, 0.75f), 0.62f); Yy += 26 * S; }
 	}
 	if (InCut()) { const float Bar = SY * 0.11f; H->DrawRect(FLinearColor::Black, 0, 0, SX, Bar); H->DrawRect(FLinearColor::Black, 0, SY - Bar, SX, Bar); }
 	if (Black > 0.001f) { H->DrawRect(FLinearColor(0, 0, 0, Black), 0, 0, SX, SY); }
@@ -650,7 +660,7 @@ bool ALunarBasement::LorePrompt(const FVector& P, FVector& At, FString& Label) c
 	{
 		if (Tapes[I] && Tapes[I]->IsVisible() && FVector::Dist(P, Tapes[I]->GetComponentLocation()) < 260.f) { At = Tapes[I]->GetComponentLocation() + (Tapes[I]->GetComponentLocation() - Planet->Center()).GetSafeNormal() * 30.0; Label = TEXT("Sebrat kazetu"); return true; }
 	}
-	if (bBelow && !E->GetLevel(BsFree) && VanishT < 0.f && Head && FVector::Dist(P, LenkaPos()) < 330.f) { At = Head->GetComponentLocation() + FVector(0, 0, 70); Label = TEXT("Mluvit s Lenkou"); return true; }
+	if (bBelow && !E->GetLevel(BsFree) && VanishT < -99.f && Head && FVector::Dist(P, LenkaPos()) < 330.f) { At = Head->GetComponentLocation() + FVector(0, 0, 70); Label = TEXT("Mluvit s Lenkou"); return true; }
 	return false;
 }
 
@@ -668,7 +678,11 @@ bool ALunarBasement::UseLore(const FVector& P)
 				E->SetLevel(BsTapes, E->GetLevel(BsTapes) | (1 << I));
 				LunarAudio::Play2D(this, TEXT("SFX_Clunk"), 0.6f, 1.6f);
 				LunarAudio::Play2D(this, TEXT("SFX_Radio_Static"), 0.5f, 0.9f);
-				E->ShowMessage(FText::FromString(FString::Printf(TEXT("Kazeta %d/3. Přepis je v deníku [L]."), TapeCount())), 5.f, TEXT("blip_ghost"));
+				const FString Vo = FString::Printf(TEXT("VO_Tape_%d"), I + 1);
+				LunarAudio::Play2D(this, *Vo, 1.f);
+				USoundBase* VS = LunarAudio::Load(*Vo);
+				TapeSub = BsTapeTx[I]; TapeSubT = VS ? VS->GetDuration() + 1.f : 9.f;
+				E->ShowMessage(FText::FromString(FString::Printf(TEXT("Kazeta %d/3. Přepis je v deníku [J]."), TapeCount())), 5.f, TEXT("blip_ghost"));
 				return true;
 			}
 		}
@@ -680,9 +694,13 @@ bool ALunarBasement::UseLore(const FVector& P)
 	const int32 Cnt = static_cast<int32>(Stage == 0 ? UE_ARRAY_COUNT(BsLinesA) : Stage == 1 ? UE_ARRAY_COUNT(BsLinesB) : UE_ARRAY_COUNT(BsLinesC));
 	if (LineIdx >= Cnt) { LineIdx = Stage == 1 ? 0 : Cnt - 1; }
 	Say = L[LineIdx]; SayT = 4.5f; BubT = 0.f;
-	LunarAudio::Play2D(this, TEXT("blip_ghost"), 0.6f, 0.8f + 0.1f * LineIdx);
+	{
+		const FString Vo = FString::Printf(TEXT("VO_Lenka%c_%d"), Stage == 0 ? TEXT('A') : Stage == 1 ? TEXT('B') : TEXT('C'), LineIdx + 1);
+		if (USoundBase* VS = LunarAudio::Load(*Vo)) { LunarAudio::PlayAt(this, *Vo, Head->GetComponentLocation(), 1.f, 1800.f); SayT = FMath::Max(2.5f, VS->GetDuration() + 0.8f); }
+		else { LunarAudio::Play2D(this, TEXT("blip_ghost"), 0.6f, 0.8f + 0.1f * LineIdx); }
+	}
 	if (Stage == 0 && LineIdx == Cnt - 1) { E->SetLevel(BsTalk, 1); LineIdx = -1; }
-	if (Stage == 2 && LineIdx == Cnt - 1) { VanishT = 0.f; SayT = 1.5f; }
+	if (Stage == 2 && LineIdx == Cnt - 1) { VanishT = -SayT + 1.f; } // dořekne „Zhasni“, pak tma
 	++LineIdx;
 	return true;
 }

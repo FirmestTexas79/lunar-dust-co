@@ -1,4 +1,4 @@
-// THE LAST SWEEP - deník (klávesa L): úkoly vlevo, zápisy vpravo. Hlavní hrdina si v něm povídá sám se sebou.
+// THE LAST SWEEP - deník (klávesa J, journal): úkoly vlevo, zápisy vpravo. Hlavní hrdina si v něm povídá sám se sebou.
 // Zápisy se odemykají podle toho, co se ve hře stalo (stav se jen čte, nic se kvůli deníku nemění); maska je v úrovni ekonomiky diary.
 #pragma once
 
@@ -16,7 +16,7 @@ public:
 	ALunarDiary();
 	virtual void Tick(float Dt) override;
 	static ALunarDiary* Get(const UWorld* W);
-	/** Kreslí deník, když je otevřený (L). True = zakryl obrazovku. */
+	/** Kreslí deník, když je otevřený (J). True = zakryl obrazovku. */
 	bool Draw(ALunarHUD* H);
 	bool bOpen = false;
 	int32 Mask() const;

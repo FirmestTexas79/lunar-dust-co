@@ -69,7 +69,7 @@ void ALunarDiary::Tick(float Dt)
 {
 	Super::Tick(Dt);
 	APlayerController* PC = GetWorld()->GetFirstPlayerController();
-	if (PC && PC->WasInputKeyJustPressed(EKeys::L)) { bOpen = !bOpen; Scroll = 0.f; NewestId = -1; LunarAudio::Play2D(this, TEXT("SFX_Clunk"), 0.3f, 1.8f); }
+	if (PC && PC->WasInputKeyJustPressed(EKeys::J)) { bOpen = !bOpen; Scroll = 0.f; NewestId = -1; LunarAudio::Play2D(this, TEXT("SFX_Clunk"), 0.3f, 1.8f); }
 	if (bOpen && PC && (PC->WasInputKeyJustPressed(EKeys::Escape))) { bOpen = false; }
 	if (bOpen && PC) { Scroll += (PC->WasInputKeyJustPressed(EKeys::MouseScrollDown) ? 1.f : 0.f) - (PC->WasInputKeyJustPressed(EKeys::MouseScrollUp) ? 1.f : 0.f); Scroll = FMath::Max(0.f, Scroll); }
 	PollT -= Dt;
@@ -84,7 +84,7 @@ void ALunarDiary::Tick(float Dt)
 	{
 		if ((M & (1 << I)) || !Cond(I)) { continue; }
 		M |= 1 << I; Eco->SetLevel(DyMask, M);
-		if (!bSilent) { NewestId = I; Eco->ShowMessage(FText::FromString(FString::Printf(TEXT("Nový zápis v deníku: %s   [L]"), DyEntries[I].Title)), 5.f); LunarAudio::Play2D(this, TEXT("SFX_Clunk"), 0.25f, 2.2f); }
+		if (!bSilent) { NewestId = I; Eco->ShowMessage(FText::FromString(FString::Printf(TEXT("Nový zápis v deníku: %s   [J]"), DyEntries[I].Title)), 5.f); LunarAudio::Play2D(this, TEXT("SFX_Clunk"), 0.25f, 2.2f); }
 		break; // jeden zápis za vteřinu, ať se hlášení nepřepisují
 	}
 }
@@ -120,7 +120,7 @@ bool ALunarDiary::Draw(ALunarHUD* H)
 	// levá strana: úkoly
 	float Ly = Y + 22 * S;
 	H->DrawText(TEXT("DENÍK"), DyInk, X + 28 * S, Ly, F, 1.f * S);
-	H->DrawText(TEXT("[L] zavřít   kolečko: listovat"), DyFaded, X + Pg - 260 * S, Ly + 10 * S, F, 0.5f * S);
+	H->DrawText(TEXT("[J] zavřít   kolečko: listovat"), DyFaded, X + Pg - 260 * S, Ly + 10 * S, F, 0.5f * S);
 	Ly += 56 * S;
 	H->DrawText(TEXT("Co dělat"), DyRed, X + 28 * S, Ly, F, 0.72f * S); Ly += 34 * S;
 	auto Task = [&](const FString& T, bool bDone, const FString& Hint)

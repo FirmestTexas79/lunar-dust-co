@@ -716,7 +716,7 @@ void ULunarEconomySubsystem::Tick(float DeltaTime)
 					if (ALunarArmory* Arm = GetWorld()->SpawnActor<ALunarArmory>(FVector::ZeroVector, FRotator::ZeroRotator)) { Arm->Init(Pl); } // pistole na stole s hologramem
 					if (ALunarAmbience* Amb = GetWorld()->SpawnActor<ALunarAmbience>(FVector::ZeroVector, FRotator::ZeroRotator)) { Amb->Init(Pl); } // zvuky prostředí, ozvěny, kroky, barvy obrazu
 					if (ALunarMycelium* My = GetWorld()->SpawnActor<ALunarMycelium>(FVector::ZeroVector, FRotator::ZeroRotator)) { My->Init(Pl); } // skrytý konec ROZPUŠTĚN
-					GetWorld()->SpawnActor<ALunarDiary>(FVector::ZeroVector, FRotator::ZeroRotator); // deník (L)
+					GetWorld()->SpawnActor<ALunarDiary>(FVector::ZeroVector, FRotator::ZeroRotator); // deník (J)
 					if (ALunarIntro* In = GetWorld()->SpawnActor<ALunarIntro>(FVector::ZeroVector, FRotator::ZeroRotator)) { In->Init(Pl); } // úvod nové hry
 				}
 				bTeleported = true;

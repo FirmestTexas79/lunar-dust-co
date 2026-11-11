@@ -46,7 +46,7 @@ Co začne jako klidné čištění, se časem změní na továrnu. A když je uk
 - **Automatizace.** Pásy bez mřížky se zatáčkami, tankery, lis na cihly, kontejnery daleko od základny a roboti, kteří kolem nich uklízejí sami.
 - **Dvě vozidla v garáži:** Zametač Z-1 a těžký pásový sběrač TS-9 „Krtek“ (9000 kr, 3 m válec, kabina se světlomety, majáky, 4× větší zásobník, silnější náraz). Vylepšení platí pro obě, v garáži se mezi nimi přepíná.
 - **Úvod nové hry:** dopis z personálního oddělení (začerněné slovo), přílet nad základnu se vzkazy řídícího střediska, probuzení v hale a pět kroků nápovědy. Mezerník (podržet) přeskočí film.
-- **Deník (L):** úkoly vlevo, zápisy hlavního hrdiny vpravo; přibývají podle toho, co se ve hře stane.
+- **Deník (J):** úkoly vlevo, zápisy hlavního hrdiny vpravo; přibývají podle toho, co se ve hře stane.
 - **Lenčin příběh:** po odemčení sklepa s ní jde mluvit (E). Pošle hráče pro tři kazety (garáž, hala u výtahu, venku u modrého světla). Po všech třech dořekne, co se stalo se směnou, a klec zůstane prázdná (achievement Poslední píseň).
 - **Skrytý konec MYCELIUM / ROZPUŠTĚN:** v noci s aspoň 5 houbami ve vitríně vitrína šeptá a jde je [E] ochutnat. Následuje nekonečná chodba, která se postupně rozpadá (houby, dýchající zdi, rudá světla, Bellwether vpředu).
 - **Odměny za zóny.** Dokončená zóna zeleně zabliká a vyplatí podle vzdálenosti od základny.
@@ -114,7 +114,8 @@ Z první osoby ho vidíš jen jako stín a ruce, třetí osobu zapneš klávesou
 | jízda vozidlem | vozidlo se naklání podle terénu; náraz do pavouků a staveb hnízd jim dá poškození podle rychlosti |
 | X | tanker (1 kg) v náručí, LMB ho položí na pás |
 | pravé tlačítko | bez zbraně střílí vysavač (blaster); podržením na robotu ho vezmeš do inventáře |
-| J | seznam achievementů |
+| J | deník (journal): úkoly a zápisy |
+| K | seznam achievementů |
 | V | první / třetí osoba |
 | Esc (v editoru P) | pauza: pokračovat, uložit, načíst, nastavení, hlavní menu, vypnout |
 | M | mapa (pohled shora, celý Měsíc) |

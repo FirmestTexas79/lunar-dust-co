@@ -45,7 +45,7 @@ namespace
 		TEXT("Vysyp prach do PŘIJÍMAČE vzadu v hale (E)."),
 		TEXT("Prodej ho: E na tlačítko přijímače."),
 		TEXT("Za kredity si u NÁSTROJŮ kup lepší nástroj (E)."),
-		TEXT("Deník (L) si pamatuje, co dělat. Hodně štěstí.") };
+		TEXT("Deník (J) si pamatuje, co dělat. Hodně štěstí.") };
 	constexpr int32 InStepN = UE_ARRAY_COUNT(InSteps);
 	float InEase(float X) { X = FMath::Clamp(X, 0.f, 1.f); return X * X * (3.f - 2.f * X); }
 }
@@ -102,7 +102,7 @@ void ALunarIntro::Tick(float Dt)
 		APlayerController* PC = GetWorld()->GetFirstPlayerController();
 		Skip = PC && PC->IsInputKeyDown(EKeys::SpaceBar) ? Skip + Dt : 0.f;
 		if (Skip > 1.f || T > InFlyEnd) { Finish(); return; }
-		for (const FRadio& R : InRadio) { if (T - Dt < R.At && T >= R.At) { LunarAudio::Play2D(this, TEXT("blip_base"), 0.8f); LunarAudio::Play2D(this, TEXT("SFX_Radio_Static"), 0.25f, 1.3f); } }
+		for (int32 Ri = 0; Ri < static_cast<int32>(UE_ARRAY_COUNT(InRadio)); ++Ri) { if (T - Dt < InRadio[Ri].At && T >= InRadio[Ri].At) { LunarAudio::Play2D(this, *FString::Printf(TEXT("VO_Radio_%d"), Ri + 1), 1.f); LunarAudio::Play2D(this, TEXT("SFX_Radio_Static"), 0.2f, 1.3f); } } // vzkazy řídícího střediska (ElevenLabs)
 		if (ACameraActor* C = Cam.Get(); C && Planet.IsValid() && T > InLetterEnd - 1.f) // přílet: nad pólem, pak dolů k hale a do očí hráče
 		{
 			const FVector Pole = Planet->PoleTop();

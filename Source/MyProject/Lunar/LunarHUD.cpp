@@ -93,9 +93,9 @@ void ALunarHUD::DrawHUD()
 			DrawLine(CX + Rr * FMath::Cos(A0), CY + Rr * FMath::Sin(A0), CX + Rr * FMath::Cos(A1), CY + Rr * FMath::Sin(A1), bOn ? FLinearColor(1.f, 0.55f, 0.1f) : FLinearColor(1.f, 1.f, 1.f, 0.25f), bOn ? 4.f : 2.f);
 		}
 	}
-	// J: seznam achievementů (jako v Factoriu, ale se čtvercovými obrázky); odemčené zeleně, zamčené šedě
+	// K: seznam achievementů (jako v Factoriu, ale se čtvercovými obrázky); odemčené zeleně, zamčené šedě
 	static bool bAchList = false;
-	if (PC->WasInputKeyJustPressed(EKeys::J)) { bAchList = !bAchList; }
+	if (PC->WasInputKeyJustPressed(EKeys::K)) { bAchList = !bAchList; } // J je deník
 	if (bAchList)
 	{
 		int32 Mask = 0; GConfig->GetInt(TEXT("Lunar"), TEXT("Ach"), Mask, GGameUserSettingsIni);
@@ -105,7 +105,7 @@ void ALunarHUD::DrawHUD()
 		DrawRect(FLinearColor(0.02f, 0.02f, 0.03f, 0.96f), X - 4.f * S, Y - 4.f * S, W + 8.f * S, Hh + 8.f * S);
 		DrawRect(FLinearColor(0.16f, 0.17f, 0.18f, 1.f), X, Y, W, Hh);
 		DrawText(TEXT("Achievementy"), FLinearColor(1, 1, 1), X + 16.f * S, Y + 8.f * S, F, 0.85f * S);
-		DrawText(TEXT("[J] zavřít"), FLinearColor(0.6f, 0.6f, 0.6f), X + W - 110.f * S, Y + 14.f * S, F, 0.45f * S);
+		DrawText(TEXT("[K] zavřít"), FLinearColor(0.6f, 0.6f, 0.6f), X + W - 110.f * S, Y + 14.f * S, F, 0.45f * S);
 		DrawText(FString::Printf(TEXT("Získáno %d z %d  %d %%"), Got, GAchN, Got * 100 / GAchN), FLinearColor(0.75f, 0.95f, 0.6f), X + W - 210.f * S, Y + 44.f * S, F, 0.5f * S);
 		DrawRect(FLinearColor(0.05f, 0.05f, 0.06f), X + 16.f * S, Y + 72.f * S, W - 32.f * S, 14.f * S);
 		DrawRect(FLinearColor(0.2f, 0.85f, 0.2f), X + 18.f * S, Y + 74.f * S, (W - 36.f * S) * Got / static_cast<float>(GAchN), 10.f * S);
@@ -418,7 +418,7 @@ void ALunarHUD::DrawHUD()
 	if (ALunarBellwether* Bw = ALunarBellwether::Get(GetWorld()); Bw && Bw->Draw(this)) { return; }
 	if (ALunarMycelium* My = ALunarMycelium::Get(GetWorld()); My && My->Draw(this)) { return; }
 	if (ALunarIntro* In = ALunarIntro::Get(GetWorld()); In && In->Draw(this)) { return; } // úvod nové hry (nápověda se kreslí přes HUD)
-	if (ALunarDiary* Dy = ALunarDiary::Get(GetWorld()); Dy && Dy->Draw(this)) { return; } // deník (L) // konec ROZPUŠTĚN: zelená mlha, chodba, spis
+	if (ALunarDiary* Dy = ALunarDiary::Get(GetWorld()); Dy && Dy->Draw(this)) { return; } // deník (J) // konec ROZPUŠTĚN: zelená mlha, chodba, spis
 	if (ALunarArmory* Arm = ALunarArmory::Get(GetWorld())) { Arm->Draw(this); } // [E] Vzít pistoli
 	for (AEnemyUnit* Boss : TActorRange<AEnemyUnit>(GetWorld())) // souboj s královnou: lišta životů dole nad lištou nástrojů
 	{
