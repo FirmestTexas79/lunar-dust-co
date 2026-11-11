@@ -421,7 +421,7 @@ void ALunarHUD::DrawHUD()
 		const double NowB = GetWorld()->GetRealTimeSeconds();
 		const float Fr = Boss->BossHealthFrac(), DtB = static_cast<float>(FMath::Min(NowB - Seen, 0.1)); Seen = NowB;
 		Trail = Fr > Trail ? Fr : FMath::FInterpTo(Trail, Fr, DtB, 1.6f);                                     // bledá stopa ubraných životů
-		const float Sb = Canvas->SizeY / 720.f, W = 560.f * Sb, Hb = 9.f * Sb, X = (Canvas->SizeX - W) * 0.5f, Y = 590.f * Sb;
+		const float Sb = Canvas->SizeY / 720.f, W = 560.f * Sb, Hb = 9.f * Sb, X = (Canvas->SizeX - W) * 0.5f, Y = 575.f * Sb;
 		UFont* F = GEngine->GetLargeFont();
 		const FString Name = TEXT("K R Á L O V N A   S N O V A Č Ů");
 		float Tw = 0.f, Th = 0.f; GetTextSize(Name, Tw, Th, F, 0.55f * Sb);

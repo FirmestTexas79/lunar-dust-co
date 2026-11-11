@@ -302,7 +302,9 @@ bool AEnemyUnit::TickQueen(float Dt, const FVector& Pos, const FVector& Up, APaw
 		if (QSummon <= 0.f && GuardNest.IsValid())
 		{
 			QSummon = QPhase >= 3 ? 10.f : 14.f;
-			GuardNest->SpawnBrood(Pos - GetActorForwardVector() * 300.f * BaseScale + Up * 60.f, QPhase >= 3 ? 3 : 2);
+			int32 Alive = 0; // nejvýš 4 skákači naráz, jinak by hráče vysáli dřív, než se k ní dostane
+			for (const AEnemyUnit* E : TActorRange<AEnemyUnit>(GetWorld())) { Alive += E->Kind == ESpiderKind::Jumper && !E->bDead && FVector::Dist(E->GetActorLocation(), Pos) < 5000.0 ? 1 : 0; }
+			if (Alive < 4) { GuardNest->SpawnBrood(Pos - GetActorForwardVector() * 300.f * BaseScale + Up * 60.f, FMath::Min(2, 4 - Alive)); }
 		}
 	}
 	switch (QState)

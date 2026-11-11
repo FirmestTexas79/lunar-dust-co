@@ -454,6 +454,10 @@ void ALunarNest::GuardDied(AEnemyUnit* E, bool bQ)
 		}), 6.f, false);
 	}
 	ALunarPickup::DropChitin(GetWorld(), Planet.Get(), E->GetActorLocation(), 40);
+	for (const TWeakObjectPtr<AEnemyUnit>& G : Guards) // snůška zemře s královnou
+	{
+		if (AEnemyUnit* J = G.Get(); J && J != E && J->GetKind() == ESpiderKind::Jumper) { J->TakeHit(1e6f); }
+	}
 	ALunarHUD::Achieve(2);
 }
 
