@@ -668,7 +668,7 @@ bool ALunarBasement::UseLore(const FVector& P)
 				E->SetLevel(BsTapes, E->GetLevel(BsTapes) | (1 << I));
 				LunarAudio::Play2D(this, TEXT("SFX_Clunk"), 0.6f, 1.6f);
 				LunarAudio::Play2D(this, TEXT("SFX_Radio_Static"), 0.5f, 0.9f);
-				E->ShowMessage(FText::FromString(FString::Printf(TEXT("Kazeta %d/3: %s"), TapeCount(), BsTapeTx[I])), 12.f, TEXT("blip_ghost"));
+				E->ShowMessage(FText::FromString(FString::Printf(TEXT("Kazeta %d/3. Přepis je v deníku [L]."), TapeCount())), 5.f, TEXT("blip_ghost"));
 				return true;
 			}
 		}

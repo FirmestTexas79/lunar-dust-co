@@ -45,6 +45,9 @@ Co začne jako klidné čištění, se časem změní na továrnu. A když je uk
 - **The Bellwether.** Od třetí noci se na obzoru objeví vysoká postava bez obličeje. Když se nedíváš, je blíž. Tma houstne, světla blikají, vysílačka přehrává tvé vlastní zvuky a zvon zní odevšad. Potřetí už neodejde s prázdnou.
 - **Automatizace.** Pásy bez mřížky se zatáčkami, tankery, lis na cihly, kontejnery daleko od základny a roboti, kteří kolem nich uklízejí sami.
 - **Dvě vozidla v garáži:** Zametač Z-1 a těžký pásový sběrač TS-9 „Krtek“ (9000 kr, 3 m válec, kabina se světlomety, majáky, 4× větší zásobník, silnější náraz). Vylepšení platí pro obě, v garáži se mezi nimi přepíná.
+- **Úvod nové hry:** dopis z personálního oddělení (začerněné slovo), přílet nad základnu se vzkazy řídícího střediska, probuzení v hale a pět kroků nápovědy. Mezerník (podržet) přeskočí film.
+- **Deník (L):** úkoly vlevo, zápisy hlavního hrdiny vpravo; přibývají podle toho, co se ve hře stane.
+- **Lenčin příběh:** po odemčení sklepa s ní jde mluvit (E). Pošle hráče pro tři kazety (garáž, hala u výtahu, venku u modrého světla). Po všech třech dořekne, co se stalo se směnou, a klec zůstane prázdná (achievement Poslední píseň).
 - **Skrytý konec MYCELIUM / ROZPUŠTĚN:** v noci s aspoň 5 houbami ve vitríně vitrína šeptá a jde je [E] ochutnat. Následuje nekonečná chodba, která se postupně rozpadá (houby, dýchající zdi, rudá světla, Bellwether vpředu).
 - **Odměny za zóny.** Dokončená zóna zeleně zabliká a vyplatí podle vzdálenosti od základny.
 - **Konec hry** ve stylu PS1 hororů s VHS obrazem, hlasem a jednou nabídkou, kterou nejde jen tak odmítnout.
@@ -115,7 +118,7 @@ Z první osoby ho vidíš jen jako stín a ruce, třetí osobu zapneš klávesou
 | V | první / třetí osoba |
 | Esc (v editoru P) | pauza: pokračovat, uložit, načíst, nastavení, hlavní menu, vypnout |
 | M | mapa (pohled shora, celý Měsíc) |
-| ~ | konzole (jen vývojová verze): `lunar.add`, `lunar.cleanall`, `lunar.event stars/meteors/storm`, `lunar.skytest`, `lunar.twilight`, `lunar.night`, `lunar.towertest`, `lunar.nest list/goto 3/clear/grow`, `lunar.nesttest`, `lunar.broodtest`, `lunar.bell start/hunt/catch/ending/leave` (catch = jen chycení bez trestu), `lunar.belltest` (jen automatický test, přesouvá hráče), `lunar.weapontest`, `lunar.queentest`, `lunar.devourtest`, `lunar.bell devour`, `lunar.vehtest`, `lunar.myceltest`, `lunar.atmotest`, `lunar.ambtest`, `lunar.ach 0..4`, `lunar.belttest`, `lunar.pshot hall` … |
+| ~ | konzole (jen vývojová verze): `lunar.add`, `lunar.cleanall`, `lunar.event stars/meteors/storm`, `lunar.skytest`, `lunar.twilight`, `lunar.night`, `lunar.towertest`, `lunar.nest list/goto 3/clear/grow`, `lunar.nesttest`, `lunar.broodtest`, `lunar.bell start/hunt/catch/ending/leave` (catch = jen chycení bez trestu), `lunar.belltest` (jen automatický test, přesouvá hráče), `lunar.weapontest`, `lunar.queentest`, `lunar.introtest`, `lunar.intro`, `lunar.loretest`, `lunar.devourtest`, `lunar.bell devour`, `lunar.vehtest`, `lunar.myceltest`, `lunar.atmotest`, `lunar.ambtest`, `lunar.ach 0..4`, `lunar.belttest`, `lunar.pshot hall` … |
 
 ## Pro vývojáře
 
@@ -150,6 +153,8 @@ Grafy `BP_EventDirector` (události na obloze), `BP_Tower` (efekty výstřelu v�
 | `ADayNightDirector`, `AEnemyUnit` | den, soumrak a noc, ranní hlášení; pavouci (`ESpiderKind`: obyčejný, královna, skákač) s výběrem cíle, cestou A*, žraním prachu a pavučinou na roboty; skákač skáče na hledí a vysává (BP potomek `BP_DayNight`) |
 | `ALunarArmory`, `LunarWeapons` | zbraně (páčidlo, Signálka, Nýtovačka), pistole na stole s hologramem, výzvy [E] nad věcmi; přepínání a střelba jsou v `AMyProjectCharacter` |
 | `ALunarAmbience` | atmosféra: zářivky a hučení základny, dech ve skafandru, kroky, ozvěny z prázdných místností, blikání světel, barvy obrazu; PS1 chvění vrcholů v režimu PSX (`MPC_Lunar`, `Tools/add_psx_jitter.py`) |
+| `ALunarIntro` | úvod nové hry a nápověda prvních kroků |
+| `ALunarDiary` | deník (L): úkoly a zápisy |
 | `ALunarMycelium` | skrytý konec č. 03: vitrína v noci, nekonečná chodba nad pólem (posun o 4 moduly), spis ROZPUŠTĚN |
 | `ALunarBellwether` | entita č. 02: pozorovatel, rušení, lov, tři dotyky a skrytý konec; nouzová páka v hale, houstnoucí tma (post-process) |
 | `ALunarNest` | pavoučí hnízda: rozmístění podle vzdálenosti, stavby se životy, stráže a královna, pavučina pod kterou nejde vysávat, růst za úsvitu (BP potomek `BP_Nest`) |
