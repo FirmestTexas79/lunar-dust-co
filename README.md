@@ -114,7 +114,7 @@ Z první osoby ho vidíš jen jako stín a ruce, třetí osobu zapneš klávesou
 | V | první / třetí osoba |
 | Esc (v editoru P) | pauza: pokračovat, uložit, načíst, nastavení, hlavní menu, vypnout |
 | M | mapa (pohled shora, celý Měsíc) |
-| ~ | konzole (jen vývojová verze): `lunar.add`, `lunar.cleanall`, `lunar.event stars/meteors/storm`, `lunar.skytest`, `lunar.twilight`, `lunar.night`, `lunar.towertest`, `lunar.nest list/goto 3/clear/grow`, `lunar.nesttest`, `lunar.broodtest`, `lunar.bell start/hunt/catch/ending/leave` (catch = jen chycení bez trestu), `lunar.belltest` (jen automatický test, přesouvá hráče), `lunar.weapontest`, `lunar.ach 3`, `lunar.belttest`, `lunar.pshot hall` … |
+| ~ | konzole (jen vývojová verze): `lunar.add`, `lunar.cleanall`, `lunar.event stars/meteors/storm`, `lunar.skytest`, `lunar.twilight`, `lunar.night`, `lunar.towertest`, `lunar.nest list/goto 3/clear/grow`, `lunar.nesttest`, `lunar.broodtest`, `lunar.bell start/hunt/catch/ending/leave` (catch = jen chycení bez trestu), `lunar.belltest` (jen automatický test, přesouvá hráče), `lunar.weapontest`, `lunar.queentest`, `lunar.atmotest`, `lunar.ambtest`, `lunar.ach 3`, `lunar.belttest`, `lunar.pshot hall` … |
 
 ## Pro vývojáře
 
@@ -148,6 +148,7 @@ Grafy `BP_EventDirector` (události na obloze), `BP_Tower` (efekty výstřelu v�
 | `LunarSettings` | nastavení hry (rozlišení, FOV, citlivost, hlasitosti, retro filtr) |
 | `ADayNightDirector`, `AEnemyUnit` | den, soumrak a noc, ranní hlášení; pavouci (`ESpiderKind`: obyčejný, královna, skákač) s výběrem cíle, cestou A*, žraním prachu a pavučinou na roboty; skákač skáče na hledí a vysává (BP potomek `BP_DayNight`) |
 | `ALunarArmory`, `LunarWeapons` | zbraně (páčidlo, Signálka, Nýtovačka), pistole na stole s hologramem, výzvy [E] nad věcmi; přepínání a střelba jsou v `AMyProjectCharacter` |
+| `ALunarAmbience` | atmosféra: zářivky a hučení základny, dech ve skafandru, kroky, ozvěny z prázdných místností, blikání světel, barvy obrazu; PS1 chvění vrcholů v režimu PSX (`MPC_Lunar`, `Tools/add_psx_jitter.py`) |
 | `ALunarBellwether` | entita č. 02: pozorovatel, rušení, lov, tři dotyky a skrytý konec; nouzová páka v hale, houstnoucí tma (post-process) |
 | `ALunarNest` | pavoučí hnízda: rozmístění podle vzdálenosti, stavby se životy, stráže a královna, pavučina pod kterou nejde vysávat, růst za úsvitu (BP potomek `BP_Nest`) |
 | `ALunarTower`, `ALunarPickup` | věže noční obrany a sklad munice (BP potomek `BP_Tower`), chitin a pytel prachu z pavouka |
