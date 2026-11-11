@@ -115,7 +115,7 @@ Z první osoby ho vidíš jen jako stín a ruce, třetí osobu zapneš klávesou
 | V | první / třetí osoba |
 | Esc (v editoru P) | pauza: pokračovat, uložit, načíst, nastavení, hlavní menu, vypnout |
 | M | mapa (pohled shora, celý Měsíc) |
-| ~ | konzole (jen vývojová verze): `lunar.add`, `lunar.cleanall`, `lunar.event stars/meteors/storm`, `lunar.skytest`, `lunar.twilight`, `lunar.night`, `lunar.towertest`, `lunar.nest list/goto 3/clear/grow`, `lunar.nesttest`, `lunar.broodtest`, `lunar.bell start/hunt/catch/ending/leave` (catch = jen chycení bez trestu), `lunar.belltest` (jen automatický test, přesouvá hráče), `lunar.weapontest`, `lunar.queentest`, `lunar.vehtest`, `lunar.myceltest`, `lunar.atmotest`, `lunar.ambtest`, `lunar.ach 0..4`, `lunar.belttest`, `lunar.pshot hall` … |
+| ~ | konzole (jen vývojová verze): `lunar.add`, `lunar.cleanall`, `lunar.event stars/meteors/storm`, `lunar.skytest`, `lunar.twilight`, `lunar.night`, `lunar.towertest`, `lunar.nest list/goto 3/clear/grow`, `lunar.nesttest`, `lunar.broodtest`, `lunar.bell start/hunt/catch/ending/leave` (catch = jen chycení bez trestu), `lunar.belltest` (jen automatický test, přesouvá hráče), `lunar.weapontest`, `lunar.queentest`, `lunar.devourtest`, `lunar.bell devour`, `lunar.vehtest`, `lunar.myceltest`, `lunar.atmotest`, `lunar.ambtest`, `lunar.ach 0..4`, `lunar.belttest`, `lunar.pshot hall` … |
 
 ## Pro vývojáře
 

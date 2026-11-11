@@ -935,7 +935,7 @@ void ALunarBellwether::DevSetShot(int32 S)
 	{
 		SetPose(2); Show(true); Place(Gnd(DevF * 1380.0 + DevR * 460.0), -DevF); Face(2);
 		const FVector Fw = (DevO + DevUp * 170.0 - DevCam).GetSafeNormal();
-		Body->AddWorldOffset(DevCam + Fw * 115.0 - DevFace); Face(2);
+		Body->AddWorldOffset(DevCam + Fw * 270.0 - DevFace); Face(2);
 		break;
 	}
 	case 11: Show(false); break;
@@ -983,7 +983,7 @@ void ALunarBellwether::UpdateDevour(float Dt)
 	{
 		const float A = (Tm - 26.f) / 5.5f;
 		P = DevFace + DevLook * FMath::Lerp(210.f, 85.f, DevEase(A)); Look = -DevLook;
-		Fov = FMath::Lerp(78.f, 42.f, A); Shake = 0.2f + 0.5f * A; FaceGlow = 10.f; Lamp = 6.f; bDevCctv = false; Sat = 0.7f;
+		Fov = FMath::Lerp(78.f, 42.f, A); Shake = 0.2f + 0.5f * A; FaceGlow = 3.f; Lamp = 6.f; bDevCctv = false; Sat = 0.7f;
 		StarSpin += Dt * 25.f * A;
 		break;
 	}
@@ -993,13 +993,13 @@ void ALunarBellwether::UpdateDevour(float Dt)
 		SetPose(bInsert ? 1 : 0);
 		if (bInsert) { Lamp = 9.f; Shake = 0.3f; break; }
 		P = DevFace + DevLook * FMath::Lerp(85.f, 45.f, A); Look = -DevLook;
-		Fov = FMath::Lerp(42.f, 14.f, A * A); Shake = 0.6f + 1.6f * A; FaceGlow = 14.f + 8.f * FMath::Sin(Tm * 9.f); Lamp = 0.f; bDevCctv = false; Sat = 0.9f;
+		Fov = FMath::Lerp(42.f, 14.f, A * A); Shake = 0.6f + 1.6f * A; FaceGlow = 5.f + 3.f * FMath::Sin(Tm * 9.f); Lamp = 0.f; bDevCctv = false; Sat = 0.9f;
 		StarSpin += Dt * (25.f + 60.f * A);
 		if (StarsFace) { StarsFace->SetRelativeScale3D(FVector(0.04f, 0.2f, 0.25f) * (1.f + 1.2f * A)); }
 		break;
 	}
 	case 9: if (Tm > 45.f) { Lamp = FMath::FRand() < (Tm - 45.f) ? 0.f : 30.f; } break; // nikdo; pak lampa zhasne
-	case 10: Look = (DevFace - DevCam).GetSafeNormal(); Lamp = 0.f; IR = 5.f; FaceGlow = 8.f; Shake = 1.4f; break;
+	case 10: Look = (DevFace - DevCam).GetSafeNormal(); Lamp = 0.f; IR = 3.f; FaceGlow = 4.f; Shake = 1.4f; break;
 	default: break;
 	}
 	DevFlash = -1;
@@ -1101,7 +1101,7 @@ void ALunarBellwether::DrawDevour(ALunarHUD* H, float SX, float SY)
 				const float Rr = SY * FMath::Max(0.f, FMath::Lerp(0.95f + 0.3f * Ring, -0.1f + 0.06f * Ring, FMath::Pow(K, 1.4f - 0.2f * Ring)) + Beat);
 				const int32 Teeth = 13 + 8 * Ring;
 				const float Rot = Tm * (Ring % 2 ? -0.5f : 0.35f) * (1.f + 2.f * K);
-				const FLinearColor Col = Ring == 0 ? FLinearColor(0, 0, 0, 1.f) : FLinearColor(0.02f * Ring, 0.f, 0.f, 0.55f);
+				const FLinearColor Col = Ring == 0 ? FLinearColor(0, 0, 0, 1.f) : FLinearColor(0.f, 0.f, 0.f, 0.6f);
 				for (int32 Q = 0; Q < 260; ++Q)
 				{
 					const float Ang = Q / 260.f * 2.f * PI, Saw = FMath::Abs(FMath::Frac((Ang + Rot) * Teeth / (2.f * PI)) - 0.5f) * 2.f; // 0 špička zubu, 1 mezera
