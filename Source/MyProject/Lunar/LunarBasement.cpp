@@ -169,6 +169,7 @@ void ALunarBasement::Unlock()
 {
 	if (bUnlocked) { return; }
 	bUnlocked = true;
+	if (Eco()) { Eco()->SetLevel(FName(TEXT("cellar_open")), 1); }
 	StartCut(); // poprvé cutscéna, na jejím konci zůstane výtah otevřený
 }
 
@@ -422,6 +423,19 @@ void ALunarBasement::Tick(float Dt)
 	if (!Me) { return; }
 	TickLift(HallLift, Dt);
 	TickLift(CelLift, Dt);
+	if (!bUnlocked && Eco() && Eco()->GetLevel(FName(TEXT("cellar_open"))) > 0) { bUnlocked = true; } // po načtení hry
+	if (!bTapesPlaced && GetWorld()->GetTimeSeconds() > 2.f) { PlaceTapes(); }
+	for (int32 I = 0; I < Tapes.Num(); ++I) { if (Tapes[I]) { Tapes[I]->SetVisibility(Eco() && !(Eco()->GetLevel(FName(TEXT("lenka_tapes"))) & (1 << I))); } }
+	if (TapeBeacon) { TapeBeacon->SetIntensity(Tapes.IsValidIndex(2) && Tapes[2]->IsVisible() ? 6.f + 5.f * FMath::Sin(GetWorld()->GetTimeSeconds() * 2.f) : 0.f); }
+	if (SayT > 0.f) { SayT -= Dt; Talk = 1.f; if (SayT <= 0.f) { Say.Empty(); Talk = 0.f; } }
+	if (Pup && Eco()) { Pup->SetVisibility(!Eco()->GetLevel(FName(TEXT("lenka_free"))), true); }
+	if (VanishT >= 0.f) // poslední rozhovor: zhasne, a když se rozsvítí, klec je prázdná
+	{
+		VanishT += Dt;
+		if (Bulb) { Bulb->SetIntensity(VanishT < 3.2f ? 0.f : 55.f); BulbFlick = 1.f; }
+		if (VanishT > 1.5f && Eco() && !Eco()->GetLevel(FName(TEXT("lenka_free")))) { Eco()->SetLevel(FName(TEXT("lenka_free")), 1); Say.Empty(); LunarAudio::Play2D(this, TEXT("SFX_BellNear"), 0.5f, 1.2f); }
+		if (VanishT > 3.2f) { VanishT = -1.f; ALunarHUD::Achieve(5); Eco()->ShowMessage(FText::FromString(TEXT("Klec je prázdná. Zamčená zevnitř.")), 5.f); }
+	}
 	const FVector P = Me->GetActorLocation();
 	const FVector Rel = P - Cel;
 	bBelow = Rel.Z > -60.0 && Rel.Z < 330.0 && FMath::Abs(Rel.X) < 450.0 && FMath::Abs(Rel.Y) < 350.0;
@@ -477,12 +491,12 @@ bool ALunarBasement::Draw(ALunarHUD* H)
 		if (bUnlocked && HallLift.Open > 0.95f && FVector::Dist(Me->GetActorLocation(), HallLiftPos()) < 700.f) { Mark(HallLiftPos() + FVector(0, 0, 270), TEXT("VÝTAH DOLŮ  (vejdi dovnitř)"), 0.6f); }
 		if (bBelow && CelLift.Open > 0.95f && FVector::Dist(Me->GetActorLocation(), CellarLiftPos()) < 500.f) { Mark(CellarLiftPos() + FVector(0, 0, 270), TEXT("VÝTAH NAHORU"), 0.6f); }
 	}
-	if (BubT > 0.01f && Head) // bublina: tvrdé hrany, bílá s černým rámem a schodovitým ocáskem jako ve hrách z PS1
+	if (BubT > 0.01f && Head && Pup && Pup->IsVisible()) // bublina: tvrdé hrany, bílá s černým rámem a schodovitým ocáskem jako ve hrách z PS1
 	{
 		const FVector Pr = C->Project(Head->GetComponentLocation() + FVector(0, 0, 34));
 		if (Pr.Z > 0.f)
 		{
-			const FString Msg = Say.IsEmpty() ? FString(TEXT("Tomáš mě tady zavřel")) : Say;
+			const FString Msg = Say.IsEmpty() ? FString(TEXT("Tomáš mě tady zavřel.  [E]")) : Say;
 			const float Sc = BsPop(BubT) * (InCut() ? 1.7f : 1.f), Ts = 0.62f * Sc; // v cutscéně větší, ať se dá číst
 			const float W = TW(Msg, 0.62f) * Sc + 34.f * S * Sc, Hh = 46.f * S * Sc;
 			const float X = Pr.X - W * 0.5f, Y = FMath::Max(Pr.Y - Hh - 22.f * S * Sc + 2.f * S * FMath::Sin(GetWorld()->GetRealTimeSeconds() * 3.f), InCut() ? SY * 0.11f + 12.f * S : 0.f); // v cutscéně pod černým pruhem
@@ -572,3 +586,99 @@ static FAutoConsoleCommandWithWorldAndArgs GCellarCut(TEXT("lunar.cellarcut"), T
 			}
 		}), 0.1f, true);
 	}));
+
+// ---------- Lenčin příběh: kazety a rozhovory ----------
+namespace
+{
+	const FName BsTapes(TEXT("lenka_tapes")), BsTalk(TEXT("lenka_talk")), BsFree(TEXT("lenka_free"));
+	const TCHAR* const BsLinesA[] = { TEXT("Ty nejsi Tomáš."), TEXT("Ty jsi ten nový uklízeč. Ten poslední."), TEXT("Tomáš byl správce. Odletěl poslední raketou a mě nechal tady."),
+		TEXT("Všechno jsem si nahrávala na kazety. Schoval je, ale špatně."), TEXT("Jedna je v garáži. Jedna v hale u výtahu. Jedna venku, kde svítí modrá.") };
+	const TCHAR* const BsLinesB[] = { TEXT("Už jsi slyšel ten zvon na pásku?"), TEXT("Nezpívala jsem pro horníky. Zpívala jsem pro něj."), TEXT("Pořád ti chybí kazety. Garáž, hala, modré světlo venku.") };
+	const TCHAR* const BsLinesC[] = { TEXT("Tak teď víš, proč prach nikdy nedojde."), TEXT("Ten prach byli lidi. Horníci. Tomášova směna."),
+		TEXT("Já jsem zpívala dál. Proto ze mě nezbyl prach."), TEXT("Zvoní pro tebe. Víš to, viď?"), TEXT("Díky, že jsi poslouchal. Zhasni.") };
+	const TCHAR* const BsTapeTx[3] = {
+		TEXT("„Den 212. Lenka zase zpívá. Ten zvon jde i z vypnutých repráků. Vedení říká izolovat. Klec je ve sklepě. Promiň, Leni.“ (správce Tomáš)"),
+		TEXT("„Kdo ho slyší, začne zapomínat. Nejdřív jména. Pak tváře. Nakonec je z něj jen prach na podlaze a nikdo neví, kdo to byl. Zpívám, abych nezapomněla.“ (Lenka)"),
+		TEXT("„Poslední raketa odlétá prázdná. Směna neodletěla. Směna je pryč. Firma pošle uklízeče, aby po nás zametl. Neříkejte mu, co zametá.“ (správce Tomáš)") };
+}
+
+const TCHAR* ALunarBasement::TapeText(int32 I) { return BsTapeTx[FMath::Clamp(I, 0, 2)]; }
+int32 ALunarBasement::TapeCount() const { const int32 M = Eco() ? Eco()->GetLevel(BsTapes) : 0; return (M & 1) + ((M >> 1) & 1) + ((M >> 2) & 1); }
+FVector ALunarBasement::TapePos(int32 I) const { return Tapes.IsValidIndex(I) && Tapes[I] ? Tapes[I]->GetComponentLocation() : FVector::ZeroVector; }
+
+void ALunarBasement::PlaceTapes()
+{
+	bTapesPlaced = true;
+	const ALunarPlanet* Pl = Planet.Get();
+	if (!Pl) { return; }
+	const FVector Pole = Pl->PoleTop();
+	// garáž (uvnitř u zadní stěny, otočená o 90°), hala u tajného výtahu, venku na pláni za hranou plošiny
+	const FVector Spots[3] = { Pole + LunarBase::Garage + FRotator(0, 90, 0).RotateVector(FVector(-330.0, 300.0, 0.0)),
+		Pole + FVector(LunarBase::LiftX - 180.0, -LunarBase::HallY + 70.0, 0.0), Pl->SurfacePoint((Pole + FVector(5200.0, -2600.0, 0.0) - Pl->Center()).GetSafeNormal()) };
+	for (int32 I = 0; I < 3; ++I)
+	{
+		FVector At = Spots[I];
+		FHitResult H; FCollisionQueryParams Q(SCENE_QUERY_STAT(LunarTape), true, Player());
+		const FVector Up = (At - Pl->Center()).GetSafeNormal();
+		if (GetWorld()->LineTraceSingleByChannel(H, At + Up * 400.0, At - Up * 600.0, ECC_Visibility, Q)) { At = H.ImpactPoint; }
+		USceneComponent* R = NewObject<USceneComponent>(this); R->SetupAttachment(RootComponent); R->RegisterComponent();
+		R->SetWorldLocationAndRotation(At + Up * 2.0, FRotationMatrix::MakeFromZX(Up, FVector::ForwardVector).Rotator() + FRotator(0, 31.f * I, 0));
+		const FLinearColor Dark(0.03f, 0.03f, 0.035f), Label(0.95f, 0.9f, 0.75f);
+		UStaticMeshComponent* T = Part(BsCube, R, FVector(0, 0, 1.2f), FRotator::ZeroRotator, FVector(0.15f, 0.096f, 0.036f), &Dark);
+		Part(BsCube, T, FVector(0, 0, 51), FRotator::ZeroRotator, FVector(0.8f, 0.55f, 0.1f), &Label, 0.4f)->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Part(BsCube, T, FVector(0, 0, 53), FRotator::ZeroRotator, FVector(0.5f, 0.18f, 0.08f), &Dark)->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		T->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Tapes.Add(T);
+		if (I == 2) // venku: modré světlo, ať jde najít v noci
+		{
+			TapeBeacon = NewObject<UPointLightComponent>(this);
+			TapeBeacon->SetupAttachment(R); TapeBeacon->SetRelativeLocation(FVector(0, 0, 60)); TapeBeacon->SetIntensityUnits(ELightUnits::Candelas);
+			TapeBeacon->SetLightColor(FLinearColor(0.25f, 0.45f, 1.f)); TapeBeacon->SetAttenuationRadius(900.f); TapeBeacon->SetCastShadows(false); TapeBeacon->RegisterComponent();
+		}
+	}
+}
+
+bool ALunarBasement::LorePrompt(const FVector& P, FVector& At, FString& Label) const
+{
+	const ULunarEconomySubsystem* E = Eco();
+	if (!E || !bUnlocked) { return false; }
+	for (int32 I = 0; I < Tapes.Num(); ++I)
+	{
+		if (Tapes[I] && Tapes[I]->IsVisible() && FVector::Dist(P, Tapes[I]->GetComponentLocation()) < 260.f) { At = Tapes[I]->GetComponentLocation() + (Tapes[I]->GetComponentLocation() - Planet->Center()).GetSafeNormal() * 30.0; Label = TEXT("Sebrat kazetu"); return true; }
+	}
+	if (bBelow && !E->GetLevel(BsFree) && VanishT < 0.f && Head && FVector::Dist(P, LenkaPos()) < 330.f) { At = Head->GetComponentLocation() + FVector(0, 0, 70); Label = TEXT("Mluvit s Lenkou"); return true; }
+	return false;
+}
+
+bool ALunarBasement::UseLore(const FVector& P)
+{
+	ULunarEconomySubsystem* E = Eco();
+	FVector At; FString Label;
+	if (!E || !LorePrompt(P, At, Label)) { return false; }
+	if (Label.StartsWith(TEXT("Sebrat")))
+	{
+		for (int32 I = 0; I < Tapes.Num(); ++I)
+		{
+			if (Tapes[I] && Tapes[I]->IsVisible() && FVector::Dist(P, Tapes[I]->GetComponentLocation()) < 260.f)
+			{
+				E->SetLevel(BsTapes, E->GetLevel(BsTapes) | (1 << I));
+				LunarAudio::Play2D(this, TEXT("SFX_Clunk"), 0.6f, 1.6f);
+				LunarAudio::Play2D(this, TEXT("SFX_Radio_Static"), 0.5f, 0.9f);
+				E->ShowMessage(FText::FromString(FString::Printf(TEXT("Kazeta %d/3: %s"), TapeCount(), BsTapeTx[I])), 12.f, TEXT("blip_ghost"));
+				return true;
+			}
+		}
+		return false;
+	}
+	// rozhovor: každé E další věta; co říká, záleží na kazetách
+	const int32 N = TapeCount(), Stage = E->GetLevel(BsTalk) == 0 ? 0 : (N < 3 ? 1 : 2);
+	const TCHAR* const* L = Stage == 0 ? BsLinesA : Stage == 1 ? BsLinesB : BsLinesC;
+	const int32 Cnt = static_cast<int32>(Stage == 0 ? UE_ARRAY_COUNT(BsLinesA) : Stage == 1 ? UE_ARRAY_COUNT(BsLinesB) : UE_ARRAY_COUNT(BsLinesC));
+	if (LineIdx >= Cnt) { LineIdx = Stage == 1 ? 0 : Cnt - 1; }
+	Say = L[LineIdx]; SayT = 4.5f; BubT = 0.f;
+	LunarAudio::Play2D(this, TEXT("blip_ghost"), 0.6f, 0.8f + 0.1f * LineIdx);
+	if (Stage == 0 && LineIdx == Cnt - 1) { E->SetLevel(BsTalk, 1); LineIdx = -1; }
+	if (Stage == 2 && LineIdx == Cnt - 1) { VanishT = 0.f; SayT = 1.5f; }
+	++LineIdx;
+	return true;
+}

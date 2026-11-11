@@ -24,6 +24,7 @@
 #include "Lunar/LunarBellwether.h"
 #include "Lunar/LunarArmory.h"
 #include "Lunar/LunarMycelium.h"
+#include "Lunar/LunarDiary.h"
 #include "Lunar/LunarAmbience.h"
 #include "Lunar/LunarVehicle.h"
 #include "MyProjectCharacter.h"
@@ -714,6 +715,7 @@ void ULunarEconomySubsystem::Tick(float DeltaTime)
 					if (ALunarArmory* Arm = GetWorld()->SpawnActor<ALunarArmory>(FVector::ZeroVector, FRotator::ZeroRotator)) { Arm->Init(Pl); } // pistole na stole s hologramem
 					if (ALunarAmbience* Amb = GetWorld()->SpawnActor<ALunarAmbience>(FVector::ZeroVector, FRotator::ZeroRotator)) { Amb->Init(Pl); } // zvuky prostředí, ozvěny, kroky, barvy obrazu
 					if (ALunarMycelium* My = GetWorld()->SpawnActor<ALunarMycelium>(FVector::ZeroVector, FRotator::ZeroRotator)) { My->Init(Pl); } // skrytý konec ROZPUŠTĚN
+					GetWorld()->SpawnActor<ALunarDiary>(FVector::ZeroVector, FRotator::ZeroRotator); // deník (L)
 				}
 				bTeleported = true;
 			}

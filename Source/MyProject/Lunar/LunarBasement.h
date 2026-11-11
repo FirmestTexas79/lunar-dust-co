@@ -48,6 +48,13 @@ public:
 	bool Draw(ALunarHUD* Hud);
 
 	bool IsBelow() const { return bBelow; }
+	// Lenčin příběh: tři kazety (garáž, hala u výtahu, venku u modrého světla), rozhovory v kleci, nakonec prázdná klec.
+	// Stav v úrovních ekonomiky: lenka_tapes (bity 0-2), lenka_talk (0 neznámá, 1 poslala tě pro kazety), lenka_free, cellar_open.
+	bool LorePrompt(const FVector& P, FVector& At, FString& Label) const;
+	bool UseLore(const FVector& P);
+	int32 TapeCount() const;
+	FVector TapePos(int32 I) const;
+	static const TCHAR* TapeText(int32 I);
 	// testy (lunar.cellartest)
 	void TestSequence() { Unlock(); }
 	FVector HallLiftPos() const;
@@ -94,6 +101,12 @@ private:
 	UPROPERTY() UPointLightComponent* Bulb = nullptr;
 	float BulbFlick = 0.f, SparkleT = 0.f, HeadT = 0.f, BubT = 0.f;
 	float Cut = -1.f, PupTurn = 0.f, Talk = 0.f;
+	UPROPERTY() TArray<UStaticMeshComponent*> Tapes;
+	UPROPERTY() UPointLightComponent* TapeBeacon = nullptr;
+	bool bTapesPlaced = false;
+	int32 LineIdx = 0;
+	float SayT = 0.f, VanishT = -1.f;
+	void PlaceTapes();
 	int32 RecFrame = 0;
 	FString Say;
 	void StartCut();

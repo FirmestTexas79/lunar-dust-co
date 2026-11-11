@@ -1,0 +1,159 @@
+#include "Lunar/LunarDiary.h"
+#include "Lunar/LunarHUD.h"
+#include "Lunar/LunarAudio.h"
+#include "Lunar/LunarEconomySubsystem.h"
+#include "Lunar/LunarBasement.h"
+#include "Lunar/DayNightDirector.h"
+#include "Engine/Canvas.h"
+#include "Engine/Engine.h"
+#include "Engine/Font.h"
+#include "EngineUtils.h"
+#include "GameFramework/PlayerController.h"
+
+namespace
+{
+	const FName DyMask(TEXT("diary"));
+	struct FEntry { const TCHAR* Title; const TCHAR* Text; };
+	// pořadí = pořadí v deníku; podmínky v ALunarDiary::Cond
+	const FEntry DyEntries[] = {
+		{ TEXT("Den 1. Nástup"), TEXT("Smlouva na devadesát dní: zametat prach na Měsíci, placeno od kila. Základna je prázdná, ale jídlo v automatu je čerstvé. Kdo ho tam doplňuje? Prý jsem tu poslední. Hlavně neztratit klíče.") },
+		{ TEXT("První noc"), TEXT("Jakmile zapadlo Slunce, něco začalo klapat. Spousta nohou. Na Měsíci prý nic nežije. Prý.") },
+		{ TEXT("Houba z meteoritu"), TEXT("Z meteoritu vyrostla houba. Svítí a je teplá. Dal jsem ji do vitríny k ostatním vzorkům. Nebudu ji jíst. Rozhodně ji nebudu jíst.") },
+		{ TEXT("Někdo na obzoru"), TEXT("Na obzoru někdo stál. Vysoký. Moc vysoký. Mrkl jsem a byl blíž. Vysílačka u toho chvíli opakovala moje vlastní kroky.") },
+		{ TEXT("Ruka a hvězdy"), TEXT("Chytil mě. Pamatuju si ruku a hvězdy tam, kde by měl mít obličej. Probudil jsem se bez prachu a bez kusu výplaty. A nemůžu si vzpomenout na mámino jméno. Určitě to přejde.") },
+		{ TEXT("Sklep"), TEXT("Pod základnou je výtah, pod výtahem sklep, ve sklepě klec a v kleci zpěvačka v modrých flitrech. Říká, že ji tam zavřel Tomáš. Normální úterý.") },
+		{ TEXT("Kazeta z garáže"), TEXT("Takže Tomáš byl správce. A klec nebyl trest, byla to karanténa. Před čím? Před písní? Před zvonem?") },
+		{ TEXT("Kazeta z haly"), TEXT("Zkoušel jsem si vzpomenout na mámino jméno. Pořád nic. Začal jsem si u práce pobrukovat.") },
+		{ TEXT("Kazeta z pláně"), TEXT("Vysávám je. Celou dobu je vysávám, lisuju do kostek a prodávám po kilech. A firma mi za to platí bonusy.") },
+		{ TEXT("Prázdná klec"), TEXT("Zhasla světla, a když se rozsvítila, klec byla prázdná. Zamčená zevnitř. Na podlaze trocha modrého třpytu. Zametl jsem ho. Zvyk.") },
+	};
+	constexpr int32 DyN = UE_ARRAY_COUNT(DyEntries);
+	const FLinearColor DyPaper(0.78f, 0.72f, 0.58f), DyInk(0.07f, 0.055f, 0.04f), DyFaded(0.32f, 0.27f, 0.2f), DyRed(0.5f, 0.06f, 0.04f);
+}
+
+ALunarDiary::ALunarDiary() { PrimaryActorTick.bCanEverTick = true; PrimaryActorTick.bTickEvenWhenPaused = false; }
+
+ALunarDiary* ALunarDiary::Get(const UWorld* W)
+{
+	return W && TActorIterator<ALunarDiary>(const_cast<UWorld*>(W)) ? *TActorIterator<ALunarDiary>(const_cast<UWorld*>(W)) : nullptr;
+}
+
+int32 ALunarDiary::Mask() const
+{
+	const ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>();
+	return Eco ? Eco->GetLevel(DyMask) : 0;
+}
+
+bool ALunarDiary::Cond(int32 Id) const
+{
+	const ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>();
+	const ADayNightDirector* DN = TActorIterator<ADayNightDirector>(GetWorld()) ? *TActorIterator<ADayNightDirector>(GetWorld()) : nullptr;
+	const ALunarBasement* Bs = ALunarBasement::Get(GetWorld());
+	auto Lv = [&](const TCHAR* N) { return Eco ? Eco->GetLevel(FName(N)) : 0; };
+	switch (Id)
+	{
+	case 0: return true;
+	case 1: return DN && DN->IsNight();
+	case 2: return Lv(TEXT("shrooms")) > 0;
+	case 3: return Lv(TEXT("bell_met")) > 0 || Lv(TEXT("bell_contacts")) > 0;
+	case 4: return Lv(TEXT("bell_contacts")) > 0;
+	case 5: return (Bs && Bs->bUnlocked) || Lv(TEXT("cellar_open")) > 0;
+	case 6: case 7: case 8: return (Lv(TEXT("lenka_tapes")) & (1 << (Id - 6))) != 0;
+	case 9: return Lv(TEXT("lenka_free")) > 0;
+	default: return false;
+	}
+}
+
+void ALunarDiary::Tick(float Dt)
+{
+	Super::Tick(Dt);
+	APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	if (PC && PC->WasInputKeyJustPressed(EKeys::L)) { bOpen = !bOpen; Scroll = 0.f; NewestId = -1; LunarAudio::Play2D(this, TEXT("SFX_Clunk"), 0.3f, 1.8f); }
+	if (bOpen && PC && (PC->WasInputKeyJustPressed(EKeys::Escape))) { bOpen = false; }
+	if (bOpen && PC) { Scroll += (PC->WasInputKeyJustPressed(EKeys::MouseScrollDown) ? 1.f : 0.f) - (PC->WasInputKeyJustPressed(EKeys::MouseScrollUp) ? 1.f : 0.f); Scroll = FMath::Max(0.f, Scroll); }
+	PollT -= Dt;
+	ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>();
+	if (PollT > 0.f || !Eco) { return; }
+	PollT = 1.f;
+	int32 M = Eco->GetLevel(DyMask);
+	const bool bSilent = bFirst && M != 0; // po načtení hry: dohnat zápisy bez hlášení
+	bFirst = false;
+	for (int32 I = 0; I < DyN; ++I)
+	{
+		if ((M & (1 << I)) || !Cond(I)) { continue; }
+		M |= 1 << I; Eco->SetLevel(DyMask, M);
+		if (!bSilent) { NewestId = I; Eco->ShowMessage(FText::FromString(FString::Printf(TEXT("Nový zápis v deníku: %s   [L]"), DyEntries[I].Title)), 5.f); LunarAudio::Play2D(this, TEXT("SFX_Clunk"), 0.25f, 2.2f); }
+		break; // jeden zápis za vteřinu, ať se hlášení nepřepisují
+	}
+}
+
+bool ALunarDiary::Draw(ALunarHUD* H)
+{
+	UCanvas* C = H ? H->GetCv() : nullptr;
+	if (!bOpen || !C || !GEngine) { return false; }
+	const ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>();
+	const ALunarBasement* Bs = ALunarBasement::Get(GetWorld());
+	UFont* F = GEngine->GetLargeFont();
+	const float S = C->SizeY / 720.f, W = 1040.f * S, Hh = 600.f * S, X = (C->SizeX - W) * 0.5f, Y = (C->SizeY - Hh) * 0.5f, Pg = W * 0.5f;
+	auto TW = [&](const FString& T, float Sc) { float Tw = 0.f, Th = 0.f; H->GetTextSize(T, Tw, Th, F, Sc * S); return Tw; };
+	// zalomení textu do šířky; vrací y pod posledním řádkem
+	auto Para = [&](const FString& T, float Px, float Py, float MaxW, float Sc, const FLinearColor& Col, bool bDraw = true)
+	{
+		TArray<FString> Words; T.ParseIntoArray(Words, TEXT(" "));
+		FString Line; const float Lh = 34.f * Sc * S;
+		for (const FString& Wd : Words)
+		{
+			const FString Try = Line.IsEmpty() ? Wd : Line + TEXT(" ") + Wd;
+			if (TW(Try, Sc) > MaxW && !Line.IsEmpty()) { if (bDraw) { H->DrawText(Line, Col, Px, Py, F, Sc * S); } Py += Lh; Line = Wd; }
+			else { Line = Try; }
+		}
+		if (!Line.IsEmpty()) { if (bDraw) { H->DrawText(Line, Col, Px, Py, F, Sc * S); } Py += Lh; }
+		return Py;
+	};
+	H->DrawRect(FLinearColor(0, 0, 0, 0.75f), 0, 0, C->SizeX, C->SizeY);
+	H->DrawRect(FLinearColor(0.16f, 0.1f, 0.07f), X - 14 * S, Y - 14 * S, W + 28 * S, Hh + 28 * S);   // desky
+	H->DrawRect(DyPaper, X, Y, W, Hh);
+	H->DrawRect(FLinearColor(0.6f, 0.54f, 0.42f), X + Pg - 2 * S, Y, 4 * S, Hh);                      // hřbet
+	for (float Gy = Y + 70 * S; Gy < Y + Hh - 10 * S; Gy += 22.f * S) { H->DrawRect(FLinearColor(0.55f, 0.6f, 0.68f, 0.18f), X + 20 * S, Gy, W - 40 * S, 1.f * S); } // linky
+	// levá strana: úkoly
+	float Ly = Y + 22 * S;
+	H->DrawText(TEXT("DENÍK"), DyInk, X + 28 * S, Ly, F, 1.f * S);
+	H->DrawText(TEXT("[L] zavřít   kolečko: listovat"), DyFaded, X + Pg - 230 * S, Ly + 10 * S, F, 0.42f * S);
+	Ly += 56 * S;
+	H->DrawText(TEXT("Co dělat"), DyRed, X + 28 * S, Ly, F, 0.72f * S); Ly += 34 * S;
+	auto Task = [&](const FString& T, bool bDone, const FString& Hint)
+	{
+		H->DrawRect(DyInk, X + 30 * S, Ly + 4 * S, 14 * S, 14 * S); H->DrawRect(DyPaper, X + 32 * S, Ly + 6 * S, 10 * S, 10 * S);
+		if (bDone) { H->DrawLine(X + 31 * S, Ly + 10 * S, X + 37 * S, Ly + 17 * S, DyRed, 2.5f * S); H->DrawLine(X + 37 * S, Ly + 17 * S, X + 47 * S, Ly + 1 * S, DyRed, 2.5f * S); }
+		Ly = Para(T, X + 56 * S, Ly, Pg - 90 * S, 0.6f, bDone ? DyFaded : DyInk);
+		if (!Hint.IsEmpty() && !bDone) { Ly = Para(Hint, X + 56 * S, Ly, Pg - 90 * S, 0.48f, DyFaded); }
+		Ly += 8 * S;
+	};
+	const int32 Tapes = Eco ? Eco->GetLevel(FName(TEXT("lenka_tapes"))) : 0, NT = (Tapes & 1) + ((Tapes >> 1) & 1) + ((Tapes >> 2) & 1);
+	const bool bCellar = (Bs && Bs->bUnlocked) || (Eco && Eco->GetLevel(FName(TEXT("cellar_open"))));
+	const bool bFree = Eco && Eco->GetLevel(FName(TEXT("lenka_free")));
+	Task(TEXT("Uklidit Měsíc od prachu a dostat zaplaceno."), false, TEXT("Zóny na mapě (M). Prach vysypat do přijímače, prodat tlačítkem."));
+	Task(TEXT("Přežít noc."), false, TEXT("V noci jdou pavouci. Věže pomáhají. Základna je bezpečnější než pláň."));
+	if (bCellar) { Task(TEXT("Promluvit s Lenkou ve sklepě."), Eco && Eco->GetLevel(FName(TEXT("lenka_talk"))) > 0, TEXT("Výtah v hale, tlačítko ve skříňce za VYLEPŠENÍM.")); }
+	if (Eco && Eco->GetLevel(FName(TEXT("lenka_talk"))) > 0)
+	{
+		Task(FString::Printf(TEXT("Najít Lenčiny kazety (%d/3)."), NT), NT >= 3, FString::Printf(TEXT("%s%s%s"), (Tapes & 1) ? TEXT("") : TEXT("V garáži. "), (Tapes & 2) ? TEXT("") : TEXT("V hale u výtahu. "), (Tapes & 4) ? TEXT("") : TEXT("Venku, kde svítí modrá.")));
+		if (NT >= 3) { Task(TEXT("Vrátit se za Lenkou."), bFree, TEXT("Má ještě co říct.")); }
+	}
+	// pravá strana: zápisy, nejnovější nahoře (listuje se kolečkem)
+	const int32 M = Mask();
+	float Ry = Y + 28 * S;
+	H->DrawText(TEXT("Zápisy"), DyRed, X + Pg + 28 * S, Ry, F, 0.72f * S); Ry += 40 * S;
+	int32 Skip = static_cast<int32>(Scroll);
+	for (int32 I = DyN - 1; I >= 0; --I)
+	{
+		if (!(M & (1 << I))) { continue; }
+		if (Skip-- > 0) { continue; }
+		if (Ry > Y + Hh - 60 * S) { H->DrawText(TEXT("…"), DyFaded, X + W - 50 * S, Y + Hh - 40 * S, F, 0.8f * S); break; }
+		H->DrawText(DyEntries[I].Title, I == NewestId ? DyRed : DyInk, X + Pg + 28 * S, Ry, F, 0.64f * S); Ry += 30 * S;
+		FString Body = DyEntries[I].Text;
+		if (I >= 6 && I <= 8) { Body = FString(ALunarBasement::TapeText(I - 6)) + TEXT("  ") + Body; }
+		Ry = Para(Body, X + Pg + 28 * S, Ry, Pg - 60 * S, 0.5f, DyInk) + 16 * S;
+	}
+	return true;
+}

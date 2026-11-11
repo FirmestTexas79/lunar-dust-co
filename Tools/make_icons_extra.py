@@ -32,6 +32,20 @@ def mycel(d):
         line(d, [(x, 120), (x + 6, 108), (x - 2, 98)], (120, 220, 140), 2)
 
 
+def tapes(d):
+    rrect(d, (8, 8, 120, 120), 16, (14, 22, 40))           # tmavě modré pozadí
+    for i in range(3):                                        # tři kazety vějířem
+        o = i * 14
+        rrect(d, (14 + o, 34 + o, 98 + o, 88 + o), 6, (30, 30, 34))
+        rrect(d, (22 + o, 40 + o, 90 + o, 62 + o), 3, (240, 228, 196), False)
+        ell(d, (34 + o, 66 + o, 46 + o, 78 + o), (90, 140, 255), False)
+        ell(d, (66 + o, 66 + o, 78 + o, 78 + o), (90, 140, 255), False)
+    for k in range(18):                                       # modré flitry
+        x, y = 16 + (k * 37) % 96, 14 + (k * 53) % 20
+        rrect(d, (x, y, x + 4, y + 4), 1, (120, 170, 255), False)
+
+
 save(single(harvester), "veh_harvester")
+save(single(tapes), "ach_tapes")
 save(single(mycel), "ach_mycel")
 print("ICONS_OK")

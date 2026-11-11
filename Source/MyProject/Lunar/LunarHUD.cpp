@@ -9,6 +9,7 @@
 #include "Lunar/LunarBellwether.h"
 #include "Lunar/LunarArmory.h"
 #include "Lunar/LunarMycelium.h"
+#include "Lunar/LunarDiary.h"
 #include "Lunar/EnemyUnit.h"
 #include "Lunar/LunarVehicle.h"
 #include "Lunar/LunarBasement.h"
@@ -50,10 +51,10 @@ UTexture2D* ALunarHUD::UiTex(const TCHAR* Name)
 }
 
 // ponytail: achievementy = bitová maska v ini + jedno vyskakovací okno; seznam/obrazovka achievementů až bude potřeba
-namespace { double GAchT = -1.0; int32 GAchId = 0; const TCHAR* const GAchIcon[5] = { TEXT("ach_musk"), TEXT("ach_lenka"), TEXT("ach_queen"), TEXT("ach_void"), TEXT("ach_mycel") };
-	const TCHAR* const GAchName[5] = { TEXT("Odlet s Elonem"), TEXT("Objevila jsi Lenku Blue"), TEXT("Královrah"), TEXT("Pohlcen"), TEXT("Rozpuštěn") };
-	const TCHAR* const GAchText[5] = { TEXT("Dokonči hru: odleť s Elonem."), TEXT("Najdi tajný sklep pod základnou."), TEXT("Zabij pavoučí královnu na odvrácené straně Měsíce."), TEXT("Skrytý konec: něco tě potřetí dostihlo."), TEXT("Skrytý konec: ochutnal jsi, co rostlo mezi hvězdami.") };
-	constexpr int32 GAchN = 5; }
+namespace { double GAchT = -1.0; int32 GAchId = 0; const TCHAR* const GAchIcon[6] = { TEXT("ach_musk"), TEXT("ach_lenka"), TEXT("ach_queen"), TEXT("ach_void"), TEXT("ach_mycel"), TEXT("ach_tapes") };
+	const TCHAR* const GAchName[6] = { TEXT("Odlet s Elonem"), TEXT("Objevila jsi Lenku Blue"), TEXT("Královrah"), TEXT("Pohlcen"), TEXT("Rozpuštěn"), TEXT("Poslední píseň") };
+	const TCHAR* const GAchText[6] = { TEXT("Dokonči hru: odleť s Elonem."), TEXT("Najdi tajný sklep pod základnou."), TEXT("Zabij pavoučí královnu na odvrácené straně Měsíce."), TEXT("Skrytý konec: něco tě potřetí dostihlo."), TEXT("Skrytý konec: ochutnal jsi, co rostlo mezi hvězdami."), TEXT("Najdi Lenčiny tři kazety a vyslechni ji do konce.") };
+	constexpr int32 GAchN = 6; }
 
 void ALunarHUD::Achieve(int32 Id)
 {
@@ -63,7 +64,7 @@ void ALunarHUD::Achieve(int32 Id)
 	GAchId = Id; GAchT = FPlatformTime::Seconds();
 }
 
-static FAutoConsoleCommandWithWorldAndArgs GAchCmd(TEXT("lunar.ach"), TEXT("lunar.ach <0..4> unlock (test) | reset"),
+static FAutoConsoleCommandWithWorldAndArgs GAchCmd(TEXT("lunar.ach"), TEXT("lunar.ach <0..5> unlock (test) | reset"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld*)
 	{
 		if (A.Num() && A[0] == TEXT("reset")) { GConfig->SetInt(TEXT("Lunar"), TEXT("Ach"), 0, GGameUserSettingsIni); GConfig->Flush(false, GGameUserSettingsIni); }
@@ -97,7 +98,7 @@ void ALunarHUD::DrawHUD()
 	if (bAchList)
 	{
 		int32 Mask = 0; GConfig->GetInt(TEXT("Lunar"), TEXT("Ach"), Mask, GGameUserSettingsIni);
-		const float S = Canvas->SizeY / 720.f, W = 520.f * S, RowH = 106.f * S, Hh = 100.f * S + RowH * GAchN, X = (Canvas->SizeX - W) * 0.5f, Y = (Canvas->SizeY - Hh) * 0.5f;
+		const float S = Canvas->SizeY / 720.f, W = 520.f * S, RowH = 92.f * S, Hh = 100.f * S + RowH * GAchN, X = (Canvas->SizeX - W) * 0.5f, Y = (Canvas->SizeY - Hh) * 0.5f;
 		UFont* F = GEngine->GetLargeFont();
 		int32 Got = 0; for (int32 K = 0; K < GAchN; ++K) { Got += (Mask & (1 << K)) ? 1 : 0; }
 		DrawRect(FLinearColor(0.02f, 0.02f, 0.03f, 0.96f), X - 4.f * S, Y - 4.f * S, W + 8.f * S, Hh + 8.f * S);
@@ -112,7 +113,7 @@ void ALunarHUD::DrawHUD()
 			const bool bOwn = (Mask & (1 << I)) != 0;
 			const float RY = Y + 100.f * S + RowH * I;
 			DrawRect(bOwn ? FLinearColor(0.16f, 0.32f, 0.16f) : FLinearColor(0.1f, 0.1f, 0.11f), X + 10.f * S, RY, W - 20.f * S, RowH - 8.f * S);
-			if (UTexture2D* T = UiTex(GAchIcon[I])) { DrawTexture(T, X + 18.f * S, RY + 6.f * S, 86.f * S, 86.f * S, 0.f, 0.f, 1.f, 1.f, bOwn ? FLinearColor(1, 1, 1) : FLinearColor(0.25f, 0.25f, 0.25f)); }
+			if (UTexture2D* T = UiTex(GAchIcon[I])) { DrawTexture(T, X + 18.f * S, RY + 5.f * S, 74.f * S, 74.f * S, 0.f, 0.f, 1.f, 1.f, bOwn ? FLinearColor(1, 1, 1) : FLinearColor(0.25f, 0.25f, 0.25f)); }
 			DrawText(GAchName[I], bOwn ? FLinearColor(0.75f, 0.95f, 0.6f) : FLinearColor(0.55f, 0.55f, 0.55f), X + 128.f * S, RY + 14.f * S, F, 0.7f * S);
 			DrawText(GAchText[I], bOwn ? FLinearColor(1, 1, 1) : FLinearColor(0.5f, 0.5f, 0.5f), X + 128.f * S, RY + 52.f * S, F, 0.5f * S);
 		}
@@ -414,7 +415,8 @@ void ALunarHUD::DrawHUD()
 
 	// Bellwether: rušení, výpadky, dotyk; skrytý konec zakryje vše (před pauzou, ať ho ESC nepřebije)
 	if (ALunarBellwether* Bw = ALunarBellwether::Get(GetWorld()); Bw && Bw->Draw(this)) { return; }
-	if (ALunarMycelium* My = ALunarMycelium::Get(GetWorld()); My && My->Draw(this)) { return; } // konec ROZPUŠTĚN: zelená mlha, chodba, spis
+	if (ALunarMycelium* My = ALunarMycelium::Get(GetWorld()); My && My->Draw(this)) { return; }
+	if (ALunarDiary* Dy = ALunarDiary::Get(GetWorld()); Dy && Dy->Draw(this)) { return; } // deník (L) // konec ROZPUŠTĚN: zelená mlha, chodba, spis
 	if (ALunarArmory* Arm = ALunarArmory::Get(GetWorld())) { Arm->Draw(this); } // [E] Vzít pistoli
 	for (AEnemyUnit* Boss : TActorRange<AEnemyUnit>(GetWorld())) // souboj s královnou: lišta životů dole nad lištou nástrojů
 	{
