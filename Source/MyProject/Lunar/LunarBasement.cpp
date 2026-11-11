@@ -625,11 +625,14 @@ void ALunarBasement::PlaceTapes()
 		USceneComponent* R = NewObject<USceneComponent>(this); R->SetupAttachment(RootComponent); R->RegisterComponent();
 		R->SetWorldLocationAndRotation(At + Up * 2.0, FRotationMatrix::MakeFromZX(Up, FVector::ForwardVector).Rotator() + FRotator(0, 31.f * I, 0));
 		const FLinearColor Dark(0.03f, 0.03f, 0.035f), Label(0.95f, 0.9f, 0.75f);
-		UStaticMeshComponent* T = Part(BsCube, R, FVector(0, 0, 1.2f), FRotator::ZeroRotator, FVector(0.15f, 0.096f, 0.036f), &Dark);
+		UStaticMeshComponent* T = Part(BsCube, R, FVector(0, 0, 1.2f), FRotator::ZeroRotator, FVector(0.2f, 0.13f, 0.05f), &Dark);
 		Part(BsCube, T, FVector(0, 0, 51), FRotator::ZeroRotator, FVector(0.8f, 0.55f, 0.1f), &Label, 0.4f)->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		Part(BsCube, T, FVector(0, 0, 53), FRotator::ZeroRotator, FVector(0.5f, 0.18f, 0.08f), &Dark)->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		T->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		Tapes.Add(T);
+		UPointLightComponent* G = NewObject<UPointLightComponent>(this); // teplý odlesk: kazeta jde zahlédnout
+		G->SetupAttachment(T); G->SetRelativeLocation(FVector(0, 0, 400)); G->SetIntensityUnits(ELightUnits::Candelas); G->SetIntensity(2.f);
+		G->SetAttenuationRadius(160.f); G->SetLightColor(FLinearColor(1.f, 0.8f, 0.5f)); G->SetCastShadows(false); G->RegisterComponent();
 		if (I == 2) // venku: modré světlo, ať jde najít v noci
 		{
 			TapeBeacon = NewObject<UPointLightComponent>(this);
@@ -713,9 +716,9 @@ static FAutoConsoleCommandWithWorldAndArgs GLoreTest(TEXT("lunar.loretest"), TEX
 			}
 			if (N == 4 || N == 7 || N == 10) { const bool bOk = B->UseLore(Me->GetActorLocation()); Log(bOk ? TEXT("took tape") : TEXT("tape FAILED")); }
 			if (N == 12) { Look(B->LenkaPos() + FVector(-230, -40, 100), B->LenkaPos() + FVector(0, 0, 150)); Log(TEXT("cellar")); }
-			if (N >= 14 && N <= 30 && N % 2 == 0) { const bool bOk = B->UseLore(Me->GetActorLocation()); Log(bOk ? TEXT("talk") : TEXT("no talk")); if (N == 14 || N == 24) { Shot(TEXT("talk")); } }
-			if (N == 34) { Log(TEXT("after vanish")); Shot(TEXT("empty")); }
-			if (N == 36) { if (ALunarDiary* D = ALunarDiary::Get(W)) { D->bOpen = true; } Log(TEXT("diary")); Shot(TEXT("diary")); }
-			if (N == 38) { if (FApp::IsUnattended()) { FPlatformMisc::RequestExit(false); } else { W->GetTimerManager().ClearTimer(H1); } }
+			if (N >= 14 && N <= 32 && N % 2 == 0) { const bool bOk = B->UseLore(Me->GetActorLocation()); Log(bOk ? TEXT("talk") : TEXT("no talk")); if (N == 14 || N == 24) { Shot(TEXT("talk")); } }
+			if (N == 37) { Log(TEXT("after vanish")); Shot(TEXT("empty")); }
+			if (N == 38) { if (ALunarDiary* D = ALunarDiary::Get(W)) { D->bOpen = true; } Log(TEXT("diary")); Shot(TEXT("diary")); }
+			if (N == 40) { if (FApp::IsUnattended()) { FPlatformMisc::RequestExit(false); } else { W->GetTimerManager().ClearTimer(H1); } }
 		}), 1.f, true, 4.f);
 	}));

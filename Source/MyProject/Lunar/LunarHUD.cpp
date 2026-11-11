@@ -10,6 +10,7 @@
 #include "Lunar/LunarArmory.h"
 #include "Lunar/LunarMycelium.h"
 #include "Lunar/LunarDiary.h"
+#include "Lunar/LunarIntro.h"
 #include "Lunar/EnemyUnit.h"
 #include "Lunar/LunarVehicle.h"
 #include "Lunar/LunarBasement.h"
@@ -416,6 +417,7 @@ void ALunarHUD::DrawHUD()
 	// Bellwether: rušení, výpadky, dotyk; skrytý konec zakryje vše (před pauzou, ať ho ESC nepřebije)
 	if (ALunarBellwether* Bw = ALunarBellwether::Get(GetWorld()); Bw && Bw->Draw(this)) { return; }
 	if (ALunarMycelium* My = ALunarMycelium::Get(GetWorld()); My && My->Draw(this)) { return; }
+	if (ALunarIntro* In = ALunarIntro::Get(GetWorld()); In && In->Draw(this)) { return; } // úvod nové hry (nápověda se kreslí přes HUD)
 	if (ALunarDiary* Dy = ALunarDiary::Get(GetWorld()); Dy && Dy->Draw(this)) { return; } // deník (L) // konec ROZPUŠTĚN: zelená mlha, chodba, spis
 	if (ALunarArmory* Arm = ALunarArmory::Get(GetWorld())) { Arm->Draw(this); } // [E] Vzít pistoli
 	for (AEnemyUnit* Boss : TActorRange<AEnemyUnit>(GetWorld())) // souboj s královnou: lišta životů dole nad lištou nástrojů

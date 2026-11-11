@@ -3,6 +3,7 @@
 #include "Lunar/LunarAudio.h"
 #include "Lunar/LunarEconomySubsystem.h"
 #include "Lunar/LunarBasement.h"
+#include "Lunar/LunarIntro.h"
 #include "Lunar/DayNightDirector.h"
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
@@ -72,6 +73,7 @@ void ALunarDiary::Tick(float Dt)
 	if (bOpen && PC && (PC->WasInputKeyJustPressed(EKeys::Escape))) { bOpen = false; }
 	if (bOpen && PC) { Scroll += (PC->WasInputKeyJustPressed(EKeys::MouseScrollDown) ? 1.f : 0.f) - (PC->WasInputKeyJustPressed(EKeys::MouseScrollUp) ? 1.f : 0.f); Scroll = FMath::Max(0.f, Scroll); }
 	PollT -= Dt;
+	if (const ALunarIntro* In = ALunarIntro::Get(GetWorld()); In && In->InFilm()) { return; } // během úvodu nic nehlásit
 	ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>();
 	if (PollT > 0.f || !Eco) { return; }
 	PollT = 1.f;
@@ -118,15 +120,15 @@ bool ALunarDiary::Draw(ALunarHUD* H)
 	// levá strana: úkoly
 	float Ly = Y + 22 * S;
 	H->DrawText(TEXT("DENÍK"), DyInk, X + 28 * S, Ly, F, 1.f * S);
-	H->DrawText(TEXT("[L] zavřít   kolečko: listovat"), DyFaded, X + Pg - 230 * S, Ly + 10 * S, F, 0.42f * S);
+	H->DrawText(TEXT("[L] zavřít   kolečko: listovat"), DyFaded, X + Pg - 260 * S, Ly + 10 * S, F, 0.5f * S);
 	Ly += 56 * S;
 	H->DrawText(TEXT("Co dělat"), DyRed, X + 28 * S, Ly, F, 0.72f * S); Ly += 34 * S;
 	auto Task = [&](const FString& T, bool bDone, const FString& Hint)
 	{
 		H->DrawRect(DyInk, X + 30 * S, Ly + 4 * S, 14 * S, 14 * S); H->DrawRect(DyPaper, X + 32 * S, Ly + 6 * S, 10 * S, 10 * S);
 		if (bDone) { H->DrawLine(X + 31 * S, Ly + 10 * S, X + 37 * S, Ly + 17 * S, DyRed, 2.5f * S); H->DrawLine(X + 37 * S, Ly + 17 * S, X + 47 * S, Ly + 1 * S, DyRed, 2.5f * S); }
-		Ly = Para(T, X + 56 * S, Ly, Pg - 90 * S, 0.6f, bDone ? DyFaded : DyInk);
-		if (!Hint.IsEmpty() && !bDone) { Ly = Para(Hint, X + 56 * S, Ly, Pg - 90 * S, 0.48f, DyFaded); }
+		Ly = Para(T, X + 56 * S, Ly, Pg - 90 * S, 0.68f, bDone ? DyFaded : DyInk);
+		if (!Hint.IsEmpty() && !bDone) { Ly = Para(Hint, X + 56 * S, Ly, Pg - 90 * S, 0.56f, DyFaded); }
 		Ly += 8 * S;
 	};
 	const int32 Tapes = Eco ? Eco->GetLevel(FName(TEXT("lenka_tapes"))) : 0, NT = (Tapes & 1) + ((Tapes >> 1) & 1) + ((Tapes >> 2) & 1);
@@ -153,7 +155,7 @@ bool ALunarDiary::Draw(ALunarHUD* H)
 		H->DrawText(DyEntries[I].Title, I == NewestId ? DyRed : DyInk, X + Pg + 28 * S, Ry, F, 0.64f * S); Ry += 30 * S;
 		FString Body = DyEntries[I].Text;
 		if (I >= 6 && I <= 8) { Body = FString(ALunarBasement::TapeText(I - 6)) + TEXT("  ") + Body; }
-		Ry = Para(Body, X + Pg + 28 * S, Ry, Pg - 60 * S, 0.5f, DyInk) + 16 * S;
+		Ry = Para(Body, X + Pg + 28 * S, Ry, Pg - 60 * S, 0.6f, DyInk) + 18 * S;
 	}
 	return true;
 }
