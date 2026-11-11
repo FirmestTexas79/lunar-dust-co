@@ -20,6 +20,7 @@
 #include "HAL/IConsoleManager.h"
 #include "UnrealClient.h"
 #include "Misc/Paths.h"
+#include "Misc/App.h"
 
 namespace
 {
