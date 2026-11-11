@@ -1,6 +1,7 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "MyProjectCharacter.h"
+#include "Lunar/LunarMycelium.h"
 #include "Lunar/LunarPlanet.h"
 #include "Lunar/LunarStation.h"
 #include "Lunar/LunarBelts.h"
@@ -41,6 +42,8 @@
 #include "Lunar/LunarFx.h"
 #include "Lunar/LunarAudio.h"
 #include "Lunar/LunarBalance.h"
+#include "Components/SpotLightComponent.h"
+#include "Components/PointLightComponent.h"
 #include "NiagaraComponent.h"
 #include "Components/AudioComponent.h"
 #include "Sound/SoundBase.h"
@@ -504,7 +507,7 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 		if (APlayerController* Pc = Cast<APlayerController>(GetController()); Pc && Pc->WasInputKeyJustPressed(EKeys::M))
 		{
 			MapView = (MapView + 1) % 3;
-			if (MapView == 0) { ArmR->SetVisibility(!bDrive); ArmL->SetVisibility(!bDrive); ApplyTool(); FirstPersonCameraComponent->SetRelativeLocation(bDrive ? FVector(-480.f, 0.f, 250.f) : FVector(0.f, 0.f, 64.f)); }
+			if (MapView == 0) { ArmR->SetVisibility(!bDrive); ArmL->SetVisibility(!bDrive); ApplyTool(); FirstPersonCameraComponent->SetRelativeLocation(bDrive ? DriveCam() : FVector(0.f, 0.f, 64.f)); }
 			else { ArmR->SetVisibility(false); ArmL->SetVisibility(false); VacuumMesh->SetVisibility(false); }
 		}
 		if (MapView == 0) { FirstPersonCameraComponent->SetRelativeRotation(FRotator(PlanetPitch, 0.f, 0.f)); }
@@ -714,13 +717,14 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 				if (MapView == 0) // kamera za vozidlem; když je za ním zeď (garáž, základna), přisune se blíž
 				{
 					const FTransform& CT = GetCapsuleComponent()->GetComponentTransform();
-					const FVector From = GetActorLocation() + Up * 120.0, Want = CT.TransformPosition(FVector(-480.0, 0.0, 250.0));
+					const FVector From = GetActorLocation() + Up * 120.0, Want = CT.TransformPosition(DriveCam());
 					FHitResult CH;
 					FCollisionQueryParams CQ(SCENE_QUERY_STAT(DriveCam), false, this);
 					const FVector Cam = GetWorld()->LineTraceSingleByChannel(CH, From, Want, ECC_Visibility, CQ) ? FVector(CH.Location + (From - Want).GetSafeNormal() * 30.0) : Want;
 					FirstPersonCameraComponent->SetRelativeLocation(CT.InverseTransformPosition(Cam));
 				}
-				const FVector Front = GetActorLocation() + GetActorForwardVector() * 95.0 - Up * 85.0;
+				const FLunarVehicleDef& VD = Eco->VehDef();
+				const FVector Front = GetActorLocation() + GetActorForwardVector() * VD.FrontX - Up * (VD.CapHalf - 3.f);
 				{ // náklon podle terénu: rovina povrchu pod předkem, zadkem a boky vozidla
 					const FVector P0 = GetActorLocation(), F = GetActorForwardVector(), R = GetActorRightVector();
 					auto Gnd = [&](const FVector& Off) { return Pl->SurfacePoint((P0 + Off - Pl->Center()).GetSafeNormal()); };
@@ -729,12 +733,14 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 					const FQuat Want = FQuat::FindBetweenNormals(FVector::UpVector, GetActorQuat().Inverse().RotateVector(N));
 					DriveMesh->SetRelativeRotation(FQuat::Slerp(DriveMesh->GetRelativeRotation().Quaternion(), Want, FMath::Min(1.f, DeltaSeconds * 8.f)));
 				}
+				if (DriveDrum) { DriveDrum->AddLocalRotation(FRotator(-(PC->IsInputKeyDown(EKeys::LeftMouseButton) ? 540.f : 90.f) * DeltaSeconds, 0.f, 0.f)); } // válec se točí, při sání rychle
+				for (int32 K = 0; K < DriveBeacons.Num(); ++K) { DriveBeacons[K]->SetIntensity(FMath::Max(0.f, FMath::Sin(GetWorld()->GetTimeSeconds() * 6.f + K * PI)) * 12.f); } // majáky střídavě blikají
 				RamCool -= DeltaSeconds;
 				const float Ahead = static_cast<float>(FVector::DotProduct(GetVelocity(), GetActorForwardVector()));
 				if (RamCool <= 0.f && Ahead > LunarBalance::RamMinSpeed) // náraz: pavouci i stavby hnízd dostanou poškození podle rychlosti
 				{
 					const FVector Nose = GetActorLocation() + GetActorForwardVector() * 170.0;
-					const float Dmg = LunarBalance::Ram(Ahead);
+					const float Dmg = LunarBalance::Ram(Ahead) * VD.RamMul;
 					bool bRam = false;
 					TArray<AEnemyUnit*> Rammed;
 					for (AEnemyUnit* E : TActorRange<AEnemyUnit>(GetWorld())) { if (E->IsTargetable() && FVector::Dist(E->GetActorLocation(), Nose) < 200.0) { Rammed.Add(E); } }
@@ -745,17 +751,17 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 						if (I >= 0 && FVector::Dist(Ne->PartPos(I), Nose) < LunarNests::PartRadius[static_cast<int32>(Ne->PartKind(I))] + 140.f)
 						{
 							Ne->HitPart(I, Dmg); bRam = true;
-							GetCharacterMovement()->Velocity *= 0.35f; // stavba vozidlo zabrzdí
+							GetCharacterMovement()->Velocity *= Eco->VehType == 1 ? 0.75f : 0.35f; // stavba vozidlo zabrzdí (těžký sběrač jen trochu)
 						}
 					}
 					if (bRam) { RamCool = 0.45f; LunarAudio::Play2D(this, TEXT("SFX_Hit"), 0.8f, 0.6f); }
 				}
-				Eco->VehPos = GetActorLocation() - Up * 88.0; Eco->VehRot = GetActorQuat(); Eco->bVehPlaced = true;
+				Eco->VehPos = GetActorLocation() - Up * VD.CapHalf; Eco->VehRot = GetActorQuat(); Eco->bVehPlaced = true;
 				const bool bOn = Eco->StationMenu == 0 && !Eco->IsShopOpen() && PC->IsInputKeyDown(EKeys::LeftMouseButton);
 				Eco->SetVacuuming(bOn);
 				const double Room = Eco->GetInventoryCapacity() - Eco->GetInventory();
 				double Got = 0.0;
-				if (bOn && bHasFront && Room > 0.0 && Pl->VacuumStroke(LastFront, Front, GetActorRightVector(), LunarVehicles::Width(Eco->VehLevel[2]), 35.0, Room, Got, DriveCarry)) { Eco->AddDust(Got); bDriveSuck = true; }
+				if (bOn && bHasFront && Room > 0.0 && Pl->VacuumStroke(LastFront, Front, GetActorRightVector(), LunarVehicles::Width(Eco->VehType, Eco->VehLevel[2]), 35.0, Room, Got, DriveCarry)) { Eco->AddDust(Got); bDriveSuck = true; }
 				else if (bOn && Room <= 0.0) { LockedMsg(TEXT("Zásobník vozidla je plný. Zajeď ke kontejneru a stiskni E.")); }
 				LastFront = Front; bHasFront = true;
 				VacRate = bOn ? FMath::FInterpTo(VacRate, static_cast<float>(Got / FMath::Max(DeltaSeconds, 0.001f)), DeltaSeconds, 5.f) : 0.f;
@@ -910,7 +916,7 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 		if (!bDrive && Planet.IsValid()) // pavučina na hráči i zapředená zem zpomalují
 		{
 			if (WalkBase <= 0.f) { WalkBase = GetCharacterMovement()->MaxWalkSpeed; }
-			GetCharacterMovement()->MaxWalkSpeed = WalkBase * (WebT > 0.f ? 0.35f : 1.f) * (ALunarNest::IsWebbed(GetWorld(), GetActorLocation()) ? 0.7f : 1.f);
+			GetCharacterMovement()->MaxWalkSpeed = WalkBase * (WebT > 0.f ? 0.35f : 1.f) * (ALunarNest::IsWebbed(GetWorld(), GetActorLocation()) ? 0.7f : 1.f) * ALunarMycelium::WalkMul(GetWorld());
 		}
 		FireCooldown -= DeltaSeconds;
 		TickCombat(PC, Eco, DeltaSeconds, bFree && !bBuild && !bAimRobot);
@@ -1192,7 +1198,7 @@ void AMyProjectCharacter::DoMove(float Right, float Forward)
 	if (bDrive && Planet.IsValid()) // vozidlo: W/S plyn a couvání, A/D zatáčí (při couvání obráceně)
 	{
 		const ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>();
-		const float Turn = LunarVehicles::Turn(Eco ? Eco->VehLevel[1] : 0) * GetWorld()->GetDeltaSeconds() * Right * (Forward < -0.1f ? -1.f : 1.f);
+		const float Turn = LunarVehicles::Turn(Eco ? Eco->VehType : 0, Eco ? Eco->VehLevel[1] : 0) * GetWorld()->GetDeltaSeconds() * Right * (Forward < -0.1f ? -1.f : 1.f);
 		AddActorWorldRotation(FQuat((GetActorLocation() - Planet->Center()).GetSafeNormal(), FMath::DegreesToRadians(Turn)));
 		AddMovementInput(GetActorForwardVector(), Forward);
 		return;
@@ -1205,34 +1211,75 @@ void AMyProjectCharacter::DoMove(float Right, float Forward)
 	}
 }
 
+FVector AMyProjectCharacter::DriveCam() const
+{
+	const ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>();
+	const FLunarVehicleDef& VD = Eco ? Eco->VehDef() : LunarVehicles::Defs[0];
+	return FVector(-VD.CamBack, 0.f, VD.CamUp);
+}
+
+void AMyProjectCharacter::SetupDriveExtras(const FLunarVehicleDef& VD, bool bOn)
+{
+	// sběrač: točící se válec, dva reflektory z kabiny a oranžové majáky na střeše (zametač nic z toho nemá)
+	if (DriveDrum) { DriveDrum->DestroyComponent(); DriveDrum = nullptr; }
+	for (USceneComponent* L : DriveLights) { if (L) { L->DestroyComponent(); } }
+	DriveLights.Reset(); DriveBeacons.Reset();
+	if (!bOn || !VD.Drum || !DriveMesh) { return; }
+	DriveDrum = NewObject<UStaticMeshComponent>(this);
+	DriveDrum->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, VD.Drum));
+	DriveDrum->SetupAttachment(DriveMesh); DriveDrum->SetRelativeLocation(FVector(275.f, 0.f, 45.f));
+	DriveDrum->SetCollisionEnabled(ECollisionEnabled::NoCollision); DriveDrum->SetCastShadow(false);
+	DriveDrum->RegisterComponent();
+	for (const float Y : { -60.f, 60.f })
+	{
+		USpotLightComponent* L = NewObject<USpotLightComponent>(this);
+		L->SetupAttachment(DriveMesh); L->SetRelativeLocationAndRotation(FVector(196.f, Y, 158.f), FRotator(-12.f, 0.f, 0.f));
+		L->SetIntensityUnits(ELightUnits::Candelas); L->SetIntensity(900.f); L->SetAttenuationRadius(4500.f);
+		L->SetInnerConeAngle(14.f); L->SetOuterConeAngle(30.f); L->SetLightColor(FLinearColor(1.f, 0.95f, 0.85f)); L->SetCastShadows(false);
+		L->RegisterComponent(); DriveLights.Add(L);
+	}
+	for (const float Y : { -92.f, 92.f })
+	{
+		UPointLightComponent* L = NewObject<UPointLightComponent>(this);
+		L->SetupAttachment(DriveMesh); L->SetRelativeLocation(FVector(155.f, Y, 312.f));
+		L->SetIntensityUnits(ELightUnits::Candelas); L->SetIntensity(0.f); L->SetAttenuationRadius(900.f);
+		L->SetLightColor(FLinearColor(1.f, 0.45f, 0.05f)); L->SetCastShadows(false);
+		L->RegisterComponent(); DriveLights.Add(L); DriveBeacons.Add(L);
+	}
+}
+
 void AMyProjectCharacter::EnterVehicle(AActor* Vehicle, ULunarEconomySubsystem* Eco)
 {
 	ALunarPlanet* Pl = Planet.Get();
 	if (!Pl || !Vehicle || !Eco) { return; }
 	const FVector Up = (Vehicle->GetActorLocation() - Pl->Center()).GetSafeNormal();
-	SetActorLocationAndRotation(Vehicle->GetActorLocation() + Up * 92.0, Vehicle->GetActorQuat(), false, nullptr, ETeleportType::TeleportPhysics);
+	const FLunarVehicleDef& VD = Eco->VehDef();
+	SetActorLocationAndRotation(Vehicle->GetActorLocation() + Up * (VD.CapHalf + 4.0), Vehicle->GetActorQuat(), false, nullptr, ETeleportType::TeleportPhysics);
 	Vehicle->Destroy();
 	Eco->EnterVehicle();
 	bDrive = true; bHasFront = false; bCarry = false;
 	if (!DriveMesh)
 	{
 		DriveMesh = NewObject<UStaticMeshComponent>(this);
-		DriveMesh->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, LunarVehicles::Defs[0].Mesh));
+
 		DriveMesh->SetupAttachment(GetCapsuleComponent());
-		DriveMesh->SetRelativeLocation(FVector(0.f, 0.f, -88.f));
+
 		DriveMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		DriveMesh->SetCastShadow(false);
 		DriveMesh->RegisterComponent();
 	}
+	DriveMesh->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, VD.Mesh));
+	DriveMesh->SetRelativeLocation(FVector(0.f, 0.f, -VD.CapHalf));
 	DriveMesh->SetVisibility(true);
+	SetupDriveExtras(VD);
 	Body->SetVisibility(false);
 	if (!EngineSound) { EngineSound = LunarAudio::MakeLoop(RootComponent, TEXT("SFX_Veh_Engine_Loop"), 0.4f, 0.f); ReverseSound = LunarAudio::MakeLoop(RootComponent, TEXT("SFX_Veh_Reverse_Loop"), 0.35f, 0.f); }
 	LunarAudio::Play2D(this, TEXT("SFX_Veh_Start"));
-	GetCapsuleComponent()->SetCapsuleSize(70.f, 88.f);
+	GetCapsuleComponent()->SetCapsuleSize(VD.CapR, VD.CapHalf);
 	SavedWalk = GetCharacterMovement()->MaxWalkSpeed; SavedAccel = GetCharacterMovement()->MaxAcceleration;
-	GetCharacterMovement()->MaxWalkSpeed = LunarVehicles::Speed(Eco->VehLevel[1]);
+	GetCharacterMovement()->MaxWalkSpeed = LunarVehicles::Speed(Eco->VehType, Eco->VehLevel[1]);
 	GetCharacterMovement()->MaxAcceleration = 500.f + 100.f * Eco->VehLevel[1];
-	FirstPersonCameraComponent->SetRelativeLocation(FVector(-480.f, 0.f, 250.f));
+	FirstPersonCameraComponent->SetRelativeLocation(DriveCam());
 	PlanetPitch = -16.f;
 	Eco->ShowMessage(FText::FromString(TEXT("Jedeš! W/S plyn, A/D a myš zatáčí, LMB sání. E u kontejneru vysype zásobník, jinde vystoupíš.")), 6.f);
 }
@@ -1242,18 +1289,20 @@ void AMyProjectCharacter::ExitVehicle(ULunarEconomySubsystem* Eco)
 	ALunarPlanet* Pl = Planet.Get();
 	if (!Pl || !bDrive) { return; }
 	const FVector Up = (GetActorLocation() - Pl->Center()).GetSafeNormal();
-	const FVector Ground = GetActorLocation() - Up * 88.0;
+	const FLunarVehicleDef& VD = Eco->VehDef();
+	const FVector Ground = GetActorLocation() - Up * VD.CapHalf;
 	const FQuat Rot = GetActorQuat();
 	bDrive = false;
 	LunarAudio::SetOn(EngineSound, false, 0.4f); LunarAudio::SetOn(ReverseSound, false, 0.05f);
 	LunarAudio::Play2D(this, TEXT("SFX_Veh_Stop"), 0.8f);
 	DriveMesh->SetVisibility(false);
+	SetupDriveExtras(VD, false);
 	Body->SetVisibility(true);
 	GetCapsuleComponent()->SetCapsuleSize(34.f, 88.f);
 	GetCharacterMovement()->MaxWalkSpeed = SavedWalk; GetCharacterMovement()->MaxAcceleration = SavedAccel;
 	FirstPersonCameraComponent->SetRelativeLocation(FVector(0.f, 0.f, 64.f));
 	PlanetPitch = 0.f;
-	SetActorLocation(GetActorLocation() - GetActorRightVector() * 150.0 + Up * 10.0, false, nullptr, ETeleportType::TeleportPhysics); // vystoupí vlevo
+	SetActorLocation(GetActorLocation() - GetActorRightVector() * (VD.CapR + 90.0) + Up * 10.0 - Up * (VD.CapHalf - 88.0), false, nullptr, ETeleportType::TeleportPhysics); // vystoupí vlevo
 	FActorSpawnParameters P; P.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 	GetWorld()->SpawnActor<ALunarVehicle>(Ground, Rot.Rotator(), P);
 	Eco->ExitVehicle();

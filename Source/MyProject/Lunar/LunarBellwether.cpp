@@ -618,7 +618,6 @@ bool ALunarBellwether::Draw(ALunarHUD* H)
 
 void ALunarBellwether::DrawEnding(ALunarHUD* H, float SX, float SY)
 {
-	UFont* Font = GEngine->GetLargeFont();
 	const float S = SY / 720.f, Tm = static_cast<float>(FPlatformTime::Seconds() - EndStart);
 	const FVector2D Mid(SX * 0.5f, SY * 0.5f);
 	H->DrawRect(FLinearColor(0.f, 0.f, 0.01f), 0, 0, SX, SY);
@@ -641,6 +640,20 @@ void ALunarBellwether::DrawEnding(ALunarHUD* H, float SX, float SY)
 			H->DrawLine(Mid.X + FMath::Cos(A0) * R * 0.82f, Mid.Y + FMath::Sin(A0) * R, Mid.X + FMath::Cos(A1) * R * 0.82f, Mid.Y + FMath::Sin(A1) * R, Rc, 2.f * S);
 		}
 	}
+	const ADayNightDirector* DNe = TActorIterator<ADayNightDirector>(GetWorld()) ? *TActorIterator<ADayNightDirector>(GetWorld()) : nullptr;
+	const FDossier D{ TEXT("ZÁZNAM Č. 02  /  THE BELLWETHER"), TEXT("STAV: POHLCEN"), TEXT("POHLCEN"), TEXT("Pohltil tě Vesmírný horor."),
+		TEXT("Tvoje utrpění bude větší"), TEXT("než hrůza prastarých bytostí."), FString::Printf(TEXT("DEN %d    DOTYKY 3 / 3    ZVON ZNÍ DÁL"), DNe ? DNe->GetDay() : 0) };
+	if (DrawDossier(H, SX, SY, Tm, D) && !bTestNoEnd)
+	{
+		UGameplayStatics::SetGamePaused(GetWorld(), false);
+		UGameplayStatics::OpenLevel(GetWorld(), FName(*UGameplayStatics::GetCurrentLevelName(GetWorld(), true))); // bez uložení: pozice zůstává, jak byla
+	}
+}
+
+bool ALunarBellwether::DrawDossier(ALunarHUD* H, float SX, float SY, float Tm, const FDossier& Dd)
+{
+	UFont* Font = GEngine->GetLargeFont();
+	const float S = SY / 720.f;
 	// zrnitý, problikávající text jako z rozbité kazety
 	const bool bDrop = FMath::FRand() < 0.025f;                           // občas celý snímek vypadne
 	static UFont* Mono = LoadObject<UFont>(nullptr, TEXT("/Engine/EngineFonts/DroidSansMono.DroidSansMono")); // psací stroj spisu
@@ -679,14 +692,13 @@ void ALunarBellwether::DrawEnding(ALunarHUD* H, float SX, float SY)
 		H->DrawLine(FX + 24 * S, FY + FH * 0.78f, FX + FW - 24 * S, FY + FH * 0.78f, Lc, 1.f * S);
 	}
 	const FLinearColor Paper(0.93f, 0.9f, 0.84f), Ash(0.7f, 0.68f, 0.64f), Blood(0.85f, 0.12f, 0.08f);
-	const ADayNightDirector* DNe = TActorIterator<ADayNightDirector>(GetWorld()) ? *TActorIterator<ADayNightDirector>(GetWorld()) : nullptr;
-	Line(TEXT("ZÁZNAM Č. 02  /  THE BELLWETHER"), 2.f, FX + 24 * S, FY + 18 * S, 0.7f, Ash, 0);
-	Line(TEXT("STAV: POHLCEN"), 2.4f, FX + FW - 24 * S, FY + 18 * S, 0.7f, Blood, 2);
-	Line(TEXT("POHLCEN"), 3.2f, SX * 0.5f, FY + FH * 0.13f, 3.4f, Paper, 1, 18.f);
-	Line(TEXT("Pohltil tě Vesmírný horor."), 5.5f, SX * 0.5f, FY + FH * 0.43f, 1.6f, Paper, 1);
-	Line(TEXT("Tvoje utrpění bude větší"), 8.f, SX * 0.5f, FY + FH * 0.55f, 1.25f, Ash, 1);
-	Line(TEXT("než hrůza prastarých bytostí."), 9.2f, SX * 0.5f, FY + FH * 0.63f, 1.25f, Ash, 1);
-	Line(FString::Printf(TEXT("DEN %d    DOTYKY 3 / 3    ZVON ZNÍ DÁL"), DNe ? DNe->GetDay() : 0), 12.f, FX + 24 * S, FY + FH * 0.83f, 0.7f, Ash, 0);
+	Line(Dd.Record, 2.f, FX + 24 * S, FY + 18 * S, 0.7f, Ash, 0);
+	Line(Dd.Status, 2.4f, FX + FW - 24 * S, FY + 18 * S, 0.7f, Blood, 2);
+	Line(Dd.Big, 3.2f, SX * 0.5f, FY + FH * 0.13f, 3.4f, Paper, 1, 18.f);
+	Line(Dd.L1, 5.5f, SX * 0.5f, FY + FH * 0.43f, 1.6f, Paper, 1);
+	Line(Dd.L2, 8.f, SX * 0.5f, FY + FH * 0.55f, 1.25f, Ash, 1);
+	Line(Dd.L3, 9.2f, SX * 0.5f, FY + FH * 0.63f, 1.25f, Ash, 1);
+	Line(Dd.Footer, 12.f, FX + 24 * S, FY + FH * 0.83f, 0.7f, Ash, 0);
 	Line(TEXT("SKRYTÝ KONEC"), 13.f, FX + FW - 24 * S, FY + FH * 0.83f, 0.9f, Blood, 2, 4.f);
 	if (Tm > 24.f && FMath::Fmod(Tm, 1.2f) < 0.8f) { Line(TEXT("[Enter] zpět do menu"), 24.f, SX * 0.5f, FY + FH + 26 * S, 0.75f, FLinearColor(0.6f, 0.6f, 0.6f), 1); }
 	// zrno, řádky, putující pruh
@@ -695,11 +707,7 @@ void ALunarBellwether::DrawEnding(ALunarHUD* H, float SX, float SY)
 	H->DrawRect(FLinearColor(1, 1, 1, 0.04f), 0, FMath::Fmod(Tm * 90.f * S, SY), SX, 9.f * S);
 	if (FMath::FRand() < 0.012f) { H->DrawRect(FLinearColor(0, 0, 0, 0.55f), 0, 0, SX, SY); } // zaškobrtnutí obrazu (tmavé, žádný bílý záblesk)
 	APlayerController* PC = H->GetOwningPlayerController();
-	if (PC && Tm > 24.f && !bTestNoEnd && PC->WasInputKeyJustPressed(EKeys::Enter)) // jen Enter: kliknutí ani mezerník konec nepřeskočí
-	{
-		UGameplayStatics::SetGamePaused(GetWorld(), false);
-		UGameplayStatics::OpenLevel(GetWorld(), FName(*UGameplayStatics::GetCurrentLevelName(GetWorld(), true))); // bez uložení: pozice zůstává, jak byla
-	}
+	return PC && Tm > 24.f && PC->WasInputKeyJustPressed(EKeys::Enter); // jen Enter: kliknutí ani mezerník konec nepřeskočí
 }
 
 // lunar.belltest [shot]: Bellwether na pláni ve třech pózách zblízka (snímky), pak událost: pozorovatel (otočení = přiblížení),

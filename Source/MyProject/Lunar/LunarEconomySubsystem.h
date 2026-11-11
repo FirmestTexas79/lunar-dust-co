@@ -108,8 +108,14 @@ public:
 	double VehicleKg = 0.0;                          // prach v zásobníku zaparkovaného vozidla
 	bool bDriving = false;                           // hráč sedí ve vozidle: Inventory = zásobník vozidla
 	bool bVehPlaced = false; FVector VehPos = FVector::ZeroVector; FQuat VehRot = FQuat::Identity; // kde parkuje
-	double VehicleCapacity() const { return LunarVehicles::Capacity(VehLevel[0]); }
-	bool BuyVehicle();
+	int32 VehType = 0;                               // které vozidlo je venku (0 zametač, 1 sběrač TS-9); druhé čeká v garáži
+	bool bVeh2Owned = false;
+	bool OwnsVehicle(int32 T) const { return T == 0 ? bVehicleOwned : bVeh2Owned; }
+	const FLunarVehicleDef& VehDef() const { return LunarVehicles::Defs[FMath::Clamp(VehType, 0, LunarVehicles::Count - 1)]; }
+	double VehicleCapacity() const { return LunarVehicles::Capacity(VehType, VehLevel[0]); }
+	bool BuyVehicle(int32 T = 0);
+	/** Garáž: vyjet s jiným vlastněným vozidlem (zaparkované zmizí v garáži, nové čeká před vraty). */
+	bool SwitchVehicle(int32 T);
 	bool UpgradeVehicle(int32 Up);
 	void EnterVehicle() { if (bDriving) { return; } ToolKg[ActiveTool] = Inventory; Inventory = VehicleKg; bDriving = true; }
 	void ExitVehicle() { if (!bDriving) { return; } VehicleKg = Inventory; Inventory = ToolKg[ActiveTool]; bDriving = false; }

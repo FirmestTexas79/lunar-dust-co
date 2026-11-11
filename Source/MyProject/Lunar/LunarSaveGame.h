@@ -56,6 +56,8 @@ public:
 	UPROPERTY() TArray<uint8> Dust;        // stav prachu planety (bit na políčko, zlib)
 	UPROPERTY() TArray<int32> Slots;       // nástroje u sebe (slot 1, slot 2)
 	UPROPERTY() bool bVehicleOwned = false;
+	UPROPERTY() bool bVeh2Owned = false;
+	UPROPERTY() int32 VehType = 0;
 	UPROPERTY() TArray<int32> VehLevel;
 	UPROPERTY() double VehicleKg = 0.0;
 	UPROPERTY() bool bVehPlaced = false;

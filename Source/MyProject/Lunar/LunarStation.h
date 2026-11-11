@@ -34,6 +34,8 @@ public:
 	int32 LockerAim(const FVector& Eye, const FVector& Dir) const;
 	bool IsLockerOpen() const { return bLockOpen; }
 	FVector LockerButton() const;
+	/** Střed vitríny s houbami (před ní, svět). */
+	FVector ShelfAt() const { return GetActorTransform().TransformPosition(ShelfRel); }
 
 	/** Popisky ve světě: kreslí je HUD (TextRender neumí ř/č), poloha je v souřadnicích stanice, Size = výška písma v cm. */
 	struct FLabel { FVector Local; FString S; FLinearColor C; float Size; };
@@ -71,6 +73,7 @@ private:
 	void BuildShelf();
 	UPROPERTY() TArray<UStaticMeshComponent*> Shrooms;
 	int32 ShownShrooms = -1;
+	FVector ShelfRel = FVector::ZeroVector;
 };
 
 namespace LunarStationUi

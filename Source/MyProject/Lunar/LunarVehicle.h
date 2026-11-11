@@ -1,4 +1,4 @@
-// Lunar Dust Co. - zaparkované vozidlo (zametač) na planetě. E na něj = nasednout; řídí se v AMyProjectCharacter (jízdní režim).
+// Lunar Dust Co. - zaparkované vozidlo na planetě (typ podle ULunarEconomySubsystem::VehType). E na něj = nasednout; řídí se v AMyProjectCharacter.
 #pragma once
 
 #include "CoreMinimal.h"
@@ -13,4 +13,5 @@ public:
 	ALunarVehicle();
 	virtual void BeginPlay() override;
 	UPROPERTY() class UStaticMeshComponent* Body = nullptr;
+	UPROPERTY() class UStaticMeshComponent* Drum = nullptr;
 };

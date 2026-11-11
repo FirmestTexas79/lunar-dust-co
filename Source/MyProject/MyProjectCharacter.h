@@ -59,6 +59,11 @@ class AMyProjectCharacter : public ACharacter
 	/** Jízda vozidlem (zametač z garáže): model na kapsli, kamera za vozidlem, W/S plyn, A/D a myš zatáčí, LMB sání pod předkem. */
 	bool bDrive = false;
 	UStaticMeshComponent* DriveMesh = nullptr;
+	UPROPERTY() UStaticMeshComponent* DriveDrum = nullptr;          // sběrač TS-9: kartáčový válec
+	UPROPERTY() TArray<USceneComponent*> DriveLights;               // reflektory a majáky sběrače
+	UPROPERTY() TArray<class UPointLightComponent*> DriveBeacons;
+	FVector DriveCam() const;
+	void SetupDriveExtras(const struct FLunarVehicleDef& VD, bool bOn = true);
 	FVector LastFront = FVector::ZeroVector; bool bHasFront = false;
 	double DriveCarry = 0.0;
 	float SavedWalk = 600.f, SavedAccel = 2048.f;

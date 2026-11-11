@@ -313,6 +313,7 @@ void ALunarStation::BuildShelf()
 		Shrooms.Add(M);
 	}
 	Text(FVector(C0 + N * (V1 + 4.0), Z0 + Hh + 30.f), 14.f, ScOrange, TEXT("VZORKY Z METEORITŮ"));
+	ShelfRel = FVector(C0 + N * (V1 + 40.0), Z0 + Hh * 0.5f);
 }
 
 FVector ALunarStation::LockerButton() const { return BtnRoot ? BtnRoot->GetComponentLocation() : FVector::ZeroVector; }

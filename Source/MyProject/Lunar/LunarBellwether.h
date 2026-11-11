@@ -54,6 +54,9 @@ public:
 	void TestContact() { Enter(EBell::Contact); }
 	void PreviewCatch() { bPreview = true; Enter(EBell::Contact); }  // lunar.bell catch: jen chycení, bez trestu a bez konce
 	void PreviewEnding() { bTestNoEnd = false; Enter(EBell::Ending); }
+	/** Spis skrytého konce (rámeček, vypisovaný a rozpadající se text, zrno). Sdílí ho i ALunarMycelium. True = hráč po dočtení stiskl Enter. */
+	struct FDossier { const TCHAR* Record; const TCHAR* Status; const TCHAR* Big; const TCHAR* L1; const TCHAR* L2; const TCHAR* L3; FString Footer; };
+	static bool DrawDossier(ALunarHUD* H, float SX, float SY, float Tm, const FDossier& D);
 	bool bPreview = false;
 	bool bTestNoEnd = false;       // test: skrytý konec nepřepne úroveň ani nepozastaví hru
 	bool bTestIgnoreClock = false; // test: fáze nepřepíná den a noc

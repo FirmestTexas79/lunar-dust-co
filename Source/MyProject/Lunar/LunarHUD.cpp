@@ -8,6 +8,7 @@
 #include "Lunar/LunarFinale.h"
 #include "Lunar/LunarBellwether.h"
 #include "Lunar/LunarArmory.h"
+#include "Lunar/LunarMycelium.h"
 #include "Lunar/EnemyUnit.h"
 #include "Lunar/LunarVehicle.h"
 #include "Lunar/LunarBasement.h"
@@ -49,10 +50,10 @@ UTexture2D* ALunarHUD::UiTex(const TCHAR* Name)
 }
 
 // ponytail: achievementy = bitová maska v ini + jedno vyskakovací okno; seznam/obrazovka achievementů až bude potřeba
-namespace { double GAchT = -1.0; int32 GAchId = 0; const TCHAR* const GAchIcon[4] = { TEXT("ach_musk"), TEXT("ach_lenka"), TEXT("ach_queen"), TEXT("ach_void") };
-	const TCHAR* const GAchName[4] = { TEXT("Odlet s Elonem"), TEXT("Objevila jsi Lenku Blue"), TEXT("Královrah"), TEXT("Pohlcen") };
-	const TCHAR* const GAchText[4] = { TEXT("Dokonči hru: odleť s Elonem."), TEXT("Najdi tajný sklep pod základnou."), TEXT("Zabij pavoučí královnu na odvrácené straně Měsíce."), TEXT("Skrytý konec: něco tě potřetí dostihlo.") };
-	constexpr int32 GAchN = 4; }
+namespace { double GAchT = -1.0; int32 GAchId = 0; const TCHAR* const GAchIcon[5] = { TEXT("ach_musk"), TEXT("ach_lenka"), TEXT("ach_queen"), TEXT("ach_void"), TEXT("ach_mycel") };
+	const TCHAR* const GAchName[5] = { TEXT("Odlet s Elonem"), TEXT("Objevila jsi Lenku Blue"), TEXT("Královrah"), TEXT("Pohlcen"), TEXT("Rozpuštěn") };
+	const TCHAR* const GAchText[5] = { TEXT("Dokonči hru: odleť s Elonem."), TEXT("Najdi tajný sklep pod základnou."), TEXT("Zabij pavoučí královnu na odvrácené straně Měsíce."), TEXT("Skrytý konec: něco tě potřetí dostihlo."), TEXT("Skrytý konec: ochutnal jsi, co rostlo mezi hvězdami.") };
+	constexpr int32 GAchN = 5; }
 
 void ALunarHUD::Achieve(int32 Id)
 {
@@ -62,7 +63,7 @@ void ALunarHUD::Achieve(int32 Id)
 	GAchId = Id; GAchT = FPlatformTime::Seconds();
 }
 
-static FAutoConsoleCommandWithWorldAndArgs GAchCmd(TEXT("lunar.ach"), TEXT("lunar.ach <0|1|2|3> unlock (test) | reset"),
+static FAutoConsoleCommandWithWorldAndArgs GAchCmd(TEXT("lunar.ach"), TEXT("lunar.ach <0..4> unlock (test) | reset"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld*)
 	{
 		if (A.Num() && A[0] == TEXT("reset")) { GConfig->SetInt(TEXT("Lunar"), TEXT("Ach"), 0, GGameUserSettingsIni); GConfig->Flush(false, GGameUserSettingsIni); }
@@ -96,7 +97,7 @@ void ALunarHUD::DrawHUD()
 	if (bAchList)
 	{
 		int32 Mask = 0; GConfig->GetInt(TEXT("Lunar"), TEXT("Ach"), Mask, GGameUserSettingsIni);
-		const float S = Canvas->SizeY / 720.f, W = 520.f * S, RowH = 120.f * S, Hh = 100.f * S + RowH * GAchN, X = (Canvas->SizeX - W) * 0.5f, Y = (Canvas->SizeY - Hh) * 0.5f;
+		const float S = Canvas->SizeY / 720.f, W = 520.f * S, RowH = 106.f * S, Hh = 100.f * S + RowH * GAchN, X = (Canvas->SizeX - W) * 0.5f, Y = (Canvas->SizeY - Hh) * 0.5f;
 		UFont* F = GEngine->GetLargeFont();
 		int32 Got = 0; for (int32 K = 0; K < GAchN; ++K) { Got += (Mask & (1 << K)) ? 1 : 0; }
 		DrawRect(FLinearColor(0.02f, 0.02f, 0.03f, 0.96f), X - 4.f * S, Y - 4.f * S, W + 8.f * S, Hh + 8.f * S);
@@ -111,7 +112,7 @@ void ALunarHUD::DrawHUD()
 			const bool bOwn = (Mask & (1 << I)) != 0;
 			const float RY = Y + 100.f * S + RowH * I;
 			DrawRect(bOwn ? FLinearColor(0.16f, 0.32f, 0.16f) : FLinearColor(0.1f, 0.1f, 0.11f), X + 10.f * S, RY, W - 20.f * S, RowH - 8.f * S);
-			if (UTexture2D* T = UiTex(GAchIcon[I])) { DrawTexture(T, X + 18.f * S, RY + 8.f * S, 96.f * S, 96.f * S, 0.f, 0.f, 1.f, 1.f, bOwn ? FLinearColor(1, 1, 1) : FLinearColor(0.25f, 0.25f, 0.25f)); }
+			if (UTexture2D* T = UiTex(GAchIcon[I])) { DrawTexture(T, X + 18.f * S, RY + 6.f * S, 86.f * S, 86.f * S, 0.f, 0.f, 1.f, 1.f, bOwn ? FLinearColor(1, 1, 1) : FLinearColor(0.25f, 0.25f, 0.25f)); }
 			DrawText(GAchName[I], bOwn ? FLinearColor(0.75f, 0.95f, 0.6f) : FLinearColor(0.55f, 0.55f, 0.55f), X + 128.f * S, RY + 14.f * S, F, 0.7f * S);
 			DrawText(GAchText[I], bOwn ? FLinearColor(1, 1, 1) : FLinearColor(0.5f, 0.5f, 0.5f), X + 128.f * S, RY + 52.f * S, F, 0.5f * S);
 		}
@@ -413,6 +414,7 @@ void ALunarHUD::DrawHUD()
 
 	// Bellwether: rušení, výpadky, dotyk; skrytý konec zakryje vše (před pauzou, ať ho ESC nepřebije)
 	if (ALunarBellwether* Bw = ALunarBellwether::Get(GetWorld()); Bw && Bw->Draw(this)) { return; }
+	if (ALunarMycelium* My = ALunarMycelium::Get(GetWorld()); My && My->Draw(this)) { return; } // konec ROZPUŠTĚN: zelená mlha, chodba, spis
 	if (ALunarArmory* Arm = ALunarArmory::Get(GetWorld())) { Arm->Draw(this); } // [E] Vzít pistoli
 	for (AEnemyUnit* Boss : TActorRange<AEnemyUnit>(GetWorld())) // souboj s královnou: lišta životů dole nad lištou nástrojů
 	{
@@ -834,7 +836,7 @@ void ALunarHUD::DrawHUD()
 			Box(Panel, PX, 626, 6 * 118 + 12, 56, 12.f);
 			Box(Chip, PX + 7, 633, 42, 42, 9.f);
 			Icon(TEXT("veh_sweeper"), PX + 8, 634, 40);
-			Text(LunarVehicles::Defs[0].Name, PX + 58, 632, Orange, 0.6f);
+			Text(Eco->VehDef().Name, PX + 58, 632, Orange, 0.6f);
 			Text(TEXT("W/S jízda   A/D zatáčení   LMB sání   E u kontejneru vysypat, jinde vystoupit"), PX + 58, 656, Light, 0.48f);
 		}
 		else
@@ -1236,7 +1238,7 @@ void ALunarHUD::DrawHUD()
 		if (PC->WasInputKeyJustPressed(EKeys::Left) || PC->WasInputKeyJustPressed(EKeys::A)) { StSel -= 1; }
 		if (PC->WasInputKeyJustPressed(EKeys::Down) || PC->WasInputKeyJustPressed(EKeys::S)) { StSel += Cols; }
 		if (PC->WasInputKeyJustPressed(EKeys::Up) || PC->WasInputKeyJustPressed(EKeys::W)) { StSel -= Cols; }
-		StSel = FMath::Clamp(StSel, 0, bBuildMenu ? 7 : bGarage ? 3 : bBuyMenu ? LunarTools::Count - 1 : LunarTools::Count + 1); // v menu vylepšení: poslední řádky celková kapacita a dosah robotů
+		StSel = FMath::Clamp(StSel, 0, bBuildMenu ? 7 : bGarage ? LunarVehicles::Count + LunarVehicles::Ups - 1 : bBuyMenu ? LunarTools::Count - 1 : LunarTools::Count + 1); // v menu vylepšení: poslední řádky celková kapacita a dosah robotů
 		const bool bEnter = PC->WasInputKeyJustPressed(EKeys::Enter);
 		auto Footer = [&](const TCHAR* Hint) { Text(Hint, SX + 24, 646, Dim, 0.5f); };
 		static const TCHAR* const ToolIco[LunarTools::Count] = { TEXT("tool_0"), TEXT("tool_1"), TEXT("tool_2"), TEXT("tool_3"), TEXT("tool_4"), TEXT("tool_5") };
@@ -1295,56 +1297,63 @@ void ALunarHUD::DrawHUD()
 			}
 			Footer(TEXT("Klik na dlaždici = stavět     Šipky = vybrat     Enter = stavět     Tab = zavřít"));
 		}
-		else if (bGarage) // vozidlo nahoře, pod ním tři vylepšení, detail vpravo
+		else if (bGarage) // dvě vozidla nahoře, pod nimi tři vylepšení (platí pro obě), detail vpravo
 		{
-			const FLunarVehicleDef& V = LunarVehicles::Defs[0];
 			static const TCHAR* const UpIco[LunarVehicles::Ups] = { TEXT("up_hopper"), TEXT("up_motor"), TEXT("up_suction") };
-			for (int32 I = 0; I <= LunarVehicles::Ups; ++I)
+			const bool bAnyVeh = Eco->bVehicleOwned || Eco->bVeh2Owned;
+			for (int32 I = 0; I < LunarVehicles::Count + LunarVehicles::Ups; ++I)
 			{
-				const float RY = I == 0 ? 112.f : 252.f + (I - 1) * 88.f, RH = I == 0 ? 124.f : 78.f;
-				if (I == 0)
+				if (I < LunarVehicles::Count)
 				{
-					ListRow(0, RY, RH, TEXT("veh_sweeper"), V.Name, true);
-					if (Eco->bVehicleOwned) { Badge(SX + 420, RY + RH * 0.5f - 16, 210, TEXT("parkuje venku")); }
+					const float RY = 112.f + I * 104.f, RH = 96.f;
+					const FLunarVehicleDef& V = LunarVehicles::Defs[I];
+					ListRow(I, RY, RH, V.Icon, V.Name, true);
+					if (Eco->OwnsVehicle(I)) { Badge(SX + 420, RY + RH * 0.5f - 16, 210, Eco->VehType == I ? TEXT("parkuje venku") : TEXT("v garáži")); }
 					else { Price(SX + 470, RY + RH * 0.5f - 16, 160, V.Price, Eco->GetCredits() >= V.Price); }
 					continue;
 				}
-				const int32 U = I - 1, L = Eco->VehLevel[U];
-				ListRow(I, RY, RH, UpIco[U], LunarVehicles::UpName[U], Eco->bVehicleOwned);
+				const int32 U = I - LunarVehicles::Count, L = Eco->VehLevel[U];
+				const float RY = 328.f + U * 80.f, RH = 72.f;
+				ListRow(I, RY, RH, UpIco[U], LunarVehicles::UpName[U], bAnyVeh);
 				Pips(SX + 330, RY + RH * 0.5f - 10, L, LunarVehicles::MaxLevel);
-				if (!Eco->bVehicleOwned) { Icon(TEXT("lock"), SX + 590, RY + RH * 0.5f - 16, 32); }
+				if (!bAnyVeh) { Icon(TEXT("lock"), SX + 590, RY + RH * 0.5f - 16, 32); }
 				else if (L >= LunarVehicles::MaxLevel) { Badge(SX + 490, RY + RH * 0.5f - 16, 140, TEXT("MAX")); }
 				else { Price(SX + 490, RY + RH * 0.5f - 16, 140, LunarVehicles::UpCost(U, L), Eco->GetCredits() >= LunarVehicles::UpCost(U, L)); }
 			}
-			if (StSel == 0)
+			if (StSel < LunarVehicles::Count)
 			{
-				const bool bCan = !Eco->bVehicleOwned && Eco->GetCredits() >= V.Price;
-				float Y = FMath::Max(Detail(TEXT("veh_sweeper"), V.Name, V.Desc) + 8.f, 430.f);
-				Stat(Y, TEXT("Zásobník"), FString::Printf(TEXT("%.0f kg"), Eco->VehicleCapacity()), Light); Y += 30.f;
-				Stat(Y, TEXT("Rychlost"), FString::Printf(TEXT("%.0f km/h"), LunarVehicles::Speed(Eco->VehLevel[1]) * 0.036f), Light); Y += 30.f;
-				Stat(Y, TEXT("Sání"), FString::Printf(TEXT("%.0f cm"), LunarVehicles::Width(Eco->VehLevel[2])), Light);
-				if (Button(DX + 16, 572, 208, 44, Eco->bVehicleOwned ? FString(TEXT("VLASTNÍŠ")) : FString::Printf(TEXT("KOUPIT  %d kr"), V.Price), bCan, Orange) || (bCan && bEnter))
+				const int32 T = StSel;
+				const FLunarVehicleDef& V = LunarVehicles::Defs[T];
+				const bool bOwn = Eco->OwnsVehicle(T), bOut = bOwn && Eco->VehType == T;
+				const bool bCan = bOwn ? (!bOut && !Eco->bDriving) : Eco->GetCredits() >= V.Price;
+				float Y = FMath::Max(Detail(V.Icon, V.Name, V.Desc) + 8.f, 430.f);
+				Stat(Y, TEXT("Zásobník"), FString::Printf(TEXT("%.0f kg"), LunarVehicles::Capacity(T, Eco->VehLevel[0])), Light); Y += 30.f;
+				Stat(Y, TEXT("Rychlost"), FString::Printf(TEXT("%.0f km/h"), LunarVehicles::Speed(T, Eco->VehLevel[1]) * 0.036f), Light); Y += 30.f;
+				Stat(Y, TEXT("Sání"), FString::Printf(TEXT("%.0f cm"), LunarVehicles::Width(T, Eco->VehLevel[2])), Light);
+				const FString Label = bOut ? FString(TEXT("VENKU")) : bOwn ? FString(TEXT("VYJET S NÍM")) : FString::Printf(TEXT("KOUPIT  %d kr"), V.Price);
+				if (Button(DX + 16, 572, 208, 44, Label, bCan, Orange) || (bCan && bEnter))
 				{
-					if (Eco->BuyVehicle()) { Eco->ShowMessage(FText::FromString(FString::Printf(TEXT("Koupeno: %s. Čeká před garáží, nasedneš klávesou E."), V.Name)), 5.f); }
+					if (!bOwn && Eco->BuyVehicle(T)) { Eco->ShowMessage(FText::FromString(FString::Printf(TEXT("Koupeno: %s. Čeká před garáží, nasedneš klávesou E."), V.Name)), 5.f); }
+					else if (bOwn && Eco->SwitchVehicle(T)) { Eco->ShowMessage(FText::FromString(FString::Printf(TEXT("%s vyjel před garáž, to druhé vozidlo zajelo dovnitř."), V.Name)), 4.f); }
 				}
 			}
 			else
 			{
-				const int32 U = StSel - 1, L = Eco->VehLevel[U];
-				const bool bMax = L >= LunarVehicles::MaxLevel, bCan = Eco->bVehicleOwned && !bMax && Eco->GetCredits() >= LunarVehicles::UpCost(U, L);
-				auto Val = [U](int32 Lv) { return U == 0 ? FString::Printf(TEXT("%.0f kg"), LunarVehicles::Capacity(Lv)) : U == 1 ? FString::Printf(TEXT("%.0f km/h"), LunarVehicles::Speed(Lv) * 0.036f) : FString::Printf(TEXT("%.0f cm"), LunarVehicles::Width(Lv)); };
+				const int32 U = StSel - LunarVehicles::Count, L = Eco->VehLevel[U], T = Eco->VehType;
+				const bool bMax = L >= LunarVehicles::MaxLevel, bCan = bAnyVeh && !bMax && Eco->GetCredits() >= LunarVehicles::UpCost(U, L);
+				auto Val = [U, T](int32 Lv) { return U == 0 ? FString::Printf(TEXT("%.0f kg"), LunarVehicles::Capacity(T, Lv)) : U == 1 ? FString::Printf(TEXT("%.0f km/h"), LunarVehicles::Speed(T, Lv) * 0.036f) : FString::Printf(TEXT("%.0f cm"), LunarVehicles::Width(T, Lv)); };
 				float Y = FMath::Max(Detail(UpIco[U], LunarVehicles::UpName[U], LunarVehicles::UpDesc[U]) + 8.f, 400.f);
 				Stat(Y, TEXT("Úroveň"), FString::Printf(TEXT("%d / %d"), L, LunarVehicles::MaxLevel), Light); Y += 30.f;
 				Stat(Y, TEXT("Teď"), Val(L), Light); Y += 30.f;
 				Stat(Y, TEXT("Další"), bMax ? FString(TEXT("-")) : Val(L + 1), Green); Y += 30.f;
 				Stat(Y, TEXT("Cena"), bMax ? FString(TEXT("-")) : FString::Printf(TEXT("%d kr"), LunarVehicles::UpCost(U, L)), Coin);
-				if (!Eco->bVehicleOwned) { Text(TEXT("Nejdřív kup vozidlo."), DX + 18, 546, Red, 0.5f); }
+				if (!bAnyVeh) { Text(TEXT("Nejdřív kup vozidlo."), DX + 18, 546, Red, 0.5f); }
 				if (Button(DX + 16, 572, 208, 44, TEXT("NAINSTALOVAT"), bCan, Orange) || (bCan && bEnter))
 				{
 					if (Eco->UpgradeVehicle(U)) { Eco->ShowMessage(FText::FromString(FString::Printf(TEXT("%s: úroveň %d"), LunarVehicles::UpName[U], Eco->VehLevel[U])), 3.f); }
 				}
 			}
-			Footer(TEXT("Klik = vybrat     Enter = koupit     Backspace = zavřít"));
+			Footer(TEXT("Klik = vybrat     Enter = koupit / vyjet     Backspace = zavřít"));
 		}
 		else if (bBuyMenu) // nástěnka: 3 x 2 dlaždice; vlastněné nástroje se dávají do slotu 1 nebo 2
 		{

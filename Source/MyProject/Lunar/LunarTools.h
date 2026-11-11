@@ -34,34 +34,45 @@ namespace LunarTools
 	inline int32 UpgradeCost(int32 Tool, int32 Level) { return Defs[Tool].UpBase << Level; } // Level = aktuální (0..2)
 }
 
-// Vozidla z garáže. Zatím jedno (malý zametač); další přibude jako další řádek v Defs.
+// Vozidla z garáže: 0 malý zametač Z-1, 1 těžký pásový sběrač TS-9 „Krtek“ (Tools/make_harvester_blender.py). Venku je vždy jen jedno
+// (to druhé čeká v garáži, v menu GARÁŽ se dá vyměnit). Vylepšení (zásobník, motor, sání) platí pro obě.
 struct FLunarVehicleDef
 {
 	const TCHAR* Name;
 	const TCHAR* Desc;
 	const TCHAR* Mesh;
 	int32 Price;
-	double BaseKg;     // zásobník bez vylepšení
-	float Speed, Turn; // cm/s, stupně/s
-	float Width;       // šířka sání v cm
+	double BaseKg;              // zásobník bez vylepšení
+	float Speed, Turn;          // cm/s, stupně/s
+	float Width;                // šířka sání v cm
+	float WidthUp, SpeedUp;     // za úroveň vylepšení sání / motoru
+	float CapR, CapHalf;        // kolize při jízdě (kapsle), CapHalf = výška středu nad zemí
+	float CamBack, CamUp;       // kamera za vozidlem
+	float FrontX;               // sání: kus před středem vozidla
+	float RamMul;               // náraz: násobek poškození
+	const TCHAR* Drum;          // rotační válec vpředu (nebo nullptr)
+	const TCHAR* Icon;
 };
 
 namespace LunarVehicles
 {
-	constexpr int32 Count = 1, Ups = 3, MaxLevel = 5;
+	constexpr int32 Count = 2, Ups = 3, MaxLevel = 5;
 	inline const FLunarVehicleDef Defs[Count] = {
-		{ TEXT("Zametač Z-1"), TEXT("Malý elektrický zametač s kartáči vpředu a zásobníkem vzadu. Uklízí celé oblasti a domů dojedeš rychle."), TEXT("/Game/Art/Meshes/SM_Sweeper.SM_Sweeper"), 1200, 100.0, 750.f, 80.f, 160.f },
+		{ TEXT("Zametač Z-1"), TEXT("Malý elektrický zametač s kartáči vpředu a zásobníkem vzadu. Uklízí celé oblasti a domů dojedeš rychle."),
+			TEXT("/Game/Art/Meshes/SM_Sweeper.SM_Sweeper"), 1200, 100.0, 750.f, 80.f, 160.f, 50.f, 130.f, 70.f, 88.f, 480.f, 250.f, 95.f, 1.f, nullptr, TEXT("veh_sweeper") },
+		{ TEXT("Sběrač TS-9 „Krtek“"), TEXT("Těžký pásový sběrač s kabinou, třímetrovým válcem a obřím zásobníkem. Pomalejší, ale bere celé pruhy Měsíce, svítí do tmy a pavouky i stavby hnízd převálcuje."),
+			TEXT("/Game/Art/Meshes/SM_Harvester.SM_Harvester"), 9000, 400.0, 620.f, 55.f, 320.f, 70.f, 100.f, 140.f, 140.f, 900.f, 430.f, 300.f, 1.8f, TEXT("/Game/Art/Meshes/SM_Harvester_Drum.SM_Harvester_Drum"), TEXT("veh_harvester") },
 	};
 	inline const TCHAR* const UpName[Ups] = { TEXT("Zásobník"), TEXT("Motor a řízení"), TEXT("Sání") };
 	inline const TCHAR* const UpDesc[Ups] = {
-		TEXT("Větší zásobník na prach: každá úroveň ho zdvojnásobí."),
-		TEXT("Silnější motor a ostřejší zatáčení: rychlejší jízda po Měsíci i návrat domů."),
-		TEXT("Širší sací hubice: vozidlo bere širší pruh prachu."),
+		TEXT("Větší zásobník na prach: každá úroveň ho zdvojnásobí. Platí pro obě vozidla."),
+		TEXT("Silnější motor a ostřejší zatáčení: rychlejší jízda po Měsíci i návrat domů. Platí pro obě vozidla."),
+		TEXT("Širší sací hubice: vozidlo bere širší pruh prachu. Platí pro obě vozidla."),
 	};
 	inline int32 UpCost(int32 Up, int32 Level) { static const int32 Base[Ups] = { 800, 1100, 1000 }; return Base[FMath::Clamp(Up, 0, Ups - 1)] << Level; }
-	inline double Capacity(int32 L) { return Defs[0].BaseKg * FMath::Pow(2.0, L); }
-	inline float Speed(int32 L) { return Defs[0].Speed + 130.f * L; }
-	inline float Turn(int32 L) { return Defs[0].Turn + 15.f * L; }
-	inline float Width(int32 L) { return Defs[0].Width + 50.f * L; }
+	inline double Capacity(int32 T, int32 L) { return Defs[T].BaseKg * FMath::Pow(2.0, L); }
+	inline float Speed(int32 T, int32 L) { return Defs[T].Speed + Defs[T].SpeedUp * L; }
+	inline float Turn(int32 T, int32 L) { return Defs[T].Turn + 15.f * L; }
+	inline float Width(int32 T, int32 L) { return Defs[T].Width + Defs[T].WidthUp * L; }
 }
 

@@ -8,6 +8,7 @@
 #include "Lunar/LunarSkyFx.h"
 #include "Lunar/LunarRobots.h"
 #include "Lunar/LunarBasement.h"
+#include "Lunar/LunarMycelium.h"
 #include "MyProjectCharacter.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
@@ -102,6 +103,7 @@ bool ALunarArmory::UsePickup(UPrimitiveComponent* Hit, const FVector& PlayerPos)
 {
 	ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>();
 	if (ALunarSkyFx* Fx = TActorIterator<ALunarSkyFx>(GetWorld()) ? *TActorIterator<ALunarSkyFx>(GetWorld()) : nullptr; Fx && Fx->PickShroom(PlayerPos)) { return true; } // houba z meteoritu
+	if (ALunarMycelium* My = ALunarMycelium::Get(GetWorld()); My && My->TryTaste(PlayerPos)) { return true; } // vitrína v noci: ochutnat houbu
 	if (!Eco || !Pistol || !bPlaced || LunarWeapons::Has(Eco, 1)) { return false; }
 	if (Hit != Pistol && FVector::Dist(PlayerPos, Pistol->GetComponentLocation()) > 220.f) { return false; }
 	Eco->SetLevel(LunarWeapons::Owned(1), 1);
@@ -131,6 +133,7 @@ void ALunarArmory::Draw(ALunarHUD* H)
 	FVector Eye = P; FRotator VR = FRotator::ZeroRotator;
 	if (H->PlayerOwner) { H->PlayerOwner->GetPlayerViewPoint(Eye, VR); }
 	for (const ALunarStation* St : TActorRange<ALunarStation>(GetWorld())) { FVector A; FString L; if (St->Kind == 3 && St->Prompt(Eye, VR.Vector(), A, L)) { Try(A, L, 300.f); } }
+	if (const ALunarMycelium* My = ALunarMycelium::Get(GetWorld()); My && My->Ready()) { Try(My->ShelfAt(), TEXT("Ochutnat"), 300.f); }
 	for (const ALunarRobots* R : TActorRange<ALunarRobots>(GetWorld())) { FVector A; if (R->StunnedNear(P, 350.f, A)) { Try(A, TEXT("Strhnout pavučinu"), 350.f); } }
 	if (BestF < 1.f) { DrawKey(H, Best, Label, BestF); }
 }
