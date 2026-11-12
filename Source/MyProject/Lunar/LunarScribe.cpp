@@ -16,7 +16,6 @@
 #include "Components/AudioComponent.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "TextureResource.h"
-#include "RenderingThread.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
@@ -203,7 +202,7 @@ void ALunarScribe::Snap(bool bFree)
 void ALunarScribe::ProbeBias(float B)
 {
 	if (!Cam || !Photo) { return; }
-	Cam->PostProcessSettings.AutoExposureBias = B; Cam->CaptureScene(); FlushRenderingCommands();
+	Cam->PostProcessSettings.AutoExposureBias = B; Cam->CaptureScene();
 	TArray<FColor> Px; Photo->GameThread_GetRenderTargetResource()->ReadPixels(Px);
 	double Sum = 0.0; for (const FColor& C : Px) { Sum += (C.R + C.G + C.B) / 3.0; }
 	UE_LOG(LogTemp, Display, TEXT("Lunar: photobias %.0f avg=%.1f"), B, Px.Num() ? Sum / Px.Num() : -1.0);
