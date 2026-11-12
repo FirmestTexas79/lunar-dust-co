@@ -368,7 +368,7 @@ void AMyProjectCharacter::TickVitals(float Dt)
 			LunarAudio::Play2D(this, TEXT("SFX_PowerDown"), 0.4f, 1.6f);
 			if (ULunarEconomySubsystem* E2 = GetWorld()->GetSubsystem<ULunarEconomySubsystem>()) { E2->ShowMessage(FText::FromString(TEXT("Baterka je vybitá. Dobije se jen v základně.")), 4.f); }
 		}
-		if (bFlash && Flash) { Flash->SetIntensity(Battery < 15.f ? (FMath::FRand() < 0.15f ? 60.f : 900.f * (0.4f + Battery / 25.f)) : 900.f) * (1.f + 0.2f * BatLvl); }
+		if (bFlash && Flash) { Flash->SetIntensity((Battery < 15.f ? (FMath::FRand() < 0.15f ? 60.f : 900.f * (0.4f + Battery / 25.f)) : 900.f) * (1.f + 0.2f * BatLvl)); }
 	}
 	if (PC && PC->WasInputKeyJustPressed(EKeys::L) && (bFlash || Battery > 2.f)) // baterka na přilbě
 	{
