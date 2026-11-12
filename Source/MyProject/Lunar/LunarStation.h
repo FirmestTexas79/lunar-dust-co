@@ -42,6 +42,11 @@ public:
 	static FVector BaseDoorFor(const UWorld* W, const FVector& From, FVector& OutSide);
 	static bool NearOpenDoor(const UWorld* W, const FVector& P, double R);   // střed prahu (na podlaze)
 	bool bDoorShut = false;
+	/** Přechodová komora: vnější dveře, tlak (0 vakuum, 1 vzduch), cyklus (+1 natlakovat, -1 odtlakovat). */
+	bool bOuterShut = true;
+	float AirP = 1.f;
+	int32 AirCycle = 0;
+	void AirE(bool bOuter, class ULunarEconomySubsystem* Eco);
 	/** Střed vitríny s houbami (před ní, svět). */
 	FVector ShelfAt() const { return GetActorTransform().TransformPosition(ShelfRel); }
 
@@ -75,6 +80,10 @@ public:
 	/** Kde v kapsli stojí člověk (u vchodu). */
 	FVector PodStand() const;
 	UPROPERTY() TArray<USceneComponent*> OldParts;
+	UPROPERTY() UStaticMeshComponent* OuterDoor = nullptr;
+	UPROPERTY() class UPointLightComponent* AirLamp = nullptr;
+	UPROPERTY() TArray<UStaticMeshComponent*> AirBulbs;
+	float OuterOpen = 0.f;
 	float LostOpenT = 0.f;
 	UPROPERTY() UStaticMeshComponent* LostBox = nullptr;
 	UPROPERTY() TArray<UStaticMeshComponent*> LostMeshes;   // věci na víku krabice

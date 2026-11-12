@@ -134,6 +134,8 @@ namespace
 		ScInner(0.11f, 0.12f, 0.13f), ScFaded(0.42f, 0.2f, 0.08f), ScGrime(0.2f, 0.19f, 0.18f), ScDust(0.3f, 0.29f, 0.27f), ScCeil(0.06f, 0.065f, 0.075f);
 }
 
+static UStaticMeshComponent* NoColM(UStaticMeshComponent* C) { C->SetCollisionEnabled(ECollisionEnabled::NoCollision); return C; }
+
 void ALunarStation::BuildHouse()
 {
 	using namespace LunarBase;
@@ -221,7 +223,18 @@ void ALunarStation::BuildHouse()
 	Part(TEXT("Cube"), FVector(0, HallY + 12, 264), FVector(2.3f, 0.1f, 0.1f), ScOrange, FRotator::ZeroRotator, 0.3f);
 	Door = Part(TEXT("Cube"), FVector(0, HallY + 4, 130), FVector(2.0f, 0.08f, 2.6f), ScSteel); // posuvné dveře vchodu (Tick)
 	for (const float X : { -150.f, 150.f }) { Part(TEXT("Cube"), FVector(X, HallY + 14, 245), FVector(0.25f, 0.06f, 0.12f), ScWhite, FRotator::ZeroRotator, 3.f); } // světla u vchodu
-	Text(FVector(0, HallY + 25, 340), 34.f, ScOrange, TEXT("ZÁKL  DNA"));                    // jedno písmeno upadlo
+	Text(FVector(0, HallY + 345, 385), 34.f, ScOrange, TEXT("ZÁKL  DNA"));                   // jedno písmeno upadlo (nad komorou)
+	{ // přechodová komora před vchodem: model SM_Airlock, kolize z kvádrů (neviditelné), vnější posuvné dveře, světlo stavu
+		NoColM(Mesh(TEXT("SM_Airlock"), FVector(0, HallY, 0), 90.f));
+		for (const FVector& Wc : { FVector(-140, HallY + 160, 150), FVector(140, HallY + 160, 150) }) { Part(TEXT("Cube"), Wc, FVector(0.2f, 3.2f, 3.0f), ScWhite)->SetVisibility(false); }
+		Part(TEXT("Cube"), FVector(0, HallY + 160, 310), FVector(3.0f, 3.2f, 0.2f), ScWhite)->SetVisibility(false);
+		OuterDoor = Part(TEXT("Cube"), FVector(0, HallY + 322, 150), FVector(2.6f, 0.08f, 2.9f), ScSteel);
+		AirLamp = NewObject<UPointLightComponent>(this);
+		AirLamp->SetupAttachment(RootComponent); AirLamp->SetRelativeLocation(FVector(0, HallY + 200, 270));
+		AirLamp->SetIntensityUnits(ELightUnits::Candelas); AirLamp->SetIntensity(12.f); AirLamp->SetAttenuationRadius(500.f); AirLamp->SetCastShadows(false); AirLamp->RegisterComponent();
+		for (const float X : { -90.f, 90.f }) { AirBulbs.Add(NoColM(Part(TEXT("Cube"), FVector(X, HallY + 328, 245), FVector(0.12f, 0.04f, 0.12f), FLinearColor(0.2f, 1.f, 0.3f), FRotator::ZeroRotator, 5.f))); }
+		Text(FVector(0, HallY + 340, 300), 13.f, FLinearColor(0.85f, 0.8f, 0.7f), TEXT("PŘECHODOVÁ KOMORA"));
+	}
 	Part(TEXT("Cube"), FVector(0, 0, 2), FVector(2 * HallX / 100.f, 2 * HallY / 100.f, 0.04f), ScFloor);
 	Part(TEXT("Cube"), FVector(0, 0, 650), FVector(2 * HallX / 100.f + 0.2f, 2 * HallY / 100.f + 0.4f, 0.2f), ScWhite); // střecha haly
 	Part(TEXT("Cube"), FVector(0, 0, 638), FVector(2 * HallX / 100.f - 0.2f, 2 * HallY / 100.f - 0.2f, 0.02f), ScCeil, FRotator::ZeroRotator, 0.f)->SetCollisionEnabled(ECollisionEnabled::NoCollision); // tmavý podhled haly
@@ -718,6 +731,21 @@ bool ALunarStation::DrawLost(ALunarHUD* H) const
 	return true;
 }
 
+void ALunarStation::AirE(bool bOuter, ULunarEconomySubsystem* Eco)
+{
+	bool& bShut = bOuter ? bOuterShut : bDoorShut;
+	UStaticMeshComponent* Dr = bOuter ? OuterDoor : Door;
+	auto Msg = [&](const TCHAR* T) { if (Eco) { Eco->ShowMessage(FText::FromString(T), 3.f); } };
+	if (AirCycle != 0) { Msg(TEXT("Komora se právě přetlakovává...")); return; }
+	if (!bShut) { bShut = true; LunarAudio::PlayAt(this, TEXT("SFX_Door_Open"), Dr->GetComponentLocation(), 0.9f, 2500.f); return; }   // zavřít jde vždy
+	if (bOuter && !bDoorShut) { Msg(TEXT("Nejdřív zavři vnitřní dveře. Jinak se vyfoukne vzduch z celé základny.")); return; }
+	if (!bOuter && !bOuterShut) { Msg(TEXT("Nejdřív zavři vnější dveře komory.")); return; }
+	if ((bOuter && AirP <= 0.01f) || (!bOuter && AirP >= 0.99f)) { bShut = false; LunarAudio::PlayAt(this, TEXT("SFX_Door_Open"), Dr->GetComponentLocation(), 0.9f, 2500.f); return; }
+	AirCycle = bOuter ? -1 : 1;                                                     // syčení: 4 s, pak se dveře samy otevřou
+	LunarAudio::PlayAt(this, TEXT("SFX_Static_Burst"), Dr->GetComponentLocation(), 0.8f, 1800.f);
+	Msg(bOuter ? TEXT("Odtlakování komory...") : TEXT("Natlakování komory..."));
+}
+
 void ALunarStation::SetPrologue(bool bOn)
 {
 	bPrologue = bOn;
@@ -834,7 +862,7 @@ int32 ALunarStation::LockerAim(const FVector& Eye, const FVector& Dir) const
 
 bool ALunarStation::BaseDoorOpen(const UWorld* W)
 {
-	for (const ALunarStation* St : TActorRange<ALunarStation>(const_cast<UWorld*>(W))) { if (St->Kind == 3) { return !St->bDoorShut || !St->bBackShut; } }
+	for (const ALunarStation* St : TActorRange<ALunarStation>(const_cast<UWorld*>(W))) { if (St->Kind == 3) { return (!St->bDoorShut && !St->bOuterShut) || !St->bBackShut; } }
 	return true;
 }
 
@@ -845,9 +873,9 @@ FVector ALunarStation::BaseDoorFor(const UWorld* W, const FVector& From, FVector
 		if (St->Kind != 3) { continue; }
 		const FTransform& T = St->GetActorTransform();
 		const FVector Front = T.TransformPosition(FVector(0, LunarBase::HallY, 0)), Back = T.TransformPosition(FVector(BackDoorX, -LunarBase::HallY, 0));
-		const bool bF = !St->bDoorShut, bB = !St->bBackShut;
+		const bool bF = !St->bDoorShut && !St->bOuterShut, bB = !St->bBackShut;   // přední: projde jen přes obě dveře komory
 		const bool bUseBack = bF != bB ? bB : FVector::Dist(From, Back) < FVector::Dist(From, Front); // otevřený vchod, jinak bližší
-		OutSide = (bUseBack ? Back : Front) + T.TransformVector(FVector(0, bUseBack ? -260.0 : 260.0, 0));
+		OutSide = (bUseBack ? Back : Front) + T.TransformVector(FVector(0, bUseBack ? -260.0 : 580.0, 0));   // před komorou
 		return bUseBack ? Back : Front;
 	}
 	OutSide = FVector::ZeroVector; return FVector::ZeroVector;
@@ -859,7 +887,7 @@ bool ALunarStation::NearOpenDoor(const UWorld* W, const FVector& P, double R)
 	{
 		if (St->Kind != 3) { continue; }
 		const FTransform& T = St->GetActorTransform();
-		return (!St->bDoorShut && FVector::Dist(P, T.TransformPosition(FVector(0, LunarBase::HallY, 0))) < R) || (!St->bBackShut && FVector::Dist(P, T.TransformPosition(FVector(BackDoorX, -LunarBase::HallY, 0))) < R);
+		return (!St->bDoorShut && !St->bOuterShut && (FVector::Dist(P, T.TransformPosition(FVector(0, LunarBase::HallY, 0))) < R || FVector::Dist(P, T.TransformPosition(FVector(0, LunarBase::HallY + 320, 0))) < R || (FMath::Abs(T.InverseTransformPosition(P).X) < 120.0 && FMath::Abs(T.InverseTransformPosition(P).Y - LunarBase::HallY - 160.0) < 200.0))) || (!St->bBackShut && FVector::Dist(P, T.TransformPosition(FVector(BackDoorX, -LunarBase::HallY, 0))) < R);
 	}
 	return false;
 }
@@ -874,7 +902,11 @@ bool ALunarStation::Prompt(const FVector& Eye, const FVector& Dir, FVector& At, 
 {
 	if (Kind == 4 && Mug && FVector::Dist(Eye, Mug->GetComponentLocation()) < 260.f && FVector::DotProduct(Dir, (Mug->GetComponentLocation() - Eye).GetSafeNormal()) > 0.97f) { At = Mug->GetComponentLocation() + FVector(0, 0, 30); Label = TEXT("Prohlédnout hrnek"); return true; }
 	if (Kind == 4) { if (Bench && FVector::Dist(Eye, Bench->GetComponentLocation()) < 230.f) { At = Bench->GetComponentLocation() + FVector(0, 0, 90); Label = TEXT("Nabít baterku"); return true; } return false; }
-	if (Door && FVector::Dist(Eye, Door->GetComponentLocation()) < 260.f) { At = GetActorTransform().TransformPosition(FVector(0, LunarBase::HallY - 60, 200)); Label = bDoorShut ? TEXT("Otevřít dveře") : TEXT("Zavřít dveře"); return true; }
+	if (OuterDoor && FVector::Dist(Eye, OuterDoor->GetComponentLocation()) < 240.f && FVector::Dist(Eye, OuterDoor->GetComponentLocation()) < FVector::Dist(Eye, Door->GetComponentLocation()))
+	{
+		At = OuterDoor->GetComponentLocation() + FVector(0, 0, 90); Label = bOuterShut ? (AirP > 0.01f ? TEXT("Odtlakovat a otevřít") : TEXT("Otevřít vnější dveře")) : TEXT("Zavřít vnější dveře"); return true;
+	}
+	if (Door && FVector::Dist(Eye, Door->GetComponentLocation()) < 260.f) { At = GetActorTransform().TransformPosition(FVector(0, LunarBase::HallY - 60, 200)); Label = bDoorShut ? (AirP < 0.99f ? TEXT("Natlakovat a otevřít") : TEXT("Otevřít dveře")) : TEXT("Zavřít dveře"); return true; }
 	if (LostBox && !bPrologue && !bLostOpen && FVector::Dist(Eye, LostBox->GetComponentLocation()) < 230.f) { At = LostBox->GetComponentLocation() + FVector(0, 0, 70); Label = TEXT("Ztráty a nálezy"); return true; }
 	if (BackDoor && FVector::Dist(Eye, BackDoor->GetComponentLocation()) < 260.f) { At = GetActorTransform().TransformPosition(FVector(BackDoorX, -LunarBase::HallY + 60, 200)); Label = bBackShut ? TEXT("Otevřít zadní dveře") : TEXT("Zavřít zadní dveře"); return true; }
 	if (PodPrompt(Eye, At, Label)) { return true; }
@@ -1072,10 +1104,10 @@ void ALunarStation::Build(int32 InKind)
 
 void ALunarStation::Use(ULunarEconomySubsystem* Eco, APlayerController* PC, UPrimitiveComponent* Hit, const FVector* HitAt)
 {
-	if (Kind == 3 && Door && HitAt && FVector::Dist(*HitAt, Door->GetComponentLocation()) < 260.0) // vchod: zavřít / otevřít
+	const bool bOuterAim = Kind == 3 && OuterDoor && HitAt && FVector::Dist(*HitAt, OuterDoor->GetComponentLocation()) < 240.0 && FVector::Dist(*HitAt, OuterDoor->GetComponentLocation()) < FVector::Dist(*HitAt, Door->GetComponentLocation());
+	if (bOuterAim || (Kind == 3 && Door && HitAt && FVector::Dist(*HitAt, Door->GetComponentLocation()) < 260.0)) // přechodová komora: vždy jen jedny dveře otevřené
 	{
-		bDoorShut = !bDoorShut;
-		LunarAudio::PlayAt(this, TEXT("SFX_Door_Open"), Door->GetComponentLocation(), 0.9f, 2500.f);
+		AirE(bOuterAim, Eco);
 		return;
 	}
 	if (Kind == 3 && LostBox && !bLostOpen && (Hit == LostBox || (HitAt && FVector::Dist(*HitAt, LostBox->GetComponentLocation()) < 120.0)))
@@ -1369,6 +1401,22 @@ void ALunarStation::Tick(float Dt)
 		CreepT -= Dt;
 		DoorOpen = FMath::FInterpConstantTo(DoorOpen, bDoorShut ? (CreepT > 0.f ? 0.12f : 0.f) : 1.f, Dt, CreepT > 0.f ? 0.3f : 1.6f); // v noci se samy pootevřou
 		Door->SetRelativeLocation(FVector(205.f * FMath::SmoothStep(0.f, 1.f, DoorOpen), LunarBase::HallY + 4, 130));
+		if (OuterDoor) // přechodová komora
+		{
+			if (AirCycle != 0)
+			{
+				AirP = FMath::Clamp(AirP + AirCycle * Dt / 4.f, 0.f, 1.f);
+				if (FMath::FRand() < Dt * 6.f) { LunarAudio::PlayAt(this, TEXT("SFX_Static_Burst"), OuterDoor->GetComponentLocation() - FVector(0, 0, 0), 0.25f, 1200.f); }
+				if ((AirCycle > 0 && AirP >= 1.f) || (AirCycle < 0 && AirP <= 0.f)) { (AirCycle > 0 ? bDoorShut : bOuterShut) = false; AirCycle = 0; LunarAudio::PlayAt(this, TEXT("SFX_Clunk"), OuterDoor->GetComponentLocation(), 0.8f, 1800.f); }
+			}
+			else if (!bOuterShut) { AirP = 0.f; } else if (!bDoorShut) { AirP = 1.f; }
+			OuterOpen = FMath::FInterpConstantTo(OuterOpen, bOuterShut ? 0.f : 1.f, Dt, 1.4f);
+			OuterDoor->SetRelativeLocation(FVector(280.f * FMath::SmoothStep(0.f, 1.f, OuterOpen), LunarBase::HallY + 322, 150));
+			const bool bBlink = AirCycle != 0 && FMath::Fmod(GetWorld()->GetTimeSeconds(), 0.5) < 0.25;
+			const FLinearColor Lc = AirCycle != 0 ? (bBlink ? FLinearColor(1.f, 0.5f, 0.05f) : FLinearColor(0.2f, 0.1f, 0.f)) : AirP >= 0.99f ? FLinearColor(0.2f, 1.f, 0.3f) : FLinearColor(1.f, 0.1f, 0.05f);
+			if (AirLamp) { AirLamp->SetLightColor(Lc); }
+			for (UStaticMeshComponent* Bl : AirBulbs) { if (UMaterialInstanceDynamic* M = Bl ? Cast<UMaterialInstanceDynamic>(Bl->GetMaterial(0)) : nullptr) { M->SetVectorParameterValue(TEXT("Color"), Lc); } } // stávající MID, ne nový každý snímek
+		}
 		if (BackDoor) { BackOpen = FMath::FInterpConstantTo(BackOpen, bBackShut ? 0.f : 1.f, Dt, 1.6f); BackDoor->SetRelativeLocation(FVector(BackDoorX + 145.f * FMath::SmoothStep(0.f, 1.f, BackOpen), -LunarBase::HallY - 4, 110)); }
 		Door->SetCollisionEnabled(DoorOpen > 0.6f ? ECollisionEnabled::NoCollision : ECollisionEnabled::QueryAndPhysics);
 	}
