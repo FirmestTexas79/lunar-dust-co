@@ -306,6 +306,7 @@ bool AMyProjectCharacter::UseStamina(float Amount)
 
 void AMyProjectCharacter::TickVitals(float Dt)
 {
+	PillT = FMath::Max(0.f, PillT - Dt);
 	ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>();
 	NoHurtT += Dt;
 	if (DeathT >= 0.f) // smrt: tma, pak probuzení v hale
@@ -1021,7 +1022,7 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 		if (!bDrive && Planet.IsValid()) // pavučina na hráči i zapředená zem zpomalují
 		{
 			if (WalkBase <= 0.f) { WalkBase = GetCharacterMovement()->MaxWalkSpeed; }
-			GetCharacterMovement()->MaxWalkSpeed = WalkBase * (WebT > 0.f ? 0.35f : 1.f) * (ALunarNest::IsWebbed(GetWorld(), GetActorLocation()) ? 0.7f : 1.f) * ALunarMycelium::WalkMul(GetWorld()) * (bSprint ? 1.6f : 1.f);
+			GetCharacterMovement()->MaxWalkSpeed = WalkBase * (WebT > 0.f ? 0.35f : 1.f) * (ALunarNest::IsWebbed(GetWorld(), GetActorLocation()) ? 0.7f : 1.f) * ALunarMycelium::WalkMul(GetWorld()) * (bSprint ? 1.6f : 1.f) * (PillT > 0.f ? 0.75f : 1.f);
 		}
 		FireCooldown -= DeltaSeconds;
 		TickCombat(PC, Eco, DeltaSeconds, bFree && !bBuild && !bAimRobot);

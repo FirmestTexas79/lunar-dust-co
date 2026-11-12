@@ -619,6 +619,12 @@ void ALunarHUD::DrawHUD()
 		Rect(FLinearColor(0.95f, 0.72f, 0.2f), BX + 4.f, BY + 4.f, (BW - 8.f) * Fill, 14.f);
 	}
 	// pavučina na obrazovce (zalepený hráč) a rudý záblesk po kousnutí stráže
+	if (Me0 && Me0->PillT > 0.f) // prášky: fialový závoj a rozmazané dvojité okraje, slábne ke konci
+	{
+		const float T0 = GetWorld()->GetRealTimeSeconds(), K = FMath::Min(1.f, Me0->PillT / 6.f), CW = Canvas->SizeX, CH = Canvas->SizeY;
+		DrawRect(FLinearColor(0.35f, 0.2f, 0.5f, (0.10f + 0.05f * FMath::Sin(T0 * 1.3f)) * K), 0, 0, CW, CH);
+		for (int32 I = 0; I < 6; ++I) { const float E = (6 - I) * CW * 0.012f * (1.f + 0.3f * FMath::Sin(T0 * 0.9f + I)); const FLinearColor C(0.05f, 0.03f, 0.08f, 0.09f * K); DrawRect(C, 0, 0, E, CH); DrawRect(C, CW - E, 0, E, CH); DrawRect(C, 0, 0, CW, E * 0.6f); DrawRect(C, 0, CH - E * 0.6f, CW, E * 0.6f); }
+	}
 	if (Me0 && Me0->WebLeft() > 0.f)
 	{
 		const float A = FMath::Clamp(Me0->WebLeft() / 1.5f, 0.f, 1.f), CW = Canvas->SizeX, CH = Canvas->SizeY;
