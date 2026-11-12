@@ -9,6 +9,13 @@
 #include "Engine/Engine.h"
 #include "Engine/Font.h"
 #include "EngineUtils.h"
+#include "Kismet/GameplayStatics.h"
+#include "HAL/IConsoleManager.h"
+#include "UnrealClient.h"
+#include "Misc/Paths.h"
+#include "Misc/App.h"
+#include "Camera/CameraActor.h"
+#include "TimerManager.h"
 #include "GameFramework/PlayerController.h"
 
 namespace
@@ -27,7 +34,14 @@ namespace
 		{ TEXT("Kazeta z haly"), TEXT("Zkoušel jsem si vzpomenout na mámino jméno. Pořád nic. Začal jsem si u práce pobrukovat.") },
 		{ TEXT("Kazeta z pláně"), TEXT("Vysávám je. Celou dobu je vysávám, lisuju do kostek a prodávám po kilech. A firma mi za to platí bonusy.") },
 		{ TEXT("Prázdná klec"), TEXT("Zhasla světla, a když se rozsvítila, klec byla prázdná. Zamčená zevnitř. Na podlaze trocha modrého třpytu. Zametl jsem ho. Zvyk.") },
+		{ TEXT("Útržek u vitríny"), TEXT("„Vzorky z meteoritů NEJÍST. Petr jeden v noci ochutnal a pak šel spát do chodby, která tady není. Ráno jsme našli jen jeho skafandr.“  Kdo tu sakra byl Petr?") },
+		{ TEXT("Útržek u páky"), TEXT("„Když v noci zvoní, stáhni nouzovou páku. Tma uvnitř je lepší než to, co je venku. Ve tmě tě nehledá.“  Někdo to psal hodně roztřeseně.") },
+		{ TEXT("Útržek od údržby"), TEXT("„Údržba: tlačítko ve skříňce za VYLEPŠENÍM jede jen dolů. Nápis na něm je hloupý, ale funguje. NEKRMIT.“  Co nekrmit?") },
+		{ TEXT("Útržek z garáže"), TEXT("„Na odvrácené straně je trůn. Kdo ho vyčistí, dostane od firmy prémii 8 000. Zatím si pro ni nikdo nepřišel.“  Prémie je prémie.") },
+		{ TEXT("Útržek ze skříně"), TEXT("„Ve skříni nedýchej. Slyší dech. Slyší i srdce, ale s tím nic neuděláš.“  Psáno zevnitř, na dvířkách.") },
 	};
+	const FName DyNotes(TEXT("notes"));
+	constexpr int32 DyNote0 = 10;   // první útržek v DyEntries
 	constexpr int32 DyN = UE_ARRAY_COUNT(DyEntries);
 	const FLinearColor DyPaper(0.78f, 0.72f, 0.58f), DyInk(0.07f, 0.055f, 0.04f), DyFaded(0.32f, 0.27f, 0.2f), DyRed(0.5f, 0.06f, 0.04f);
 }
@@ -61,6 +75,7 @@ bool ALunarDiary::Cond(int32 Id) const
 	case 5: return (Bs && Bs->bUnlocked) || Lv(TEXT("cellar_open")) > 0;
 	case 6: case 7: case 8: return (Lv(TEXT("lenka_tapes")) & (1 << (Id - 6))) != 0;
 	case 9: return Lv(TEXT("lenka_free")) > 0;
+	case 10: case 11: case 12: case 13: case 14: return (Lv(TEXT("notes")) & (1 << (Id - DyNote0))) != 0;
 	default: return false;
 	}
 }
@@ -72,6 +87,8 @@ void ALunarDiary::Tick(float Dt)
 	if (PC && PC->WasInputKeyJustPressed(EKeys::J)) { bOpen = !bOpen; Scroll = 0.f; NewestId = -1; LunarAudio::Play2D(this, TEXT("SFX_Clunk"), 0.3f, 1.8f); }
 	if (bOpen && PC && (PC->WasInputKeyJustPressed(EKeys::Escape))) { bOpen = false; }
 	if (bOpen && PC) { Scroll += (PC->WasInputKeyJustPressed(EKeys::MouseScrollDown) ? 1.f : 0.f) - (PC->WasInputKeyJustPressed(EKeys::MouseScrollUp) ? 1.f : 0.f); Scroll = FMath::Max(0.f, Scroll); }
+	if (!bNotesPlaced && GetWorld()->GetTimeSeconds() > 2.5f) { PlaceNotes(); }
+	if (Reading >= 0) { ReadT += Dt; if (ReadT > 0.4f && PC && (PC->WasInputKeyJustPressed(EKeys::E) || PC->WasInputKeyJustPressed(EKeys::Escape) || PC->WasInputKeyJustPressed(EKeys::LeftMouseButton))) { Reading = -1; } }
 	PollT -= Dt;
 	if (const ALunarIntro* In = ALunarIntro::Get(GetWorld()); In && In->InFilm()) { return; } // během úvodu nic nehlásit
 	ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>();
@@ -92,6 +109,23 @@ void ALunarDiary::Tick(float Dt)
 bool ALunarDiary::Draw(ALunarHUD* H)
 {
 	UCanvas* C = H ? H->GetCv() : nullptr;
+	if (C && GEngine && Reading >= 0 && !bOpen) // čtení útržku: papír uprostřed obrazovky
+	{
+		UFont* Fn = GEngine->GetLargeFont();
+		const float S = C->SizeY / 720.f, W = 520.f * S, Hh = 330.f * S, X = (C->SizeX - W) * 0.5f, Y = (C->SizeY - Hh) * 0.5f;
+		H->DrawRect(FLinearColor(0, 0, 0, 0.6f), 0, 0, C->SizeX, C->SizeY);
+		H->DrawRect(FLinearColor(0.85f, 0.82f, 0.72f), X, Y, W, Hh);
+		H->DrawRect(FLinearColor(0.7f, 0.62f, 0.45f, 0.35f), X + W * 0.62f, Y + Hh * 0.55f, W * 0.3f, Hh * 0.3f);   // skvrna
+		FString Body = DyEntries[DyNote0 + Reading].Text;
+		int32 Q = INDEX_NONE; if (Body.FindLastChar(TCHAR(0x201C), Q)) { Body = Body.Left(Q + 1); }          // jen text papíru, bez komentáře hrdiny
+		TArray<FString> Words; Body.ParseIntoArray(Words, TEXT(" "));
+		FString Ln; float Ly = Y + 34.f * S;
+		auto Flush = [&]() { H->DrawText(Ln, DyInk, X + 30.f * S, Ly, Fn, 0.7f * S); Ly += 30.f * S; Ln.Empty(); };
+		for (const FString& Wd : Words) { float Tw = 0.f, Th = 0.f; H->GetTextSize(Ln + TEXT(" ") + Wd, Tw, Th, Fn, 0.7f * S); if (Tw > W - 60.f * S && !Ln.IsEmpty()) { Flush(); } Ln = Ln.IsEmpty() ? Wd : Ln + TEXT(" ") + Wd; }
+		if (!Ln.IsEmpty()) { Flush(); }
+		H->DrawText(TEXT("[E] odložit   (zapsáno v deníku, J)"), DyFaded, X + 30.f * S, Y + Hh - 34.f * S, Fn, 0.5f * S);
+		return true;
+	}
 	if (!bOpen || !C || !GEngine) { return false; }
 	const ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>();
 	const ALunarBasement* Bs = ALunarBasement::Get(GetWorld());
@@ -159,3 +193,113 @@ bool ALunarDiary::Draw(ALunarHUD* H)
 	}
 	return true;
 }
+
+// ---------- útržky spisů ----------
+#include "Lunar/LunarStation.h"
+#include "Lunar/LunarBellwether.h"
+#include "Lunar/LunarHideSpot.h"
+#include "Lunar/LunarPlanet.h"
+#include "Lunar/LunarVisual.h"
+#include "Components/StaticMeshComponent.h"
+#include "Components/PointLightComponent.h"
+#include "Engine/StaticMesh.h"
+
+void ALunarDiary::PlaceNotes()
+{
+	bNotesPlaced = true;
+	const ALunarPlanet* Pl = TActorIterator<ALunarPlanet>(GetWorld()) ? *TActorIterator<ALunarPlanet>(GetWorld()) : nullptr;
+	if (!Pl) { return; }
+	const ALunarStation* House = nullptr; for (const ALunarStation* St : TActorRange<ALunarStation>(GetWorld())) { if (St->Kind == 3) { House = St; } }
+	const ALunarBellwether* Bw = ALunarBellwether::Get(GetWorld());
+	TArray<ALunarHideSpot*> Hs; for (ALunarHideSpot* S : TActorRange<ALunarHideSpot>(GetWorld())) { Hs.Add(S); }
+	const FVector Pole = Pl->PoleTop();
+	const FVector Spots[5] = {
+		House ? House->ShelfAt() + FVector(0, 0, -120) : Pole,                                                   // pod vitrínou
+		Bw ? Bw->LeverLocation() + FVector(90, 60, 0) : Pole,                                                     // u nouzové páky
+		House ? House->LockerButton() + FVector(140, -80, -100) : Pole,                                          // před skříňkou za VYLEPŠENÍM
+		Pole + LunarBase::Garage + FRotator(0, 90, 0).RotateVector(FVector(-330.0, -300.0, 0.0)),                // garáž, druhý kout
+		Hs.IsValidIndex(1) ? Hs[1]->Mouth() - Hs[1]->GetActorUpVector() * 60.0 : Pole };                         // před skříní u plošiny
+	for (int32 I = 0; I < 5; ++I)
+	{
+		FVector At = Spots[I];
+		const FVector Up = (At - Pl->Center()).GetSafeNormal();
+		FHitResult Hr; FCollisionQueryParams Q(SCENE_QUERY_STAT(NoteGround), true, UGameplayStatics::GetPlayerPawn(this, 0));
+		if (GetWorld()->LineTraceSingleByChannel(Hr, At + Up * 150.0, At - Up * 800.0, ECC_Visibility, Q)) { At = Hr.ImpactPoint; }
+		UStaticMeshComponent* M = NewObject<UStaticMeshComponent>(this);
+		M->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
+		M->SetupAttachment(RootComponent); M->SetUsingAbsoluteLocation(true); M->SetUsingAbsoluteRotation(true); M->SetUsingAbsoluteScale(true);
+		M->SetWorldLocationAndRotation(At + Up * 0.6, FRotationMatrix::MakeFromZX(Up, FVector::ForwardVector).Rotator() + FRotator(0, 37.f * I + 11.f, 0));
+		M->SetWorldScale3D(FVector(0.21f, 0.297f, 0.004f)); M->SetCollisionEnabled(ECollisionEnabled::NoCollision); M->SetCastShadow(false);
+		M->RegisterComponent();
+		LunarVisual::Tint(M, FLinearColor(0.85f, 0.82f, 0.72f), 0.35f);
+		UPointLightComponent* L = NewObject<UPointLightComponent>(this);
+		L->SetupAttachment(M); L->SetUsingAbsoluteScale(true); L->SetWorldLocation(At + Up * 25.0);
+		L->SetIntensityUnits(ELightUnits::Candelas); L->SetIntensity(1.2f); L->SetAttenuationRadius(110.f); L->SetLightColor(FLinearColor(1.f, 0.85f, 0.6f)); L->SetCastShadows(false);
+		L->RegisterComponent();
+		Notes.Add(M);
+	}
+}
+
+FVector ALunarDiary::NotePos(int32 I) const { return Notes.IsValidIndex(I) ? Notes[I]->GetComponentLocation() : FVector::ZeroVector; }
+
+bool ALunarDiary::NotePrompt(const FVector& P, FVector& At, FString& Label) const
+{
+	const ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>();
+	for (int32 I = 0; I < Notes.Num(); ++I)
+	{
+		if (Eco && (Eco->GetLevel(DyNotes) & (1 << I))) { continue; }
+		if (FVector::Dist(P, Notes[I]->GetComponentLocation()) < 230.f) { At = Notes[I]->GetComponentLocation() + FVector(0, 0, 40); Label = TEXT("Přečíst útržek"); return true; }
+	}
+	return false;
+}
+
+bool ALunarDiary::UseNote(const FVector& P)
+{
+	ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>();
+	if (!Eco) { return false; }
+	for (int32 I = 0; I < Notes.Num(); ++I)
+	{
+		if ((Eco->GetLevel(DyNotes) & (1 << I)) || FVector::Dist(P, Notes[I]->GetComponentLocation()) > 230.f) { continue; }
+		Eco->SetLevel(DyNotes, Eco->GetLevel(DyNotes) | (1 << I));
+		Notes[I]->SetVisibility(false, true);
+		Reading = I; ReadT = 0.f;
+		LunarAudio::Play2D(this, TEXT("SFX_Clunk"), 0.2f, 2.6f);
+		return true;
+	}
+	return false;
+}
+
+// lunar.notetest [shot]: u každého útržku snímek zvenku, sebrání (první se i přečte na obrazovce), nakonec deník.
+static FAutoConsoleCommandWithWorldAndArgs GNoteTest(TEXT("lunar.notetest"), TEXT("Headless test of the crew notes"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* W)
+	{
+		static FTimerHandle H1; static int32 N = 0; static bool bShot = false; static TWeakObjectPtr<ACameraActor> Cam;
+		N = 0; bShot = Args.Contains(TEXT("shot"));
+		W->GetTimerManager().SetTimer(H1, FTimerDelegate::CreateLambda([W]()
+		{
+			++N;
+			ALunarDiary* D = ALunarDiary::Get(W);
+			APlayerController* PC = W->GetFirstPlayerController();
+			APawn* Me = PC ? PC->GetPawn() : nullptr;
+			ULunarEconomySubsystem* E = W->GetSubsystem<ULunarEconomySubsystem>();
+			if (!D || !Me || !E) { FPlatformMisc::RequestExit(false); return; }
+			auto Shot = [&](const FString& Nm) { if (bShot) { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Screenshots/note_%02d_%s.png"), N, *Nm), true, false); } };
+			if (N == 1) { E->SetLevel(TEXT("notes"), 0); }
+			const int32 I = (N - 2) / 2;
+			if (N >= 2 && N < 12)
+			{
+				const FVector At = D->NotePos(I);
+				if (N % 2 == 0)
+				{
+					if (!Cam.IsValid()) { Cam = W->SpawnActor<ACameraActor>(At, FRotator::ZeroRotator); }
+					const FVector From = At + FVector(-110, -60, 120);
+					Cam->SetActorLocationAndRotation(From, (At - From).Rotation()); PC->SetViewTargetWithBlend(Cam.Get(), 0.f);
+					Me->SetActorLocation(At + FVector(-80, 0, 100));
+					UE_LOG(LogTemp, Display, TEXT("Lunar: notetest note %d at (%.0f,%.0f,%.0f)"), I, At.X, At.Y, At.Z); Shot(FString::Printf(TEXT("note%d"), I));
+				}
+				else { const bool bOk = D->UseNote(Me->GetActorLocation()); UE_LOG(LogTemp, Display, TEXT("Lunar: notetest take %d %s notes=%d"), I, bOk ? TEXT("ok") : TEXT("FAILED"), E->GetLevel(TEXT("notes"))); if (I == 0) { PC->SetViewTargetWithBlend(Me, 0.f); Shot(TEXT("read")); } }
+			}
+			if (N == 14) { D->bOpen = true; Shot(TEXT("diary")); }
+			if (N == 15) { UE_LOG(LogTemp, Display, TEXT("Lunar: notetest done notes=%d diary=%d"), E->GetLevel(TEXT("notes")), E->GetLevel(TEXT("diary"))); FPlatformMisc::RequestExit(false); }
+		}), 1.f, true, 4.f);
+	}));

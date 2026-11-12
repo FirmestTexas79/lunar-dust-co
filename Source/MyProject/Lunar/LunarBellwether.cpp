@@ -231,6 +231,7 @@ void ALunarBellwether::Begin(float Meters, const FVector& InBearing)
 void ALunarBellwether::Enter(EBell S)
 {
 	ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>();
+	if (State == EBell::Devour && S != EBell::Devour && DevT >= 0.f) { EndDevour(); } // přerušená filmová scéna (test)
 	if (State == EBell::Contact && S != EBell::Contact) { EndCatch(); if (FaceLight) { FaceLight->SetIntensity(0.f); } } // přerušené chycení: vrátit kameru a ovládání
 	State = S; StateT = 0.f;
 	switch (S)
@@ -804,6 +805,8 @@ static FAutoConsoleCommandWithWorldAndArgs GBellTest(TEXT("lunar.belltest"), TEX
 				if (N == 35) { B->bTestIgnoreClock = true; B->TestStart(55.f, Fw); B->TestState(ALunarBellwether::EBell::Hunt); Log(TEXT("hunt while safe")); }
 				if (N > 35 && N < 52 && N % 2 == 0) { Log(TEXT("safe")); }
 				if (N == 52) { B->UseLever(nullptr, B->LeverLocation() + FVector(0, 0, 120.0)); Eco->SetLevel(FName(TEXT("bell_contacts")), 2); B->TestContact(); Log(TEXT("third contact")); }
+				if (N == 53) { Log(B->State == ALunarBellwether::EBell::Devour ? TEXT("devour scene running") : TEXT("devour scene MISSING")); }
+				if (N == 54) { B->TestState(ALunarBellwether::EBell::Ending); } // scénu přeskočit (má vlastní lunar.devourtest)
 				if (N == 55) { Log(TEXT("ending")); Snap(TEXT("ending")); }
 				if (N == 59) { Snap(TEXT("ending_text")); }
 				if (N > 61)

@@ -20,7 +20,16 @@ public:
 	bool Draw(ALunarHUD* H);
 	bool bOpen = false;
 	int32 Mask() const;
+	// útržky spisů předchozí posádky: papíry po základně a okolí, každý nenápadně navede k něčemu skrytému a zapíše se do deníku
+	bool NotePrompt(const FVector& P, FVector& At, FString& Label) const;
+	bool UseNote(const FVector& P);
+	FVector NotePos(int32 I) const;
+	void PlaceNotes();
 private:
+	UPROPERTY() TArray<class UStaticMeshComponent*> Notes;
+	bool bNotesPlaced = false;
+	int32 Reading = -1;
+	float ReadT = 0.f;
 	float PollT = 1.f, Scroll = 0.f;
 	bool bFirst = true;
 	int32 NewestId = -1;
