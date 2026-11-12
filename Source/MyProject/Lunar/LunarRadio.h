@@ -30,6 +30,8 @@ public:
 	/** Konec SPRÁVCE: po 7. hovoru jde v záznamech [P] převzít směnu. Test: lunar.radiotest end. */
 	void StartEnd();
 	bool IsEnding() const { return EndStart > 0.0; }
+	/** Ukončit konec bez načtení úrovně (test před vypnutím): ztišit hlas, zrušit pauzu. */
+	void StopEnd();
 	bool bOpen = false;
 	bool bTestEnd = false;       // test: konec nenačítá úroveň
 private:

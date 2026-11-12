@@ -143,6 +143,13 @@ void ALunarRadio::StartEnd()
 	UGameplayStatics::SetGamePaused(GetWorld(), true);
 }
 
+void ALunarRadio::StopEnd()
+{
+	if (Voice) { Voice->Stop(); Voice->bIsUISound = false; }
+	EndStart = 0.0;
+	UGameplayStatics::SetGamePaused(GetWorld(), false);
+}
+
 void ALunarRadio::Call(int32 I)
 {
 	ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>();
@@ -318,10 +325,10 @@ static FAutoConsoleCommandWithWorldAndArgs GRadioTest(TEXT("lunar.radiotest"), T
 			if (N == 12 && bEnd) // hra stojí: časovač světa nejede, záběry a konec přes FTSTicker
 			{
 				static float Et = 0.f; Et = 0.f;
-				FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([](float D) {
+				FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([WR = TWeakObjectPtr<ALunarRadio>(R)](float D) {
 					const float Was = Et; Et += D;
 					for (const float At : { 6.f, 18.f, 34.f }) { if (Was < At && Et >= At) { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Screenshots/radio_end_%02d.png"), static_cast<int32>(At)), true, false); UE_LOG(LogTemp, Display, TEXT("Lunar: radiotest end t=%.0f"), At); } }
-					if (Et > 38.f) { if (!GIsEditor) { FPlatformMisc::RequestExit(false); } return false; }
+					if (Et > 38.f) { if (ALunarRadio* R2 = WR.Get()) { R2->StopEnd(); } if (!GIsEditor) { FPlatformMisc::RequestExit(false); } return false; }
 					return true; }));
 			}
 			if (N == 13 && !bEnd) { if (!GIsEditor) { FPlatformMisc::RequestExit(false); } }
