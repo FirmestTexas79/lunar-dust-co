@@ -63,6 +63,10 @@ private:
 	bool PodPrompt(const FVector& Eye, FVector& At, FString& Label) const;
 	bool PodReady() const;
 	int32 PodTally = -1;
+	UPROPERTY() USceneComponent* Sil = nullptr;   // silueta pavouka za oknem
+	FVector2D SilA = FVector2D::ZeroVector, SilB = FVector2D::ZeroVector;
+	float SilT = 40.f, SilRun = -1.f;
+	bool bWasDark = false;
 	UPROPERTY() UStaticMeshComponent* PodCrate = nullptr;
 	UPROPERTY() class UPointLightComponent* FrontLight = nullptr;
 	float FrontT = 3.f;

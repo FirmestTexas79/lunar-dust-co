@@ -171,8 +171,10 @@ void ALunarAmbience::TickSteps(ACharacter* Me, bool bInside, float Dt)
 	StepDist += Sp * Dt;
 	if (StepDist < 190.f) { return; }
 	StepDist = 0.f;
-	const FString N = FString::Printf(TEXT("SFX_Step_%s_%d"), bInside ? TEXT("Hard") : TEXT("Dust"), FMath::RandRange(1, 4));
-	LunarAudio::Play2D(this, *N, bInside ? 0.35f : 0.45f, FMath::FRandRange(0.9f, 1.08f)); // výška != 1: kroky nejdou do „slyšených“ zvuků Bellwethera
+	const bool bMetal = bInside && Me->GetActorLocation().Z - GetActorLocation().Z > 120.0;   // schody, plošina a kapsle: dutý plech
+	const FString N = FString::Printf(TEXT("SFX_Step_%s_%d"), bMetal ? TEXT("Metal") : bInside ? TEXT("Hard") : TEXT("Dust"), FMath::RandRange(1, 4));
+	const float Run = Sp > 450.f ? 1.35f : 1.f;                                                    // při běhu hlasitější
+	LunarAudio::Play2D(this, *N, (bMetal ? 0.4f : bInside ? 0.35f : 0.45f) * Run, FMath::FRandRange(0.9f, 1.08f)); // výška != 1: kroky nejdou do „slyšených“ zvuků Bellwethera
 }
 
 // lunar.ambtest: ozvěna a blikání hned (do logu, co zaznělo).

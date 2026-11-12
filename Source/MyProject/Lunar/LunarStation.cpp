@@ -408,6 +408,29 @@ void ALunarStation::BuildWeathering()
 	Neon(FVector2D(HexX - HexAp, HexR * 0.5), FVector2D(HexX, HexR), FVector2D(HexX, 0), 600.f, 585.f, TEXT("UPGRADE!"), FLinearColor(1.f, 0.35f, 0.08f));
 	Neon(FVector2D(-HallX, HallY), FVector2D(-100, HallY), FVector2D(0, 0), 280.f, 262.f, TEXT("PRACH = KREDITY"), FLinearColor(0.3f, 0.9f, 1.f));
 	Neon(FVector2D(-HallX, -HallY), FVector2D(473, -HallY), FVector2D(0, 0), 300.f, 430.f, TEXT("HLEDÁME ZAMETAČE"), FLinearColor(1.f, 0.15f, 0.1f));
+	// silueta pavouka, která v noci občas přeběhne za oknem (Tick); černá, dvě rudé tečky očí
+	Sil = NewObject<USceneComponent>(this); Sil->SetupAttachment(RootComponent); Sil->RegisterComponent();
+	auto SilPart = [&](const TCHAR* Msh, const FVector& At, const FVector& Sz, const FRotator& R, const FLinearColor& Cl, float Gl)
+	{
+		UStaticMeshComponent* C = NoCol(Part(Msh, At, Sz, Cl, R, Gl)); C->AttachToComponent(Sil, FAttachmentTransformRules::KeepRelativeTransform); C->SetCastShadow(false);
+	};
+	const FLinearColor Blk(0.01f, 0.01f, 0.012f);
+	SilPart(TEXT("Sphere"), FVector(0, 0, 130), FVector(1.7f, 1.0f, 0.75f), FRotator::ZeroRotator, Blk, 0.f);
+	SilPart(TEXT("Sphere"), FVector(95, 0, 120), FVector(0.7f, 0.6f, 0.55f), FRotator::ZeroRotator, Blk, 0.f);
+	for (const float Sd : { -1.f, 1.f })
+	{
+		SilPart(TEXT("Sphere"), FVector(122, Sd * 12.f, 128), FVector(0.07f, 0.07f, 0.07f), FRotator::ZeroRotator, FLinearColor(1.f, 0.05f, 0.02f), 8.f);
+		for (int32 K = 0; K < 4; ++K)
+		{
+			const FVector Hip(50.f - K * 35.f, Sd * 35.f, 135.f), Knee(70.f - K * 45.f, Sd * 130.f, 190.f), Foot(85.f - K * 55.f, Sd * 175.f, 0.f);
+			for (const TPair<FVector, FVector>& Sg : { TPair<FVector, FVector>(Hip, Knee), TPair<FVector, FVector>(Knee, Foot) })
+			{
+				const FVector Dv = Sg.Value - Sg.Key;
+				SilPart(TEXT("Cylinder"), (Sg.Key + Sg.Value) * 0.5f, FVector(0.07f, 0.07f, Dv.Size() / 100.f), FRotationMatrix::MakeFromZ(Dv).Rotator(), Blk, 0.f);
+			}
+		}
+	}
+	Sil->SetVisibility(false, true);
 	// prasklé okno vlevo od vchodu: paprsky prasklin na skle
 	for (int32 K = 0; K < 7; ++K)
 	{
@@ -459,8 +482,8 @@ void ALunarStation::BuildPod()
 	// chodbička ze zdi ven (2,55 m)
 	const FVector2D Cc = Dc + Out * 137.f;
 	Part(TEXT("Cube"), P3(Cc, PodFloor - 5.f), FVector(2.55f, 1.6f, 0.1f), ScSteel, FRotator(0, YawO, 0));
-	Part(TEXT("Cube"), P3(Cc, PodFloor + 235.f), FVector(2.55f, 1.8f, 0.1f), ScWhite, FRotator(0, YawO, 0));
-	for (const float S : { -1.f, 1.f }) { Part(TEXT("Cube"), P3(Cc + D * (S * 85.f), PodFloor + 115.f), FVector(2.55f, 0.1f, 2.4f), ScWhite, FRotator(0, YawO, 0)); }
+	Part(TEXT("Cube"), P3(Cc, PodFloor + 235.f), FVector(2.55f, 1.8f, 0.1f), ScInner, FRotator(0, YawO, 0));
+	for (const float S : { -1.f, 1.f }) { Part(TEXT("Cube"), P3(Cc + D * (S * 85.f), PodFloor + 115.f), FVector(2.55f, 0.1f, 2.4f), ScInner, FRotator(0, YawO, 0)); }
 	for (const float T : { 30.f, 137.f, 245.f }) // žebra chodbičky
 	{
 		for (const float S : { -1.f, 1.f }) { NoCol(Part(TEXT("Cube"), P3(Dc + Out * T + D * (S * 92.f), PodFloor + 115.f), FVector(0.14f, 0.08f, 2.5f), ScDark, FRotator(0, YawO, 0))); }
@@ -473,7 +496,7 @@ void ALunarStation::BuildPod()
 	{
 		const float Th = FMath::DegreesToRadians(K * 45.f);
 		const FVector Nrm = Side * FMath::Cos(Th) + Up * FMath::Sin(Th);
-		UStaticMeshComponent* Pn = Part(TEXT("Cube"), Mid + Nrm * Ri, FVector(LL / 100.f, Pw / 100.f, 0.08f), K % 2 ? ScWhite : FLinearColor(0.42f, 0.43f, 0.46f), FRotationMatrix::MakeFromXZ(Ax, Nrm).Rotator());
+		UStaticMeshComponent* Pn = Part(TEXT("Cube"), Mid + Nrm * Ri, FVector(LL / 100.f, Pw / 100.f, 0.08f), K % 2 ? FLinearColor(0.16f, 0.17f, 0.19f) : FLinearColor(0.11f, 0.115f, 0.13f), FRotationMatrix::MakeFromXZ(Ax, Nrm).Rotator());
 		if (K == 1 || K == 3) { NoCol(Part(TEXT("Cube"), Mid + Nrm * (Ri + 5.f), FVector(LL / 100.f * 0.8f, 0.14f, 0.03f), ScFaded, FRotator(FRotationMatrix::MakeFromXZ(Ax, Nrm).Rotator()))); } // pruh
 		(void)Pn;
 	}
@@ -488,8 +511,8 @@ void ALunarStation::BuildPod()
 	}
 	Part(TEXT("Cube"), Mid + Up * (-Ri + 8.f), FVector(LL / 100.f, 2.3f, 0.06f), ScSteel, FRotator(0, YawO, 0));           // rovná podlaha uvnitř
 	const FVector Back = P3(Dc + Out * L0, Zc), Front = P3(Dc + Out * (L0 + LL), Zc);
-	for (const float S : { -1.f, 1.f }) { Part(TEXT("Cube"), Back + Side * (S * 112.f), FVector(0.08f, 0.56f, 2.8f), ScWhite, FRotator(0, YawO, 0)); } // zadní čelo kolem chodbičky
-	Part(TEXT("Cube"), Back + Up * 118.f, FVector(0.08f, 2.8f, 0.4f), ScWhite, FRotator(0, YawO, 0));
+	for (const float S : { -1.f, 1.f }) { Part(TEXT("Cube"), Back + Side * (S * 112.f), FVector(0.08f, 0.56f, 2.8f), ScInner, FRotator(0, YawO, 0)); } // zadní čelo kolem chodbičky
+	Part(TEXT("Cube"), Back + Up * 118.f, FVector(0.08f, 2.8f, 0.4f), ScInner, FRotator(0, YawO, 0));
 	UStaticMeshComponent* G = Part(TEXT("Cube"), Front, FVector(0.04f, 2.6f, 2.6f), ScGlass, FRotator(0, YawO, 0));          // panoramatické okno
 	if (UMaterialInterface* GM = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_LunarGlass.M_LunarGlass"))) { UMaterialInstanceDynamic* M = UMaterialInstanceDynamic::Create(GM, G); M->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.5f, 0.75f, 0.9f)); M->SetScalarParameterValue(TEXT("Opacity"), 0.14f); G->SetMaterial(0, M); }
 				G->SetCastShadow(false); // sklem světlo projde
@@ -883,6 +906,40 @@ void ALunarStation::Tick(float Dt)
 			Eco->SetLevel(TEXT("pod_seen"), 1);
 			LunarAudio::Play2D(this, TEXT("SFX_Radio_Static"), 0.5f, 0.8f);
 			Eco->ShowMessage(FText::FromString(TEXT("Z haly zašumí rádio: „...vidím tě v sedmičce. Nesahej na jeho věci.“")), 6.f, TEXT("blip_ghost"));
+		}
+	}
+	if (Kind == 3 && Eco) // noc: výpadek proudu (od 3. dne asi každou třetí noc) a silueta za oknem
+	{
+		const ADayNightDirector* DN = TActorIterator<ADayNightDirector>(GetWorld()) ? *TActorIterator<ADayNightDirector>(GetWorld()) : nullptr;
+		const bool bDark = DN && DN->IsDark();
+		if (bDark && !bWasDark && DN->GetDay() >= 3 && !Eco->bEmergency && FMath::FRand() < 0.35f)
+		{
+			Eco->bEmergency = true; Eco->SetLevel(TEXT("outage_seen"), 1);   // stejný stav jako nouzová páka: světla rudnou, stroje stojí
+			LunarAudio::Play2D(this, TEXT("SFX_PowerDown"), 0.9f, 0.8f);
+			Eco->ShowMessage(FText::FromString(TEXT("VÝPADEK PROUDU. Základna jede jen na rudá nouzová světla. Nouzová páka v dílně obnoví napájení.")), 6.f, TEXT("blip_ghost"));
+		}
+		bWasDark = bDark;
+		const APawn* Pw = GetWorld()->GetFirstPlayerController() ? GetWorld()->GetFirstPlayerController()->GetPawn() : nullptr;
+		if (Sil && SilRun < 0.f && bDark && Pw && LunarBase::Inside(Pw->GetActorLocation().X - GetActorLocation().X, Pw->GetActorLocation().Y - GetActorLocation().Y, 0.0))
+		{
+			SilT -= Dt;
+			TArray<const FRun*> Wr; for (const FRun& R : Runs) { if (R.Wins.Num()) { Wr.Add(&R); } }
+			if (SilT <= 0.f && Wr.Num())
+			{
+				const FRun& R = *Wr[FMath::RandRange(0, Wr.Num() - 1)];
+				const FVector2D D = (R.B - R.A).GetSafeNormal(), C = R.A + D * R.Wins[0] - R.In * 320.f;
+				const float Sg = FMath::RandBool() ? 1.f : -1.f;
+				SilA = C - D * (550.f * Sg); SilB = C + D * (550.f * Sg); SilRun = 0.f; SilT = FMath::FRandRange(50.f, 120.f);
+				Sil->SetVisibility(true, true);
+				LunarAudio::PlayAt(this, TEXT("SFX_Chitin"), GetActorTransform().TransformPosition(FVector(C, 50.f)), 0.35f, 1500.f);
+			}
+		}
+		if (Sil && SilRun >= 0.f)
+		{
+			SilRun += Dt / 1.6f;
+			const FVector2D P = FMath::Lerp(SilA, SilB, SilRun), D = (SilB - SilA).GetSafeNormal();
+			Sil->SetRelativeLocationAndRotation(FVector(P, 6.f * FMath::Abs(FMath::Sin(SilRun * 30.f))), FRotator(0.f, FMath::RadiansToDegrees(FMath::Atan2(D.Y, D.X)), 0.f));
+			if (SilRun >= 1.f) { SilRun = -1.f; Sil->SetVisibility(false, true); }
 		}
 	}
 	if (PodCrate && Labels.IsValidIndex(PodTally)) // čárky ve skupinách po pěti; v noci občas kroky v kapsli, když tam nejsi

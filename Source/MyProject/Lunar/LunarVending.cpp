@@ -55,7 +55,7 @@ namespace LunarShop
 			const int32 C = Eco->GetLevel(TEXT("bell_contacts"));
 			if (C <= 0) { Msg(TEXT("Hlava je čistá. Prášky si nech na horší noc.")); return; }
 			Eco->SetLevel(TEXT("bell_contacts"), C - 1);
-			Msg(TEXT("Prášky zabírají. Šepot ustupuje... ale svět se trochu rozmazává.")); Me->PillT = 30.f;
+			Msg(TEXT("Prášky zabírají. Šepot ustupuje... ale svět se trochu rozmazává.")); Me->PillT = 30.f; Eco->SetLevel(TEXT("pills_used"), 1);
 		}
 		Eco->SetLevel(L, Eco->GetLevel(L) - 1);
 		LunarAudio::Play2D(Me, TEXT("SFX_Clunk"), 0.3f, Which == 0 ? 1.4f : 1.8f);

@@ -7,6 +7,7 @@
 #include "Lunar/LunarBasement.h"
 #include "Lunar/DayNightDirector.h"
 #include "Lunar/LunarIntro.h"
+#include "Lunar/LunarBellwether.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/AudioComponent.h"
@@ -22,6 +23,7 @@
 #include "UnrealClient.h"
 #include "Misc/Paths.h"
 #include "TimerManager.h"
+#include "Containers/Ticker.h"
 
 namespace
 {
@@ -110,6 +112,37 @@ void ALunarRadio::PlayRec(const FRec& R)
 	LunarAudio::Play2D(this, TEXT("SFX_Radio_Static"), 0.3f, 1.2f);
 }
 
+// Tomášovy reakce na to, co hráč udělal (po ranním hovoru, každá jednou): úroveň, zvuk, titulek
+namespace { struct FReact { const TCHAR* Level; const TCHAR* Snd; const TCHAR* Txt; };
+	const FReact RdReact[4] = {
+		{ TEXT("pod_seen"), TEXT("VO_React_1"), TEXT("Byl jsi v sedmičce. Tam se nechodí. To byla moje kapsle.") },
+		{ TEXT("cellar_open"), TEXT("VO_React_2"), TEXT("Zmáčkl jsi to tlačítko. Říkal jsem ti, ať ho nemačkáš. Teď už víš, co je dole.") },
+		{ TEXT("pills_used"), TEXT("VO_React_3"), TEXT("Bereš ty prášky. Já je bral taky. Pomáhají... jen chvíli.") },
+		{ TEXT("outage_seen"), TEXT("VO_React_4"), TEXT("Ten výpadek nebyl porucha. Něco venku přerušilo kabel.") } }; }
+
+void ALunarRadio::React()
+{
+	ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>();
+	if (!Eco) { return; }
+	const int32 M = Eco->GetLevel(TEXT("react"));
+	for (int32 I = 0; I < 4; ++I)
+	{
+		if ((M & (1 << I)) || Eco->GetLevel(RdReact[I].Level) <= 0) { continue; }
+		Eco->SetLevel(TEXT("react"), M | (1 << I));
+		PlayRec({ RdReact[I].Snd, TEXT(""), RdReact[I].Txt, 0 });
+		return;
+	}
+}
+
+void ALunarRadio::StartEnd()
+{
+	bOpen = false; EndStart = FPlatformTime::Seconds(); EndPhase = 0; EndPhaseAt = 0.f;
+	if (Voice) { Voice->Stop(); Voice->bIsUISound = true; }                 // hraje i při pauze
+	if (APlayerController* PC = GetWorld()->GetFirstPlayerController()) { PC->SetIgnoreMoveInput(true); }
+	UGameplayStatics::PlaySound2D(this, LunarAudio::Load(TEXT("SFX_Radio_Static")), 0.6f, 0.7f, 0.f, nullptr, nullptr, true);
+	UGameplayStatics::SetGamePaused(GetWorld(), true);
+}
+
 void ALunarRadio::Call(int32 I)
 {
 	ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>();
@@ -141,11 +174,12 @@ void ALunarRadio::Tick(float Dt)
 		if (Was < 1.8f && RingT >= 1.8f && Playing >= 0)
 		{
 			TArray<FRec> Rs; Records(Rs);
-			if (Rs.IsValidIndex(Playing)) { PlayRec(Rs[Playing]); }
+			if (Rs.IsValidIndex(Playing)) { PlayRec(Rs[Playing]); ReactT = SubT + 1.5f; } // po hovoru případně ještě reakce na tvoje činy
 			Eco->ShowMessage(FText::FromString(TEXT("Rádio: správa stanice. Záznam najdeš u stanice v hale (E).")), 4.f, TEXT("blip_base"));
 			RingT = -1.f;
 		}
 	}
+	if (ReactT >= 0.f) { ReactT -= Dt; if (ReactT < 0.f) { React(); } }
 	SubT -= Dt;
 	if (Lamp) { Lamp->SetIntensity(Voice && Voice->IsPlaying() ? 3.f + 2.f * FMath::Sin(T * 14.f) : 0.6f); }
 	if (bOpen) // panel záznamů
@@ -163,6 +197,7 @@ void ALunarRadio::Tick(float Dt)
 			if ((bUp && (!bPrevUp || bRep)) || PC->WasInputKeyJustPressed(EKeys::MouseScrollUp)) { Sel = (Sel + Rs.Num() - 1) % Rs.Num(); LunarAudio::Play2D(this, TEXT("blip_base"), 0.2f, 1.4f); }
 			bPrevDn = bDn; bPrevUp = bUp;
 			Sel = FMath::Clamp(Sel, 0, Rs.Num() - 1);
+			if (Eco->GetLevel(RdCalls_N) >= 7 && PC->WasInputKeyJustPressed(EKeys::P)) { StartEnd(); return; } // převzít směnu
 			if (PC->WasInputKeyJustPressed(EKeys::Enter) || PC->WasInputKeyJustPressed(EKeys::SpaceBar)) { PlayRec(Rs[Sel]); if (Rs[Sel].Day == 0) { Eco->SetLevel(FName(TEXT("radio_tapes")), 1); } }
 		}
 		if (PC && (PC->WasInputKeyJustPressed(EKeys::Escape) || (PC->WasInputKeyJustPressed(EKeys::E) && T > 0.3f))) { bOpen = false; if (Voice) { Voice->FadeOut(0.4f, 0.f); } SubT = 0.f; PC->SetIgnoreMoveInput(false); }
@@ -211,6 +246,7 @@ bool ALunarRadio::Draw(ALunarHUD* H)
 {
 	UCanvas* C = H ? H->GetCv() : nullptr;
 	if (!C || !GEngine) { return false; }
+	if (EndStart > 0.0) { return DrawEnd(H); }
 	UFont* F = GEngine->GetLargeFont();
 	const float SX = C->SizeX, SY = C->SizeY, S = SY / 720.f;
 	auto Wrap = [&](const FString& Tx, float Sc, float MaxW, TArray<FString>& Lines)
@@ -233,6 +269,11 @@ bool ALunarRadio::Draw(ALunarHUD* H)
 	H->DrawRect(Gr * 0.5f, X - 3 * S, Y - 3 * S, W + 6 * S, Hh + 6 * S); H->DrawRect(Bg, X, Y, W, Hh);
 	H->DrawText(TEXT("SPRÁVA STANICE  —  ZÁZNAMY"), Gr, X + 20 * S, Y + 14 * S, F, 0.8f * S);
 	H->DrawText(TEXT("↑↓ vybrat   Enter přehrát   E zavřít"), Dim, X + W - 330 * S, Y + 20 * S, F, 0.5f * S);
+	if (const ULunarEconomySubsystem* E7 = GetWorld()->GetSubsystem<ULunarEconomySubsystem>(); E7 && E7->GetLevel(RdCalls_N) >= 7) // po přiznání: nabídka převzít směnu
+	{
+		const float A = 0.55f + 0.45f * FMath::Sin(T * 2.5f);
+		H->DrawText(TEXT("[P]  PŘEVZÍT SMĚNU"), FLinearColor(0.95f, 0.15f, 0.1f, A), X + W - 330 * S, Y + Hh - 44 * S, F, 0.7f * S);
+	}
 	if (Rs.Num() == 0) { H->DrawText(TEXT("Žádné záznamy. Správa stanice volá každé ráno."), Dim, X + 20 * S, Y + 70 * S, F, 0.62f * S); }
 	const float LW = 330.f * S;
 	for (int32 I = 0; I < Rs.Num(); ++I)
@@ -256,7 +297,7 @@ bool ALunarRadio::Draw(ALunarHUD* H)
 static FAutoConsoleCommandWithWorldAndArgs GRadioTest(TEXT("lunar.radiotest"), TEXT("Headless test of the morning radio calls"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* W)
 	{
-		static FTimerHandle H1; static int32 N = 0; static bool bShot = false; N = 0; bShot = Args.Contains(TEXT("shot"));
+		static FTimerHandle H1; static int32 N = 0; static bool bShot = false, bEnd = false; N = 0; bShot = Args.Contains(TEXT("shot")); bEnd = Args.Contains(TEXT("end"));
 		W->GetTimerManager().SetTimer(H1, FTimerDelegate::CreateLambda([W]()
 		{
 			++N;
@@ -273,6 +314,55 @@ static FAutoConsoleCommandWithWorldAndArgs GRadioTest(TEXT("lunar.radiotest"), T
 			}
 			if (N == 4) { Shot(TEXT("subtitle")); }
 			if (N == 11) { if (APawn* Me = W->GetFirstPlayerController()->GetPawn()) { Me->SetActorLocation(R->GetActorLocation() + R->GetActorForwardVector() * 150.0 + FVector(0, 0, 100)); R->Use(Me->GetActorLocation()); } UE_LOG(LogTemp, Display, TEXT("Lunar: radiotest open=%d"), R->bOpen); Shot(TEXT("records")); }
-			if (N == 13) { if (!GIsEditor) { FPlatformMisc::RequestExit(false); } }
+			if (N == 12 && bEnd) { R->bTestEnd = true; E->SetLevel(TEXT("calls"), 8); R->StartEnd(); UE_LOG(LogTemp, Display, TEXT("Lunar: radiotest end started=%d"), R->IsEnding()); }
+			if (N == 12 && bEnd) // hra stojí: časovač světa nejede, záběry a konec přes FTSTicker
+			{
+				static float Et = 0.f; Et = 0.f;
+				FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([](float D) {
+					const float Was = Et; Et += D;
+					for (const float At : { 6.f, 18.f, 34.f }) { if (Was < At && Et >= At) { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Screenshots/radio_end_%02d.png"), static_cast<int32>(At)), true, false); UE_LOG(LogTemp, Display, TEXT("Lunar: radiotest end t=%.0f"), At); } }
+					if (Et > 38.f) { if (!GIsEditor) { FPlatformMisc::RequestExit(false); } return false; }
+					return true; }));
+			}
+			if (N == 13 && !bEnd) { if (!GIsEditor) { FPlatformMisc::RequestExit(false); } }
 		}), 1.5f, true, 4.f);
 	}));
+
+// Konec SPRÁVCE (hra stojí, čas reálný): tma a šum, pak tvůj první ranní hovor dalšímu zametači (stejná nahrávka jako kdysi tobě),
+// Tomáš poděkuje a spis SPRÁVCE. Pak znovu načíst úroveň bez uložení (jako ostatní skryté konce).
+bool ALunarRadio::DrawEnd(ALunarHUD* H)
+{
+	UCanvas* C = H->GetCv(); UFont* F = GEngine->GetLargeFont();
+	const float SX = C->SizeX, SY = C->SizeY, S = SY / 720.f, Tm = static_cast<float>(FPlatformTime::Seconds() - EndStart);
+	H->DrawRect(FLinearColor(0.f, 0.f, 0.f), 0, 0, SX, SY);
+	auto Say = [&](const TCHAR* Snd, const TCHAR* Txt) { if (Voice) { if (USoundBase* Sn = LunarAudio::Load(Snd)) { Voice->SetSound(Sn); Voice->Play(); EndPhaseAt = Tm + Sn->GetDuration() + 1.5f; } else { EndPhaseAt = Tm + 6.f; } } Sub = Txt; };
+	if (EndPhase == 0 && Tm > 2.5f) { EndPhase = 1; Say(TEXT("VO_Call_1"), RdCalls[0].Text); }
+	else if (EndPhase == 1 && Tm > EndPhaseAt) { EndPhase = 2; Say(TEXT("VO_End_1"), TEXT("Díky, že jsi převzal směnu. Teď už můžu konečně spát.")); }
+	else if (EndPhase == 2 && Tm > EndPhaseAt) { EndPhase = 3; EndPhaseAt = Tm; ALunarHUD::Achieve(6); }
+	if (EndPhase == 1 || EndPhase == 2)
+	{
+		const FString Top = EndPhase == 1 ? TEXT("DEN 1   /   NA ORBITĚ SE PROBOUZÍ NOVÝ ZAMETAČ") : TEXT("TOMÁŠ");
+		const FString Who = EndPhase == 1 ? TEXT("SPRÁVA STANICE (TY):") : TEXT("");
+		float Tw = 0.f, Th = 0.f; H->GetTextSize(Top, Tw, Th, F, 0.7f * S);
+		H->DrawText(Top, FLinearColor(0.45f, 0.45f, 0.45f), (SX - Tw) * 0.5f, SY * 0.3f, F, 0.7f * S);
+		H->DrawText(Who, FLinearColor(0.3f, 1.f, 0.45f), SX * 0.15f, SY * 0.48f, F, 0.75f * S);
+		const int32 N = FMath::Min(Sub.Len(), static_cast<int32>((Tm - (EndPhaseAt - (EndPhase == 1 ? 12.f : 6.f))) * 22.f) + 1);
+		TArray<FString> Ws; Sub.Left(FMath::Max(0, N)).ParseIntoArray(Ws, TEXT(" "));
+		FString Ln; float Ly = SY * 0.53f;
+		for (const FString& W : Ws) { H->GetTextSize(Ln + TEXT(" ") + W, Tw, Th, F, 0.8f * S); if (Tw > SX * 0.7f && !Ln.IsEmpty()) { H->DrawText(Ln, FLinearColor(0.85f, 0.85f, 0.8f), SX * 0.15f, Ly, F, 0.8f * S); Ly += 36.f * S; Ln.Empty(); } Ln = Ln.IsEmpty() ? W : Ln + TEXT(" ") + W; }
+		if (!Ln.IsEmpty()) { H->DrawText(Ln, FLinearColor(0.85f, 0.85f, 0.8f), SX * 0.15f, Ly, F, 0.8f * S); }
+		for (float Y = 0; Y < SY; Y += 3 * S) { H->DrawRect(FLinearColor(0, 0, 0, 0.25f), 0, Y, SX, 1 * S); }
+	}
+	if (EndPhase == 3)
+	{
+		const ADayNightDirector* DN = TActorIterator<ADayNightDirector>(GetWorld()) ? *TActorIterator<ADayNightDirector>(GetWorld()) : nullptr;
+		const ALunarBellwether::FDossier D{ TEXT("ZÁZNAM Č. 04  /  SPRÁVA STANICE"), TEXT("STAV: VE SLUŽBĚ"), TEXT("SPRÁVCE"), TEXT("Převzal jsi směnu po Tomášovi."),
+			TEXT("Každé ráno voláš dalšímu zametači."), TEXT("Nikdo z nich ti nevěří. Ty jsi taky nevěřil."), FString::Printf(TEXT("DEN %d    HOVORŮ: NEKONEČNO"), DN ? DN->GetDay() : 0) };
+		if (ALunarBellwether::DrawDossier(H, SX, SY, Tm - EndPhaseAt, D) && !bTestEnd)
+		{
+			UGameplayStatics::SetGamePaused(GetWorld(), false);
+			UGameplayStatics::OpenLevel(GetWorld(), FName(*UGameplayStatics::GetCurrentLevelName(GetWorld(), true)));
+		}
+	}
+	return true;
+}

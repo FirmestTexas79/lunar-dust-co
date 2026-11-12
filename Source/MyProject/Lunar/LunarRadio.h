@@ -27,13 +27,21 @@ public:
 	/** Úkol z posledního hovoru (pro deník): text, splněno. False = zatím žádný hovor. */
 	static bool CurrentTask(const UWorld* W, FString& Text, FString& Hint, bool& bDone);
 	void Call(int32 I);           // test: hned přehraje hovor I (0-7)
+	/** Konec SPRÁVCE: po 7. hovoru jde v záznamech [P] převzít směnu. Test: lunar.radiotest end. */
+	void StartEnd();
+	bool IsEnding() const { return EndStart > 0.0; }
 	bool bOpen = false;
+	bool bTestEnd = false;       // test: konec nenačítá úroveň
 private:
 	TWeakObjectPtr<ALunarPlanet> Planet;
 	UPROPERTY() class UAudioComponent* Voice = nullptr;
 	UPROPERTY() class UPointLightComponent* Lamp = nullptr;
 	UPROPERTY() class UStaticMeshComponent* Screen = nullptr;
-	int32 LastDay = -1, Sel = 0, Playing = -1;
+	int32 LastDay = -1, Sel = 0, Playing = -1, EndPhase = 0;
+	float ReactT = -1.f, EndPhaseAt = 0.f;
+	double EndStart = 0.0;
+	void React();
+	bool DrawEnd(ALunarHUD* H);
 	float RingT = -1.f, SubT = 0.f, T = 0.f, DayT = 0.f;
 	FString Sub;
 	struct FRec { FString Name, Title, Text; int32 Day; };
