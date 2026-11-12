@@ -25,6 +25,8 @@
 #include "Misc/Paths.h"
 #include "TimerManager.h"
 
+static float GScribeBias = 1.f;
+static FAutoConsoleVariableRef CVarScribeBias(TEXT("lunar.photobias"), GScribeBias, TEXT("Expozice fotky (EV)"));
 namespace
 {
 	const TCHAR* ScWords[8] = { TEXT("TOMÁŠ"), TEXT("NEBYL"), TEXT("PRVNÍ."), TEXT("ZVON"), TEXT("ZVONÍ"), TEXT("PRO"), TEXT("KAŽDÉHO"), TEXT("ZAMETAČE.") };
@@ -88,14 +90,16 @@ void ALunarScribe::Tick(float Dt)
 		Cam = NewObject<USceneCaptureComponent2D>(this); Cam->SetupAttachment(RootComponent);
 		Cam->FOVAngle = 65.f; Cam->TextureTarget = Photo; Cam->bCaptureEveryFrame = false; Cam->bCaptureOnMovement = false;
 		Cam->CaptureSource = ESceneCaptureSource::SCS_FinalColorLDR; Cam->bAlwaysPersistRenderingState = true;
-		Cam->PostProcessSettings.bOverride_AutoExposureBias = true; Cam->PostProcessSettings.AutoExposureBias = 1.f;
+		Cam->PostProcessSettings.bOverride_AutoExposureMethod = true; Cam->PostProcessSettings.AutoExposureMethod = EAutoExposureMethod::AEM_Manual;   // pevná expozice, jeden snímek nemá z čeho se přizpůsobit
+		Cam->PostProcessSettings.bOverride_AutoExposureApplyPhysicalCameraExposure = true; Cam->PostProcessSettings.AutoExposureApplyPhysicalCameraExposure = false;
+		Cam->PostProcessSettings.bOverride_AutoExposureBias = true; Cam->PostProcessSettings.AutoExposureBias = GScribeBias;
 		Cam->RegisterComponent();
 		Flash = NewObject<UPointLightComponent>(this); Flash->SetupAttachment(RootComponent);
 		Flash->SetIntensityUnits(ELightUnits::Candelas); Flash->SetIntensity(400.f); Flash->SetAttenuationRadius(2500.f); Flash->SetCastShadows(false); Flash->SetVisibility(false);
 		Flash->RegisterComponent();
 		Hum = LunarAudio::MakeLoop(Body, TEXT("SFX_Amb_Whisper"), 0.9f, 1600.f);
 	}
-	if (CaptureIn > 0) { --CaptureIn; Cam->CaptureScene(); }   // několik snímků za sebou: expozice záznamu se ustálí, blesk svítí
+	if (CaptureIn > 0) { --CaptureIn; Cam->PostProcessSettings.AutoExposureBias = GScribeBias; Cam->CaptureScene(); }   // několik snímků za sebou: expozice záznamu se ustálí, blesk svítí
 	if (FlashT > 0.f && (FlashT -= Dt) <= 0.f) { Flash->SetVisibility(false); }
 	PhotoT -= Dt; SnapCool -= Dt;
 	for (int32 I = Glyphs.Num() - 1; I >= 0; --I) // znaky v prachu vyhasnou po 2,5 min
@@ -192,6 +196,15 @@ void ALunarScribe::Snap(bool bFree)
 	PhotoT = 6.f;
 	const FVector Vs = Pos + FVector(0, 0, 180) - L;
 	UE_LOG(LogTemp, Display, TEXT("Lunar: snap scribe=%d glyphs=%d film=%d active=%d dist=%.0f dot=%.2f nglyph=%d"), bPhotoScribe, Eco->GetLevel(TEXT("glyphs")), Eco->GetLevel(TEXT("film")), bActive, Vs.Size(), FVector::DotProduct(Vs.GetSafeNormal(), F), Glyphs.Num());
+}
+
+void ALunarScribe::ProbeBias(float B)
+{
+	if (!Cam || !Photo) { return; }
+	Cam->PostProcessSettings.AutoExposureBias = B; Cam->CaptureScene(); FlushRenderingCommands();
+	TArray<FColor> Px; Photo->GameThread_GetRenderTargetResource()->ReadPixels(Px);
+	double Sum = 0.0; for (const FColor& C : Px) { Sum += (C.R + C.G + C.B) / 3.0; }
+	UE_LOG(LogTemp, Display, TEXT("Lunar: photobias %.0f avg=%.1f"), B, Px.Num() ? Sum / Px.Num() : -1.0);
 }
 
 void ALunarScribe::Draw(ALunarHUD* H)
@@ -317,6 +330,14 @@ static FAutoConsoleCommandWithWorldAndArgs GScribeTest(TEXT("lunar.scribetest"),
 			if (N == 1) { E->SetLevel(TEXT("polaroid"), 1); E->SetLevel(TEXT("film"), 5); Me->SetActorLocation(Hall); PC->SetControlRotation(FRotator(-5.f, St->GetActorRotation().Yaw, 0.f)); }
 			if (N == 2) { Sc->Appear(Me->GetActorLocation() + FRotator(0.f, PC->GetControlRotation().Yaw, 0.f).Vector() * 900.f, 0.f); Sc->bForced = true; UE_LOG(LogTemp, Display, TEXT("Lunar: scribetest active=%d"), Sc->bActive); }
 			if (N == 3) { Shot(TEXT("noeye")); Sc->Snap(); }
+			if (N == 5) // změř jas fotky při různé expozici (průměr 0-255 do logu)
+			{
+				for (const float B : { -4.f, -2.f, 0.f, 2.f, 4.f, 6.f, 8.f, 10.f })
+				{
+					GScribeBias = B; Sc->ProbeBias(B);
+				}
+				GScribeBias = 1.f;
+			}
 			if (N == 6) { Shot(TEXT("photo")); UE_LOG(LogTemp, Display, TEXT("Lunar: scribetest photo scribe=%d freeze=%.1f"), Sc->bPhotoScribe, Sc->Freeze); }
 			if (N == 7) { Sc->Snap(); }
 			if (N == 9) { Shot(TEXT("glyphs")); }
