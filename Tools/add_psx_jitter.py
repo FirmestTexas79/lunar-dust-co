@@ -43,14 +43,14 @@ for path in TARGETS:
     if old:                                                              # starší verze chvění: smazat a postavit znovu
         if not isinstance(old, unreal.MaterialExpressionCustom):
             unreal.log("Lunar psx %s: foreign WPO, skipped" % path); continue
-        L.delete_material_expression(m, old)
+        # (DeleteMaterialExpression v UE 5.8 padá na !IsRooted: starý uzel se přepíše na místě)
     wp = L.create_material_expression(m, unreal.MaterialExpressionWorldPosition, -900, 900)
     cam = L.create_material_expression(m, unreal.MaterialExpressionCameraPositionWS, -900, 1000)
     ps = L.create_material_expression(m, unreal.MaterialExpressionCollectionParameter, -900, 1100)
     ps.set_editor_property("collection", mpc); ps.set_editor_property("parameter_name", "Psx")
     gr = L.create_material_expression(m, unreal.MaterialExpressionCollectionParameter, -900, 1200)
     gr.set_editor_property("collection", mpc); gr.set_editor_property("parameter_name", "PsxGrid")
-    cu = L.create_material_expression(m, unreal.MaterialExpressionCustom, -600, 1000)
+    cu = old if old else L.create_material_expression(m, unreal.MaterialExpressionCustom, -600, 1000)
     cu.set_editor_property("code", CODE)
     cu.set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT3)
     ins = []
