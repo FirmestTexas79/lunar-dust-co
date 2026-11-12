@@ -71,6 +71,7 @@ public:
 	bool bLostOpen = false;
 	float LostOpenT = 0.f;
 	UPROPERTY() UStaticMeshComponent* LostBox = nullptr;
+	UPROPERTY() TArray<UStaticMeshComponent*> LostMeshes;   // věci na víku krabice
 private:
 	int32 PodTally = -1;
 	UPROPERTY() USceneComponent* Sil = nullptr;   // silueta pavouka za oknem

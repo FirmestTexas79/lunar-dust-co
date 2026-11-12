@@ -411,6 +411,14 @@ void ALunarStation::BuildInterior()
 		for (int32 K = 0; K < 3; ++K) { NoCol(Part(TEXT("Cube"), FVector(C, 8.f + K * 22.f), FVector(0.92f, 0.62f, 0.03f), ScDark, FRotator(0, Yb, 0))); }
 		NoCol(Part(TEXT("Cube"), FVector(C + In * 31.f, 40), FVector(0.6f, 0.01f, 0.16f), FLinearColor(0.85f, 0.82f, 0.7f), FRotator(0, Yb, 0)));
 		Text(FVector(C + In * 45.f, 85), 10.f, FLinearColor(0.85f, 0.8f, 0.7f), TEXT("ZTRÁTY A NÁLEZY"));
+		for (int32 K = 0; K < 8; ++K) // nalezené věci leží na víku (2,5x zvětšené, ať jsou vidět), skryté dokud se nenajdou
+		{
+			const FVector2D Q = C + D * (-33.f + (K % 4) * 22.f) + In * (K < 4 ? -12.f : 12.f);
+			UStaticMeshComponent* Lm = Mesh(*FString::Printf(TEXT("SM_Lost_%d"), K + 1), FVector(Q, 60.5f), Yb + 15.f * (K % 3));
+			Lm->SetRelativeScale3D(FVector(2.5f)); Lm->SetCollisionEnabled(ECollisionEnabled::NoCollision); Lm->SetVisibility(false);
+			LostMeshes.Add(Lm);
+		}
+	}
 	}
 	// slabé výplňové světlo bez stínů: tma zůstane jen v koutech a za předměty
 	for (const FVector& At : { FVector(0, 0, 320), FVector(-HexX, 0, 360), FVector(HexX, 0, 360) })
@@ -689,8 +697,10 @@ bool ALunarStation::DrawLost(ALunarHUD* H) const
 	{
 		const bool bHave = (M >> I) & 1;
 		const float Ry = Y + 70 * S + I * 56 * S;
-		H->DrawRect(bHave ? FLinearColor(0.86f, 0.82f, 0.7f) : FLinearColor(0.2f, 0.18f, 0.15f), X + 24 * S, Ry, 34 * S, 44 * S);    // visačka
-		H->DrawRect(FLinearColor(0.12f, 0.1f, 0.08f), X + 37 * S, Ry + 5 * S, 8 * S, 8 * S);
+		H->DrawRect(FLinearColor(0.2f, 0.17f, 0.13f), X + 20 * S, Ry - 2 * S, 50 * S, 50 * S);                                   // políčko
+		UTexture2D* Ic = bHave ? H->UiTex(*FString::Printf(TEXT("lost_%d"), I + 1)) : nullptr;
+		if (Ic) { H->DrawTexture(Ic, X + 20 * S, Ry - 2 * S, 50 * S, 50 * S, 0.f, 0.f, 1.f, 1.f); }
+		else { H->DrawText(TEXT("?"), FLinearColor(0.45f, 0.4f, 0.33f), X + 37 * S, Ry + 8 * S, F, 0.9f * S); }
 		if (bHave)
 		{
 			H->DrawText(FString::Printf(TEXT("%s   (%s)"), LostItems[I].Name, LostItems[I].Who), FLinearColor(0.95f, 0.92f, 0.85f), X + 74 * S, Ry, F, 0.72f * S);
@@ -1289,6 +1299,7 @@ void ALunarStation::Tick(float Dt)
 	}
 	if (Kind == 3 && Eco) // ZTRÁTY A NÁLEZY
 	{
+		for (int32 I = 0; I < LostMeshes.Num(); ++I) { if (LostMeshes[I]) { LostMeshes[I]->SetVisibility(((Eco->GetLevel(LostLvl) >> I) & 1) != 0); } }
 		APlayerController* LPC = GetWorld()->GetFirstPlayerController();
 		const APawn* Lp = LPC ? LPC->GetPawn() : nullptr;
 		const int32 M = Eco->GetLevel(LostLvl);
