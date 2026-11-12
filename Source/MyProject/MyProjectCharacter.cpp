@@ -2,6 +2,7 @@
 
 #include "MyProjectCharacter.h"
 #include "Lunar/LunarVending.h"
+#include "Lunar/LunarAmbience.h"
 #include "Lunar/LunarHideSpot.h"
 #include "Lunar/LunarMycelium.h"
 #include "Lunar/LunarPlanet.h"
@@ -901,7 +902,7 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 				double Got = 0.0;
 				const FVector Loc = FirstPersonCameraComponent->GetComponentLocation(), Dr = FirstPersonCameraComponent->GetForwardVector();
 				const FVector Right = FirstPersonCameraComponent->GetRightVector().RotateAngleAxis(SweepYaw, (GetActorLocation() - Pl->Center()).GetSafeNormal()); // natočení rámečku (R)
-				if (Room > 0.0 && Pl->VacuumAtView(Loc, Dr, Right, LunarTools::Width(Eco->ActiveTool, Eco->ToolLevel[Eco->ActiveTool]), TD.Depth, TD.Reach, Room, Got, SuckPoint)) { bSuck = true; Sucked += Got; Eco->AddDust(Got); }
+				if (Room > 0.0 && Pl->VacuumAtView(Loc, Dr, Right, LunarTools::Width(Eco->ActiveTool, Eco->ToolLevel[Eco->ActiveTool]), TD.Depth, TD.Reach, Room, Got, SuckPoint)) { bSuck = true; Sucked += Got; Eco->AddDust(Got * (ALunarAmbience::InSilence(GetWorld(), GetActorLocation()) ? 3.0 : 1.0)); } // kráter ticha: trojnásobek
 				else if (Pl->bLastWebbed) { LockedMsg(TEXT("Prach je zapředený pavučinou hnízda. Znič jeho Úl (pravé tlačítko) a pavučina zmizí.")); }
 				break;
 			}

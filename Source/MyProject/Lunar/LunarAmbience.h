@@ -26,6 +26,11 @@ public:
 	virtual void Tick(float Dt) override;
 	void Init(ALunarPlanet* InPlanet);
 	static ALunarAmbience* Get(const UWorld* W);
+	/** KRÁTER TICHA: zóna, kde zmizí veškerý zvuk a prach je za trojnásobek. */
+	static bool InSilence(const UWorld* W, const FVector& P);
+	static FVector SilenceDir() { return FVector(-0.82, 0.25, 0.51).GetSafeNormal(); }
+	float Silence = 0.f;
+	bool bSilentIn = false;
 	/** Test: hned teď přehraje ozvěnu / blikání. */
 	FString TestPhantom() { PhantomT = 0.f; return Phantom(true); }
 	void TestFlicker() { FlickerT = 0.f; }

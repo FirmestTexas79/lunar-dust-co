@@ -18,6 +18,11 @@
 #include "MyProjectCharacter.h"
 #include "UnrealClient.h"
 #include "Misc/Paths.h"
+#include "AudioDevice.h"
+#include "Engine/Engine.h"
+#include "Engine/StaticMesh.h"
+#include "Components/StaticMeshComponent.h"
+#include "Lunar/LunarVisual.h"
 #include "Misc/App.h"
 #include "TimerManager.h"
 
@@ -34,6 +39,30 @@ ALunarAmbience* ALunarAmbience::Get(const UWorld* W)
 
 void ALunarAmbience::Init(ALunarPlanet* InPlanet)
 {
+	if (InPlanet) // značky kolem kráteru ticha: kruh tmavých balvanů a tři sloupky s mrtvými rudými lampami
+	{
+		const FVector Dc = SilenceDir(), T1 = FVector::CrossProduct(Dc, FVector::UpVector).GetSafeNormal(), T2 = FVector::CrossProduct(Dc, T1);
+		const double Ang = 1600.0 / InPlanet->Radius;
+		for (int32 K = 0; K < 16; ++K)
+		{
+			const double A = K * 2.0 * PI / 16.0;
+			const FVector Dir = (Dc * FMath::Cos(Ang) + (T1 * FMath::Cos(A) + T2 * FMath::Sin(A)) * FMath::Sin(Ang)).GetSafeNormal();
+			UStaticMeshComponent* R = NewObject<UStaticMeshComponent>(this);
+			R->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, K % 5 == 0 ? TEXT("/Engine/BasicShapes/Cylinder.Cylinder") : TEXT("/Engine/BasicShapes/Sphere.Sphere")));
+			R->SetupAttachment(RootComponent); R->RegisterComponent();
+			const FVector At = InPlanet->SurfacePoint(Dir);
+			if (K % 5 == 0) { R->SetWorldLocationAndRotation(At + Dir * 150.0, FRotationMatrix::MakeFromZ(Dir).Rotator()); R->SetWorldScale3D(FVector(0.12f, 0.12f, 3.f)); LunarVisual::Tint(R, FLinearColor(0.1f, 0.1f, 0.11f), 0.f); }
+			else { R->SetWorldLocation(At); R->SetWorldScale3D(FVector(1.4f + 0.5f * (K % 3), 1.1f, 0.8f + 0.3f * (K % 2))); LunarVisual::Tint(R, FLinearColor(0.05f, 0.05f, 0.055f), 0.f); }
+			R->SetCollisionProfileName(TEXT("BlockAll")); R->SetCastShadow(false);
+			if (K % 5 == 0)
+			{
+				UStaticMeshComponent* Lp = NewObject<UStaticMeshComponent>(this);
+				Lp->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere"))); Lp->SetupAttachment(RootComponent); Lp->RegisterComponent();
+				Lp->SetWorldLocation(At + Dir * 305.0); Lp->SetWorldScale3D(FVector(0.2f)); Lp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+				LunarVisual::Tint(Lp, FLinearColor(0.35f, 0.02f, 0.02f), 0.3f);
+			}
+		}
+	}
 	Planet = InPlanet;
 	if (!InPlanet) { return; }
 	SetActorLocation(InPlanet->PoleTop());
@@ -58,13 +87,26 @@ void ALunarAmbience::Init(ALunarPlanet* InPlanet)
 	S.bOverride_AutoExposureBias = true; S.AutoExposureBias = 0.f;
 }
 
+bool ALunarAmbience::InSilence(const UWorld* W, const FVector& P)
+{
+	const ALunarPlanet* Pl = W && TActorIterator<ALunarPlanet>(const_cast<UWorld*>(W)) ? *TActorIterator<ALunarPlanet>(const_cast<UWorld*>(W)) : nullptr;
+	return Pl && FVector::DotProduct((P - Pl->Center()).GetSafeNormal(), SilenceDir()) > FMath::Cos(1600.0 / Pl->Radius);
+}
+
 void ALunarAmbience::Tick(float Dt)
 {
 	Super::Tick(Dt);
 	ALunarPlanet* Pl = Planet.Get();
-	const ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>();
+	ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>();
 	ACharacter* Me = UGameplayStatics::GetPlayerCharacter(this, 0);
 	if (!Pl || !Eco || !Me) { return; }
+	{ // KRÁTER TICHA: všechen zvuk pomalu zmizí, při odchodu se vrátí
+		const bool bIn = InSilence(GetWorld(), Me->GetActorLocation());
+		Silence = FMath::FInterpConstantTo(Silence, bIn ? 1.f : 0.f, Dt, bIn ? 0.35f : 1.5f);
+		if (FAudioDeviceHandle Dev = GEngine ? GEngine->GetMainAudioDevice() : FAudioDeviceHandle(); Dev) { Dev->SetTransientPrimaryVolume(1.f - 0.985f * Silence); }
+		if (bIn && !bSilentIn) { Eco->ShowMessage(FText::FromString(TEXT("KRÁTER TICHA. Prach je tu za trojnásobek. Neslyšíš nic. Za chvíli ani sebe.")), 6.f); }
+		bSilentIn = bIn;
+	}
 	const bool bMenu = Eco->IsMenuOpen();
 	const bool bInside = Pl->IsInBase(Me->GetActorLocation()) || FVector::Dist(Me->GetActorLocation(), Pl->PoleTop() + LunarBase::Garage) < 1100.0;
 	In = FMath::FInterpTo(In, bInside ? 1.f : 0.f, Dt, 1.5f);

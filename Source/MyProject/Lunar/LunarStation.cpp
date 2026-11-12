@@ -8,6 +8,9 @@
 #include "Lunar/LunarVisual.h"
 #include "Lunar/LunarBelts.h"
 #include "Lunar/LunarVending.h"
+#include "Lunar/LunarHUD.h"
+#include "Engine/Canvas.h"
+#include "Engine/Engine.h"
 #include "Lunar/DayNightDirector.h"
 #include "EngineUtils.h"
 #include "Components/StaticMeshComponent.h"
@@ -105,6 +108,20 @@ void ALunarStation::Poly(const TArray<FVector2D>& Pts, float Z, const FLinearCol
 }
 
 using namespace LunarPod;
+namespace // ZTRÁTY A NÁLEZY: věci předchozí posádky, které vysavač občas nasaje z prachu (úroveň lost = bitová maska)
+{
+	struct FLost { const TCHAR* Who; const TCHAR* Name; const TCHAR* Tag; };
+	const FLost LostItems[8] = {
+		{ TEXT("TOMÁŠ K., velitel"), TEXT("Velitelský odznak"), TEXT("Ohnutý, se stopami zubů. Někdo ho kousal, dokud mohl.") },
+		{ TEXT("TOMÁŠ K., velitel"), TEXT("Klíč od kapsle 7"), TEXT("Visačka „7“. Klíč je teplý, i když ležel v prachu.") },
+		{ TEXT("PETR, geolog"), TEXT("Lidský zub"), TEXT("Na štítku tužkou: „Petr? Ochutnal. Pak chodil chodbou, která tu není.“") },
+		{ TEXT("PETR, geolog"), TEXT("Ohnutá lžička"), TEXT("Uvnitř zelená plíseň. Ve tmě slabě svítí.") },
+		{ TEXT("LENKA BLUE, zpěvačka"), TEXT("Kapesní mikrofon"), TEXT("Když na něj dýchneš, šumí v něm její hlas.") },
+		{ TEXT("LENKA BLUE, zpěvačka"), TEXT("Modrý vlas v sáčku"), TEXT("Pořád voní. Sáček je zevnitř orosený.") },
+		{ TEXT("MIREK, mechanik"), TEXT("Snubní prsten"), TEXT("Gravírování: „M. + J. navždy“. Uvnitř prsten plný prachu.") },
+		{ TEXT("MIREK, mechanik"), TEXT("Polaroid posádky"), TEXT("Čtyři lidé před základnou. Za nimi na obzoru vysoká postava bez tváře.") } };
+	const FName LostLvl(TEXT("lost"));
+}
 static int32 PodToday(const UWorld* W);
 namespace
 {
@@ -386,6 +403,15 @@ void ALunarStation::BuildInterior()
 		Pr->SetCastShadow(false); Pr->AttachToComponent(Prints, FAttachmentTransformRules::KeepRelativeTransform);
 	}
 	Prints->SetVisibility(false, true);
+	{ // krabice ZTRÁTY A NÁLEZY v sekci NÁKUP pod oknem (E = obsah)
+		const FVector2D A(-HexX, HexR), B(-HexX + HexAp, HexR * 0.5), D = (B - A).GetSafeNormal(), In = (FVector2D(-HexX, 0) - (A + B) * 0.5).GetSafeNormal();
+		const FVector2D C = A + D * 560.0 + In * 55.0;
+		const float Yb = FMath::RadiansToDegrees(FMath::Atan2(D.Y, D.X));
+		LostBox = Part(TEXT("Cube"), FVector(C, 30), FVector(0.9f, 0.6f, 0.6f), FLinearColor(0.42f, 0.3f, 0.16f), FRotator(0, Yb, 0));
+		for (int32 K = 0; K < 3; ++K) { NoCol(Part(TEXT("Cube"), FVector(C, 8.f + K * 22.f), FVector(0.92f, 0.62f, 0.03f), ScDark, FRotator(0, Yb, 0))); }
+		NoCol(Part(TEXT("Cube"), FVector(C + In * 31.f, 40), FVector(0.6f, 0.01f, 0.16f), FLinearColor(0.85f, 0.82f, 0.7f), FRotator(0, Yb, 0)));
+		Text(FVector(C + In * 45.f, 85), 10.f, FLinearColor(0.85f, 0.8f, 0.7f), TEXT("ZTRÁTY A NÁLEZY"));
+	}
 	// slabé výplňové světlo bez stínů: tma zůstane jen v koutech a za předměty
 	for (const FVector& At : { FVector(0, 0, 320), FVector(-HexX, 0, 360), FVector(HexX, 0, 360) })
 	{
@@ -645,6 +671,37 @@ bool ALunarStation::PodReady() const // bedna je plná poprvé a pak vždy po 5 
 	return Eco && (Eco->GetLevel(TEXT("pod_loot")) == 0 || PodToday(GetWorld()) >= Eco->GetLevel(TEXT("pod_day")) + 5);
 }
 
+bool ALunarStation::DrawLost(ALunarHUD* H) const
+{
+	UCanvas* C = H ? H->GetCv() : nullptr;
+	const ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>();
+	if (!bLostOpen || !C || !Eco || !GEngine) { return false; }
+	UFont* F = GEngine->GetLargeFont();
+	const float S = C->SizeY / 720.f, W = 860.f * S, Hh = 560.f * S, X = (C->SizeX - W) * 0.5f, Y = (C->SizeY - Hh) * 0.5f;
+	const int32 M = Eco->GetLevel(LostLvl);
+	int32 Got = 0; for (int32 I = 0; I < 8; ++I) { Got += (M >> I) & 1; }
+	H->DrawRect(FLinearColor(0, 0, 0, 0.75f), 0, 0, C->SizeX, C->SizeY);
+	H->DrawRect(FLinearColor(0.3f, 0.21f, 0.11f), X - 8 * S, Y - 8 * S, W + 16 * S, Hh + 16 * S);                    // krabice
+	H->DrawRect(FLinearColor(0.12f, 0.1f, 0.08f), X, Y, W, Hh);
+	H->DrawText(FString::Printf(TEXT("ZTRÁTY A NÁLEZY    %d / 8"), Got), FLinearColor(0.95f, 0.85f, 0.6f), X + 24 * S, Y + 16 * S, F, 0.9f * S);
+	H->DrawText(TEXT("[E] zavřít"), FLinearColor(0.6f, 0.55f, 0.45f), X + W - 130 * S, Y + 22 * S, F, 0.6f * S);
+	for (int32 I = 0; I < 8; ++I)
+	{
+		const bool bHave = (M >> I) & 1;
+		const float Ry = Y + 70 * S + I * 56 * S;
+		H->DrawRect(bHave ? FLinearColor(0.86f, 0.82f, 0.7f) : FLinearColor(0.2f, 0.18f, 0.15f), X + 24 * S, Ry, 34 * S, 44 * S);    // visačka
+		H->DrawRect(FLinearColor(0.12f, 0.1f, 0.08f), X + 37 * S, Ry + 5 * S, 8 * S, 8 * S);
+		if (bHave)
+		{
+			H->DrawText(FString::Printf(TEXT("%s   (%s)"), LostItems[I].Name, LostItems[I].Who), FLinearColor(0.95f, 0.92f, 0.85f), X + 74 * S, Ry, F, 0.72f * S);
+			H->DrawText(LostItems[I].Tag, FLinearColor(0.7f, 0.65f, 0.55f), X + 74 * S, Ry + 24 * S, F, 0.58f * S);
+		}
+		else { H->DrawText(TEXT("???   ještě leží někde v prachu"), FLinearColor(0.4f, 0.37f, 0.32f), X + 74 * S, Ry + 10 * S, F, 0.65f * S); }
+	}
+	if (Got == 8) { H->DrawText(TEXT("Teprve teď si všimneš: na polaroidu nejsou čtyři lidé, ale pět. Ten pátý vzadu jsi ty."), FLinearColor(0.95f, 0.3f, 0.25f), X + 24 * S, Y + Hh - 40 * S, F, 0.66f * S); }
+	return true;
+}
+
 bool ALunarStation::PodPrompt(const FVector& Eye, FVector& At, FString& Label) const
 {
 	const ULunarEconomySubsystem* Eco = GetWorld() ? GetWorld()->GetSubsystem<ULunarEconomySubsystem>() : nullptr;
@@ -790,6 +847,7 @@ bool ALunarStation::Prompt(const FVector& Eye, const FVector& Dir, FVector& At, 
 	if (Kind == 4 && Mug && FVector::Dist(Eye, Mug->GetComponentLocation()) < 260.f && FVector::DotProduct(Dir, (Mug->GetComponentLocation() - Eye).GetSafeNormal()) > 0.97f) { At = Mug->GetComponentLocation() + FVector(0, 0, 30); Label = TEXT("Prohlédnout hrnek"); return true; }
 	if (Kind == 4) { if (Bench && FVector::Dist(Eye, Bench->GetComponentLocation()) < 230.f) { At = Bench->GetComponentLocation() + FVector(0, 0, 90); Label = TEXT("Nabít baterku"); return true; } return false; }
 	if (Door && FVector::Dist(Eye, Door->GetComponentLocation()) < 260.f) { At = GetActorTransform().TransformPosition(FVector(0, LunarBase::HallY - 60, 200)); Label = bDoorShut ? TEXT("Otevřít dveře") : TEXT("Zavřít dveře"); return true; }
+	if (LostBox && !bLostOpen && FVector::Dist(Eye, LostBox->GetComponentLocation()) < 230.f) { At = LostBox->GetComponentLocation() + FVector(0, 0, 70); Label = TEXT("Ztráty a nálezy"); return true; }
 	if (BackDoor && FVector::Dist(Eye, BackDoor->GetComponentLocation()) < 260.f) { At = GetActorTransform().TransformPosition(FVector(BackDoorX, -LunarBase::HallY + 60, 200)); Label = bBackShut ? TEXT("Otevřít zadní dveře") : TEXT("Zavřít zadní dveře"); return true; }
 	if (PodPrompt(Eye, At, Label)) { return true; }
 	const int32 A = LockerAim(Eye, Dir);
@@ -990,6 +1048,13 @@ void ALunarStation::Use(ULunarEconomySubsystem* Eco, APlayerController* PC, UPri
 	{
 		bDoorShut = !bDoorShut;
 		LunarAudio::PlayAt(this, TEXT("SFX_Door_Open"), Door->GetComponentLocation(), 0.9f, 2500.f);
+		return;
+	}
+	if (Kind == 3 && LostBox && !bLostOpen && (Hit == LostBox || (HitAt && FVector::Dist(*HitAt, LostBox->GetComponentLocation()) < 120.0)))
+	{
+		bLostOpen = true; LostOpenT = 0.f;
+		if (PC) { PC->SetIgnoreMoveInput(true); }
+		LunarAudio::PlayAt(this, TEXT("SFX_Clunk"), LostBox->GetComponentLocation(), 0.5f, 1200.f);
 		return;
 	}
 	if (Kind == 3 && BackDoor && HitAt && FVector::Dist(*HitAt, BackDoor->GetComponentLocation()) < 200.0) // zadní vchod
@@ -1220,6 +1285,25 @@ void ALunarStation::Tick(float Dt)
 		if (DN && DN->IsDark() && Pw && FVector::Dist(Pw->GetActorLocation(), PodCrate->GetComponentLocation()) > 900.f && FMath::FRand() < Dt * 0.015f)
 		{
 			LunarAudio::PlayAt(this, FMath::RandBool() ? TEXT("SFX_Amb_Steps") : TEXT("SFX_Amb_Knock"), PodCrate->GetComponentLocation(), 0.7f, 3000.f);
+		}
+	}
+	if (Kind == 3 && Eco) // ZTRÁTY A NÁLEZY
+	{
+		APlayerController* LPC = GetWorld()->GetFirstPlayerController();
+		const APawn* Lp = LPC ? LPC->GetPawn() : nullptr;
+		const int32 M = Eco->GetLevel(LostLvl);
+		if (Lp && M != 0xFF && Eco->IsVacuuming() && Eco->bPlanetTools && !LunarBase::Inside(Lp->GetActorLocation().X - GetActorLocation().X, Lp->GetActorLocation().Y - GetActorLocation().Y, 0.0) && FMath::FRand() < Dt / 140.f)
+		{
+			int32 Free[8]; int32 Nf = 0; for (int32 I = 0; I < 8; ++I) { if (!(M & (1 << I))) { Free[Nf++] = I; } }
+			const int32 I = Free[FMath::RandRange(0, Nf - 1)];
+			Eco->SetLevel(LostLvl, M | (1 << I));
+			LunarAudio::Play2D(this, TEXT("SFX_Clunk"), 0.6f, 1.7f);
+			Eco->ShowMessage(FText::FromString(FString::Printf(TEXT("Vysavač zachrastil a něco nasál: %s. Odnes to do krabice ZTRÁTY A NÁLEZY (sekce NÁKUP)."), LostItems[I].Name)), 6.f);
+		}
+		if (bLostOpen)
+		{
+			LostOpenT += Dt;
+			if (LPC && LostOpenT > 0.3f && (LPC->WasInputKeyJustPressed(EKeys::E) || LPC->WasInputKeyJustPressed(EKeys::Escape))) { bLostOpen = false; LPC->SetIgnoreMoveInput(false); }
 		}
 	}
 	if (FlickLight) // vadná zářivka v hale: většinou svítí, občas zakoktá sérií záblesků

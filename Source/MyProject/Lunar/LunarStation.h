@@ -65,6 +65,13 @@ private:
 	void BuildPod();
 	bool PodPrompt(const FVector& Eye, FVector& At, FString& Label) const;
 	bool PodReady() const;
+public:
+	/** Panel ZTRÁTY A NÁLEZY (true = zakrývá HUD). */
+	bool DrawLost(class ALunarHUD* H) const;
+	bool bLostOpen = false;
+	float LostOpenT = 0.f;
+	UPROPERTY() UStaticMeshComponent* LostBox = nullptr;
+private:
 	int32 PodTally = -1;
 	UPROPERTY() USceneComponent* Sil = nullptr;   // silueta pavouka za oknem
 	FVector2D SilA = FVector2D::ZeroVector, SilB = FVector2D::ZeroVector;
