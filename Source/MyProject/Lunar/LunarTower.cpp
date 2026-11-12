@@ -653,7 +653,7 @@ static FAutoConsoleCommandWithWorldAndArgs GTowerTest(TEXT("lunar.towertest"), T
 			ADayNightDirector* DN = Director(W);
 			APawn* Me = W->GetFirstPlayerController() ? W->GetFirstPlayerController()->GetPawn() : nullptr;
 			ULunarEconomySubsystem* Eco = W->GetSubsystem<ULunarEconomySubsystem>();
-			if (!Pl || !DN || !Me || !Eco) { UE_LOG(LogTemp, Display, TEXT("Lunar: towertest missing planet/director/player")); FPlatformMisc::RequestExit(false); return; }
+			if (!Pl || !DN || !Me || !Eco) { UE_LOG(LogTemp, Display, TEXT("Lunar: towertest missing planet/director/player")); if (!GIsEditor) { FPlatformMisc::RequestExit(false); } return; }
 			auto At = [&](double X, double Y) { return Pl->SurfacePoint(Pl->PoleTop() + FVector(X, Y, 0) - Pl->Center()); };
 			ALunarTower* Dep = ALunarTower::Spawn(W, ETowerKind::Depot, Pl, At(0, 4300), 0.f);
 			ALunarTower* Ag = ALunarTower::Spawn(W, ETowerKind::Agile, Pl, At(-500, 4700), 0.f);
@@ -698,7 +698,7 @@ static FAutoConsoleCommandWithWorldAndArgs GTowerTest(TEXT("lunar.towertest"), T
 				if (N == 37) { const FNightReport& R = DN->GetReport(); UE_LOG(LogTemp, Display, TEXT("Lunar: towertest report kills=%d chitin=%d eaten=%.1f stunned=%d repair=%.0f held=%d"), R.Kills, R.Chitin, R.Eaten, R.Stunned, R.Repair, R.bHeld); }
 				if (bWeb && N % 4 == 0) { for (ALunarRobots* Rb : TActorRange<ALunarRobots>(W)) { FString Rs; for (int32 I = 0; I < Rb->Count(); ++I) { Rs += FString::Printf(TEXT(" [%.1fkg%s]"), Rb->BotKg(I), Rb->IsStunned(I) ? TEXT(" OMRÁČEN") : TEXT("")); } UE_LOG(LogTemp, Display, TEXT("Lunar: towertest robots%s"), *Rs); break; } }
 				if (bShot && N == 38) { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Screenshots/tower_dawn.png"), false, false); }
-				if (N > 39) { FPlatformMisc::RequestExit(false); }
+				if (N > 39) { if (!GIsEditor) { FPlatformMisc::RequestExit(false); } }
 			}), 1.5f, true);
 		}), 6.f, false);
 	}));

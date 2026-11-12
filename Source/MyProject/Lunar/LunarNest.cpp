@@ -650,7 +650,7 @@ static FAutoConsoleCommandWithWorldAndArgs GNestTest(TEXT("lunar.nesttest"), TEX
 			ALunarPlanet* Pl = NestPlanet(W);
 			APawn* Me = W->GetFirstPlayerController() ? W->GetFirstPlayerController()->GetPawn() : nullptr;
 			ULunarEconomySubsystem* Eco = W->GetSubsystem<ULunarEconomySubsystem>();
-			if (!Pl || !Me || !Eco) { UE_LOG(LogTemp, Display, TEXT("Lunar: nesttest missing planet/player")); FPlatformMisc::RequestExit(false); return; }
+			if (!Pl || !Me || !Eco) { UE_LOG(LogTemp, Display, TEXT("Lunar: nesttest missing planet/player")); if (!GIsEditor) { FPlatformMisc::RequestExit(false); } return; }
 			int32 Cnt[5] = { 0, 0, 0, 0, 0 };
 			for (ALunarNest* Ne : TActorRange<ALunarNest>(W)) { ++Cnt[Ne->Tier]; }
 			UE_LOG(LogTemp, Display, TEXT("Lunar: nesttest nests T1=%d T2=%d T3=%d T4=%d webbedAtBase=%d"), Cnt[1], Cnt[2], Cnt[3], Cnt[4], ALunarNest::IsWebbed(W, Pl->PoleTop()));
@@ -702,7 +702,7 @@ static FAutoConsoleCommandWithWorldAndArgs GNestTest(TEXT("lunar.nesttest"), TEX
 					if (bShot && (N == 13 || N == 19 || N == 21)) { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Screenshots/nest_fight_%d.png"), N), false, false); }
 				}
 				if (N == 23) { UE_LOG(LogTemp, Display, TEXT("Lunar: nesttest growth: %s"), *ALunarNest::DawnGrowth(W, 20)); }
-				if (N > 24) { FPlatformMisc::RequestExit(false); }
+				if (N > 24) { if (!GIsEditor) { FPlatformMisc::RequestExit(false); } }
 			}), 1.5f, true);
 		}), 7.f, false);
 	}));

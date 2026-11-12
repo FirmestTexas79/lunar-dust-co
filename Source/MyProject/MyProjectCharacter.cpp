@@ -1440,7 +1440,7 @@ static FAutoConsoleCommandWithWorld GVitalTest(TEXT("lunar.vitaltest"), TEXT("He
 			++N;
 			AMyProjectCharacter* Me = W->GetFirstPlayerController() ? Cast<AMyProjectCharacter>(W->GetFirstPlayerController()->GetPawn()) : nullptr;
 			ULunarEconomySubsystem* E = W->GetSubsystem<ULunarEconomySubsystem>();
-			if (!Me || !E) { FPlatformMisc::RequestExit(false); return; }
+			if (!Me || !E) { if (!GIsEditor) { FPlatformMisc::RequestExit(false); } return; }
 			auto Log = [&](const TCHAR* What) { UE_LOG(LogTemp, Display, TEXT("Lunar: vitaltest t=%d %s hp=%.1f pend=%.1f webs=%d stam=%.0f death=%.1f dust=%.1f credits=%.0f"), N, What, Me->HP, Me->HPPending, Me->WebDots.Num(), Me->Stamina, Me->DeathT, E->GetInventory(), E->GetCredits()); };
 			if (N == 1) { E->TakeDust(E->GetInventory()); Me->HP = 100.f; Log(TEXT("start")); }
 			if (N == 2) { E->AddDust(5.0); Me->Bitten(0.25f, Me->GetActorLocation() + FVector(200, 0, 0)); Log(TEXT("bite with dust (shield)")); }
@@ -1451,6 +1451,6 @@ static FAutoConsoleCommandWithWorld GVitalTest(TEXT("lunar.vitaltest"), TEXT("He
 			if (N == 24) { Log(TEXT("regen")); }
 			if (N == 25) { Me->Hurt(200.f); Log(TEXT("lethal")); }
 			if (N == 29 || N == 31) { Log(TEXT("after death")); }
-			if (N == 32) { FPlatformMisc::RequestExit(false); }
+			if (N == 32) { if (!GIsEditor) { FPlatformMisc::RequestExit(false); } }
 		}), 1.f, true, 4.f);
 	}));

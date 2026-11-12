@@ -1063,7 +1063,7 @@ static FAutoConsoleCommandWithWorldAndArgs GSpiderTest(TEXT("lunar.spidertest"),
 				UE_LOG(LogTemp, Display, TEXT("Lunar: spidertest t=%d dist:%s baseHP=%.0f"), N, *S, DN->GetBaseHealth());
 				if (N == 2 && Sp.Num() > 1 && Sp[1].IsValid()) { int32 Shots = 0; while (Sp[1].IsValid() && !Sp[1]->TakeHit(20.f)) { ++Shots; } UE_LOG(LogTemp, Display, TEXT("Lunar: spidertest killed one after %d hits"), Shots + 1); }
 				if (bShot && (N == 3 || N == 5)) { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Screenshots/spider_%d.png"), N), false, false); }
-				if (++N > 14) { FPlatformMisc::RequestExit(false); }
+				if (++N > 14) { if (!GIsEditor) { FPlatformMisc::RequestExit(false); } }
 			}), 1.f, true);
 		}), 6.f, false);
 	}));
@@ -1085,7 +1085,7 @@ static FAutoConsoleCommandWithWorldAndArgs GBroodTest(TEXT("lunar.broodtest"), T
 			ADayNightDirector* DN = TActorIterator<ADayNightDirector>(W) ? *TActorIterator<ADayNightDirector>(W) : nullptr;
 			AMyProjectCharacter* Me = W->GetFirstPlayerController() ? Cast<AMyProjectCharacter>(W->GetFirstPlayerController()->GetPawn()) : nullptr;
 			ULunarEconomySubsystem* Eco = W->GetSubsystem<ULunarEconomySubsystem>();
-			if (!Pl || !DN || !Me || !Eco) { UE_LOG(LogTemp, Display, TEXT("Lunar: broodtest missing planet/director/player")); FPlatformMisc::RequestExit(false); return; }
+			if (!Pl || !DN || !Me || !Eco) { UE_LOG(LogTemp, Display, TEXT("Lunar: broodtest missing planet/director/player")); if (!GIsEditor) { FPlatformMisc::RequestExit(false); } return; }
 			auto Dir = [Pl](double Meters, double Az) { const double Th = Meters * 100.0 / Pl->Radius; return FVector(FMath::Sin(Th) * FMath::Cos(Az), FMath::Sin(Th) * FMath::Sin(Az), FMath::Cos(Th)); };
 			const FVector QP = Pl->SurfacePoint(Dir(40.0, 2.2)), JP = QP + FVector::CrossProduct((QP - Pl->Center()).GetSafeNormal(), FVector::ForwardVector).GetSafeNormal() * 900.0;
 			if (AEnemyUnit* E = W->SpawnActor<AEnemyUnit>(QP, FRotator::ZeroRotator)) { E->Init(DN, Pl->PoleTop(), 2600.f, 0.f, 0.0); E->InitSpider(Pl, ESpiderKind::Queen); Q = E; }
@@ -1146,7 +1146,7 @@ static FAutoConsoleCommandWithWorldAndArgs GBroodTest(TEXT("lunar.broodtest"), T
 							break;
 						}
 					}
-					if (N > 20) { FPlatformMisc::RequestExit(false); }
+					if (N > 20) { if (!GIsEditor) { FPlatformMisc::RequestExit(false); } }
 				}
 			}), 1.5f, true);
 		}), 7.f, false);
@@ -1168,7 +1168,7 @@ static FAutoConsoleCommandWithWorldAndArgs GQueenTest(TEXT("lunar.queentest"), T
 			ULunarEconomySubsystem* Eco = W->GetSubsystem<ULunarEconomySubsystem>();
 			ALunarNest* Throne = nullptr;
 			for (ALunarNest* Ne : TActorRange<ALunarNest>(W)) { if (Ne->Tier >= 4 && !Ne->bCleared) { Throne = Ne; } }
-			if (!Pl || !Me || !Eco || !Throne) { UE_LOG(LogTemp, Display, TEXT("Lunar: queentest missing (throne=%d)"), Throne != nullptr); FPlatformMisc::RequestExit(false); return; }
+			if (!Pl || !Me || !Eco || !Throne) { UE_LOG(LogTemp, Display, TEXT("Lunar: queentest missing (throne=%d)"), Throne != nullptr); if (!GIsEditor) { FPlatformMisc::RequestExit(false); } return; }
 			AEnemyUnit* Q = nullptr;
 			int32 Jumpers = 0;
 			for (AEnemyUnit* E : TActorRange<AEnemyUnit>(W)) { if (E->IsQueen()) { Q = E; } else if (E->GetKind() == ESpiderKind::Jumper && !E->IsDead()) { ++Jumpers; } }
@@ -1205,7 +1205,7 @@ static FAutoConsoleCommandWithWorldAndArgs GQueenTest(TEXT("lunar.queentest"), T
 			if (N == 23 && Q) { Q->TakeHit(1e6f); }
 			if (N == 25) { Log(TEXT("killed")); }
 			if (N == 32) { Log(TEXT("after bell")); }
-			if (N == 33 && FApp::IsUnattended()) { FPlatformMisc::RequestExit(false); }
+			if (N == 33 && FApp::IsUnattended()) { if (!GIsEditor) { FPlatformMisc::RequestExit(false); } }
 		}), 1.f, true);
 	}));
 
@@ -1221,7 +1221,7 @@ static FAutoConsoleCommandWithWorld GHuntTest(TEXT("lunar.hunttest"), TEXT("Head
 			ADayNightDirector* DN = TActorIterator<ADayNightDirector>(W) ? *TActorIterator<ADayNightDirector>(W) : nullptr;
 			AMyProjectCharacter* Me = W->GetFirstPlayerController() ? Cast<AMyProjectCharacter>(W->GetFirstPlayerController()->GetPawn()) : nullptr;
 			ALunarStation* House = nullptr; for (ALunarStation* St : TActorRange<ALunarStation>(W)) { if (St->Kind == 3) { House = St; } }
-			if (!Pl || !Me || !House) { UE_LOG(LogTemp, Display, TEXT("Lunar: hunttest missing")); FPlatformMisc::RequestExit(false); return; }
+			if (!Pl || !Me || !House) { UE_LOG(LogTemp, Display, TEXT("Lunar: hunttest missing")); if (!GIsEditor) { FPlatformMisc::RequestExit(false); } return; }
 			const FVector Out = Pl->SurfacePoint((Pl->PoleTop() + FVector(2500.0, 6500.0, 0.0) - Pl->Center()).GetSafeNormal()) + FVector(0, 0, 110);
 			auto Log = [&](const TCHAR* What) { AEnemyUnit* S = Sp.Get(); UE_LOG(LogTemp, Display, TEXT("Lunar: hunttest t=%d %s hunt=%d dist=%.0f door=%d hp=%.0f"), N, What, S ? S->IsHunting() : -1, S ? FVector::Dist(S->GetActorLocation(), Me->GetActorLocation()) : -1.f, ALunarStation::BaseDoorOpen(W), Me->HP); };
 			if (N == 1) { House->bDoorShut = false; Me->SetActorLocation(Out); Me->bFlash = false; if (AEnemyUnit* E = W->SpawnActor<AEnemyUnit>(Out + FVector(1400, 0, 0), FRotator::ZeroRotator)) { E->Init(DN, Pl->PoleTop(), 60.f, 250.f, 5.0); E->InitSpider(Pl); Sp = E; } Log(TEXT("dark, 14 m")); }
@@ -1230,6 +1230,6 @@ static FAutoConsoleCommandWithWorld GHuntTest(TEXT("lunar.hunttest"), TEXT("Head
 			if (N == 8) { Me->bFlash = false; Me->SetActorLocation(Pl->PoleTop() + FVector(0, 0, 120)); House->bDoorShut = true; Log(TEXT("inside, door shut")); }
 			if (N == 12) { Log(TEXT("scratching")); }
 			if (N == 22) { Log(TEXT("gave up (expect hunt=0)")); }
-			if (N == 23) { FPlatformMisc::RequestExit(false); }
+			if (N == 23) { if (!GIsEditor) { FPlatformMisc::RequestExit(false); } }
 		}), 1.f, true, 4.f);
 	}));

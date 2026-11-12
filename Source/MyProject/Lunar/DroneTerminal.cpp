@@ -61,6 +61,6 @@ static FAutoConsoleCommandWithWorld GTerminalTest(TEXT("lunar.terminaltest"), TE
 		{
 			for (ADroneTerminal* T : TActorRange<ADroneTerminal>(W)) { UE_LOG(LogTemp, Display, TEXT("Lunar: terminal at %s sold %.2f"), *T->GetActorLocation().ToString(), T->Sold); }
 			for (AAutomationUnit* U : TActorRange<AAutomationUnit>(W)) { UE_LOG(LogTemp, Display, TEXT("Lunar: unit at %s"), *U->GetActorLocation().ToString()); }
-			FPlatformMisc::RequestExit(false);
+			if (!GIsEditor) { FPlatformMisc::RequestExit(false); }
 		}), 40.f, false);
 	}));

@@ -178,11 +178,11 @@ pdx, pdy = (pB[0] - pA[0]) / HexR, (pB[1] - pA[1]) / HexR
 pox, poy = pdy, -pdx
 if (pA[0] + pB[0]) / 2 * pox - HexX * pox + (pA[1] + pB[1]) / 2 * poy < 0: pox, poy = -pox, -poy
 pcx, pcy = pA[0] + pdx * 960, pA[1] + pdy * 960
-for t in (300, 480, 690):                                            # z kapsle na střechu šestiúhelníku a k zemi
-    top = (pcx + pox * t + random.uniform(-60, 60) * pdx, pcy + poy * t + random.uniform(-60, 60) * pdy, 705)
-    bundle(top, (pcx - pox * 150 + pdx * random.uniform(-300, 200), pcy - poy * 150 + pdy * random.uniform(-300, 200), 702), random.uniform(50, 120), 3)
-    gp = (pcx + pox * (t + 300) + pdx * random.uniform(-400, 400), pcy + poy * (t + 300) + pdy * random.uniform(-400, 400))
-    poles.append(gp); bundle(top, (gp[0], gp[1], 260), random.uniform(80, 160), 2)
+for t in (330, 520, 690):                                            # z boků kapsle šikmo dolů ke kůlům (pryč od ní, nic neprochází dovnitř)
+    for sd in (-1, 1):
+        side = (pcx + pox * t + pdx * sd * 160, pcy + poy * t + pdy * sd * 160, 600)
+        gp = (side[0] + pdx * sd * random.uniform(450, 750) + pox * random.uniform(-100, 200), side[1] + pdy * sd * random.uniform(450, 750) + poy * random.uniform(-100, 200))
+        poles.append(gp); bundle(side, (gp[0], gp[1], 260), random.uniform(30, 70), 2)
 for (px, py) in poles:                                               # kůly s izolátory
     pipe(V(px, py, 0), V(px, py, 275), 0.05, "dark"); box(V(px, py, 262), (0.36, 0.08, 0.06), "grey")
     for s2 in (-1, 1): cyl(V(px + s2 * 15, py, 270), 0.03, 0.06, "orange", 8)

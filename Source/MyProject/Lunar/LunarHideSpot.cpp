@@ -107,10 +107,13 @@ bool ALunarHideSpot::Prompt(const FVector& P, FVector& At, FString& Label) const
 	return true;
 }
 
+static uint64 GHsExitFrame = 0;
+
 bool ALunarHideSpot::UseE(UWorld* W, AMyProjectCharacter* Ch)
 {
 	if (!W || !Ch || Ch->IsDriving()) { return false; }
 	if (ALunarHideSpot* In = Occupied(W)) { In->Exit(false); return true; }
+	if (GFrameCounter - GHsExitFrame < 3) { return true; }                // právě vylezl (E obsloužil úkryt sám): nezalézt hned zpátky
 	ALunarHideSpot* S = Nearest(W, Ch->GetActorLocation(), 230.f);
 	if (!S) { return false; }
 	S->Enter(Ch);
@@ -125,7 +128,7 @@ void ALunarHideSpot::Enter(AMyProjectCharacter* Ch)
 	{
 		if (E->IsHunting() && !E->IsDead() && FVector::Dist(E->GetActorLocation(), Ch->GetActorLocation()) < 1100.0) { bSeenEnter = true; }
 	}
-	Ch->HideSpot = this;
+	Ch->HideSpot = this; EnterT = T;
 	Ch->SetCine(true, false);
 	Ch->SetActorEnableCollision(false);
 	Ch->GetCharacterMovement()->DisableMovement(); Ch->GetCharacterMovement()->Velocity = FVector::ZeroVector;
@@ -173,6 +176,10 @@ void ALunarHideSpot::Tick(float Dt)
 {
 	Super::Tick(Dt);
 	T += Dt;
+	if (bOccupied && Who.IsValid() && T - EnterT > 0.4f) // vylézt: E (nebo mezerník dlouze) obslouží úkryt sám, postava je v cutscéně a E nečte
+	{
+		if (const APlayerController* PC = Cast<APlayerController>(Who->GetController()); PC && PC->WasInputKeyJustPressed(EKeys::E)) { Exit(false); GHsExitFrame = GFrameCounter; return; }
+	}
 	if (Door) // dvířka skříně: pootevřou se při vstupu a výstupu, při rvaní cukají
 	{
 		DoorT = FMath::FInterpConstantTo(DoorT, DoorGoal, Dt, 3.f);
@@ -229,8 +236,8 @@ bool ALunarHideSpot::Draw(ALunarHUD* H)
 	if (bHoldBreath) { for (int32 K = 0; K < 8; ++K) { const float E = (0.03f + 0.02f * K) * SX; H->DrawRect(FLinearColor(0, 0, 0, 0.1f), 0, 0, E, SY); H->DrawRect(FLinearColor(0, 0, 0, 0.1f), SX - E, 0, E, SY); } }
 	UFont* F = GEngine->GetLargeFont();
 	const FString Hint = TEXT("[E] vylézt     [MEZERNÍK] zadržet dech");
-	float Tw = 0.f, Th = 0.f; H->GetTextSize(Hint, Tw, Th, F, 0.55f * S);
-	H->DrawText(Hint, FLinearColor(0.7f, 0.7f, 0.7f, InT < 6.f ? 0.9f : 0.35f), (SX - Tw) * 0.5f, SY - 60 * S, F, 0.55f * S);
+	float Tw = 0.f, Th = 0.f; H->GetTextSize(Hint, Tw, Th, F, 0.85f * S);
+	H->DrawText(Hint, FLinearColor(0.85f, 0.85f, 0.85f, InT < 6.f ? 0.95f : 0.6f), (SX - Tw) * 0.5f, SY - 80 * S, F, 0.85f * S);
 	const float W = 240.f * S, X = (SX - W) * 0.5f, Y = SY - 88 * S;                       // dech = výdrž
 	H->DrawRect(FLinearColor(0, 0, 0, 0.7f), X - 2 * S, Y - 2 * S, W + 4 * S, 10 * S);
 	H->DrawRect(bHoldBreath ? FLinearColor(0.5f, 0.75f, 1.f) : FLinearColor(0.35f, 0.4f, 0.5f), X, Y, W * Ch->Stamina / 100.f, 6 * S);
@@ -252,7 +259,7 @@ static FAutoConsoleCommandWithWorldAndArgs GHideTest(TEXT("lunar.hidetest"), TEX
 			AMyProjectCharacter* Me = PC ? Cast<AMyProjectCharacter>(PC->GetPawn()) : nullptr;
 			ALunarPlanet* Pl = TActorIterator<ALunarPlanet>(W) ? *TActorIterator<ALunarPlanet>(W) : nullptr;
 			TArray<ALunarHideSpot*> All; for (ALunarHideSpot* S : TActorRange<ALunarHideSpot>(W)) { All.Add(S); }
-			if (!Me || !Pl || All.Num() < 12) { UE_LOG(LogTemp, Display, TEXT("Lunar: hidetest missing spots=%d"), All.Num()); FPlatformMisc::RequestExit(false); return; }
+			if (!Me || !Pl || All.Num() < 12) { UE_LOG(LogTemp, Display, TEXT("Lunar: hidetest missing spots=%d"), All.Num()); if (!GIsEditor) { FPlatformMisc::RequestExit(false); } return; }
 			auto Shot = [&](const TCHAR* Nm) { if (bShot) { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Screenshots/hide_%02d_%s.png"), N, Nm), true, false); } };
 			ALunarHideSpot* In = ALunarHideSpot::Occupied(W);
 			auto Log = [&](const TCHAR* What) { UE_LOG(LogTemp, Display, TEXT("Lunar: hidetest t=%d %s hidden=%d seen=%d heard=%.1f rip=%.1f hunt=%d hp=%.0f stam=%.0f"), N, What, In != nullptr, In ? In->bSeenEnter : 0, In ? In->Heard : 0.f, In ? In->RipT : 0.f, Sp.IsValid() ? Sp->IsHunting() : -1, Me->HP, Me->Stamina); };
@@ -283,6 +290,6 @@ static FAutoConsoleCommandWithWorldAndArgs GHideTest(TEXT("lunar.hidetest"), TEX
 			if (N == 19) { Log(TEXT("pulled out?")); if (Sp.IsValid()) { Sp->Destroy(); } }
 			if (N == 21) { Me->HP = 100.f; Me->Stamina = 100.f; ALunarHideSpot::UseE(W, Me); In = ALunarHideSpot::Occupied(W); if (AEnemyUnit* E = W->SpawnActor<AEnemyUnit>(Crate->Mouth() + Crate->Front() * 300.0, FRotator::ZeroRotator)) { E->Init(TActorIterator<ADayNightDirector>(W) ? *TActorIterator<ADayNightDirector>(W) : nullptr, Pl->PoleTop(), 60.f, 0.f, 5.0); E->InitSpider(Pl); Sp = E; } Log(TEXT("hidden, unseen")); }
 			if (N == 25) { Log(TEXT("unseen after 4 s")); }
-			if (N == 27) { FPlatformMisc::RequestExit(false); }
+			if (N == 27) { if (!GIsEditor) { FPlatformMisc::RequestExit(false); } }
 		}), 1.f, true, 4.f);
 	}));

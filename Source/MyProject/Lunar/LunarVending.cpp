@@ -245,7 +245,7 @@ static FAutoConsoleCommandWithWorldAndArgs GVendTest(TEXT("lunar.vendtest"), TEX
 			ALunarVending* V = ALunarVending::Get(W);
 			ULunarEconomySubsystem* E = W->GetSubsystem<ULunarEconomySubsystem>();
 			AMyProjectCharacter* Me = Cast<AMyProjectCharacter>(W->GetFirstPlayerController()->GetPawn());
-			if (!V || !E || !Me) { UE_LOG(LogTemp, Display, TEXT("Lunar: vendtest missing v=%d"), V != nullptr); FPlatformMisc::RequestExit(false); return; }
+			if (!V || !E || !Me) { UE_LOG(LogTemp, Display, TEXT("Lunar: vendtest missing v=%d"), V != nullptr); if (!GIsEditor) { FPlatformMisc::RequestExit(false); } return; }
 			auto Shot = [&](const TCHAR* Nm) { if (bShot) { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Screenshots/vend_%02d_%s.png"), N, Nm), true, false); } };
 			if (N == 1)
 			{
@@ -282,6 +282,6 @@ static FAutoConsoleCommandWithWorldAndArgs GVendTest(TEXT("lunar.vendtest"), TEX
 			}
 			if (N == 14) { UE_LOG(LogTemp, Display, TEXT("Lunar: vendtest pod z=%.0f (floor %.0f)"), Me->GetActorLocation().Z - (V->GetActorLocation().Z - 2.0), LunarPod::PodFloor); }
 			if (N >= 8 && N <= 14 && N % 2 == 0) { Shot(*FString::Printf(TEXT("view%d"), (N - 8) / 2)); }
-			if (N == 16) { FPlatformMisc::RequestExit(false); }
+			if (N == 16) { if (!GIsEditor) { FPlatformMisc::RequestExit(false); } }
 		}), 1.5f, true, 4.f);
 	}));

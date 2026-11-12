@@ -175,11 +175,11 @@ void ALunarArmory::DrawKey(ALunarHUD* H, const FVector& At, const FString& Label
 	float Tw = 0.f, Th = 0.f;
 	H->GetTextSize(TEXT("E"), Tw, Th, F, 1.1f * S);
 	H->DrawText(TEXT("E"), FLinearColor(1.f, 1.f, 1.f, A), X + (K - Tw) * 0.5f, Y + (K * 0.74f - Th) * 0.5f + 2.f * S, F, 1.1f * S);
-	H->GetTextSize(Label, Tw, Th, F, 0.58f * S);
+	H->GetTextSize(Label, Tw, Th, F, 0.8f * S);
 	const float Ly = Y + K + 10.f * S;
 	H->DrawRect(FLinearColor(0.02f, 0.025f, 0.035f, 0.7f * A), Pr.X - Tw * 0.5f - 6.f * S, Ly - 2.f * S, Tw + 12.f * S, Th + 4.f * S);
 	H->DrawRect(Or, Pr.X - Tw * 0.5f - 6.f * S, Ly - 2.f * S, 2.f * S, Th + 4.f * S);
-	H->DrawText(Label, FLinearColor(0.92f, 0.95f, 1.f, A), Pr.X - Tw * 0.5f, Ly, F, 0.58f * S);
+	H->DrawText(Label, FLinearColor(0.92f, 0.95f, 1.f, A), Pr.X - Tw * 0.5f, Ly, F, 0.8f * S);
 }
 
 // lunar.weapontest [shot]: pistole na stole (snímek), sebrání, v ruce pistole / páčidlo / nýtovačka (snímky), inventář (snímek).
@@ -198,7 +198,7 @@ static FAutoConsoleCommandWithWorldAndArgs GWeaponTest(TEXT("lunar.weapontest"),
 			APlayerController* PC = W->GetFirstPlayerController();
 			AMyProjectCharacter* Me = PC ? Cast<AMyProjectCharacter>(PC->GetPawn()) : nullptr;
 			ULunarEconomySubsystem* Eco = W->GetSubsystem<ULunarEconomySubsystem>();
-			if (!Pl || !A || !Me || !Eco) { UE_LOG(LogTemp, Display, TEXT("Lunar: weapontest missing")); FPlatformMisc::RequestExit(false); return; }
+			if (!Pl || !A || !Me || !Eco) { UE_LOG(LogTemp, Display, TEXT("Lunar: weapontest missing")); if (!GIsEditor) { FPlatformMisc::RequestExit(false); } return; }
 			Eco->SetLevel(LunarWeapons::Owned(1), 0); Eco->SetLevel(LunarWeapons::Owned(2), 0); Eco->SetLevel(LunarWeapons::Gun, 0);
 			Cam = W->SpawnActor<ACameraActor>(Pl->PoleTop(), FRotator::ZeroRotator);
 			W->GetTimerManager().SetTimer(H2, FTimerDelegate::CreateLambda([W, Pl, A, PC, Me, Eco]()
@@ -233,7 +233,7 @@ static FAutoConsoleCommandWithWorldAndArgs GWeaponTest(TEXT("lunar.weapontest"),
 				if (N == 19) { Look(House->LockerButton() + FVector(-55.0, -10.0, 45.0), House->LockerButton()); Snap(TEXT("button")); }
 				if (N == 20 && House) { House->Use(Eco, PC, nullptr, nullptr); ALunarBasement* Bs = ALunarBasement::Get(W); Log(*FString::Printf(TEXT("aimed at button, basement unlocked=%d locker still open=%d"), Bs ? Bs->bUnlocked : -1, House->IsLockerOpen())); }
 				if (N == 21) { Log(TEXT("end")); }
-				if (N == 22) { if (FApp::IsUnattended()) { FPlatformMisc::RequestExit(false); } else { W->GetTimerManager().ClearTimer(H2); if (Cam.IsValid()) { Cam->Destroy(); } } }
+				if (N == 22) { if (FApp::IsUnattended()) { if (!GIsEditor) { FPlatformMisc::RequestExit(false); } } else { W->GetTimerManager().ClearTimer(H2); if (Cam.IsValid()) { Cam->Destroy(); } } }
 			}), 1.5f, true);
 		}), 7.f, false);
 	}));

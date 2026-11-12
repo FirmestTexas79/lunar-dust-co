@@ -311,7 +311,7 @@ static FAutoConsoleCommandWithWorldAndArgs GMycelTest(TEXT("lunar.myceltest"), T
 			APlayerController* PC = W->GetFirstPlayerController();
 			ACharacter* Me = PC ? Cast<ACharacter>(PC->GetPawn()) : nullptr;
 			ULunarEconomySubsystem* Eco = W->GetSubsystem<ULunarEconomySubsystem>();
-			if (!My || !Me || !Eco) { UE_LOG(LogTemp, Display, TEXT("Lunar: myceltest missing")); FPlatformMisc::RequestExit(false); return; }
+			if (!My || !Me || !Eco) { UE_LOG(LogTemp, Display, TEXT("Lunar: myceltest missing")); if (!GIsEditor) { FPlatformMisc::RequestExit(false); } return; }
 			W->GetTimerManager().SetTimer(H2, FTimerDelegate::CreateLambda([W, My, PC, Me, Eco]()
 			{
 				++N;
@@ -330,7 +330,7 @@ static FAutoConsoleCommandWithWorldAndArgs GMycelTest(TEXT("lunar.myceltest"), T
 				if (N == 19) { My->Walked = 20000.f; Log(TEXT("end")); }
 				if (N == 23) { Log(TEXT("ending")); }
 				if (N == 34) { Log(TEXT("dossier")); Snap(TEXT("dossier")); }
-				if (N == 36) { if (FApp::IsUnattended()) { FPlatformMisc::RequestExit(false); } else { W->GetTimerManager().ClearTimer(H2); } }
+				if (N == 36) { if (FApp::IsUnattended()) { if (!GIsEditor) { FPlatformMisc::RequestExit(false); } } else { W->GetTimerManager().ClearTimer(H2); } }
 			}), 1.f, true);
 		}), 4.f, false);
 	}));

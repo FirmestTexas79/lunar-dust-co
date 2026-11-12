@@ -336,7 +336,7 @@ static FAutoConsoleCommandWithWorld GRobotTest(TEXT("lunar.robottest"), TEXT("He
 		{
 			ALunarRobots* R = TActorIterator<ALunarRobots>(W) ? *TActorIterator<ALunarRobots>(W) : nullptr;
 			ALunarPlanet* P = TActorIterator<ALunarPlanet>(W) ? *TActorIterator<ALunarPlanet>(W) : nullptr;
-			if (!R || !P) { UE_LOG(LogTemp, Display, TEXT("Lunar: robottest missing robots/planet")); FPlatformMisc::RequestExit(false); return; }
+			if (!R || !P) { UE_LOG(LogTemp, Display, TEXT("Lunar: robottest missing robots/planet")); if (!GIsEditor) { FPlatformMisc::RequestExit(false); } return; }
 			const FVector Home = P->PoleTop() + FVector(0, 3300, 0);
 			for (int32 K = 0; K < 3; ++K) { R->Add(Home, 10.f * K); }
 			const int32 A = R->CountAt(Home);
@@ -345,7 +345,7 @@ static FAutoConsoleCommandWithWorld GRobotTest(TEXT("lunar.robottest"), TEXT("He
 			UE_LOG(LogTemp, Display, TEXT("Lunar: robottest added=%d removedOne=%d left=%d removedAll=%d left=%d (expect 3 1 2 2 0)"), A, One, B, All, C);
 			// pathing: kontejner, z něj pás se zatáčkou kolem, dva roboti; 30 s se loguje, kolik ujeli (zaseknutý = skoro nic)
 			ALunarBelts* Bl = TActorIterator<ALunarBelts>(W) ? *TActorIterator<ALunarBelts>(W) : nullptr;
-			if (!Bl) { FPlatformMisc::RequestExit(false); return; }
+			if (!Bl) { if (!GIsEditor) { FPlatformMisc::RequestExit(false); } return; }
 			Bl->Clear();
 			const FVector O = P->PoleTop() + FVector(0, 5200, 0);
 			const int32 Ct = Bl->AddSeg(O, FVector(1, 0, 0), 3);
@@ -359,7 +359,7 @@ static FAutoConsoleCommandWithWorld GRobotTest(TEXT("lunar.robottest"), TEXT("He
 				FString S;
 				for (int32 I = 0; I < R->Count(); ++I) { const FVector Q = R->BotPos(I); S += FString::Printf(TEXT(" %.0f%s"), Last.IsValidIndex(I) ? FVector::Dist(Q, Last[I]) : 0.0, *R->Debug(I)); if (Last.IsValidIndex(I)) { Last[I] = Q; } else { Last.Add(Q); } }
 				UE_LOG(LogTemp, Display, TEXT("Lunar: robottest t=%d moved(cm/2s):%s"), N * 2, *S);
-				if (++N > 15) { FPlatformMisc::RequestExit(false); }
+				if (++N > 15) { if (!GIsEditor) { FPlatformMisc::RequestExit(false); } }
 			}), 2.f, true);
 		}), 6.f, false);
 	}));

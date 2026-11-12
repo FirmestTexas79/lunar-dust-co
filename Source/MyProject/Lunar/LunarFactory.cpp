@@ -364,7 +364,7 @@ static FAutoConsoleCommandWithWorld GFabTest(TEXT("lunar.fabtest"), TEXT("Headle
 				for (const TPair<FIntPoint, FFabCell>& P : F->GetCells()) { S += FString::Printf(TEXT("[%d,%d t%d i%d b%.0f] "), P.Key.X, P.Key.Y, (int32)P.Value.Type, P.Value.Item, P.Value.Buffer); }
 				ULunarEconomySubsystem* Eco = W->GetSubsystem<ULunarEconomySubsystem>();
 				UE_LOG(LogTemp, Display, TEXT("Lunar: fabtest t=%d credits=%.1f %s"), N * 5, Eco ? Eco->GetCredits() : -1.0, *S);
-				if (++N > 12) { FPlatformMisc::RequestExit(false); }
+				if (++N > 12) { if (!GIsEditor) { FPlatformMisc::RequestExit(false); } }
 			}), 5.f, true);
 		}), 3.f, false);
 	}));

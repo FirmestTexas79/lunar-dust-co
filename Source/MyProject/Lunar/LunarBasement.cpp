@@ -557,7 +557,7 @@ static FAutoConsoleCommandWithWorldAndArgs GCellarTest(TEXT("lunar.cellartest"),
 				UE_LOG(LogTemp, Display, TEXT("Lunar: cellartest t=%.1f %s unlocked=%d below=%d relPole=(%.0f,%.0f,%.0f) ground=%d"), T, What, B ? B->bUnlocked : -1, B ? B->IsBelow() : -1, Rel.X, Rel.Y, Rel.Z,
 					P && P->GetCharacterMovement() ? P->GetCharacterMovement()->IsMovingOnGround() : -1);
 			};
-			if (T < 8.f || !B || !P || !Pl) { if (T > 30.f) { UE_LOG(LogTemp, Display, TEXT("Lunar: cellartest no basement actor")); FPlatformMisc::RequestExit(false); } return; }
+			if (T < 8.f || !B || !P || !Pl) { if (T > 30.f) { UE_LOG(LogTemp, Display, TEXT("Lunar: cellartest no basement actor")); if (!GIsEditor) { FPlatformMisc::RequestExit(false); } } return; }
 			const float Since = T - Mark;
 			if (Stage >= 3 && Stage <= 4) { MinYaw = FMath::Min(MinYaw, B->HeadYaw()); MaxYaw = FMath::Max(MaxYaw, B->HeadYaw()); }
 			switch (Stage)
@@ -569,7 +569,7 @@ static FAutoConsoleCommandWithWorldAndArgs GCellarTest(TEXT("lunar.cellartest"),
 				if (FMath::IsNearlyEqual(Since, 1.5f, 0.05f) || FMath::IsNearlyEqual(Since, 4.0f, 0.05f)) { Shot(); Log(TEXT("looking at Lenka")); }
 				if (Since > 12.f) { UE_LOG(LogTemp, Display, TEXT("Lunar: cellartest head yaw range %.1f .. %.1f (expect it moved)"), MinYaw, MaxYaw); Put(B->CellarLiftPos(), FVector(1, 0, 0)); Mark = T; Stage = 4; }
 				break;
-			case 4: if (Since > 6.f) { Log(TEXT("after ride up (expect below=0)")); FPlatformMisc::RequestExit(false); } break;
+			case 4: if (Since > 6.f) { Log(TEXT("after ride up (expect below=0)")); if (!GIsEditor) { FPlatformMisc::RequestExit(false); } } break;
 			}
 		}), 0.1f, true);
 	}));
@@ -587,13 +587,13 @@ static FAutoConsoleCommandWithWorldAndArgs GCellarCut(TEXT("lunar.cellarcut"), T
 		{
 			T += 0.1f;
 			ALunarBasement* B = ALunarBasement::Get(W);
-			if (T < 8.f || !B) { if (T > 30.f) { FPlatformMisc::RequestExit(false); } return; }
+			if (T < 8.f || !B) { if (T > 30.f) { if (!GIsEditor) { FPlatformMisc::RequestExit(false); } } return; }
 			if (!bStarted) { bStarted = true; B->bRec = bRecArg; B->TestSequence(); UE_LOG(LogTemp, Display, TEXT("Lunar: cellarcut start incut=%d"), B->InCut()); return; }
 			if (!B->InCut())
 			{
 				const APawn* P = UGameplayStatics::GetPlayerPawn(W, 0);
 				UE_LOG(LogTemp, Display, TEXT("Lunar: cellarcut end distToHallLift=%.0f unlocked=%d"), P ? FVector::Dist(P->GetActorLocation(), B->HallLiftPos()) : -1.f, B->bUnlocked);
-				FPlatformMisc::RequestExit(false);
+				if (!GIsEditor) { FPlatformMisc::RequestExit(false); }
 			}
 		}), 0.1f, true);
 	}));
@@ -722,7 +722,7 @@ static FAutoConsoleCommandWithWorldAndArgs GLoreTest(TEXT("lunar.loretest"), TEX
 			ULunarEconomySubsystem* E = W->GetSubsystem<ULunarEconomySubsystem>();
 			APlayerController* PC = W->GetFirstPlayerController();
 			APawn* Me = PC ? PC->GetPawn() : nullptr;
-			if (!B || !E || !Me) { UE_LOG(LogTemp, Display, TEXT("Lunar: loretest missing")); FPlatformMisc::RequestExit(false); return; }
+			if (!B || !E || !Me) { UE_LOG(LogTemp, Display, TEXT("Lunar: loretest missing")); if (!GIsEditor) { FPlatformMisc::RequestExit(false); } return; }
 			auto Shot = [&](const TCHAR* Nm) { if (bShot) { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Screenshots/lore_%02d_%s.png"), N, Nm), true, false); } };
 			auto Log = [&](const TCHAR* What) { UE_LOG(LogTemp, Display, TEXT("Lunar: loretest t=%d %s unlocked=%d tapes=%d talk=%d free=%d diary=%d below=%d"), N, What, B->bUnlocked, E->GetLevel(TEXT("lenka_tapes")), E->GetLevel(TEXT("lenka_talk")), E->GetLevel(TEXT("lenka_free")), E->GetLevel(TEXT("diary")), B->IsBelow()); };
 			auto Look = [&](const FVector& From, const FVector& To) { Me->SetActorLocation(From); PC->SetControlRotation((To - From).Rotation()); Me->SetActorRotation(FRotator(0, (To - From).Rotation().Yaw, 0)); };
@@ -737,6 +737,6 @@ static FAutoConsoleCommandWithWorldAndArgs GLoreTest(TEXT("lunar.loretest"), TEX
 			if (N >= 14 && N <= 32 && N % 2 == 0) { const bool bOk = B->UseLore(Me->GetActorLocation()); Log(bOk ? TEXT("talk") : TEXT("no talk")); if (N == 14 || N == 24) { Shot(TEXT("talk")); } }
 			if (N == 37) { Log(TEXT("after vanish")); Shot(TEXT("empty")); }
 			if (N == 38) { if (ALunarDiary* D = ALunarDiary::Get(W)) { D->bOpen = true; } Log(TEXT("diary")); Shot(TEXT("diary")); }
-			if (N == 40) { if (FApp::IsUnattended()) { FPlatformMisc::RequestExit(false); } else { W->GetTimerManager().ClearTimer(H1); } }
+			if (N == 40) { if (FApp::IsUnattended()) { if (!GIsEditor) { FPlatformMisc::RequestExit(false); } } else { W->GetTimerManager().ClearTimer(H1); } }
 		}), 1.f, true, 4.f);
 	}));

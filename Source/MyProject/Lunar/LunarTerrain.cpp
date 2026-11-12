@@ -532,7 +532,7 @@ static FAutoConsoleCommandWithWorld GDigTest(TEXT("lunar.digtest"), TEXT("Digs a
 				UE_LOG(LogTemp, Display, TEXT("Lunar: vacuum in crater (locked) ok=%d locked=%d"), bLocked, T->bLastLocked);
 			}
 			FTimerHandle H2;
-			W->GetTimerManager().SetTimer(H2, FTimerDelegate::CreateLambda([]() { FPlatformMisc::RequestExit(false); }), 8.f, false);
+			W->GetTimerManager().SetTimer(H2, FTimerDelegate::CreateLambda([]() { if (!GIsEditor) { FPlatformMisc::RequestExit(false); } }), 8.f, false);
 		}), 4.f, false);
 	}));
 
@@ -552,7 +552,7 @@ static FAutoConsoleCommandWithWorld GWhere(TEXT("lunar.where"), TEXT("Logs where
 					(int32)P->GetCharacterMovement()->MovementMode, Hit.GetActor() ? *Hit.GetActor()->GetName() : TEXT("nothing"), *Hit.ImpactPoint.ToString());
 			}
 			else { UE_LOG(LogTemp, Display, TEXT("Lunar: where t=%d no pawn"), N); }
-			if (++N >= 12) { FPlatformMisc::RequestExit(false); }
+			if (++N >= 12) { if (!GIsEditor) { FPlatformMisc::RequestExit(false); } }
 		}), 1.f, true);
 	}));
 
@@ -586,7 +586,7 @@ static FAutoConsoleCommandWithWorldAndArgs GShot(TEXT("lunar.shot"), TEXT("lunar
 		}
 		W->GetTimerManager().SetTimer(H3, FTimerDelegate::CreateLambda([W]() { GEngine->Exec(W, TEXT("HighResShot 1280x720")); }), 6.f, false);
 		FTimerHandle H4;
-		W->GetTimerManager().SetTimer(H4, FTimerDelegate::CreateLambda([]() { FPlatformMisc::RequestExit(false); }), 11.f, false);
+		W->GetTimerManager().SetTimer(H4, FTimerDelegate::CreateLambda([]() { if (!GIsEditor) { FPlatformMisc::RequestExit(false); } }), 11.f, false);
 	}));
 
 // lunar.probe X1 Y1 X2 Y2: sweeps the player's capsule from A to B (feet on the floor) both ways, logs what blocks it and the base mesh bounds, then quits.
@@ -618,7 +618,7 @@ static FAutoConsoleCommandWithWorldAndArgs GProbe(TEXT("lunar.probe"), TEXT("lun
 					UE_LOG(LogTemp, Display, TEXT("Lunar: probe mesh %s box %s .. %s collision=%d"), *M->GetName(), *B.Min.ToString(), *B.Max.ToString(), (int32)It->GetStaticMeshComponent()->GetCollisionEnabled());
 				}
 			}
-			FPlatformMisc::RequestExit(false);
+			if (!GIsEditor) { FPlatformMisc::RequestExit(false); }
 		}), 3.f, false);
 	}));
 // lunar.walk X Y DX DY: puts the player at X,Y, walks in direction DX,DY for 6 s and logs the position every 0.5 s, then quits (headless check of doors).
@@ -640,7 +640,7 @@ static FAutoConsoleCommandWithWorldAndArgs GWalk(TEXT("lunar.walk"), TEXT("lunar
 			{
 				static int32 N = 0;
 				if (APawn* P = UGameplayStatics::GetPlayerPawn(W, 0)) { UE_LOG(LogTemp, Display, TEXT("Lunar: walk t=%.1f loc=%s vel=%s ctrl=%s mode=%d dt=%.4f"), N * 0.5f, *P->GetActorLocation().ToString(), *P->GetVelocity().ToString(), P->GetController() ? *P->GetController()->GetName() : TEXT("-"), (int32)Cast<ACharacter>(P)->GetCharacterMovement()->MovementMode, W->GetDeltaSeconds()); }
-				if (++N > 12) { FPlatformMisc::RequestExit(false); }
+				if (++N > 12) { if (!GIsEditor) { FPlatformMisc::RequestExit(false); } }
 			}), 0.5f, true);
 		}), 3.f, false);
 	}));

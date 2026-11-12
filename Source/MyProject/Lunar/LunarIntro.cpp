@@ -222,7 +222,7 @@ static FAutoConsoleCommandWithWorldAndArgs GIntroTest(TEXT("lunar.introtest"), T
 		{
 			ALunarIntro* I = ALunarIntro::Get(W);
 			ULunarEconomySubsystem* E = W->GetSubsystem<ULunarEconomySubsystem>();
-			if (!I || !E) { UE_LOG(LogTemp, Display, TEXT("Lunar: introtest missing")); FPlatformMisc::RequestExit(false); return; }
+			if (!I || !E) { UE_LOG(LogTemp, Display, TEXT("Lunar: introtest missing")); if (!GIsEditor) { FPlatformMisc::RequestExit(false); } return; }
 			static const float At[] = { 7.5f, 13.f, 20.5f, 26.f, 31.f, 36.f, 40.5f, 47.f };
 			static const TCHAR* const Nm[] = { TEXT("letter1"), TEXT("letter2"), TEXT("letter3"), TEXT("fly1"), TEXT("fly2"), TEXT("fly3"), TEXT("land"), TEXT("hint") };
 			if (Next == 0 && !I->InFilm()) { E->SetLevel(TEXT("intro"), 0); E->SetLevel(TEXT("intro_step"), 0); I->Start(); UE_LOG(LogTemp, Display, TEXT("Lunar: introtest start")); }
@@ -236,6 +236,6 @@ static FAutoConsoleCommandWithWorldAndArgs GIntroTest(TEXT("lunar.introtest"), T
 				if (K == 7) { E->AddDust(1.0); }
 				++Next;
 			}
-			if (Tm > 51.f) { UE_LOG(LogTemp, Display, TEXT("Lunar: introtest end intro=%d step=%d"), E->GetLevel(TEXT("intro")), E->GetLevel(TEXT("intro_step"))); if (FApp::IsUnattended()) { FPlatformMisc::RequestExit(false); } else { W->GetTimerManager().ClearTimer(H1); } }
+			if (Tm > 51.f) { UE_LOG(LogTemp, Display, TEXT("Lunar: introtest end intro=%d step=%d"), E->GetLevel(TEXT("intro")), E->GetLevel(TEXT("intro_step"))); if (FApp::IsUnattended()) { if (!GIsEditor) { FPlatformMisc::RequestExit(false); } } else { W->GetTimerManager().ClearTimer(H1); } }
 		}), 0.1f, true, 4.f);
 	}));

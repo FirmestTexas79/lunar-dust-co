@@ -153,9 +153,10 @@ void ALunarStation::BuildHouse()
 			U = DoorU + 70.f;
 		}
 		Slab(U, Len + 10.f, 0.f, H);
-		Beam(A + N * 12, B + N * 12, H - 130, 18, 4, ScFaded);                       // vybledlé pruhy (léta na slunci)
-		Beam(A + N * 12, B + N * 12, 330, 14, 4, ScFaded); // pás mezi patry
-		Beam(A + N * 12, B + N * 12, 0, 28, 4, ScDark);
+		for (UStaticMeshComponent* Band : { Beam(A + N * 12, B + N * 12, H - 130, 18, 4, ScFaded), Beam(A + N * 12, B + N * 12, 330, 14, 4, ScFaded), Beam(A + N * 12, B + N * 12, 0, 28, 4, ScDark) })
+		{
+			Band->SetCollisionEnabled(ECollisionEnabled::NoCollision);           // vybledlé pruhy a sokl: jen ozdoba (pruh vedl přes průchod do kapsle)
+		}
 		Runs.Add({ A, B, -N, H, Wins });
 	};
 	for (const double Cx : { -HexX, HexX })
@@ -180,7 +181,7 @@ void ALunarStation::BuildHouse()
 		Part(TEXT("Cylinder"), FVector(Cx, 0, 692), FVector(3.6f, 3.6f, 0.03f), ScWhite, FRotator::ZeroRotator, 0.8f); // světelný kruh na stropě
 		UPointLightComponent* L = NewObject<UPointLightComponent>(this);
 		L->SetupAttachment(RootComponent); L->SetRelativeLocation(FVector(Cx, 0, 560));
-		L->SetIntensityUnits(ELightUnits::Candelas); L->SetIntensity(18.f); L->SetAttenuationRadius(1000.f); L->SetCastShadows(true); L->SetLightColor(FLinearColor(0.75f, 0.92f, 1.f));
+		L->SetIntensityUnits(ELightUnits::Candelas); L->SetIntensity(110.f); L->SetAttenuationRadius(2400.f); L->SetCastShadows(true); L->SetLightColor(FLinearColor(0.75f, 0.92f, 1.f));
 		L->RegisterComponent();
 	}
 	// hala: zadní zeď (vstup pásu přijímače prochází ven), přední zeď s dveřmi uprostřed
@@ -206,7 +207,7 @@ void ALunarStation::BuildHouse()
 		UStaticMeshComponent* Bulb = Part(TEXT("Cylinder"), FVector(X, 0, 551), FVector(0.33f, 0.33f, 0.02f), FLinearColor(1.f, 0.85f, 0.6f), FRotator::ZeroRotator, 4.f);
 		UPointLightComponent* L = NewObject<UPointLightComponent>(this);
 		L->SetupAttachment(RootComponent); L->SetRelativeLocation(FVector(X, 0, 520));
-		L->SetIntensityUnits(ELightUnits::Candelas); L->SetIntensity(12.f); L->SetAttenuationRadius(750.f); L->SetCastShadows(true); L->SetLightColor(FLinearColor(1.f, 0.82f, 0.6f));
+		L->SetIntensityUnits(ELightUnits::Candelas); L->SetIntensity(70.f); L->SetAttenuationRadius(1600.f); L->SetCastShadows(true); L->SetLightColor(FLinearColor(1.f, 0.82f, 0.6f));
 		L->RegisterComponent();
 		if (X > 0.f) { FlickLight = L; FlickBulb = Bulb; } // pravá lampa zlobí (zářivka z backrooms)
 		Part(TEXT("Cube"), FVector(X, 0, 685), FVector(3.0f, 1.8f, 0.05f), FLinearColor(0.05f, 0.1f, 0.3f) * (X > 0 ? 0.4f : 1.f), X > 0 ? FRotator(9, 14, 38) : FRotator(0, 0, 18)); // solární panel (pravý utržený z držáku)
@@ -323,6 +324,14 @@ void ALunarStation::BuildInterior()
 		L->SetupAttachment(RootComponent); L->SetRelativeLocation(FVector(Cx, Cx < 0 ? -HexR * 0.7 : HexR * 0.7, 80));
 		L->SetIntensityUnits(ELightUnits::Candelas); L->SetIntensity(3.f); L->SetAttenuationRadius(900.f); L->SetLightColor(Red); L->SetCastShadows(false);
 		L->RegisterComponent();
+	}
+	// slabé výplňové světlo bez stínů: tma zůstane jen v koutech a za předměty
+	for (const FVector& At : { FVector(0, 0, 320), FVector(-HexX, 0, 360), FVector(HexX, 0, 360) })
+	{
+		UPointLightComponent* Fill = NewObject<UPointLightComponent>(this);
+		Fill->SetupAttachment(RootComponent); Fill->SetRelativeLocation(At);
+		Fill->SetIntensityUnits(ELightUnits::Candelas); Fill->SetIntensity(14.f); Fill->SetAttenuationRadius(1500.f); Fill->SetCastShadows(false);
+		Fill->SetLightColor(FLinearColor(0.7f, 0.8f, 0.85f)); Fill->RegisterComponent();
 	}
 	// výstražné pruhy na podlaze u vchodu a u výtahu
 	for (int32 K = 0; K < 10; ++K)
@@ -510,7 +519,7 @@ void ALunarStation::BuildPod()
 	NoCol(Part(TEXT("Cube"), Mid + Up * (Ri - 14.f), FVector(1.2f, 0.12f, 0.03f), FLinearColor(1.f, 0.8f, 0.55f), FRotator(0, YawO, 0), 3.f));
 	UPointLightComponent* L = NewObject<UPointLightComponent>(this);
 	L->SetupAttachment(RootComponent); L->SetRelativeLocation(Mid + Up * 90.f);
-	L->SetIntensityUnits(ELightUnits::Candelas); L->SetIntensity(4.f); L->SetAttenuationRadius(520.f); L->SetLightColor(FLinearColor(1.f, 0.75f, 0.5f)); L->SetCastShadows(false);
+	L->SetIntensityUnits(ELightUnits::Candelas); L->SetIntensity(25.f); L->SetAttenuationRadius(700.f); L->SetLightColor(FLinearColor(1.f, 0.75f, 0.5f)); L->SetCastShadows(true);
 	L->RegisterComponent();
 	PodTally = Text(Fl + Ax * 160.f - Side * 130.f + Up * 110.f, 11.f, FLinearColor(0.75f, 0.72f, 0.65f), TEXT("|")); // čárky za přežité dny (Tick)
 	Text(Fl + Ax * 30.f + Side * 130.f + Up * 120.f, 9.f, FLinearColor(0.8f, 0.75f, 0.6f), TEXT("T. K. - 212 dní. Kdo si přečte tohle, ať nevěří rádiu."));
@@ -892,7 +901,7 @@ void ALunarStation::Tick(float Dt)
 	{
 		FlickT -= Dt;
 		const bool bOn = FlickT > 0.f ? true : FlickT > -0.9f ? FMath::FRand() < 0.45f : (FlickT = FMath::FRandRange(3.f, 11.f), true);
-		FlickLight->SetIntensity(bOn ? 14.f : 0.6f);
+		FlickLight->SetIntensity(bOn ? 70.f : 2.f);
 		if (FlickBulb) { FlickBulb->SetVisibility(bOn); }
 	}
 	if (LockHinge) // dvířka skříňky se pomalu otevřou / zavřou, tlačítko se při zmáčknutí zamáčkne a jeho barvy obíhají

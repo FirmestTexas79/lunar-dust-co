@@ -154,8 +154,14 @@ void ALunarRadio::Tick(float Dt)
 		TArray<FRec> Rs; Records(Rs);
 		if (PC && Rs.Num())
 		{
-			if (PC->WasInputKeyJustPressed(EKeys::Down) || PC->WasInputKeyJustPressed(EKeys::S) || PC->WasInputKeyJustPressed(EKeys::MouseScrollDown)) { Sel = (Sel + 1) % Rs.Num(); }
-			if (PC->WasInputKeyJustPressed(EKeys::Up) || PC->WasInputKeyJustPressed(EKeys::W) || PC->WasInputKeyJustPressed(EKeys::MouseScrollUp)) { Sel = (Sel + Rs.Num() - 1) % Rs.Num(); }
+			// výběr: vlastní hrana stisku (WasInputKeyJustPressed se v playtestu neprojevil), držení po 0,35 s opakuje
+			static bool bPrevDn = false, bPrevUp = false; static float Rep = 0.f;
+			const bool bDn = PC->IsInputKeyDown(EKeys::Down) || PC->IsInputKeyDown(EKeys::S), bUp = PC->IsInputKeyDown(EKeys::Up) || PC->IsInputKeyDown(EKeys::W);
+			Rep = (bDn || bUp) ? Rep + Dt : 0.f;
+			const bool bRep = Rep > 0.35f && FMath::Fmod(Rep, 0.12f) < Dt;
+			if ((bDn && (!bPrevDn || bRep)) || PC->WasInputKeyJustPressed(EKeys::MouseScrollDown)) { Sel = (Sel + 1) % Rs.Num(); LunarAudio::Play2D(this, TEXT("blip_base"), 0.2f, 1.6f); }
+			if ((bUp && (!bPrevUp || bRep)) || PC->WasInputKeyJustPressed(EKeys::MouseScrollUp)) { Sel = (Sel + Rs.Num() - 1) % Rs.Num(); LunarAudio::Play2D(this, TEXT("blip_base"), 0.2f, 1.4f); }
+			bPrevDn = bDn; bPrevUp = bUp;
 			Sel = FMath::Clamp(Sel, 0, Rs.Num() - 1);
 			if (PC->WasInputKeyJustPressed(EKeys::Enter) || PC->WasInputKeyJustPressed(EKeys::SpaceBar)) { PlayRec(Rs[Sel]); if (Rs[Sel].Day == 0) { Eco->SetLevel(FName(TEXT("radio_tapes")), 1); } }
 		}
@@ -256,7 +262,7 @@ static FAutoConsoleCommandWithWorldAndArgs GRadioTest(TEXT("lunar.radiotest"), T
 			++N;
 			ALunarRadio* R = ALunarRadio::Get(W);
 			ULunarEconomySubsystem* E = W->GetSubsystem<ULunarEconomySubsystem>();
-			if (!R || !E) { UE_LOG(LogTemp, Display, TEXT("Lunar: radiotest missing")); FPlatformMisc::RequestExit(false); return; }
+			if (!R || !E) { UE_LOG(LogTemp, Display, TEXT("Lunar: radiotest missing")); if (!GIsEditor) { FPlatformMisc::RequestExit(false); } return; }
 			auto Shot = [&](const TCHAR* Nm) { if (bShot) { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Screenshots/radio_%02d_%s.png"), N, Nm), true, false); } };
 			if (N == 1) { E->SetLevel(TEXT("calls"), 0); E->SetLevel(TEXT("call_day"), 99); }
 			if (N >= 2 && N <= 9)
@@ -267,6 +273,6 @@ static FAutoConsoleCommandWithWorldAndArgs GRadioTest(TEXT("lunar.radiotest"), T
 			}
 			if (N == 4) { Shot(TEXT("subtitle")); }
 			if (N == 11) { if (APawn* Me = W->GetFirstPlayerController()->GetPawn()) { Me->SetActorLocation(R->GetActorLocation() + R->GetActorForwardVector() * 150.0 + FVector(0, 0, 100)); R->Use(Me->GetActorLocation()); } UE_LOG(LogTemp, Display, TEXT("Lunar: radiotest open=%d"), R->bOpen); Shot(TEXT("records")); }
-			if (N == 13) { FPlatformMisc::RequestExit(false); }
+			if (N == 13) { if (!GIsEditor) { FPlatformMisc::RequestExit(false); } }
 		}), 1.5f, true, 4.f);
 	}));

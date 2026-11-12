@@ -609,7 +609,7 @@ static FAutoConsoleCommandWithWorld GPlanetTest(TEXT("lunar.planettest"), TEXT("
 					UE_LOG(LogTemp, Display, TEXT("Lunar: planettest t=%.1f h=%.1f up.dot=%.4f ground=%d dir=%s"), Step * 0.1, Rel.Size() - P->Radius - 88.0,
 						FVector::DotProduct(C->GetActorUpVector(), Rel.GetSafeNormal()), C->GetCharacterMovement()->IsMovingOnGround(), *Rel.GetSafeNormal().ToCompactString());
 				}
-				if (Step >= 450) { FPlatformMisc::RequestExit(false); }
+				if (Step >= 450) { if (!GIsEditor) { FPlatformMisc::RequestExit(false); } }
 			}), 0.1f, true);
 		}), 4.f, false);
 	}));
@@ -660,7 +660,7 @@ static FAutoConsoleCommandWithWorld GFleetTest(TEXT("lunar.fleettest"), TEXT("He
 		{
 			ALunarPlanet* P = TActorIterator<ALunarPlanet>(W) ? *TActorIterator<ALunarPlanet>(W) : nullptr;
 			ULunarEconomySubsystem* E = W->GetSubsystem<ULunarEconomySubsystem>();
-			if (!P || !E) { UE_LOG(LogTemp, Display, TEXT("Lunar: fleettest missing planet")); FPlatformMisc::RequestExit(false); return; }
+			if (!P || !E) { UE_LOG(LogTemp, Display, TEXT("Lunar: fleettest missing planet")); if (!GIsEditor) { FPlatformMisc::RequestExit(false); } return; }
 			E->ToolOwned[2] = true; E->AssignSlot(1, 2); E->SelectSlot(1);
 			UE_LOG(LogTemp, Display, TEXT("Lunar: fleettest slots %d,%d active %d carried(3)=%d"), E->Slots[0], E->Slots[1], E->ActiveTool, E->IsCarried(3));
 			const int32 S = P->SectorOfDir(FVector(0.35, 0.1, 0.93).GetSafeNormal());
@@ -685,7 +685,7 @@ static FAutoConsoleCommandWithWorld GFleetTest(TEXT("lunar.fleettest"), TEXT("He
 				W->GetTimerManager().SetTimer(H2, FTimerDelegate::CreateLambda([W, P, E, bBefore]()
 				{
 					UE_LOG(LogTemp, Display, TEXT("Lunar: fleettest end done %d / %d all=%d showEnd %d -> %d cleaned %.4f"), P->GetDoneCount(), P->GetLiveSectors(), P->IsAllClean(), bBefore, E->bShowEnd, P->GetCleanedFraction());
-					FPlatformMisc::RequestExit(false);
+					if (!GIsEditor) { FPlatformMisc::RequestExit(false); }
 				}), 1.f, false);
 			}), 2.f, false);
 		}), 8.f, false);
@@ -715,7 +715,7 @@ static FAutoConsoleCommandWithWorldAndArgs GPShot(TEXT("lunar.pshot"), TEXT("Tak
 				static const FPose Poses[] = { { 0, 520, -90, 2 }, { -650, 450, -55, -10 }, { -560, 150, -90, 4 }, { 540, 120, -90, 4 }, { -1000, -150, 180, 4 }, { 2000, 3500, -90, 6 }, { 2000, 2180, -90, 2 } };
 				const int32 K = (Step - 60) / 30, T = (Step - 60) % 30;
 				if (Step < 60) { return; }
-				if (K >= static_cast<int32>(UE_ARRAY_COUNT(Poses))) { FPlatformMisc::RequestExit(false); return; }
+				if (K >= static_cast<int32>(UE_ARRAY_COUNT(Poses))) { if (!GIsEditor) { FPlatformMisc::RequestExit(false); } return; }
 				if (T == 0)
 				{
 					C->SetActorLocationAndRotation(P->PoleTop() + FVector(Poses[K].X, Poses[K].Y, 100), FRotator(0, Poses[K].Yaw, 0));
@@ -733,7 +733,7 @@ static FAutoConsoleCommandWithWorldAndArgs GPShot(TEXT("lunar.pshot"), TEXT("Tak
 				ULunarEconomySubsystem* E = W->GetSubsystem<ULunarEconomySubsystem>();
 				ALunarBelts* B = TActorIterator<ALunarBelts>(W) ? *TActorIterator<ALunarBelts>(W) : nullptr;
 				if (Step < 60 || !E || !B) { return; }
-				if (K >= static_cast<int32>(UE_ARRAY_COUNT(Poses))) { FPlatformMisc::RequestExit(false); return; }
+				if (K >= static_cast<int32>(UE_ARRAY_COUNT(Poses))) { if (!GIsEditor) { FPlatformMisc::RequestExit(false); } return; }
 				if (Step == 60)
 				{
 					C->EnterPlanet(P, FVector(0, 0, 1), FVector(1, 0, 0));
@@ -777,7 +777,7 @@ static FAutoConsoleCommandWithWorldAndArgs GPShot(TEXT("lunar.pshot"), TEXT("Tak
 					C->PlanetLookDown(38.f);
 				}
 				if (Step == 90) { Shot(); }
-				if (Step == 120) { FPlatformMisc::RequestExit(false); }
+				if (Step == 120) { if (!GIsEditor) { FPlatformMisc::RequestExit(false); } }
 				return;
 			}
 			if (bBase) // pózy kolem základny (cm od PoleTop, otočení, sklon pohledu); každá 3 s, snímek po 2 s
@@ -786,7 +786,7 @@ static FAutoConsoleCommandWithWorldAndArgs GPShot(TEXT("lunar.pshot"), TEXT("Tak
 				static const FPose Poses[] = { { 0, 50, 0, 3 }, { 0, 50, 180, 3 }, { 0, 120, -90, 8 }, { 0, 1500, -90, 6 }, { 1700, 1300, -140, 8 }, { -300, -1450, 75, 6 }, { -1800, 300, -10, 8 }, { 160, -1250, 100, 18 } };
 				const int32 K = (Step - 60) / 30, T = (Step - 60) % 30;
 				if (Step < 60) { return; }
-				if (K >= static_cast<int32>(UE_ARRAY_COUNT(Poses))) { FPlatformMisc::RequestExit(false); return; }
+				if (K >= static_cast<int32>(UE_ARRAY_COUNT(Poses))) { if (!GIsEditor) { FPlatformMisc::RequestExit(false); } return; }
 				if (T == 0)
 				{
 					if (K == 0) { C->EnterPlanet(P, FVector(0, 0, 1), FVector(1, 0, 0)); }
@@ -819,7 +819,7 @@ static FAutoConsoleCommandWithWorldAndArgs GPShot(TEXT("lunar.pshot"), TEXT("Tak
 			if (Step == 190) { Shot(); }
 			if (Step == 200) { C->SetActorLocationAndRotation(P->PoleTop() + FVector(-60, -2420, 100), FRotator(0, 0, 0)); C->PlanetLookDown(55.f); }
 			if (Step == 220) { Shot(); }
-			if (Step >= 240) { FPlatformMisc::RequestExit(false); }
-			if (Step >= 320) { FPlatformMisc::RequestExit(false); }
+			if (Step >= 240) { if (!GIsEditor) { FPlatformMisc::RequestExit(false); } }
+			if (Step >= 320) { if (!GIsEditor) { FPlatformMisc::RequestExit(false); } }
 		}), 0.1f, true);
 	}));

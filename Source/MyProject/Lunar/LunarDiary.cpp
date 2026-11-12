@@ -7,6 +7,7 @@
 #include "Lunar/LunarRadio.h"
 #include "Lunar/DayNightDirector.h"
 #include "Engine/Canvas.h"
+#include "CanvasItem.h"
 #include "Engine/Engine.h"
 #include "Engine/Font.h"
 #include "EngineUtils.h"
@@ -113,18 +114,31 @@ bool ALunarDiary::Draw(ALunarHUD* H)
 	if (C && GEngine && Reading >= 0 && !bOpen) // čtení útržku: papír uprostřed obrazovky
 	{
 		UFont* Fn = GEngine->GetLargeFont();
-		const float S = C->SizeY / 720.f, W = 600.f * S, Hh = 360.f * S, X = (C->SizeX - W) * 0.5f, Y = (C->SizeY - Hh) * 0.5f;
-		H->DrawRect(FLinearColor(0, 0, 0, 0.6f), 0, 0, C->SizeX, C->SizeY);
-		H->DrawRect(FLinearColor(0.85f, 0.82f, 0.72f), X, Y, W, Hh);
-		H->DrawRect(FLinearColor(0.7f, 0.62f, 0.45f, 0.35f), X + W * 0.62f, Y + Hh * 0.55f, W * 0.3f, Hh * 0.3f);   // skvrna
+		FRandomStream Rs(Reading * 131 + 7);                                            // každý útržek vypadá jinak, ale pořád stejně
+		const float S = C->SizeY / 720.f, W = 640.f * S;
 		FString Body = DyEntries[DyNote0 + Reading].Text;
 		int32 Q = INDEX_NONE; if (Body.FindLastChar(TCHAR(0x201C), Q)) { Body = Body.Left(Q + 1); }          // jen text papíru, bez komentáře hrdiny
-		TArray<FString> Words; Body.ParseIntoArray(Words, TEXT(" "));
-		FString Ln; float Ly = Y + 34.f * S;
-		auto Flush = [&]() { H->DrawText(Ln, DyInk, X + 34.f * S, Ly, Fn, 1.0f * S); Ly += 40.f * S; Ln.Empty(); };
-		for (const FString& Wd : Words) { float Tw = 0.f, Th = 0.f; H->GetTextSize(Ln + TEXT(" ") + Wd, Tw, Th, Fn, 1.0f * S); if (Tw > W - 68.f * S && !Ln.IsEmpty()) { Flush(); } Ln = Ln.IsEmpty() ? Wd : Ln + TEXT(" ") + Wd; }
-		if (!Ln.IsEmpty()) { Flush(); }
-		H->DrawText(TEXT("[E] odložit   (zapsáno v deníku, J)"), DyFaded, X + 30.f * S, Y + Hh - 38.f * S, Fn, 0.6f * S);
+		TArray<FString> Words, Lines; Body.ParseIntoArray(Words, TEXT(" "));
+		{ FString Ln; for (const FString& Wd : Words) { float Tw = 0.f, Th = 0.f; H->GetTextSize(Ln + TEXT(" ") + Wd, Tw, Th, Fn, 1.0f * S); if (Tw > W - 90.f * S && !Ln.IsEmpty()) { Lines.Add(Ln); Ln.Empty(); } Ln = Ln.IsEmpty() ? Wd : Ln + TEXT(" ") + Wd; } if (!Ln.IsEmpty()) { Lines.Add(Ln); } }
+		const float Hh = FMath::Max(360.f * S, (150.f + Lines.Num() * 40.f) * S), X = (C->SizeX - W) * 0.5f, Y = (C->SizeY - Hh) * 0.5f;
+		H->DrawRect(FLinearColor(0, 0, 0, 0.72f), 0, 0, C->SizeX, C->SizeY);
+		H->DrawRect(FLinearColor(0, 0, 0, 0.5f), X + 10 * S, Y + 12 * S, W, Hh);                                   // stín
+		H->DrawRect(FLinearColor(0.86f, 0.83f, 0.73f), X, Y, W, Hh);                                                // papír
+		for (int32 K = 0; K < 26; ++K) { const float Tx = X + K * W / 26.f, Th = Rs.FRandRange(2.f, 11.f) * S; H->DrawRect(FLinearColor(0, 0, 0, 0.72f), Tx, Y - 1.f, W / 26.f + 1.f, Th); }   // utržený horní okraj
+		for (int32 K = 0; K < 900; ++K) { const float Gx = X + Rs.FRand() * W, Gy = Y + Rs.FRand() * Hh; H->DrawRect(FLinearColor(0.45f, 0.38f, 0.28f, Rs.FRandRange(0.05f, 0.16f)), Gx, Gy, 2.f * S, 2.f * S); } // zrno
+		H->DrawRect(FLinearColor(0.6f, 0.55f, 0.45f, 0.35f), X, Y + Hh * Rs.FRandRange(0.4f, 0.6f), W, 2.f * S);   // přeložení
+		H->DrawRect(FLinearColor(1.f, 1.f, 1.f, 0.18f), X, Y + Hh * 0.5f + 2.f * S, W, 2.f * S);
+		for (float Ly0 = Y + 112.f * S; Ly0 < Y + Hh - 50.f * S; Ly0 += 40.f * S) { H->DrawRect(FLinearColor(0.35f, 0.45f, 0.6f, 0.22f), X + 24 * S, Ly0, W - 48 * S, 1.f * S); }      // linky
+		H->DrawRect(FLinearColor(0.75f, 0.2f, 0.2f, 0.3f), X + 60 * S, Y + 70 * S, 1.5f * S, Hh - 90 * S);                                                                        // okraj
+		{ const float Cx = X + W * Rs.FRandRange(0.65f, 0.85f), Cy = Y + Hh * Rs.FRandRange(0.55f, 0.8f), R = 46.f * S;                                                       // kroužek od hrnku
+		  for (int32 K = 0; K < 72; ++K) { const float A = K * 2.f * PI / 72.f; H->DrawRect(FLinearColor(0.5f, 0.35f, 0.18f, 0.22f), Cx + FMath::Cos(A) * R, Cy + FMath::Sin(A) * R, 4.f * S, 4.f * S); } }
+		H->DrawRect(FLinearColor(0.55f, 0.55f, 0.6f), X + 40 * S, Y - 14 * S, 12 * S, 54 * S); H->DrawRect(FLinearColor(0.86f, 0.83f, 0.73f), X + 43 * S, Y - 8 * S, 6 * S, 40 * S); // sponka
+		H->DrawText(FString::Printf(TEXT("SPIS %02d / ÚDRŽBA ZÁKLADNY"), Reading + 3), DyFaded, X + 76 * S, Y + 26 * S, Fn, 0.55f * S);
+		{ FCanvasTextItem St(FVector2D(X + W - 230 * S, Y + 20 * S), FText::FromString(Reading % 2 ? TEXT("DŮVĚRNÉ") : TEXT("NEODESÍLAT")), Fn, FLinearColor(0.7f, 0.08f, 0.06f, 0.55f));
+		  St.Scale = FVector2D(1.15f * S, 1.15f * S); St.Rotation = FRotator(0.f, -8.f, 0.f); C->DrawItem(St); }                                                                // razítko
+		float Ly = Y + 80.f * S;
+		for (const FString& L : Lines) { H->DrawText(L, DyInk * Rs.FRandRange(0.8f, 1.2f), X + 74.f * S + Rs.FRandRange(-3.f, 3.f) * S, Ly + Rs.FRandRange(-2.f, 2.f) * S, Fn, 1.0f * S); Ly += 40.f * S; }
+		H->DrawText(TEXT("[E] odložit   (zapsáno v deníku, J)"), FLinearColor(0.8f, 0.78f, 0.7f), X, Y + Hh + 18.f * S, Fn, 0.7f * S);
 		return true;
 	}
 	if (!bOpen || !C || !GEngine) { return false; }
@@ -284,7 +298,7 @@ static FAutoConsoleCommandWithWorldAndArgs GNoteTest(TEXT("lunar.notetest"), TEX
 			APlayerController* PC = W->GetFirstPlayerController();
 			APawn* Me = PC ? PC->GetPawn() : nullptr;
 			ULunarEconomySubsystem* E = W->GetSubsystem<ULunarEconomySubsystem>();
-			if (!D || !Me || !E) { FPlatformMisc::RequestExit(false); return; }
+			if (!D || !Me || !E) { if (!GIsEditor) { FPlatformMisc::RequestExit(false); } return; }
 			auto Shot = [&](const FString& Nm) { if (bShot) { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Screenshots/note_%02d_%s.png"), N, *Nm), true, false); } };
 			if (N == 1) { E->SetLevel(TEXT("notes"), 0); }
 			const int32 I = (N - 2) / 2;
@@ -302,6 +316,6 @@ static FAutoConsoleCommandWithWorldAndArgs GNoteTest(TEXT("lunar.notetest"), TEX
 				else { const bool bOk = D->UseNote(Me->GetActorLocation()); UE_LOG(LogTemp, Display, TEXT("Lunar: notetest take %d %s notes=%d"), I, bOk ? TEXT("ok") : TEXT("FAILED"), E->GetLevel(TEXT("notes"))); if (I == 0) { PC->SetViewTargetWithBlend(Me, 0.f); Shot(TEXT("read")); } }
 			}
 			if (N == 14) { D->bOpen = true; Shot(TEXT("diary")); }
-			if (N == 15) { UE_LOG(LogTemp, Display, TEXT("Lunar: notetest done notes=%d diary=%d"), E->GetLevel(TEXT("notes")), E->GetLevel(TEXT("diary"))); FPlatformMisc::RequestExit(false); }
+			if (N == 15) { UE_LOG(LogTemp, Display, TEXT("Lunar: notetest done notes=%d diary=%d"), E->GetLevel(TEXT("notes")), E->GetLevel(TEXT("diary"))); if (!GIsEditor) { FPlatformMisc::RequestExit(false); } }
 		}), 1.f, true, 4.f);
 	}));

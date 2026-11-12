@@ -735,7 +735,7 @@ static FAutoConsoleCommandWithWorldAndArgs GBellTest(TEXT("lunar.belltest"), TEX
 			ALunarBellwether* B = ALunarBellwether::Get(W);
 			AMyProjectCharacter* Me = W->GetFirstPlayerController() ? Cast<AMyProjectCharacter>(W->GetFirstPlayerController()->GetPawn()) : nullptr;
 			ULunarEconomySubsystem* Eco = W->GetSubsystem<ULunarEconomySubsystem>();
-			if (!Pl || !B || !Me || !Eco) { UE_LOG(LogTemp, Display, TEXT("Lunar: belltest missing planet/bellwether/player")); FPlatformMisc::RequestExit(false); return; }
+			if (!Pl || !B || !Me || !Eco) { UE_LOG(LogTemp, Display, TEXT("Lunar: belltest missing planet/bellwether/player")); if (!GIsEditor) { FPlatformMisc::RequestExit(false); } return; }
 			B->bTestNoEnd = true; B->bTestIgnoreClock = true;
 			Cam = W->SpawnActor<ACameraActor>(Pl->PoleTop(), FRotator::ZeroRotator);
 			W->GetTimerManager().SetTimer(H2, FTimerDelegate::CreateLambda([W, Pl, B, Me, Eco]()
@@ -812,7 +812,7 @@ static FAutoConsoleCommandWithWorldAndArgs GBellTest(TEXT("lunar.belltest"), TEX
 				if (N > 61)
 				{
 					Log(TEXT("end"));
-					if (FApp::IsUnattended()) { FPlatformMisc::RequestExit(false); return; }
+					if (FApp::IsUnattended()) { if (!GIsEditor) { FPlatformMisc::RequestExit(false); } return; }
 					// ručně z konzole: vrátit hru do normálu (žádné ukončení)
 					W->GetTimerManager().ClearTimer(H2);
 					B->bTestNoEnd = false; B->bTestIgnoreClock = false; B->TestState(ALunarBellwether::EBell::Idle);
@@ -1141,7 +1141,7 @@ static FAutoConsoleCommandWithWorldAndArgs GDevourTest(TEXT("lunar.devourtest"),
 			ALunarPlanet* Pl = TActorIterator<ALunarPlanet>(W) ? *TActorIterator<ALunarPlanet>(W) : nullptr;
 			ALunarBellwether* B = ALunarBellwether::Get(W);
 			APawn* Me = W->GetFirstPlayerController() ? W->GetFirstPlayerController()->GetPawn() : nullptr;
-			if (!Pl || !B || !Me) { UE_LOG(LogTemp, Display, TEXT("Lunar: devourtest missing")); FPlatformMisc::RequestExit(false); return; }
+			if (!Pl || !B || !Me) { UE_LOG(LogTemp, Display, TEXT("Lunar: devourtest missing")); if (!GIsEditor) { FPlatformMisc::RequestExit(false); } return; }
 			Me->SetActorLocation(Pl->SurfacePoint((Pl->PoleTop() + FVector(9000.0, 5000.0, 0.0) - Pl->Center()).GetSafeNormal()) + FVector(0, 0, 110.0));
 			W->GetTimerManager().SetTimer(H2, FTimerDelegate::CreateLambda([W, B]()
 			{
@@ -1158,7 +1158,7 @@ static FAutoConsoleCommandWithWorldAndArgs GDevourTest(TEXT("lunar.devourtest"),
 				if (Tm < 0.f && Next > 0) // scéna skončila: spis
 				{
 					UE_LOG(LogTemp, Display, TEXT("Lunar: devourtest done state=%d shots=%d"), static_cast<int32>(B->State), Next);
-					if (FApp::IsUnattended()) { FPlatformMisc::RequestExit(false); } else { W->GetTimerManager().ClearTimer(H2); }
+					if (FApp::IsUnattended()) { if (!GIsEditor) { FPlatformMisc::RequestExit(false); } } else { W->GetTimerManager().ClearTimer(H2); }
 				}
 			}), 0.05f, true, 2.f);
 		}), 4.f, false);

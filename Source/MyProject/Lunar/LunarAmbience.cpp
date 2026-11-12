@@ -202,7 +202,7 @@ static FAutoConsoleCommandWithWorldAndArgs GAtmoTest(TEXT("lunar.atmotest"), TEX
 			AMyProjectCharacter* C = Cast<AMyProjectCharacter>(UGameplayStatics::GetPlayerPawn(W, 0));
 			ALunarPlanet* P = TActorIterator<ALunarPlanet>(W) ? *TActorIterator<ALunarPlanet>(W) : nullptr;
 			ALunarAmbience* A = ALunarAmbience::Get(W);
-			if (!C || !P || !A) { UE_LOG(LogTemp, Display, TEXT("Lunar: atmotest missing")); FPlatformMisc::RequestExit(false); return; }
+			if (!C || !P || !A) { UE_LOG(LogTemp, Display, TEXT("Lunar: atmotest missing")); if (!GIsEditor) { FPlatformMisc::RequestExit(false); } return; }
 			auto Pose = [&](double X, double Y, double Yaw, float Pitch) { C->SetActorLocationAndRotation(P->PoleTop() + FVector(X, Y, 100), FRotator(0, Yaw, 0)); C->GetCharacterMovement()->Velocity = FVector::ZeroVector; C->PlanetLookDown(Pitch); };
 			auto Snap = [&](const TCHAR* Name) { if (bShot) { const FString F = FPaths::ProjectSavedDir() / FString::Printf(TEXT("Screenshots/atmo_%02d_%s.png"), N, Name); W->GetTimerManager().SetTimer(Hs, FTimerDelegate::CreateLambda([F]() { FScreenshotRequest::RequestScreenshot(F, true, false); }), 0.5f, false); } };
 			if (N == 5) { Pose(0, 520, -90, 2); }
@@ -215,6 +215,6 @@ static FAutoConsoleCommandWithWorldAndArgs GAtmoTest(TEXT("lunar.atmotest"), TEX
 			if (N == 18) { LunarSettings::Get().bRetro = bOldRetro; LunarSettings::Get().Retro = OldRetro; LunarSettings::Apply(W); } // původní nastavení zpět
 			if (N == 19) { Snap(TEXT("normal")); }
 			if (N == 20) { UE_LOG(LogTemp, Display, TEXT("Lunar: atmotest end")); }
-			if (N == 21 && FApp::IsUnattended()) { FPlatformMisc::RequestExit(false); }
+			if (N == 21 && FApp::IsUnattended()) { if (!GIsEditor) { FPlatformMisc::RequestExit(false); } }
 		}), 1.f, true);
 	}));

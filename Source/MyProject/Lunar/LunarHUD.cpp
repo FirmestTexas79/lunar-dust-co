@@ -603,9 +603,9 @@ void ALunarHUD::DrawHUD()
 	if (Eco->GetActiveMessage(EventMsg)) // hlášení pod panelem příjmu: tmavý štítek s oranžovým proužkem
 	{
 		const FString Msg = EventMsg.ToString().Left(Eco->GetShownChars());
-		Box(Panel, 32, 114, TextW(EventMsg.ToString(), 0.72f) + 40, 38, 10.f);
-		Rect(Orange, 40, 122, 4, 22);
-		Text(Msg, 54, 119, Orange, 0.72f);
+		Box(Panel, 32, 114, TextW(EventMsg.ToString(), 0.86f) + 40, 46, 10.f);   // větší písmo hlášení (playtest: skoro nečitelné)
+		Rect(Orange, 40, 123, 4, 28);
+		Text(Msg, 54, 120, Orange, 0.86f);
 	}
 
 	// skákači na hledí: ukazatel setřesení (mačkej R)
@@ -1775,7 +1775,7 @@ static FAutoConsoleCommandWithWorld GMenuShot(TEXT("lunar.menushot"), TEXT("Scre
 		{
 			Tm += Dt;
 			if (Tm > 8.f && Tm - Dt <= 8.f) { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Screenshots/menu.png"), true, false); }
-			if (Tm > 10.f) { FPlatformMisc::RequestExit(false); return false; }
+			if (Tm > 10.f) { if (!GIsEditor) { FPlatformMisc::RequestExit(false); } return false; }
 			return true;
 		}));
 	}));

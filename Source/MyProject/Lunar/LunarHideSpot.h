@@ -47,6 +47,6 @@ private:
 	UPROPERTY() class UPointLightComponent* Beacon = nullptr;
 	UPROPERTY() class UAudioComponent* Heart = nullptr;
 	TWeakObjectPtr<AMyProjectCharacter> Who;
-	float DoorT = 0.f, DoorGoal = 0.f, T = 0.f, GaspT = 0.f, Shake = 0.f, InT = 0.f;
+	float DoorT = 0.f, DoorGoal = 0.f, T = 0.f, GaspT = 0.f, Shake = 0.f, InT = 0.f, EnterT = 0.f;
 	FVector Eye() const;
 };

@@ -55,7 +55,7 @@ static FAutoConsoleCommandWithWorldAndArgs GVehTest(TEXT("lunar.vehtest"), TEXT(
 			APlayerController* PC = W->GetFirstPlayerController();
 			AMyProjectCharacter* Me = PC ? Cast<AMyProjectCharacter>(PC->GetPawn()) : nullptr;
 			ULunarEconomySubsystem* Eco = W->GetSubsystem<ULunarEconomySubsystem>();
-			if (!Me || !Eco) { UE_LOG(LogTemp, Display, TEXT("Lunar: vehtest missing")); FPlatformMisc::RequestExit(false); return; }
+			if (!Me || !Eco) { UE_LOG(LogTemp, Display, TEXT("Lunar: vehtest missing")); if (!GIsEditor) { FPlatformMisc::RequestExit(false); } return; }
 			ALunarVehicle* V = TActorIterator<ALunarVehicle>(W) ? *TActorIterator<ALunarVehicle>(W) : nullptr;
 			auto Snap = [&](const TCHAR* Name) { if (bShot) { const FString F = FPaths::ProjectSavedDir() / FString::Printf(TEXT("Screenshots/veh_%02d_%s.png"), N, Name); W->GetTimerManager().SetTimer(Hs, FTimerDelegate::CreateLambda([F]() { FScreenshotRequest::RequestScreenshot(F, true, false); }), 0.6f, false); } };
 			auto Log = [&](const TCHAR* What) { UE_LOG(LogTemp, Display, TEXT("Lunar: vehtest t=%d %s type=%d own2=%d veh=%d driving=%d cap=%.0f mesh=%s credits=%.0f"), N, What, Eco->VehType, Eco->OwnsVehicle(1), V != nullptr, Me->IsDriving(), Eco->VehicleCapacity(), V && V->Body->GetStaticMesh() ? *V->Body->GetStaticMesh()->GetName() : TEXT("-"), Eco->GetCredits()); };
@@ -79,6 +79,6 @@ static FAutoConsoleCommandWithWorldAndArgs GVehTest(TEXT("lunar.vehtest"), TEXT(
 			}
 			if (N == 15) { Eco->SwitchVehicle(0); Log(TEXT("switch0")); }
 			if (N == 18) { Log(TEXT("back0")); }
-			if (N == 20) { if (FApp::IsUnattended()) { FPlatformMisc::RequestExit(false); } else { W->GetTimerManager().ClearTimer(H1); } }
+			if (N == 20) { if (FApp::IsUnattended()) { if (!GIsEditor) { FPlatformMisc::RequestExit(false); } } else { W->GetTimerManager().ClearTimer(H1); } }
 		}), 1.f, true, 4.f);
 	}));

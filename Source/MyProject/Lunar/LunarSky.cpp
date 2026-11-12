@@ -168,7 +168,7 @@ static FAutoConsoleCommandWithWorldAndArgs GCapture(TEXT("lunar.capture"), TEXT(
 				delete Ar;
 				UE_LOG(LogTemp, Display, TEXT("Lunar: capture saved %s"), *File);
 			}
-			FPlatformMisc::RequestExit(false);
+			if (!GIsEditor) { FPlatformMisc::RequestExit(false); }
 			}), 3.f, false);
 		}), 6.f, false);
 	}));

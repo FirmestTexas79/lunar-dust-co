@@ -514,6 +514,6 @@ static FAutoConsoleCommandWithWorld GSkyTest(TEXT("lunar.skytest"), TEXT("Star s
 				C->PlanetLookDown(3.f);
 			}
 			if (Step == 580) { UE_LOG(LogTemp, Display, TEXT("Lunar: skytest big landed=%d"), F->DebugBigLanded()); Shot(); }
-			if (Step == 600) { UE_LOG(LogTemp, Display, TEXT("Lunar: skytest done")); if (!GIsEditor) { FPlatformMisc::RequestExit(false); } W->GetTimerManager().ClearTimer(H); }
+			if (Step == 600) { UE_LOG(LogTemp, Display, TEXT("Lunar: skytest done")); if (!GIsEditor) { if (!GIsEditor) { FPlatformMisc::RequestExit(false); } } W->GetTimerManager().ClearTimer(H); }
 		}), 0.1f, true);
 	}));

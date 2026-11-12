@@ -644,7 +644,7 @@ static FAutoConsoleCommandWithWorld GBeltTest(TEXT("lunar.belttest"), TEXT("Head
 			{
 				ULunarEconomySubsystem* E = W->GetSubsystem<ULunarEconomySubsystem>();
 				UE_LOG(LogTemp, Display, TEXT("Lunar: belttest t=%d credits=%.1f"), N * 2, E->GetCredits());
-				if (++N > 12) { FPlatformMisc::RequestExit(false); }
+				if (++N > 12) { if (!GIsEditor) { FPlatformMisc::RequestExit(false); } }
 			}), 2.f, true);
 		}), 6.f, false);
 	}));
@@ -674,7 +674,7 @@ static FAutoConsoleCommandWithWorld GFrontTest(TEXT("lunar.fronttest"), TEXT("He
 			{
 				ULunarEconomySubsystem* E = W->GetSubsystem<ULunarEconomySubsystem>();
 				UE_LOG(LogTemp, Display, TEXT("Lunar: fronttest t=%d credits=%.1f machineKg=%.2f"), N * 2, E->GetCredits(), E->MachineKg);
-				if (++N > 5) { FPlatformMisc::RequestExit(false); }
+				if (++N > 5) { if (!GIsEditor) { FPlatformMisc::RequestExit(false); } }
 			}), 2.f, true);
 		}), 6.f, false);
 	}));

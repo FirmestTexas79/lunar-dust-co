@@ -780,7 +780,7 @@ static FAutoConsoleCommandWithWorldAndArgs GEndTest(TEXT("lunar.endtest"), TEXT(
 			ALunarPlanet* P = TActorIterator<ALunarPlanet>(W) ? *TActorIterator<ALunarPlanet>(W) : nullptr;
 			auto Log = [&](const TCHAR* What) { UE_LOG(LogTemp, Display, TEXT("Lunar: endtest t=%.1f %s phase=%d cam=%d"), T, What, F ? static_cast<int32>(F->Phase) : -1, F ? F->bCam : 0); };
 			auto Shot = [&]() { static int32 ShotN = 0; if (bShots) { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Screenshots/end_%02d.png"), ShotN++), true, false); } };
-			if (T < 8.f || !F || !P) { if (T > 30.f) { Log(TEXT("no finale")); if (!GIsEditor) { FPlatformMisc::RequestExit(false); } } return; }
+			if (T < 8.f || !F || !P) { if (T > 30.f) { Log(TEXT("no finale")); if (!GIsEditor) { if (!GIsEditor) { FPlatformMisc::RequestExit(false); } } } return; }
 			const float Since = T - Mark;
 			switch (Stage)
 			{
@@ -793,12 +793,12 @@ static FAutoConsoleCommandWithWorldAndArgs GEndTest(TEXT("lunar.endtest"), TEXT(
 			case 3:
 				for (const float S : { 2.5f, 5.0f, 9.0f, 11.5f, 14.f, 22.f }) { if (FMath::IsNearlyEqual(Since, S, 0.05f)) { Shot(); Log(TEXT("cutscene shot")); } }
 				if (F->Phase == ALunarFinale::EPhase::Choice) { Log(TEXT("choice reached")); Shot(); Mark = T; Stage = 4; }
-				if (Since > 90.f) { Log(TEXT("TIMEOUT waiting for choice")); if (!GIsEditor) { FPlatformMisc::RequestExit(false); } }
+				if (Since > 90.f) { Log(TEXT("TIMEOUT waiting for choice")); if (!GIsEditor) { if (!GIsEditor) { FPlatformMisc::RequestExit(false); } } }
 				break;
 			case 4: if (Since > 1.f) { F->bTestNoReset = true; F->Choose(0); Log(TEXT("chose ascend (expect 7 = Banner)")); Mark = T; Stage = 5; } break;
 			case 5:
 				for (const float S : { 1.9f, 5.f, 13.5f }) { if (FMath::IsNearlyEqual(Since, S, 0.05f)) { Shot(); Log(TEXT("banner shot")); } }
-				if (Since > 14.f) { Log(TEXT("end screen")); F->TestFinish(); if (!GIsEditor) { FPlatformMisc::RequestExit(false); } }
+				if (Since > 14.f) { Log(TEXT("end screen")); F->TestFinish(); if (!GIsEditor) { if (!GIsEditor) { FPlatformMisc::RequestExit(false); } } }
 				break;
 			}
 		}), 0.1f, true);
