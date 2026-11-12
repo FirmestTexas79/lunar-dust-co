@@ -3,6 +3,8 @@
 #include "UnrealClient.h"
 #include "TimerManager.h"
 #include "Misc/Paths.h"
+#include "Misc/ConfigCacheIni.h"
+#include "Kismet/GameplayStatics.h"
 #include "Lunar/LunarAudio.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Kismet/GameplayStatics.h"
@@ -12,6 +14,7 @@
 #include "Lunar/LunarVisual.h"
 #include "Lunar/LunarBelts.h"
 #include "Lunar/LunarVending.h"
+#include "Lunar/LunarAmbience.h"
 #include "Lunar/LunarHUD.h"
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
@@ -652,6 +655,8 @@ void ALunarStation::BuildPod()
 	Part(TEXT("Cube"), Fl + Ax * 30.f + Side * 90.f + Up * 22.f, FVector(2.0f, 0.75f, 0.44f), ScDark, FRotator(0, YawO, 0));
 	NoCol(Part(TEXT("Cube"), Fl + Ax * 30.f + Side * 90.f + Up * 47.f, FVector(1.9f, 0.68f, 0.08f), ScFaded * 0.7f, FRotator(0, YawO, 0)));
 	Part(TEXT("Cube"), Fl + Ax * 160.f - Side * 95.f + Up * 38.f, FVector(0.6f, 0.5f, 0.06f), ScSteel, FRotator(0, YawO, 0));
+	Dict = Part(TEXT("Cube"), Fl + Ax * 160.f - Side * 95.f + Up * 45.f, FVector(0.12f, 0.06f, 0.04f), ScDark, FRotator(0, YawO + 20.f, 0));   // Tomášův diktafon (po kapitole DEN 1)
+	DictLed = NoCol(Part(TEXT("Cube"), Fl + Ax * 160.f - Side * 95.f + Up * 48.f + Ax * 4.f, FVector(0.015f, 0.015f, 0.01f), FLinearColor(1.f, 0.05f, 0.02f), FRotator::ZeroRotator, 8.f));
 	PodCrate = Part(TEXT("Cube"), Fl + Ax * (-60.f) - Side * 90.f + Up * 25.f, FVector(0.6f, 0.45f, 0.5f), ScOrange, FRotator(0, YawO + 8.f, 0));
 	NoCol(Part(TEXT("Cube"), Mid + Up * (Ri - 14.f), FVector(1.2f, 0.12f, 0.03f), FLinearColor(1.f, 0.8f, 0.55f), FRotator(0, YawO, 0), 3.f));
 	UPointLightComponent* L = NewObject<UPointLightComponent>(this);
@@ -909,6 +914,7 @@ bool ALunarStation::Prompt(const FVector& Eye, const FVector& Dir, FVector& At, 
 	if (Door && FVector::Dist(Eye, Door->GetComponentLocation()) < 260.f) { At = GetActorTransform().TransformPosition(FVector(0, LunarBase::HallY - 60, 200)); Label = bDoorShut ? (AirP < 0.99f ? TEXT("Natlakovat a otevřít") : TEXT("Otevřít dveře")) : TEXT("Zavřít dveře"); return true; }
 	if (LostBox && !bPrologue && !bLostOpen && FVector::Dist(Eye, LostBox->GetComponentLocation()) < 230.f) { At = LostBox->GetComponentLocation() + FVector(0, 0, 70); Label = TEXT("Ztráty a nálezy"); return true; }
 	if (BackDoor && FVector::Dist(Eye, BackDoor->GetComponentLocation()) < 260.f) { At = GetActorTransform().TransformPosition(FVector(BackDoorX, -LunarBase::HallY + 60, 200)); Label = bBackShut ? TEXT("Otevřít zadní dveře") : TEXT("Zavřít zadní dveře"); return true; }
+	if (Dict && Dict->IsVisible() && FVector::Dist(Eye, Dict->GetComponentLocation()) < 200.f) { At = Dict->GetComponentLocation() + FVector(0, 0, 40); Label = TEXT("Přehrát diktafon"); return true; }
 	if (PodPrompt(Eye, At, Label)) { return true; }
 	const int32 A = LockerAim(Eye, Dir);
 	if (A == 2) { At = BtnRoot->GetComponentLocation() + GetActorUpVector() * 16.0; Label = TEXT("Zmáčknout"); return true; }
@@ -1123,6 +1129,24 @@ void ALunarStation::Use(ULunarEconomySubsystem* Eco, APlayerController* PC, UPri
 		LunarAudio::PlayAt(this, TEXT("SFX_Door_Open"), BackDoor->GetComponentLocation(), 0.9f, 2500.f);
 		return;
 	}
+	if (Kind == 3 && Dict && Dict->IsVisible() && (Hit == Dict || (HitAt && FVector::Dist(*HitAt, Dict->GetComponentLocation()) < 60.0))) // Tomášův poslední záznam
+	{
+		if (USoundBase* Snd = LunarAudio::Load(TEXT("VO_Tomas_Last"))) { UGameplayStatics::PlaySoundAtLocation(this, Snd, Dict->GetComponentLocation(), 1.f, 1.f, 0.f, LunarAudio::Att(900.f)); }
+		LunarAudio::PlayAt(this, TEXT("SFX_Cine_Tape"), Dict->GetComponentLocation(), 0.5f, 900.f);
+		if (Eco)
+		{
+			Eco->SetLevel(TEXT("tomas_last"), 1);
+			static const TCHAR* Ln[4] = { TEXT("DIKTAFON (T. K.): Den dvě stě dvanáct. Zvon zazvonil potřetí. Petr je pryč. Mirek je pryč."), TEXT("Před chvílí jsem za dveřmi slyšel Lenku. Zpívala tu ukolébavku. Vím, že to není ona. Vím to."),
+				TEXT("...Ale stejně jdu otevřít."), TEXT("Jestli tohle někdo najde... nevěř rádiu. A nikdy, nikdy neotvírej, když zpívá.") };
+			const float At2[4] = { 0.f, 7.5f, 15.5f, 19.5f };
+			for (int32 K = 0; K < 4; ++K)
+			{
+				FTimerHandle Th; TWeakObjectPtr<ULunarEconomySubsystem> WE(Eco); const FString Line = Ln[K];
+				GetWorldTimerManager().SetTimer(Th, FTimerDelegate::CreateLambda([WE, Line]() { if (WE.IsValid()) { WE->ShowMessage(FText::FromString(Line), 8.f, TEXT("blip_ghost")); } }), FMath::Max(0.01f, At2[K]), false);
+			}
+		}
+		return;
+	}
 	if (Kind == 3 && PodCrate && Eco && (Hit == PodCrate || (HitAt && FVector::Dist(*HitAt, PodCrate->GetComponentLocation()) < 120.0)) && PodReady()) // bedna v kapsli
 	{
 		const bool bFirst = Eco->GetLevel(TEXT("pod_loot")) == 0;
@@ -1310,6 +1334,14 @@ void ALunarStation::Tick(float Dt)
 			if (SilRun >= 1.f) { SilRun = -1.f; Sil->SetVisibility(false, true); }
 		}
 	}
+	if (Dict && (DictT -= Dt) < 0.f) // diktafon jen po dohrání kapitoly DEN 1 (ini), ne v ní; kontrolka bliká
+	{
+		DictT = 0.5f;
+		int32 Done = 0; GConfig->GetInt(TEXT("Lunar"), TEXT("DayOne"), Done, GGameUserSettingsIni);
+		const bool bShow = Done > 0 && !bPrologue;
+		Dict->SetVisibility(bShow); Dict->SetCollisionEnabled(bShow ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision);
+		if (DictLed) { DictLed->SetVisibility(bShow && FMath::Fmod(GetWorld()->GetTimeSeconds(), 1.0) < 0.5); }
+	}
 	if (Kind == 3 && Eco && PodCrate && Eco->GetLevel(TEXT("tip_pod")) == 0 && (TipT -= Dt) < 0.f) // tip: schody do kapsle (jednou)
 	{
 		TipT = 0.5f;
@@ -1469,5 +1501,32 @@ static FAutoConsoleCommandWithWorldAndArgs GLostTest(TEXT("lunar.losttest"), TEX
 			if (N == 4) { House->bLostOpen = true; House->LostOpenT = 0.f; UE_LOG(LogTemp, Display, TEXT("Lunar: losttest open=%d"), House->bLostOpen); }
 			if (N == 5) { Shot(TEXT("panel")); }
 			if (N == 7) { if (!GIsEditor) { FPlatformMisc::RequestExit(false); } }
+		}), 1.5f, true, 4.f);
+	}));
+
+// lunar.airtest [shot]: přechodová komora (cyklus ven a dovnitř, stav do logu), pak zatmění Slunce (záběr ve dne venku).
+static FAutoConsoleCommandWithWorldAndArgs GAirTest(TEXT("lunar.airtest"), TEXT("Airlock cycle and eclipse shots"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* W)
+	{
+		static FTimerHandle H1; static int32 N = 0; static bool bShot = false; N = 0; bShot = Args.Contains(TEXT("shot"));
+		W->GetTimerManager().SetTimer(H1, FTimerDelegate::CreateLambda([W]()
+		{
+			++N;
+			ALunarStation* House = nullptr; for (ALunarStation* St : TActorRange<ALunarStation>(W)) { if (St->Kind == 3) { House = St; } }
+			ULunarEconomySubsystem* E = W->GetSubsystem<ULunarEconomySubsystem>();
+			APlayerController* PC = W->GetFirstPlayerController(); APawn* Me = PC ? PC->GetPawn() : nullptr;
+			if (!House || !E || !Me) { if (!GIsEditor) { FPlatformMisc::RequestExit(false); } return; }
+			auto Shot = [&](const TCHAR* Nm) { if (bShot) { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Screenshots/air_%02d_%s.png"), N, Nm), true, false); } };
+			auto Log = [&](const TCHAR* Wh) { UE_LOG(LogTemp, Display, TEXT("Lunar: airtest %s inner=%d outer=%d P=%.2f cycle=%d baseopen=%d"), Wh, !House->bDoorShut, !House->bOuterShut, House->AirP, House->AirCycle, ALunarStation::BaseDoorOpen(W)); };
+			const FVector Out = House->GetActorTransform().TransformPosition(FVector(250, LunarBase::HallY + 900, 160));
+			if (N == 1) { Me->SetActorLocation(Out); Me->SetActorRotation(FRotator(0, (House->GetActorLocation() - Out).Rotation().Yaw, 0)); Log(TEXT("start")); }
+			if (N == 2) { Shot(TEXT("outside")); House->AirE(true, E); Log(TEXT("outer E (inner open)")); }
+			if (N == 3) { House->AirE(false, E); Log(TEXT("inner closed")); House->AirE(true, E); Log(TEXT("outer E")); }
+			if (N == 7) { Log(TEXT("after cycle")); Shot(TEXT("outeropen")); }
+			if (N == 8) { House->AirE(true, E); House->AirE(false, E); Log(TEXT("outer closed, inner E")); }
+			if (N == 12) { Log(TEXT("after pressurize")); }
+			if (N == 13) { if (ALunarAmbience* A = ALunarAmbience::Get(W)) { A->StartEclipse(); } }
+			if (N == 25) { Shot(TEXT("eclipse")); UE_LOG(LogTemp, Display, TEXT("Lunar: airtest eclipse dark=%d emergency=%d"), ADayNightDirector::bEclipse, E->bEmergency); }
+			if (N == 27) { if (!GIsEditor) { FPlatformMisc::RequestExit(false); } }
 		}), 1.5f, true, 4.f);
 	}));

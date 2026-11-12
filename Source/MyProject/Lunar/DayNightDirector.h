@@ -68,7 +68,9 @@ public:
 
 	/** Tma: soumrak nebo noc (reflektory svítí). */
 	UFUNCTION(BlueprintPure, Category = "DayNight")
-	bool IsDark() const { return bNight || bTwilight; }
+	bool IsDark() const { return bNight || bTwilight || bEclipse; }
+	/** Zatmění Slunce (ALunarAmbience): ve dne se chová jako noc. */
+	static bool bEclipse;
 
 	/** Soumrak začal: Lairs = počet doupat. C++ výchozí: siréna + majáky (BP_DayNight to dělá ve svém grafu). */
 	UFUNCTION(BlueprintNativeEvent, Category = "DayNight")

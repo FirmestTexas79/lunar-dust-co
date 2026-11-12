@@ -153,7 +153,7 @@ bool ALunarDayOne::Draw(ALunarHUD* H)
 				H->GetTextSize(Cr[I], Tw, Th, F, Sc * S);
 				H->DrawText(Cr[I], I == 0 ? FLinearColor(1.f, 0.55f, 0.15f) : FLinearColor(0.85f, 0.85f, 0.8f), (SX - Tw) * 0.5f, Y0 + I * 40.f * S, F, Sc * S);
 			}
-			if (Y0 + UE_ARRAY_COUNT(Cr) * 40.f * S < -40.f && !bTestNoEnd) { bActive = false; UGameplayStatics::OpenLevel(GetWorld(), FName(*UGameplayStatics::GetCurrentLevelName(GetWorld(), true))); }
+			if (Y0 + UE_ARRAY_COUNT(Cr) * 40.f * S < -40.f && !bTestNoEnd) { GConfig->SetInt(TEXT("Lunar"), TEXT("DayOne"), 1, GGameUserSettingsIni); GConfig->Flush(false, GGameUserSettingsIni); bActive = false; UGameplayStatics::OpenLevel(GetWorld(), FName(*UGameplayStatics::GetCurrentLevelName(GetWorld(), true))); }
 		}
 		return true;
 	}

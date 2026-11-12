@@ -30,6 +30,10 @@ public:
 	static bool InSilence(const UWorld* W, const FVector& P);
 	static FVector SilenceDir() { return FVector(-0.82, 0.25, 0.51).GetSafeNormal(); }
 	float Silence = 0.f;
+	/** Zatmění Slunce: jednou za hru od 10. dne, 3 minuty (EclipseT = zbývá). Test: lunar.eclipse. */
+	float EclipseT = 0.f;
+	void StartEclipse();
+	bool bEclEm = false;
 	bool bSilentIn = false;
 	/** Test: hned teď přehraje ozvěnu / blikání. */
 	FString TestPhantom() { PhantomT = 0.f; return Phantom(true); }

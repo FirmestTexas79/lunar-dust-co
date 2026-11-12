@@ -81,6 +81,9 @@ public:
 	FVector PodStand() const;
 	UPROPERTY() TArray<USceneComponent*> OldParts;
 	UPROPERTY() UStaticMeshComponent* OuterDoor = nullptr;
+	UPROPERTY() UStaticMeshComponent* Dict = nullptr;      // Tomášův diktafon v kapsli
+	UPROPERTY() UStaticMeshComponent* DictLed = nullptr;
+	float DictT = 0.f;
 	UPROPERTY() class UPointLightComponent* AirLamp = nullptr;
 	UPROPERTY() TArray<UStaticMeshComponent*> AirBulbs;
 	float OuterOpen = 0.f;

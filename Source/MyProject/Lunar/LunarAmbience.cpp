@@ -87,6 +87,20 @@ void ALunarAmbience::Init(ALunarPlanet* InPlanet)
 	S.bOverride_AutoExposureBias = true; S.AutoExposureBias = 0.f;
 }
 
+void ALunarAmbience::StartEclipse()
+{
+	if (ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>())
+	{
+		Eco->SetLevel(TEXT("eclipse"), 1);
+		Eco->ShowMessage(FText::FromString(TEXT("ZATMĚNÍ SLUNCE. Země se posunula před Slunce. Měsíc rudne a pavouci se probouzejí i ve dne.")), 7.f, TEXT("blip_ghost"));
+	}
+	LunarAudio::Play2D(this, TEXT("SFX_Event"), 0.8f, 0.6f);
+	EclipseT = 180.f;
+}
+
+static FAutoConsoleCommandWithWorld GEclipse(TEXT("lunar.eclipse"), TEXT("Start the solar eclipse now"),
+	FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* W) { if (ALunarAmbience* A = ALunarAmbience::Get(W)) { A->StartEclipse(); UE_LOG(LogTemp, Display, TEXT("Lunar: eclipse started")); } }));
+
 bool ALunarAmbience::InSilence(const UWorld* W, const FVector& P)
 {
 	const ALunarPlanet* Pl = W && TActorIterator<ALunarPlanet>(const_cast<UWorld*>(W)) ? *TActorIterator<ALunarPlanet>(const_cast<UWorld*>(W)) : nullptr;
@@ -137,6 +151,26 @@ void ALunarAmbience::Tick(float Dt)
 		S.FilmGrainIntensity = 0.25f + 0.15f * N;
 		S.VignetteIntensity = 0.45f + 0.2f * N;
 		S.AutoExposureBias = FMath::FInterpTo(S.AutoExposureBias, -1.7f * N * (1.f - In), Dt, 1.5f); // v noci je venku mimo světla tma (baterka L)
+	}
+	{ // ZATMĚNÍ SLUNCE: Země zakryje Slunce, Měsíc zčervená do mědi, chová se to jako noc, v základně vypadne proud
+		const ADayNightDirector* DNe = TActorIterator<ADayNightDirector>(GetWorld()) ? *TActorIterator<ADayNightDirector>(GetWorld()) : nullptr;
+		if (DNe && EclipseT <= 0.f && Eco->GetLevel(TEXT("eclipse")) == 0 && DNe->GetDay() >= 10 && !DNe->IsDark() && !bMenu && FMath::FRand() < Dt / 90.f) { StartEclipse(); }
+		if (EclipseT > 0.f)
+		{
+			const float Was = EclipseT; EclipseT -= Dt;
+			const float E = FMath::Clamp(FMath::Min((180.f - EclipseT) / 15.f, EclipseT / 15.f), 0.f, 1.f);
+			ADayNightDirector::bEclipse = E > 0.3f;
+			if (Grade)
+			{
+				FPostProcessSettings& S = Grade->Settings;
+				S.ColorGain = FMath::Lerp(S.ColorGain, FVector4(1.35f, 0.55f, 0.32f, 1.f), E);
+				S.AutoExposureBias = FMath::Min(S.AutoExposureBias, -2.4f * E);
+				S.VignetteIntensity = FMath::Max(S.VignetteIntensity, 0.8f * E);
+			}
+			if (E > 0.5f && !Eco->bEmergency && !bEclEm) { Eco->bEmergency = true; bEclEm = true; }
+			if (Was > 150.f && EclipseT <= 150.f) { LunarAudio::Play2D(this, TEXT("SFX_Radio_Static"), 0.5f, 0.6f); Eco->ShowMessage(FText::FromString(TEXT("Rádio, šeptem: „...tohle jsme zažili taky. Nedívej se ven. A nehýbej se.“")), 6.f, TEXT("blip_ghost")); }
+			if (EclipseT <= 0.f) { ADayNightDirector::bEclipse = false; if (bEclEm) { Eco->bEmergency = false; bEclEm = false; } Eco->ShowMessage(FText::FromString(TEXT("Slunce se vrací. Zatmění skončilo.")), 4.f); }
+		}
 	}
 	if (bMenu || bCatch) { return; }
 	TickSteps(Me, bInside, Dt);

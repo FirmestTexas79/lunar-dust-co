@@ -1,4 +1,6 @@
 #include "Lunar/DayNightDirector.h"
+
+bool ADayNightDirector::bEclipse = false;
 #include "Lunar/LunarTower.h"
 #include "Lunar/LunarNest.h"
 #include "Components/StaticMeshComponent.h"
