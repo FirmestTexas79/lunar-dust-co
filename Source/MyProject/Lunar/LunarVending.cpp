@@ -1,5 +1,6 @@
 #include "Lunar/LunarVending.h"
 #include "Lunar/LunarPlanet.h"
+#include "Lunar/LunarStation.h"
 #include "Lunar/LunarAudio.h"
 #include "Lunar/LunarVisual.h"
 #include "Lunar/LunarEconomySubsystem.h"
@@ -256,12 +257,13 @@ static FAutoConsoleCommandWithWorldAndArgs GVendTest(TEXT("lunar.vendtest"), TEX
 			if (N >= 7 && N <= 13 && N % 2 == 1) // záběry interiéru: hala k oknům, šestiúhelník, zvenku na okno, hala k automatu
 			{
 				const FVector Base = V->GetActorLocation() - FVector(-280.0, -LunarBase::HallY + 52.0, 2.0);
-				const FVector Pos[4] = { FVector(-100, -300, 170), FVector(LunarBase::HexX - 150, 250, 170), FVector(-700, 1500, 260), FVector(3700, -3400, 800) };
-				const FVector Look[4] = { FVector(-500, 560, 200), FVector(2047, -1080, 380), FVector(300, 560, 300), FVector(2250, -1450, 520) };
+				const FVector Pos[4] = { FVector(-100, -300, 170), FVector(LunarBase::HexX - 150, 250, 170), FVector(-700, 1500, 260), FVector(2212, -1366, 540) };
+				const FVector Look[4] = { FVector(-500, 560, 200), FVector(2047, -1080, 380), FVector(300, 560, 300), FVector(2404, -1699, 540) };
 				const int32 I = (N - 7) / 2;
 				Me->SetActorLocation(Base + Pos[I]); Me->SetActorRotation(FRotator(0.f, (Look[I] - Pos[I]).Rotation().Yaw, 0.f));
 				W->GetFirstPlayerController()->SetControlRotation((Look[I] - Pos[I]).Rotation());
 			}
+			if (N == 14) { UE_LOG(LogTemp, Display, TEXT("Lunar: vendtest pod z=%.0f (floor %.0f)"), Me->GetActorLocation().Z - (V->GetActorLocation().Z - 2.0), LunarPod::PodFloor); }
 			if (N >= 8 && N <= 14 && N % 2 == 0) { Shot(*FString::Printf(TEXT("view%d"), (N - 8) / 2)); }
 			if (N == 16) { FPlatformMisc::RequestExit(false); }
 		}), 1.5f, true, 4.f);
