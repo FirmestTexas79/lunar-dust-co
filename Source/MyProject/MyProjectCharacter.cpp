@@ -279,6 +279,71 @@ void AMyProjectCharacter::UpdateBrush(bool bShow, int32 ToolIdx, bool bScrub, fl
 	BrushRoot->SetRelativeLocation(FVector(30.f, 15.f, -10.f) - FVector(0.f, 0.f, 40.f * ToolDrop()) + (bScrub ? FVector(FMath::Cos(BrushT) * 1.2f, FMath::Sin(BrushT) * 2.5f, 0.f) : FVector::ZeroVector));
 }
 
+void AMyProjectCharacter::Hurt(float Amount)
+{
+	if (DeathT >= 0.f || Amount <= 0.f) { return; }
+	HPPending += Amount; NoHurtT = 0.f; HurtT = FMath::Max(HurtT, 0.4f);
+}
+
+void AMyProjectCharacter::WebHit(float Amount, float Secs, float Slow)
+{
+	if (DeathT >= 0.f) { return; }
+	WebDots.Add({ Amount, Amount / FMath::Max(Secs, 0.5f) }); NoHurtT = 0.f;
+	Webbed(Slow);
+	LunarAudio::Play2D(this, TEXT("SFX_Web"), 1.f, 0.8f);
+}
+
+bool AMyProjectCharacter::UseStamina(float Amount)
+{
+	if (Stamina < Amount * 0.6f) { return false; }
+	Stamina = FMath::Max(0.f, Stamina - Amount); StamCool = 1.f;
+	return true;
+}
+
+void AMyProjectCharacter::TickVitals(float Dt)
+{
+	ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>();
+	NoHurtT += Dt;
+	if (DeathT >= 0.f) // smrt: tma, pak probuzení v hale
+	{
+		const float Was = DeathT; DeathT += Dt;
+		if (Was < 1.6f && DeathT >= 1.6f && Planet.IsValid() && Eco)
+		{
+			if (bDrive) { ExitVehicle(Eco); }
+			EnterPlanet(Planet.Get(), FVector(0, 0, 1), FVector(1, 0, 0));
+			const double Lost = Eco->GetCredits() * 0.2;
+			Eco->TakeDust(Eco->GetInventory()); Eco->AddCredits(-Lost);
+			HP = 50.f; HPPending = 0.f; WebDots.Empty(); WebT = 0.f; Stamina = 100.f;
+			Eco->ShowMessage(FText::FromString(FString::Printf(TEXT("Probudil ses v hale. Něco tě sem dotáhlo. Prach je pryč a z účtu zmizelo %.0f kr."), Lost)), 6.f);
+		}
+		if (DeathT > 4.f) { DeathT = -1.f; if (APlayerController* P = Cast<APlayerController>(GetController())) { P->SetIgnoreMoveInput(false); P->SetIgnoreLookInput(false); } }
+		return;
+	}
+	const float D = FMath::Min(HPPending, 20.f * Dt); HP -= D; HPPending -= D;        // rány se odečítají postupně
+	for (int32 I = WebDots.Num() - 1; I >= 0; --I) { const float W = FMath::Min(WebDots[I].Left, WebDots[I].Rate * Dt); HP -= W; WebDots[I].Left -= W; if (WebDots[I].Left <= 0.01f) { WebDots.RemoveAt(I); } }
+	if (HP <= 0.f)
+	{
+		HP = 0.f; DeathT = 0.f;
+		LunarAudio::Play2D(this, TEXT("SFX_Cine_Boom"), 0.8f, 0.8f);
+		if (APlayerController* P = Cast<APlayerController>(GetController())) { P->SetIgnoreMoveInput(true); P->SetIgnoreLookInput(true); }
+		return;
+	}
+	if (NoHurtT > 6.f && HPPending <= 0.f && WebDots.Num() == 0) // léčení: venku jen do konce načatého dílku, v základně všechno
+	{
+		const bool bBase = Planet.IsValid() && Planet->IsInBase(GetActorLocation());
+		const float Top = bBase ? 100.f : FMath::CeilToFloat(HP / 25.f - 0.001f) * 25.f;
+		HP = FMath::Min(Top, HP + (bBase ? 3.f : 4.f) * Dt);
+	}
+	// výdrž: Shift = sprint (jen pěšky a v pohybu), po vyčerpání se musí vrátit aspoň na 30
+	APlayerController* PC = Cast<APlayerController>(GetController());
+	const bool bWant = PC && PC->IsInputKeyDown(EKeys::LeftShift) && !bDrive && GetVelocity().SizeSquared() > 100.f * 100.f;
+	if (Stamina <= 0.f) { bExhausted = true; }
+	if (bExhausted && Stamina >= 30.f) { bExhausted = false; }
+	bSprint = bWant && !bExhausted && WebT <= 0.f;
+	if (bSprint) { Stamina = FMath::Max(0.f, Stamina - 22.f * Dt); StamCool = 1.f; }
+	else if ((StamCool -= Dt) <= 0.f) { Stamina = FMath::Min(100.f, Stamina + 30.f * Dt); }
+}
+
 void AMyProjectCharacter::Webbed(float Secs)
 {
 	if (WebT <= 0.f)
@@ -293,7 +358,9 @@ void AMyProjectCharacter::Bitten(float Frac, const FVector& From)
 {
 	ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>();
 	if (!Eco) { return; }
-	const double Kg = Eco->TakeDust(FMath::Max(Eco->GetInventory() * Frac, FMath::Min(0.5, Eco->GetInventory())));
+	const bool bShield = Eco->GetInventory() >= 1.0; // prach v nádrži je štít
+	const double Kg = bShield ? Eco->TakeDust(FMath::Max(Eco->GetInventory() * Frac, FMath::Min(0.5, Eco->GetInventory()))) : 0.0;
+	if (!bShield) { Hurt(Frac * 80.f); }
 	HurtT = 0.6f;
 	if (!bDrive && GetCharacterMovement()->IsMovingOnGround()) // odhoz: jen ze země (ve vzduchu se nesčítá), 4,5-6,5 m/s do strany a 2,2 m/s nahoru
 	{
@@ -301,7 +368,7 @@ void AMyProjectCharacter::Bitten(float Frac, const FVector& From)
 		FVector Side = GetActorLocation() - From; Side -= Up * FVector::DotProduct(Side, Up);
 		LaunchCharacter(Side.GetSafeNormal() * FMath::FRandRange(450.0, 650.0) + Up * 220.0, true, true);
 	}
-	Eco->ShowMessage(FText::FromString(Kg >= 0.01 ? FString::Printf(TEXT("Pavouk tě kousl a vyžral %.1f kg prachu z nádrže!"), Kg) : FString(TEXT("Pavouk tě kousl! (nádrž je prázdná, neměl co sníst)"))), 2.5f);
+	Eco->ShowMessage(FText::FromString(bShield ? FString::Printf(TEXT("Pavouk tě kousl a vyžral %.1f kg prachu z nádrže!"), Kg) : FString(TEXT("Pavouk tě kousl do masa! Bez prachu v nádrži tě nic nechrání."))), 2.5f);
 }
 
 int32 AMyProjectCharacter::AttachJumper(AEnemyUnit* E)
@@ -424,7 +491,7 @@ void AMyProjectCharacter::TickCombat(APlayerController* PC, ULunarEconomySubsyst
 			else if (ALunarNest* Nest = bHit ? Cast<ALunarNest>(Hit.GetActor()) : nullptr) { Nest->HitComponent(Hit.GetComponent(), D.Damage); }
 		}
 	}
-	if (Hand == 1 && bReady && MeleeT <= 0.f && PC->WasInputKeyJustPressed(EKeys::LeftMouseButton)) // páčidlo
+	if (Hand == 1 && bReady && MeleeT <= 0.f && PC->WasInputKeyJustPressed(EKeys::LeftMouseButton) && UseStamina(8.f)) // páčidlo (stojí výdrž)
 	{
 		MeleeT = 0.4f;
 		LunarAudio::Play2D(this, TEXT("SFX_Hit"), 0.45f, 0.8f);
@@ -913,10 +980,11 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 		}
 		if (!bAimRobot) { RobotPickT = 0.f; }
 		WebT -= DeltaSeconds; HurtT -= DeltaSeconds;
+		TickVitals(DeltaSeconds);
 		if (!bDrive && Planet.IsValid()) // pavučina na hráči i zapředená zem zpomalují
 		{
 			if (WalkBase <= 0.f) { WalkBase = GetCharacterMovement()->MaxWalkSpeed; }
-			GetCharacterMovement()->MaxWalkSpeed = WalkBase * (WebT > 0.f ? 0.35f : 1.f) * (ALunarNest::IsWebbed(GetWorld(), GetActorLocation()) ? 0.7f : 1.f) * ALunarMycelium::WalkMul(GetWorld());
+			GetCharacterMovement()->MaxWalkSpeed = WalkBase * (WebT > 0.f ? 0.35f : 1.f) * (ALunarNest::IsWebbed(GetWorld(), GetActorLocation()) ? 0.7f : 1.f) * ALunarMycelium::WalkMul(GetWorld()) * (bSprint ? 1.6f : 1.f);
 		}
 		FireCooldown -= DeltaSeconds;
 		TickCombat(PC, Eco, DeltaSeconds, bFree && !bBuild && !bAimRobot);
@@ -1311,7 +1379,8 @@ void AMyProjectCharacter::ExitVehicle(ULunarEconomySubsystem* Eco)
 
 void AMyProjectCharacter::DoJumpStart()
 {
-	if (bDrive) { return; }
+	if (bDrive || DeathT >= 0.f) { return; }
+	if (GetCharacterMovement()->IsMovingOnGround() && !UseStamina(10.f)) { return; } // skok stojí výdrž
 	// pass Jump to the character
 	Jump();
 }
@@ -1321,3 +1390,28 @@ void AMyProjectCharacter::DoJumpEnd()
 	// pass StopJumping to the character
 	StopJumping();
 }
+
+// lunar.vitaltest: bez prachu kousnutí (postupná ztráta), pavučinová koule (zalepený dílek), léčení, smrt a probuzení v hale.
+static FAutoConsoleCommandWithWorld GVitalTest(TEXT("lunar.vitaltest"), TEXT("Headless test of health, webs, stamina and death"),
+	FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* W)
+	{
+		static FTimerHandle H1; static int32 N = 0; N = 0;
+		W->GetTimerManager().SetTimer(H1, FTimerDelegate::CreateLambda([W]()
+		{
+			++N;
+			AMyProjectCharacter* Me = W->GetFirstPlayerController() ? Cast<AMyProjectCharacter>(W->GetFirstPlayerController()->GetPawn()) : nullptr;
+			ULunarEconomySubsystem* E = W->GetSubsystem<ULunarEconomySubsystem>();
+			if (!Me || !E) { FPlatformMisc::RequestExit(false); return; }
+			auto Log = [&](const TCHAR* What) { UE_LOG(LogTemp, Display, TEXT("Lunar: vitaltest t=%d %s hp=%.1f pend=%.1f webs=%d stam=%.0f death=%.1f dust=%.1f credits=%.0f"), N, What, Me->HP, Me->HPPending, Me->WebDots.Num(), Me->Stamina, Me->DeathT, E->GetInventory(), E->GetCredits()); };
+			if (N == 1) { E->TakeDust(E->GetInventory()); Me->HP = 100.f; Log(TEXT("start")); }
+			if (N == 2) { E->AddDust(5.0); Me->Bitten(0.25f, Me->GetActorLocation() + FVector(200, 0, 0)); Log(TEXT("bite with dust (shield)")); }
+			if (N == 4) { E->TakeDust(E->GetInventory()); Me->Bitten(0.25f, Me->GetActorLocation() + FVector(200, 0, 0)); Log(TEXT("bite no dust")); }
+			if (N == 5 || N == 6) { Log(TEXT("draining")); }
+			if (N == 7) { Me->WebHit(25.f, 8.f, 2.5f); Log(TEXT("big web")); }
+			if (N == 10 || N == 16) { Log(TEXT("web dot")); }
+			if (N == 24) { Log(TEXT("regen")); }
+			if (N == 25) { Me->Hurt(200.f); Log(TEXT("lethal")); }
+			if (N == 29 || N == 31) { Log(TEXT("after death")); }
+			if (N == 32) { FPlatformMisc::RequestExit(false); }
+		}), 1.f, true, 4.f);
+	}));

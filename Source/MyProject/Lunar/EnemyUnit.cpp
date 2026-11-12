@@ -241,7 +241,7 @@ bool AEnemyUnit::TickGuard(float Dt, const FVector& Pos, const FVector& Up)
 		bool bQHold = false;
 		if (bQueen && TickQueen(Dt, Pos, Up, Me, bQHold)) { return bQHold; }
 		const float D = static_cast<float>(FVector::Dist(Pos, TPos));
-		if (bQueen && WebCool <= 0.f && WebT < 0.f && D > 500.f && D < 2200.f) // královna plive pavučinu
+		if (false && bQueen && WebCool <= 0.f && WebT < 0.f && D > 500.f && D < 2200.f) // (dřív plivání, teď pavučinové koule v TickQueen)
 		{
 			const FVector Mouth = SpMouth(this, Kind, BaseScale, Pos, Up);
 			const float Tf = FMath::Max(D / 1700.f, 0.1f);
@@ -261,7 +261,7 @@ bool AEnemyUnit::TickGuard(float Dt, const FVector& Pos, const FVector& Up)
 		}
 		return false;
 	}
-	if (bBossOn) { bBossOn = false; BossMusicOn(false); QState = EQueen::Chase; SpeedMul = 1.f; } // hráč utekl od trůnu
+	if (bBossOn) { bBossOn = false; BossMusicOn(false); QState = EQueen::Chase; SpeedMul = 1.f; for (FQBall& B : QBalls) { B.T = -1.f; } for (UStaticMeshComponent* M : QBallMesh) { M->SetVisibility(false); } } // hráč utekl od trůnu
 	WanderT -= Dt;
 	if (WanderT <= 0.f) // toulání kolem hnízda
 	{
@@ -284,6 +284,7 @@ bool AEnemyUnit::TickQueen(float Dt, const FVector& Pos, const FVector& Up, APaw
 		if (Eco) { Eco->ShowMessage(FText::FromString(TEXT("KRÁLOVNA SNOVAČŮ se probudila.")), 4.f); }
 	}
 	QT += Dt;
+	TickQBalls(Dt, Me);
 	const float Frac = BossHealthFrac();
 	const int32 Phase = Frac > 0.66f ? 1 : Frac > 0.33f ? 2 : 3;
 	if (Phase > QPhase) // nová fáze: zařve, vzepne se a vyvrhne snůšku skákačů
@@ -337,9 +338,72 @@ bool AEnemyUnit::TickQueen(float Dt, const FVector& Pos, const FVector& Up, APaw
 	default:
 		break;
 	}
-	QChargeCool -= Dt;
-	if (QPhase >= 2 && QChargeCool <= 0.f && D > 800.f && D < 2600.f) { QState = EQueen::Windup; QT = 0.f; QChargeCool = QPhase >= 3 ? 6.f : 9.f; return true; }
+	QChargeCool -= Dt; QBallCool -= Dt;
+	if (QChargeCool <= 0.f && D > 800.f && D < 2600.f) { QState = EQueen::Windup; QT = 0.f; QChargeCool = QPhase >= 3 ? 6.f : QPhase == 2 ? 9.f : 13.f; return true; }
+	if (QBallCool <= 0.f && D > 500.f && D < 3800.f) // hod pavučinou: střídá velkou kouli a salvu
+	{
+		QueenThrow(SpMouth(this, Kind, BaseScale, Pos, Up), Me);
+		QBallCool = QPhase >= 3 ? 3.f : QPhase == 2 ? 4.f : 5.5f;
+		bHold = true; QState = EQueen::Rear; QT = 1.3f; // krátce se zastaví a máchne (bez okna 1,5x: vzepnutí po hodu je kratší)
+		return true;
+	}
 	return false;
+}
+
+void AEnemyUnit::QueenThrow(const FVector& Mouth, APawn* Me)
+{
+	const FVector Aim = Me->GetActorLocation() + FVector(0, 0, 40);
+	const bool bBig = bQBigNext; bQBigNext = !bQBigNext;
+	const int32 N = bBig ? 1 : (QPhase >= 3 ? 5 : QPhase == 2 ? 4 : 3);
+	const float Spd = bBig ? 1300.f : 1800.f;
+	const float Tf = FMath::Max(static_cast<float>(FVector::Dist(Mouth, Aim)) / Spd, 0.2f);
+	const FVector Lead = Aim + Me->GetVelocity() * Tf * (bBig ? 0.6f : 0.9f);
+	const FVector Side = FVector::CrossProduct((Lead - Mouth).GetSafeNormal(), (Mouth - GetActorLocation()).GetSafeNormal() + FVector(0, 0, 1)).GetSafeNormal();
+	int32 Put = 0;
+	for (FQBall& B : QBalls)
+	{
+		if (Put >= N) { break; }
+		if (B.T >= 0.f) { continue; }
+		const float Off = N == 1 ? 0.f : (Put - (N - 1) * 0.5f) * 260.f;     // salva: vějíř přes cestu hráče
+		B.P = Mouth; B.V = (Lead + Side * Off - Mouth) / Tf; B.T = 0.f; B.bBig = bBig; ++Put;
+	}
+	LunarAudio::PlayAt(this, TEXT("SFX_Web"), Mouth, 1.f, 5000.f);
+	LunarAudio::PlayAt(this, TEXT("SFX_NestRoar"), Mouth, 0.5f, 5000.f);
+	UE_LOG(LogTemp, Display, TEXT("Lunar: queen throw %s x%d phase=%d"), bBig ? TEXT("big") : TEXT("salvo"), Put, QPhase);
+}
+
+void AEnemyUnit::TickQBalls(float Dt, APawn* Me)
+{
+	if (QBallMesh.Num() == 0)
+	{
+		for (int32 I = 0; I < 6; ++I)
+		{
+			UStaticMeshComponent* M = NewObject<UStaticMeshComponent>(this);
+			M->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere")));
+			M->SetupAttachment(RootComponent); M->SetUsingAbsoluteLocation(true); M->SetUsingAbsoluteRotation(true); M->SetUsingAbsoluteScale(true);
+			M->SetCollisionEnabled(ECollisionEnabled::NoCollision); M->SetCastShadow(false); M->SetVisibility(false); M->RegisterComponent();
+			LunarVisual::Tint(M, FLinearColor(0.9f, 0.93f, 1.f), 1.6f);
+			QBallMesh.Add(M);
+		}
+	}
+	AMyProjectCharacter* Ch = Cast<AMyProjectCharacter>(Me);
+	for (int32 I = 0; I < 6; ++I)
+	{
+		FQBall& B = QBalls[I];
+		UStaticMeshComponent* M = QBallMesh[I];
+		if (B.T < 0.f) { M->SetVisibility(false); continue; }
+		B.T += Dt; B.P += B.V * Dt;
+		M->SetVisibility(true);
+		M->SetWorldLocationAndRotation(B.P, FRotator(B.T * 400.f, B.T * 230.f, 0.f));
+		M->SetWorldScale3D(FVector(B.bBig ? 1.3f : 0.55f) * (1.f + 0.08f * FMath::Sin(B.T * 20.f)));
+		if (Ch && FVector::Dist(Ch->GetActorLocation(), B.P) < (B.bBig ? 230.f : 140.f)) // zásah: dílek života pod pavučinou
+		{
+			Ch->WebHit(B.bBig ? 25.f : 8.f, B.bBig ? 8.f : 4.f, B.bBig ? 2.5f : 0.8f);
+			LunarFx::Burst(GetWorld(), B.P, FLinearColor(0.9f, 0.9f, 0.95f), B.bBig ? 14 : 6);
+			B.T = -1.f;
+		}
+		else if (B.T > 3.f) { LunarFx::Burst(GetWorld(), B.P, FLinearColor(0.9f, 0.9f, 0.95f), 4); B.T = -1.f; }
+	}
 }
 
 void AEnemyUnit::BossMusicOn(bool bOn)

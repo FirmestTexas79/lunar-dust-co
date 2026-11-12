@@ -420,6 +420,38 @@ void ALunarHUD::DrawHUD()
 	if (ALunarIntro* In = ALunarIntro::Get(GetWorld()); In && In->Draw(this)) { return; } // úvod nové hry (nápověda se kreslí přes HUD)
 	if (ALunarDiary* Dy = ALunarDiary::Get(GetWorld()); Dy && Dy->Draw(this)) { return; } // deník (J) // konec ROZPUŠTĚN: zelená mlha, chodba, spis
 	if (ALunarArmory* Arm = ALunarArmory::Get(GetWorld())) { Arm->Draw(this); } // [E] Vzít pistoli
+	if (AMyProjectCharacter* VMe = Cast<AMyProjectCharacter>(PC->GetPawn()); VMe && !Eco->IsMenuOpen()) // životy, výdrž, mysl nad lištou nástrojů
+	{
+		const float Sv = Canvas->SizeY / 720.f, X0 = Canvas->SizeX * 0.5f - 412.f * Sv, Y0 = 598.f * Sv, SegW = 74.f * Sv, SegH = 13.f * Sv, Gap = 4.f * Sv;
+		const float T = GetWorld()->GetRealTimeSeconds();
+		const int32 Webs = FMath::Min(VMe->WebDots.Num(), 4);
+		for (int32 K = 0; K < 4; ++K)
+		{
+			const float X = X0 + K * (SegW + Gap), Fill = FMath::Clamp((VMe->HP - K * 25.f) / 25.f, 0.f, 1.f), Pend = FMath::Clamp((VMe->HP - VMe->HPPending - K * 25.f) / 25.f, 0.f, 1.f);
+			DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.75f), X - Sv, Y0 - Sv, SegW + 2.f * Sv, SegH + 2.f * Sv);
+			DrawRect(FLinearColor(0.12f, 0.02f, 0.02f, 0.9f), X, Y0, SegW, SegH);
+			DrawRect(FLinearColor(1.f, 0.85f, 0.75f, 0.9f), X, Y0, SegW * Fill, SegH);                    // co ještě odtéká (bílá)
+			DrawRect(FLinearColor(0.82f, 0.08f, 0.06f), X, Y0, SegW * Pend, SegH);
+			const int32 Top = FMath::Clamp(FMath::CeilToInt(VMe->HP / 25.f) - 1, 0, 3);                  // zalepené dílky: nejvyšší plné shora
+			if (Webs > 0 && K <= Top && K > Top - Webs)
+			{
+				for (int32 L = 0; L < 7; ++L) { const float Lx = X + (L + 0.5f) * SegW / 7.f; DrawLine(Lx - 6.f * Sv, Y0, Lx + 6.f * Sv, Y0 + SegH, FLinearColor(0.95f, 0.95f, 1.f, 0.85f), 1.5f * Sv); DrawLine(Lx + 6.f * Sv, Y0, Lx - 6.f * Sv, Y0 + SegH, FLinearColor(0.95f, 0.95f, 1.f, 0.6f), 1.f * Sv); }
+			}
+		}
+		const float StW = 4 * SegW + 3 * Gap;                                                              // výdrž
+		DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.6f), X0, Y0 + SegH + 4.f * Sv, StW, 4.f * Sv);
+		DrawRect(VMe->bExhausted ? FLinearColor(0.6f, 0.35f, 0.1f) : FLinearColor(0.95f, 0.8f, 0.25f), X0, Y0 + SegH + 4.f * Sv, StW * VMe->Stamina / 100.f, 4.f * Sv);
+		const int32 Mind = FMath::Clamp(3 - Eco->GetLevel(FName(TEXT("bell_contacts"))), 0, 3);          // mysl: tři kosočtverce
+		for (int32 K = 0; K < 3; ++K)
+		{
+			const float Cx = X0 + StW + 22.f * Sv + K * 22.f * Sv, Cy = Y0 + 9.f * Sv, R = 7.f * Sv * (K < Mind ? 1.f : 0.75f);
+			const FLinearColor Mc = K < Mind ? FLinearColor(0.55f, 0.4f, 1.f) : FLinearColor(0.15f, 0.12f, 0.2f, 0.8f);
+			DrawLine(Cx, Cy - R, Cx + R, Cy, Mc, 2.f * Sv); DrawLine(Cx + R, Cy, Cx, Cy + R, Mc, 2.f * Sv); DrawLine(Cx, Cy + R, Cx - R, Cy, Mc, 2.f * Sv); DrawLine(Cx - R, Cy, Cx, Cy - R, Mc, 2.f * Sv);
+			if (K < Mind) { DrawRect(Mc, Cx - R * 0.35f, Cy - R * 0.35f, R * 0.7f, R * 0.7f); }
+		}
+		if (VMe->HP < 30.f && VMe->DeathT < 0.f) { const float A = 0.18f + 0.12f * FMath::Sin(T * 5.f); DrawRect(FLinearColor(0.5f, 0.f, 0.f, A * (1.f - VMe->HP / 30.f)), 0, 0, Canvas->SizeX, Canvas->SizeY); } // tepající rudá
+		if (VMe->DeathT >= 0.f) { DrawRect(FLinearColor(0.f, 0.f, 0.f, FMath::Clamp(FMath::Min(VMe->DeathT / 0.8f, (4.f - VMe->DeathT) / 1.2f), 0.f, 1.f)), 0, 0, Canvas->SizeX, Canvas->SizeY); }
+	}
 	for (AEnemyUnit* Boss : TActorRange<AEnemyUnit>(GetWorld())) // souboj s královnou: lišta životů dole nad lištou nástrojů
 	{
 		if (!Boss->IsBossEngaged()) { continue; }

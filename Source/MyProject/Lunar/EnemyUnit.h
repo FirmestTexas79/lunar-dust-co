@@ -131,6 +131,14 @@ private:
 	/** True = královna se teď řídí sama (vzepnutí, nápřah, rozběh); Hold = stojí. */
 	bool TickQueen(float Dt, const FVector& Pos, const FVector& Up, APawn* Me, bool& bHold);
 	void BossMusicOn(bool bOn);
+	// pavučinové koule královny: buď jedna velká (zalepí celý dílek života), nebo salva malých (každá kousek)
+	struct FQBall { FVector P = FVector::ZeroVector, V = FVector::ZeroVector; float T = -1.f; bool bBig = false; };
+	FQBall QBalls[6];
+	UPROPERTY() TArray<UStaticMeshComponent*> QBallMesh;
+	float QBallCool = 3.f;
+	bool bQBigNext = true;
+	void QueenThrow(const FVector& Mouth, APawn* Me);
+	void TickQBalls(float Dt, APawn* Me);
 	// pavučina letící na robota (koule + vlákno)
 	UPROPERTY() UStaticMeshComponent* WebBall = nullptr;
 	UPROPERTY() UStaticMeshComponent* Thread = nullptr;

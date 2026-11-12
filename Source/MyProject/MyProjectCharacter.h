@@ -195,6 +195,17 @@ public:
 	void SetCine(bool bOn, bool bShowBody);
 	/** Pavučina ze Snovací věže / královny: hráč je Secs sekund zpomalený a na obrazovce má pavučinu. */
 	void Webbed(float Secs);
+	// Životy: 4 dílky po 25. Prach v nádrži je štít (kousnutí bere prach); bez prachu jde poškození do životů, ale postupně.
+	// Pavučinová koule královny zalepí dílek a ten pak pomalu krvácí i přes štít. Výdrž: sprint (Shift), skok, máchnutí páčidlem.
+	// Mysl (3 dílky) = 3 - dotyky Bellwethera, jen se zobrazuje. Na nule životů: tma a probuzení v hale (bez prachu, -20 % kreditů).
+	struct FWebDot { float Left = 0.f, Rate = 0.f; };
+	float HP = 100.f, HPPending = 0.f, Stamina = 100.f, NoHurtT = 99.f, StamCool = 0.f, DeathT = -1.f;
+	bool bSprint = false, bExhausted = false;
+	TArray<FWebDot> WebDots;
+	void Hurt(float Amount);
+	void WebHit(float Amount, float Secs, float Slow);
+	bool UseStamina(float Amount);
+	void TickVitals(float Dt);
 	float WebLeft() const { return WebT; }
 	/** Kousnutí stráže hnízda: vyžere Frac prachu z nádrže a odhodí hráče. */
 	void Bitten(float Frac, const FVector& From);
