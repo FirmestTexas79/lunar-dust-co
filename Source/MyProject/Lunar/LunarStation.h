@@ -7,7 +7,7 @@
 #include "LunarStation.generated.h"
 
 class UStaticMeshComponent;
-namespace LunarPod { constexpr float PodFloor = 420.f, PodDoorU = 960.f; }   // kapsle: výška patra a střed průchodu na zdi (cm)
+namespace LunarPod { constexpr float PodFloor = 420.f, PodDoorU = 960.f, BackDoorX = -280.f; }   // BackDoorX: zadní vchod v zadní zdi haly   // kapsle: výška patra a střed průchodu na zdi (cm)
 class UTextRenderComponent;
 
 UCLASS()
@@ -67,10 +67,16 @@ private:
 	FVector2D SilA = FVector2D::ZeroVector, SilB = FVector2D::ZeroVector;
 	float SilT = 40.f, SilRun = -1.f;
 	bool bWasDark = false;
+	UPROPERTY() UStaticMeshComponent* BackDoor = nullptr;   // zadní servisní vchod
+	float BackOpen = 0.f;
+	float TipT = 0.f;
+public:
+	bool bBackShut = true;
+private:
 	UPROPERTY() UStaticMeshComponent* PodCrate = nullptr;
 	UPROPERTY() class UPointLightComponent* FrontLight = nullptr;
 	float FrontT = 3.f;
-	struct FRun { FVector2D A, B, In; float H; TArray<float> Wins; };   // vnitřní líc zdi (In = do místnosti), středy oken
+	struct FRun { FVector2D A, B, In; float H; TArray<float> Wins; float DoorU = 0.f, DoorZ = 0.f; };   // vnitřní líc zdi (In = do místnosti), středy oken
 	TArray<FRun> Runs;
 	UPROPERTY() class UPointLightComponent* FlickLight = nullptr;
 	UPROPERTY() UStaticMeshComponent* FlickBulb = nullptr;

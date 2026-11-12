@@ -76,8 +76,13 @@ ALunarVending* ALunarVending::Get(const UWorld* W)
 void ALunarVending::Init(ALunarPlanet* InPlanet)
 {
 	if (!InPlanet) { return; }
-	// u zadní zdi haly mezi podstavcem BATSIGNALu a přijímačem, čelem do haly (+Y)
-	SetActorLocationAndRotation(InPlanet->PoleTop() + FVector(-280.0, -LunarBase::HallY + 52.0, 2.0), FRotator(0.f, 90.f, 0.f));
+	// sekce A / NÁKUP (levý šestiúhelník): u přední šikmé zdi kousek od rohu, mimo okno a sloupy, čelem do místnosti
+	{
+		using namespace LunarBase;
+		const FVector2D A(-HexX, HexR), B(-HexX + HexAp, HexR * 0.5), D = (B - A).GetSafeNormal(), In = (FVector2D(-HexX, 0) - (A + B) * 0.5).GetSafeNormal();
+		const FVector2D P = A + D * 210.0 + In * 62.0;
+		SetActorLocationAndRotation(InPlanet->PoleTop() + FVector(P, 2.0), FRotator(0.f, FMath::RadiansToDegrees(FMath::Atan2(In.Y, In.X)), 0.f));
+	}
 	auto Prim = [&](USceneComponent* Parent, const TCHAR* Mesh, const FVector& At, const FVector& Sz, const FLinearColor& Col, float GlowAmt, const FRotator& R = FRotator::ZeroRotator)
 	{
 		UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(this);
@@ -209,6 +214,15 @@ void ALunarVending::Tick(float Dt)
 	const ADayNightDirector* DN = TActorIterator<ADayNightDirector>(GetWorld()) ? *TActorIterator<ADayNightDirector>(GetWorld()) : nullptr;
 	const bool bNight = DN && DN->IsDark();                                       // v noci zlobí: displej vypadává, hologram se trhá, občas chrčí
 	if (bNight && FMath::FRand() < Dt * 0.12f) { LunarAudio::Play2D(this, TEXT("SFX_Static_Burst"), 0.12f, 0.6f); Shake = FMath::Max(Shake, 0.25f); }
+	if (ULunarEconomySubsystem* TEco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>(); TEco && TEco->GetLevel(TEXT("tip_vend")) == 0) // tip při prvním setkání
+	{
+		const APawn* Pt = GetWorld()->GetFirstPlayerController() ? GetWorld()->GetFirstPlayerController()->GetPawn() : nullptr;
+		if (Pt && FVector::Dist(Pt->GetActorLocation(), GetActorLocation()) < 420.f)
+		{
+			TEco->SetLevel(TEXT("tip_vend"), 1);
+			TEco->ShowMessage(FText::FromString(TEXT("Automat: E koupí, co se před ním vznáší. Když zlobí, dej mu ránu páčidlem (3, LMB). Lékárnička 5, prášky 6.")), 7.f);
+		}
+	}
 	if (bNight) // jednou za hru v noci: z automatu promluví zpomalený zkreslený Tomáš
 	{
 		ULunarEconomySubsystem* VEco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>();
@@ -273,9 +287,9 @@ static FAutoConsoleCommandWithWorldAndArgs GVendTest(TEXT("lunar.vendtest"), TEX
 			if (N == 6) { V->Whack(); Shot(TEXT("whack")); }
 			if (N >= 7 && N <= 13 && N % 2 == 1) // záběry interiéru: hala k oknům, šestiúhelník, zvenku na okno, hala k automatu
 			{
-				const FVector Base = V->GetActorLocation() - FVector(-280.0, -LunarBase::HallY + 52.0, 2.0);
-				const FVector Pos[4] = { FVector(-100, -300, 170), FVector(LunarBase::HexX - 150, 250, 170), FVector(-700, 1500, 260), FVector(2212, -1366, 540) };
-				const FVector Look[4] = { FVector(-500, 560, 200), FVector(2047, -1080, 380), FVector(300, 560, 300), FVector(2404, -1699, 540) };
+				FVector Base = V->GetActorLocation(); for (const ALunarStation* St : TActorRange<ALunarStation>(W)) { if (St->Kind == 3) { Base = St->GetActorLocation(); } }
+				const FVector Pos[4] = { FVector(-100, -300, 170), FVector(LunarBase::HexX - 150, 250, 170), FVector(-280, -1500, 230), FVector(2212, -1366, 540) };
+				const FVector Look[4] = { FVector(-500, 560, 200), FVector(2047, -1080, 380), FVector(-280, -560, 150), FVector(2404, -1699, 540) };
 				const int32 I = (N - 7) / 2;
 				Me->SetActorLocation(Base + Pos[I]); Me->SetActorRotation(FRotator(0.f, (Look[I] - Pos[I]).Rotation().Yaw, 0.f));
 				W->GetFirstPlayerController()->SetControlRotation((Look[I] - Pos[I]).Rotation());

@@ -117,7 +117,7 @@ void ALunarStation::BuildHouse()
 	// vnější zeď s detaily: oranžový pruh, tmavý sokl a skutečná okna (otvor 2,8 x 1,2 m se sklem a masivním rámem); N = směr ven.
 	// Wins = středy oken (cm od A); RowMask = řady oken. Každá zeď se zapíše do Runs pro vnitřní obklady (BuildInterior).
 	UMaterialInterface* GlassM = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_LunarGlass.M_LunarGlass"));
-	auto Wall = [&](FVector2D A, FVector2D B, float H, FVector2D N, TArray<float> Wins, int32 RowMask, float DoorU = 0.f)
+	auto Wall = [&](FVector2D A, FVector2D B, float H, FVector2D N, TArray<float> Wins, int32 RowMask, float DoorU = 0.f, float DoorZ = PodFloor)
 	{
 		const FVector2D D = (B - A).GetSafeNormal();
 		const float Len = (B - A).Size(), Yaw = FMath::RadiansToDegrees(FMath::Atan2(D.Y, D.X));
@@ -149,7 +149,7 @@ void ALunarStation::BuildHouse()
 		}
 		if (DoorU > U) // průchod do kapsle v patře (420-640 cm)
 		{
-			Slab(U, DoorU - 70.f, 0.f, H); Slab(DoorU - 70.f, DoorU + 70.f, 0.f, PodFloor); Slab(DoorU - 70.f, DoorU + 70.f, PodFloor + 220.f, H);
+			Slab(U, DoorU - 70.f, 0.f, H); Slab(DoorU - 70.f, DoorU + 70.f, 0.f, DoorZ); Slab(DoorU - 70.f, DoorU + 70.f, DoorZ + 220.f, H);
 			U = DoorU + 70.f;
 		}
 		Slab(U, Len + 10.f, 0.f, H);
@@ -157,7 +157,7 @@ void ALunarStation::BuildHouse()
 		{
 			Band->SetCollisionEnabled(ECollisionEnabled::NoCollision);           // vybledlé pruhy a sokl: jen ozdoba (pruh vedl přes průchod do kapsle)
 		}
-		Runs.Add({ A, B, -N, H, Wins });
+		Runs.Add({ A, B, -N, H, Wins, DoorU, DoorZ });
 	};
 	for (const double Cx : { -HexX, HexX })
 	{
@@ -186,7 +186,7 @@ void ALunarStation::BuildHouse()
 	}
 	// hala: zadní zeď (vstup pásu přijímače prochází ven), přední zeď s dveřmi uprostřed
 	// zadní zeď má otvor pro tajný výtah (střed x = LiftX, šířka 134 cm, výška 255 cm); kabina stojí venku za zdí, dveře jsou v rovině zdi
-	Wall(FVector2D(-HallX, -HallY), FVector2D(LiftX - 67, -HallY), 640, FVector2D(0, -1), {}, 0);
+	Wall(FVector2D(-HallX, -HallY), FVector2D(LiftX - 67, -HallY), 640, FVector2D(0, -1), {}, 0, BackDoorX + HallX, 0.f); // zadní servisní vchod
 	Wall(FVector2D(LiftX + 67, -HallY), FVector2D(HallX, -HallY), 640, FVector2D(0, -1), {}, 0);
 	Beam(FVector2D(LiftX - 67, -HallY), FVector2D(LiftX + 67, -HallY), 255, 385, 20, ScWhite);
 	Wall(FVector2D(-HallX, HallY), FVector2D(-100, HallY), 640, FVector2D(0, 1), { 280.f }, 1);
@@ -289,7 +289,7 @@ void ALunarStation::BuildInterior()
 		const FVector2D D = (R.B - R.A).GetSafeNormal();
 		const float Len = (R.B - R.A).Size(), Yaw = FMath::RadiansToDegrees(FMath::Atan2(R.In.Y, R.In.X));
 		auto At = [&](float U, float Off) { return R.A + D * U + R.In * (10.f + Off); };
-		for (float U = 50.f; U < Len - 20.f; U += 100.f) { if (FVector2D::Distance(At(U, 0), ShelfC) > 240.0) { NoCol(Mesh(TEXT("SM_WallDado"), FVector(At(U, 0), 0), Yaw)); } }
+		for (float U = 50.f; U < Len - 20.f; U += 100.f) { if (FVector2D::Distance(At(U, 0), ShelfC) > 240.0 && !(R.DoorU > 0.f && R.DoorZ < 100.f && FMath::Abs(U - R.DoorU) < 100.f)) { NoCol(Mesh(TEXT("SM_WallDado"), FVector(At(U, 0), 0), Yaw)); } }
 		for (float U = 100.f; U + 100.f <= Len + 5.f; U += 200.f) { if (FVector2D::Distance(At(U, 0), ShelfC) > 320.0) { NoCol(Mesh(TEXT("SM_PipeRun"), FVector(At(U, 0), 290), Yaw)); } }
 		if (Len < 1000.f) { continue; }
 		for (const float C : R.Wins)
@@ -325,6 +325,25 @@ void ALunarStation::BuildInterior()
 		L->SetIntensityUnits(ELightUnits::Candelas); L->SetIntensity(3.f); L->SetAttenuationRadius(900.f); L->SetLightColor(Red); L->SetCastShadows(false);
 		L->RegisterComponent();
 	}
+	// zadní servisní vchod v zadní zdi haly: posuvné dveře (E), rám, stříška a rudé světlo venku
+	BackDoor = Part(TEXT("Cube"), FVector(BackDoorX, -HallY - 4, 110), FVector(1.4f, 0.08f, 2.2f), ScSteel);
+	for (const float S2 : { -1.f, 1.f })
+	{
+		for (const float Side : { -1.f, 1.f }) { NoCol(Part(TEXT("Cube"), FVector(BackDoorX + Side * 76.f, -HallY + S2 * 13.f, 115), FVector(0.12f, 0.06f, 2.3f), ScOrange, FRotator::ZeroRotator, 0.2f)); }
+		NoCol(Part(TEXT("Cube"), FVector(BackDoorX, -HallY + S2 * 13.f, 226), FVector(1.64f, 0.06f, 0.12f), ScOrange, FRotator::ZeroRotator, 0.2f));
+	}
+	for (int32 K = 0; K < 7; ++K) { Part(TEXT("Cube"), FVector(BackDoorX - 60 + 20 * K, -HallY + 40, 3), FVector(0.09f, 0.42f, 0.01f), K % 2 ? ScDark : ScOrange, FRotator(0, 45, 0), 0.12f); }
+	NoCol(Part(TEXT("Cube"), FVector(BackDoorX, -HallY - 95, 265), FVector(2.2f, 1.7f, 0.08f), ScInner));
+	for (const float Side : { -1.f, 1.f }) { NoCol(Part(TEXT("Cylinder"), FVector(BackDoorX + Side * 100.f, -HallY - 170, 132), FVector(0.07f, 0.07f, 2.64f), ScSteel * 0.6f)); }
+	NoCol(Part(TEXT("Cube"), FVector(BackDoorX, -HallY - 20, 245), FVector(0.2f, 0.08f, 0.1f), FLinearColor(1.f, 0.08f, 0.04f), FRotator::ZeroRotator, 6.f));
+	{
+		UPointLightComponent* BL = NewObject<UPointLightComponent>(this);
+		BL->SetupAttachment(RootComponent); BL->SetRelativeLocation(FVector(BackDoorX, -HallY - 90, 230));
+		BL->SetIntensityUnits(ELightUnits::Candelas); BL->SetIntensity(6.f); BL->SetAttenuationRadius(650.f); BL->SetLightColor(FLinearColor(1.f, 0.12f, 0.06f)); BL->SetCastShadows(false);
+		BL->RegisterComponent();
+	}
+	Text(FVector(BackDoorX, -HallY - 40, 290), 14.f, ScOrange, TEXT("SERVISNÍ VCHOD"));
+	Text(FVector(BackDoorX, -HallY + 40, 290), 12.f, FLinearColor(0.85f, 0.8f, 0.7f), TEXT("ZADNÍ VCHOD  /  NA NOC ZAVŘÍT"));
 	// slabé výplňové světlo bez stínů: tma zůstane jen v koutech a za předměty
 	for (const FVector& At : { FVector(0, 0, 320), FVector(-HexX, 0, 360), FVector(HexX, 0, 360) })
 	{
@@ -660,19 +679,20 @@ int32 ALunarStation::LockerAim(const FVector& Eye, const FVector& Dir) const
 
 bool ALunarStation::BaseDoorOpen(const UWorld* W)
 {
-	for (const ALunarStation* St : TActorRange<ALunarStation>(const_cast<UWorld*>(W))) { if (St->Kind == 3) { return !St->bDoorShut; } }
+	for (const ALunarStation* St : TActorRange<ALunarStation>(const_cast<UWorld*>(W))) { if (St->Kind == 3) { return !St->bDoorShut || !St->bBackShut; } }
 	return true;
 }
 
 FVector ALunarStation::BaseDoorPos(const UWorld* W)
 {
-	for (const ALunarStation* St : TActorRange<ALunarStation>(const_cast<UWorld*>(W))) { if (St->Kind == 3) { return St->GetActorTransform().TransformPosition(FVector(0, LunarBase::HallY, 0)); } }
+	for (const ALunarStation* St : TActorRange<ALunarStation>(const_cast<UWorld*>(W))) { if (St->Kind == 3) { return St->GetActorTransform().TransformPosition(St->bDoorShut && !St->bBackShut ? FVector(BackDoorX, -LunarBase::HallY, 0) : FVector(0, LunarBase::HallY, 0)); } }
 	return FVector::ZeroVector;
 }
 
 bool ALunarStation::Prompt(const FVector& Eye, const FVector& Dir, FVector& At, FString& Label) const
 {
 	if (Door && FVector::Dist(Eye, Door->GetComponentLocation()) < 260.f) { At = GetActorTransform().TransformPosition(FVector(0, LunarBase::HallY - 60, 200)); Label = bDoorShut ? TEXT("Otevřít dveře") : TEXT("Zavřít dveře"); return true; }
+	if (BackDoor && FVector::Dist(Eye, BackDoor->GetComponentLocation()) < 260.f) { At = GetActorTransform().TransformPosition(FVector(BackDoorX, -LunarBase::HallY + 60, 200)); Label = bBackShut ? TEXT("Otevřít zadní dveře") : TEXT("Zavřít zadní dveře"); return true; }
 	if (PodPrompt(Eye, At, Label)) { return true; }
 	const int32 A = LockerAim(Eye, Dir);
 	if (A == 2) { At = BtnRoot->GetComponentLocation() + GetActorUpVector() * 16.0; Label = TEXT("Zmáčknout"); return true; }
@@ -729,6 +749,35 @@ void ALunarStation::BuildGarage()
 		L->SetIntensityUnits(ELightUnits::Candelas); L->SetIntensity(15.f); L->SetAttenuationRadius(1500.f); L->SetCastShadows(false);
 		L->RegisterComponent();
 	}
+	// technopunk a opotřebení (jako základna): stroje na střeše, skříně a žebřík na zdech, neon, výstražné pruhy, reflektory, šmouhy
+	auto NoCol = [](UStaticMeshComponent* C) { C->SetCollisionEnabled(ECollisionEnabled::NoCollision); return C; };
+	NoCol(Mesh(TEXT("SM_GrTank"), FVector(-230, -260, 592), 30.f));
+	NoCol(Mesh(TEXT("SM_GrFan"), FVector(-150, 250, 592), 180.f));
+	NoCol(Mesh(TEXT("SM_GrFan"), FVector(120, 250, 592), 180.f));
+	NoCol(Mesh(TEXT("SM_GrMast"), FVector(-330, 380, 592), 0.f));
+	NoCol(Mesh(TEXT("SM_PipeRun"), FVector(60, -300, 600), 90.f));
+	NoCol(Mesh(TEXT("SM_PipeRun"), FVector(-140, -300, 600), 90.f));
+	for (const float Sd : { -1.f, 1.f })
+	{
+		NoCol(Mesh(TEXT("SM_GrBox"), FVector(-200, Sd * 500.f, 60), Sd * 90.f));
+		NoCol(Mesh(TEXT("SM_GrBox"), FVector(250, Sd * 500.f, 60), Sd * 90.f));
+		NoCol(Mesh(TEXT("SM_PipeRun"), FVector(-100, Sd * 500.f, 380), Sd * 90.f));
+		NoCol(Mesh(TEXT("SM_PipeRun"), FVector(100, Sd * 500.f, 380), Sd * 90.f));
+		NoCol(Mesh(TEXT("SM_CageLamp"), FVector(470, Sd * 330.f, 560), 0.f));
+		NoCol(Part(TEXT("Cylinder"), FVector(470, Sd * 330.f, 471), FVector(0.33f, 0.33f, 0.02f), FLinearColor(1.f, 0.85f, 0.6f), FRotator::ZeroRotator, 4.f));
+		for (int32 K = 0; K < 5; ++K) { NoCol(Part(TEXT("Cube"), FVector(-380.f + K * 170.f, Sd * 502.f, 470.f - 60.f * (K % 3)), FVector(0.1f + 0.06f * (K % 2), 0.01f, 1.2f + 0.4f * (K % 3)), FLinearColor(0.2f, 0.19f, 0.18f))); } // šmouhy
+	}
+	NoCol(Mesh(TEXT("SM_GrLadder"), FVector(-440, -150, 0), 180.f));
+	for (int32 K = 0; K < 14; ++K) { Part(TEXT("Cube"), FVector(470, -260.f + 40.f * K, 3), FVector(0.4f, 0.12f, 0.01f), K % 2 ? ScDark : ScOrange, FRotator(0, 45, 0), 0.12f); } // výstražné pruhy před vraty
+	Part(TEXT("Cube"), FVector(447, 0, 524), FVector(0.03f, 4.6f, 0.46f), FLinearColor(0.1f, 0.4f, 0.5f), FRotator::ZeroRotator, 1.6f); // neonová cedule
+	{
+		UPointLightComponent* L = NewObject<UPointLightComponent>(this);
+		L->SetupAttachment(RootComponent); L->SetRelativeLocation(FVector(620, 0, 500));
+		L->SetIntensityUnits(ELightUnits::Candelas); L->SetIntensity(10.f); L->SetAttenuationRadius(1100.f); L->SetLightColor(FLinearColor(0.3f, 0.9f, 1.f)); L->SetCastShadows(false);
+		L->RegisterComponent();
+		if (UAudioComponent* Hum = LunarAudio::MakeLoop(L, TEXT("SFX_Neon_Hum"), 0.4f, 1100.f)) { Hum->Play(); }
+	}
+	Text(FVector(560, 0, 524), 30.f, FLinearColor(0.35f, 0.95f, 1.f), TEXT("GARÁŽ  24/7"));
 	Text(FVector(520, 0, 690), 40.f, ScOrange, TEXT("GARÁŽ"));
 	Text(FVector(550, 410, 300), 12.f, ScOrange, TEXT("[E] Garáž: vozidla a vylepšení"));
 }
@@ -834,6 +883,12 @@ void ALunarStation::Use(ULunarEconomySubsystem* Eco, APlayerController* PC, UPri
 	{
 		bDoorShut = !bDoorShut;
 		LunarAudio::PlayAt(this, TEXT("SFX_Door_Open"), Door->GetComponentLocation(), 0.9f, 2500.f);
+		return;
+	}
+	if (Kind == 3 && BackDoor && HitAt && FVector::Dist(*HitAt, BackDoor->GetComponentLocation()) < 200.0) // zadní vchod
+	{
+		bBackShut = !bBackShut;
+		LunarAudio::PlayAt(this, TEXT("SFX_Door_Open"), BackDoor->GetComponentLocation(), 0.9f, 2500.f);
 		return;
 	}
 	if (Kind == 3 && PodCrate && Eco && (Hit == PodCrate || (HitAt && FVector::Dist(*HitAt, PodCrate->GetComponentLocation()) < 120.0)) && PodReady()) // bedna v kapsli
@@ -942,6 +997,18 @@ void ALunarStation::Tick(float Dt)
 			if (SilRun >= 1.f) { SilRun = -1.f; Sil->SetVisibility(false, true); }
 		}
 	}
+	if (Kind == 3 && Eco && PodCrate && Eco->GetLevel(TEXT("tip_pod")) == 0 && (TipT -= Dt) < 0.f) // tip: schody do kapsle (jednou)
+	{
+		TipT = 0.5f;
+		const APawn* Pt = GetWorld()->GetFirstPlayerController() ? GetWorld()->GetFirstPlayerController()->GetPawn() : nullptr;
+		const FVector2D SA(LunarBase::HexX + LunarBase::HexAp, -LunarBase::HexR * 0.5), SB(LunarBase::HexX, -LunarBase::HexR);
+		const FVector Foot = GetActorTransform().TransformPosition(FVector(SA + (SB - SA).GetSafeNormal() * 200.0 + (FVector2D(LunarBase::HexX, 0) - (SA + SB) * 0.5).GetSafeNormal() * 125.0, 0.0));
+		if (Pt && FVector::Dist(Pt->GetActorLocation(), Foot) < 450.f)
+		{
+			Eco->SetLevel(TEXT("tip_pod"), 1);
+			Eco->ShowMessage(FText::FromString(TEXT("Schody u zadní zdi dílny vedou nahoru do obytné kapsle 7.")), 5.f);
+		}
+	}
 	if (PodCrate && Labels.IsValidIndex(PodTally)) // čárky ve skupinách po pěti; v noci občas kroky v kapsli, když tam nejsi
 	{
 		const int32 Days = FMath::Clamp(PodToday(GetWorld()), 1, 60);
@@ -987,6 +1054,7 @@ void ALunarStation::Tick(float Dt)
 	{
 		DoorOpen = FMath::FInterpConstantTo(DoorOpen, bDoorShut ? 0.f : 1.f, Dt, 1.6f);
 		Door->SetRelativeLocation(FVector(205.f * FMath::SmoothStep(0.f, 1.f, DoorOpen), LunarBase::HallY + 4, 130));
+		if (BackDoor) { BackOpen = FMath::FInterpConstantTo(BackOpen, bBackShut ? 0.f : 1.f, Dt, 1.6f); BackDoor->SetRelativeLocation(FVector(BackDoorX + 145.f * FMath::SmoothStep(0.f, 1.f, BackOpen), -LunarBase::HallY - 4, 110)); }
 		Door->SetCollisionEnabled(DoorOpen > 0.6f ? ECollisionEnabled::NoCollision : ECollisionEnabled::QueryAndPhysics);
 	}
 	if (Kind == 4 && Door && Eco) // vrata: otevřou se, když přijede vozidlo (do 12 m před vraty) nebo když je hráč uvnitř

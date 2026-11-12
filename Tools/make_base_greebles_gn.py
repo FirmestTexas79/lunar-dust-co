@@ -82,10 +82,10 @@ for cx in (-HexX, HexX):
     for k in range(6):
         if k == skip: continue
         mask = 2 if (cx < 0 and k in (4, 5)) or (cx > 0 and k == 1) else 3
-        walls.append((p[k], p[(k + 1) % 6], 700.0, mask, [600.0], (cx, 0), (700.0, 1200.0) if cx > 0 and k == 2 else None))   # průchod do kapsle
+        walls.append((p[k], p[(k + 1) % 6], 700.0, mask, [600.0], (cx, 0), (700.0, 1200.0, 330.0) if cx > 0 and k == 2 else None))   # průchod do kapsle
 walls.append(((-HallX, HallY), (-100, HallY), 640.0, 1, [280.0], None, None))
 walls.append(((100, HallY), (HallX, HallY), 640.0, 1, [420.0], None, None))
-walls.append(((-HallX, -HallY), (350, -HallY), 640.0, 0, [], None, None))
+walls.append(((-HallX, -HallY), (350, -HallY), 640.0, 0, [], None, (410.0, 630.0, 0.0)))   # zadní servisní vchod (x = -280)
 
 def outward(A, B, hexc):
     ax, ay = A; bx, by = B; dx, dy = bx - ax, by - ay; L = math.hypot(dx, dy); nx, ny = dy / L, -dx / L
@@ -120,14 +120,14 @@ for (A, B, H, mask, wins, hexc, hole) in walls:
     cuts = [20, 105, 250, 430, 575, H - 140]
     for z0, z1 in zip(cuts, cuts[1:]):
         blocked = [(c - 160, c + 160) for c in wins for (r0, r1) in rows if r0 <= z0 and z1 <= r1 + 1]
-        if hole and z0 >= 330: blocked.append(hole)
+        if hole and z0 >= hole[2]: blocked.append(hole[:2])
         u = lim0
         for (b0, b1) in sorted(blocked):
             rect(A, (nx, ny), (dx, dy), u, b0, z0, z1); u = b1
         rect(A, (nx, ny), (dx, dy), u, lim1, z0, z1)
     for k in range(int(L // 110)):           # kabely prověšené po fasádě (svazky, nahoře i dole)
         u0 = random.uniform(lim0, lim1 - 200); u1 = min(lim1, u0 + random.uniform(150, 650)); z = random.uniform(150, H - 120)
-        if hole and z > 330 and (hole[0] - 100 < u0 < hole[1] or hole[0] - 100 < u1 < hole[1]): continue
+        if hole and z > hole[2] and (hole[0] - 100 < u0 < hole[1] or hole[0] - 100 < u1 < hole[1] or u0 < hole[0] < u1): continue
         off = random.uniform(16, 40)
         a = (A[0] + dx * u0 + nx * off, A[1] + dy * u0 + ny * off, z); b = (A[0] + dx * u1 + nx * off, A[1] + dy * u1 + ny * off, z + random.uniform(-60, 60))
         bundle(a, b, random.uniform(25, 140))
@@ -183,6 +183,9 @@ for t in (330, 520, 690):                                            # z boků k
         side = (pcx + pox * t + pdx * sd * 160, pcy + poy * t + pdy * sd * 160, 600)
         gp = (side[0] + pdx * sd * random.uniform(450, 750) + pox * random.uniform(-100, 200), side[1] + pdy * sd * random.uniform(450, 750) + poy * random.uniform(-100, 200))
         poles.append(gp); bundle(side, (gp[0], gp[1], 260), random.uniform(30, 70), 2)
+for j in range(4):                                                   # pravý šestiúhelník -> střecha garáže (garáž kolem (2000, 1900))
+    a = (HexX + random.uniform(150, 600), HexR * random.uniform(0.55, 0.9), 705)
+    bundle(a, (2000 + random.uniform(-300, 300), 1480, 592), random.uniform(80, 200), 2)
 for (px, py) in poles:                                               # kůly s izolátory
     pipe(V(px, py, 0), V(px, py, 275), 0.05, "dark"); box(V(px, py, 262), (0.36, 0.08, 0.06), "grey")
     for s2 in (-1, 1): cyl(V(px + s2 * 15, py, 270), 0.03, 0.06, "orange", 8)
