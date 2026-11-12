@@ -54,6 +54,8 @@ Co začne jako klidné čištění, se časem změní na továrnu. A když je uk
 - **Automat v hale:** před automatem se točí hologram nabídky (náboje, lékárnička, prášky na hlavu), E koupí, švih páčidlem automat otřese a přepne nabídku (občas něco vyplivne). Střelné zbraně berou náboje; 5 = lékárnička, 6 = prášky.
 - **Baterka:** svítí asi 90 s, dobíjí se jen v základně, pod 15 % bliká.
 - **Základna jako opuštěná stanice:** zevnitř Alien Isolation / Dead Space (tmavé obložení, sloupy, trubky, nosníky, lampy v kleci, blikající zářivka, rudá nouzová světla, skutečná okna s výhledem ven), zvenku technopunk z geometry nodes (stovky serepetiček, svazky prověšených kabelů, kůly, nádrže a stožáry na střeše), neonové cedule s brumem, šmouhy, závěje a harampádí.
+- **Konec SPRÁVCE:** po Tomášově přiznání jde na rádiu převzít směnu; Tomáš během hry reaguje na to, co děláš (kapsle, tlačítko, prášky, výpadek).
+- **Noci v základně:** občas výpadek proudu (rudá nouzová světla, páka v dílně), za okny občas přeběhne silueta.
 - **Kapsle 7:** schody v dílně vedou do patra a chodbičkou do obytné kapsle venku s panoramatickým oknem a bednou výbavy.
 - **Deník (J):** úkoly vlevo, zápisy hlavního hrdiny vpravo; přibývají podle toho, co se ve hře stane.
 - **Lenčin příběh:** po odemčení sklepa s ní jde mluvit (E). Pošle hráče pro tři kazety (garáž, hala u výtahu, venku u modrého světla). Po všech třech dořekne, co se stalo se směnou, a klec zůstane prázdná (achievement Poslední píseň).
