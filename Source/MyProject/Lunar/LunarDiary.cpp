@@ -4,6 +4,7 @@
 #include "Lunar/LunarEconomySubsystem.h"
 #include "Lunar/LunarBasement.h"
 #include "Lunar/LunarIntro.h"
+#include "Lunar/LunarRadio.h"
 #include "Lunar/DayNightDirector.h"
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
@@ -170,6 +171,7 @@ bool ALunarDiary::Draw(ALunarHUD* H)
 	const bool bFree = Eco && Eco->GetLevel(FName(TEXT("lenka_free")));
 	Task(TEXT("Uklidit Měsíc od prachu a dostat zaplaceno."), false, TEXT("Zóny na mapě (M). Prach vysypat do přijímače, prodat tlačítkem."));
 	Task(TEXT("Přežít noc."), false, TEXT("V noci jdou pavouci. Věže pomáhají. Základna je bezpečnější než pláň."));
+	{ FString Tx, Hi; bool bD = false; if (ALunarRadio::CurrentTask(GetWorld(), Tx, Hi, bD)) { Task(Tx, bD, Hi + TEXT("  (rádio v hale)")); } } // úkol z ranního hovoru
 	if (bCellar) { Task(TEXT("Promluvit s Lenkou ve sklepě."), Eco && Eco->GetLevel(FName(TEXT("lenka_talk"))) > 0, TEXT("Výtah v hale, tlačítko ve skříňce za VYLEPŠENÍM.")); }
 	if (Eco && Eco->GetLevel(FName(TEXT("lenka_talk"))) > 0)
 	{

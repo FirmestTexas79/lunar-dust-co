@@ -11,6 +11,7 @@
 #include "Lunar/LunarMycelium.h"
 #include "Lunar/LunarHideSpot.h"
 #include "Lunar/LunarDiary.h"
+#include "Lunar/LunarRadio.h"
 #include "MyProjectCharacter.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
@@ -107,7 +108,8 @@ bool ALunarArmory::UsePickup(UPrimitiveComponent* Hit, const FVector& PlayerPos)
 	if (ALunarSkyFx* Fx = TActorIterator<ALunarSkyFx>(GetWorld()) ? *TActorIterator<ALunarSkyFx>(GetWorld()) : nullptr; Fx && Fx->PickShroom(PlayerPos)) { return true; } // houba z meteoritu
 	if (ALunarMycelium* My = ALunarMycelium::Get(GetWorld()); My && My->TryTaste(PlayerPos)) { return true; }
 	if (ALunarBasement* Bs = ALunarBasement::Get(GetWorld()); Bs && Bs->UseLore(PlayerPos)) { return true; }
-	if (ALunarDiary* Dy = ALunarDiary::Get(GetWorld()); Dy && Dy->UseNote(PlayerPos)) { return true; } // vitrína v noci: ochutnat houbu
+	if (ALunarDiary* Dy = ALunarDiary::Get(GetWorld()); Dy && Dy->UseNote(PlayerPos)) { return true; }
+	if (ALunarRadio* Rd = ALunarRadio::Get(GetWorld()); Rd && Rd->Use(PlayerPos)) { return true; } // vitrína v noci: ochutnat houbu
 	if (!Eco || !Pistol || !bPlaced || LunarWeapons::Has(Eco, 1)) { return false; }
 	if (Hit != Pistol && FVector::Dist(PlayerPos, Pistol->GetComponentLocation()) > 220.f) { return false; }
 	Eco->SetLevel(LunarWeapons::Owned(1), 1);
@@ -139,6 +141,7 @@ void ALunarArmory::Draw(ALunarHUD* H)
 	for (const ALunarStation* St : TActorRange<ALunarStation>(GetWorld())) { FVector A; FString L; if (St->Kind == 3 && St->Prompt(Eye, VR.Vector(), A, L)) { Try(A, L, 300.f); } }
 	if (const ALunarMycelium* My = ALunarMycelium::Get(GetWorld()); My && My->Ready()) { Try(My->ShelfAt(), TEXT("Ochutnat"), 300.f); }
 	if (const ALunarBasement* Bs = ALunarBasement::Get(GetWorld())) { FVector A; FString L; if (Bs->LorePrompt(P, A, L)) { Try(A, L, 340.f); } }
+	if (const ALunarRadio* Rd = ALunarRadio::Get(GetWorld())) { FVector A; FString L; if (Rd->Prompt(P, A, L)) { Try(A, L, 300.f); } } // rádio správy stanice
 	if (const ALunarDiary* Dy = ALunarDiary::Get(GetWorld())) { FVector A; FString L; if (Dy->NotePrompt(P, A, L)) { Try(A, L, 300.f); } } // útržky spisů
 	if (const ALunarHideSpot* Hs = ALunarHideSpot::Nearest(GetWorld(), P, 230.f)) { FVector A; FString L; if (Hs->Prompt(P, A, L)) { Try(A, L, 340.f); } } // úkryty // kazety, rozhovor s Lenkou
 	for (const ALunarRobots* R : TActorRange<ALunarRobots>(GetWorld())) { FVector A; if (R->StunnedNear(P, 350.f, A)) { Try(A, TEXT("Strhnout pavučinu"), 350.f); } }

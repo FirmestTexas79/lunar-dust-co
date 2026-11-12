@@ -12,6 +12,7 @@
 #include "Lunar/LunarDiary.h"
 #include "Lunar/LunarIntro.h"
 #include "Lunar/LunarHideSpot.h"
+#include "Lunar/LunarRadio.h"
 #include "Lunar/EnemyUnit.h"
 #include "Lunar/LunarVehicle.h"
 #include "Lunar/LunarBasement.h"
@@ -446,6 +447,7 @@ void ALunarHUD::DrawHUD()
 	if (ALunarBellwether* Bw = ALunarBellwether::Get(GetWorld()); Bw && Bw->Draw(this)) { return; }
 	if (ALunarMycelium* My = ALunarMycelium::Get(GetWorld()); My && My->Draw(this)) { return; }
 	if (ALunarIntro* In = ALunarIntro::Get(GetWorld()); In && In->Draw(this)) { return; } // úvod nové hry (nápověda se kreslí přes HUD)
+	if (ALunarRadio* Rd = ALunarRadio::Get(GetWorld()); Rd && Rd->Draw(this)) { return; } // rádio: titulky hovoru, záznamy
 	if (ALunarDiary* Dy = ALunarDiary::Get(GetWorld()); Dy && Dy->Draw(this)) { return; } // deník (J) // konec ROZPUŠTĚN: zelená mlha, chodba, spis
 	if (ALunarArmory* Arm = ALunarArmory::Get(GetWorld())) { Arm->Draw(this); } // [E] Vzít pistoli
 	if (ALunarHideSpot* Hs = ALunarHideSpot::Occupied(GetWorld()); Hs && Hs->Draw(this)) { return; } // v úkrytu: štěrbiny, dech
@@ -477,6 +479,12 @@ void ALunarHUD::DrawHUD()
 			const FLinearColor Mc = K < Mind ? FLinearColor(0.55f, 0.4f, 1.f) : FLinearColor(0.15f, 0.12f, 0.2f, 0.8f);
 			DrawLine(Cx, Cy - R, Cx + R, Cy, Mc, 2.f * Sv); DrawLine(Cx + R, Cy, Cx, Cy + R, Mc, 2.f * Sv); DrawLine(Cx, Cy + R, Cx - R, Cy, Mc, 2.f * Sv); DrawLine(Cx - R, Cy, Cx, Cy - R, Mc, 2.f * Sv);
 			if (K < Mind) { DrawRect(Mc, Cx - R * 0.35f, Cy - R * 0.35f, R * 0.7f, R * 0.7f); }
+		}
+		{ // baterka: malá baterie vpravo od mysli
+			const float Bx = X0 + StW + 22.f * Sv + 3 * 22.f * Sv + 6.f * Sv, By = Y0 + 2.f * Sv, Bw = 34.f * Sv, Bh = 14.f * Sv;
+			const FLinearColor Bc = VMe->Battery < 15.f ? FLinearColor(0.9f, 0.2f, 0.1f) : VMe->bFlash ? FLinearColor(1.f, 0.9f, 0.6f) : FLinearColor(0.5f, 0.5f, 0.5f);
+			DrawRect(FLinearColor(0, 0, 0, 0.7f), Bx - Sv, By - Sv, Bw + 2.f * Sv, Bh + 2.f * Sv); DrawRect(Bc, Bx + Bw + Sv, By + 4.f * Sv, 3.f * Sv, Bh - 8.f * Sv);
+			DrawRect(Bc, Bx + 2.f * Sv, By + 2.f * Sv, (Bw - 4.f * Sv) * VMe->Battery / 100.f, Bh - 4.f * Sv);
 		}
 		if (VMe->HP < 30.f && VMe->DeathT < 0.f) { const float A = 0.18f + 0.12f * FMath::Sin(T * 5.f); DrawRect(FLinearColor(0.5f, 0.f, 0.f, A * (1.f - VMe->HP / 30.f)), 0, 0, Canvas->SizeX, Canvas->SizeY); } // tepající rudá
 		if (VMe->DeathT >= 0.f) { DrawRect(FLinearColor(0.f, 0.f, 0.f, FMath::Clamp(FMath::Min(VMe->DeathT / 0.8f, (4.f - VMe->DeathT) / 1.2f), 0.f, 1.f)), 0, 0, Canvas->SizeX, Canvas->SizeY); }

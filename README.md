@@ -50,6 +50,7 @@ Co začne jako klidné čištění, se časem změní na továrnu. A když je uk
 - **Noc:** venku mimo světla je tma. Pavouci tě zahlédnou zblízka, s baterkou, na osvětlené plošině nebo při sprintu zdálky, pak loví a koušou. Vchod do základny má posuvné dveře (E): zavřené = jsi v bezpečí, pavouk chvíli škrábe a odejde. Otevřenými dveřmi vleze dovnitř.
 - **Úkryty:** 12 míst (nouzové skříně se štěrbinami v hale a u plošiny, převrácené kontejnery, vraky vozítek na pláni). E = zalézt / vylézt. Schovaného hráče pavouk nevidí; kdo tě viděl zalézt, úkryt rozerve a vytáhne tě. Zblízka slyší dech: mezerník ho zadrží (bere výdrž), když dojde, zalapáš po dechu. Modely `Tools/make_hideouts_blender.py`, test `lunar.hidetest`.
 - **Útržky spisů:** pět papírů od předchozí posádky (u vitríny, u nouzové páky, před skříňkou za VYLEPŠENÍM, v garáži, u skříně na plošině). Každý nenápadně navede k něčemu skrytému a zapíše se do deníku. Test `lunar.notetest`.
+- **Ranní hovory správy stanice:** každé ráno zavolá Tomáš (vysílačka, titulky) a dá úkol, který se objeví v deníku. Postupně se prořekne, že je mrtvý správce předchozí posádky (ten z kazet). Rádio v hale (E) přehraje všechny hovory podle dne i nalezené kazety. Test `lunar.radiotest`.
 - **Deník (J):** úkoly vlevo, zápisy hlavního hrdiny vpravo; přibývají podle toho, co se ve hře stane.
 - **Lenčin příběh:** po odemčení sklepa s ní jde mluvit (E). Pošle hráče pro tři kazety (garáž, hala u výtahu, venku u modrého světla). Po všech třech dořekne, co se stalo se směnou, a klec zůstane prázdná (achievement Poslední píseň).
 - **Skrytý konec MYCELIUM / ROZPUŠTĚN:** v noci s aspoň 5 houbami ve vitríně vitrína šeptá a jde je [E] ochutnat. Následuje nekonečná chodba, která se postupně rozpadá (houby, dýchající zdi, rudá světla, Bellwether vpředu).
@@ -120,7 +121,7 @@ Z první osoby ho vidíš jen jako stín a ruce, třetí osobu zapneš klávesou
 | pravé tlačítko | bez zbraně střílí vysavač (blaster); podržením na robotu ho vezmeš do inventáře |
 | J | deník (journal): úkoly a zápisy |
 | K | seznam achievementů |
-| L | baterka na přilbě (pavouci tě pak vidí zdálky) |
+| L | baterka na přilbě (asi 90 s, dobíjí se v základně; pavouci tě s ní vidí zdálky) |
 | Shift | sprint (stojí výdrž) |
 | V | první / třetí osoba |
 | Esc (v editoru P) | pauza: pokračovat, uložit, načíst, nastavení, hlavní menu, vypnout |

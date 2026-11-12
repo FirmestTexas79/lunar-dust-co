@@ -119,6 +119,7 @@ bool ALunarHideSpot::UseE(UWorld* W, AMyProjectCharacter* Ch)
 
 void ALunarHideSpot::Enter(AMyProjectCharacter* Ch)
 {
+	if (ULunarEconomySubsystem* Ec = GetWorld()->GetSubsystem<ULunarEconomySubsystem>()) { Ec->SetLevel(FName(TEXT("hid")), 1); } // úkol ze správy stanice
 	Who = Ch; bOccupied = true; Heard = 0.f; RipT = 0.f; InT = 0.f; bHoldBreath = false; bSeenEnter = false;
 	for (const AEnemyUnit* E : TActorRange<AEnemyUnit>(GetWorld())) // kdo tě vidí zalézt, ví, kde jsi
 	{

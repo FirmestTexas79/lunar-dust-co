@@ -339,7 +339,19 @@ void AMyProjectCharacter::TickVitals(float Dt)
 	}
 	// výdrž: Shift = sprint (jen pěšky a v pohybu), po vyčerpání se musí vrátit aspoň na 30
 	APlayerController* PC = Cast<APlayerController>(GetController());
-	if (PC && PC->WasInputKeyJustPressed(EKeys::L)) // baterka na přilbě
+	{ // baterie baterky: svítí asi 90 s, dobíjí se jen v základně; pod 15 % bliká, na nule zhasne
+		const bool bBase = Planet.IsValid() && Planet->IsInBase(GetActorLocation());
+		if (bFlash) { Battery = FMath::Max(0.f, Battery - 1.1f * Dt); }
+		if (bBase) { Battery = FMath::Min(100.f, Battery + 7.f * Dt); }
+		if (bFlash && Battery <= 0.f)
+		{
+			bFlash = false; if (Flash) { Flash->SetVisibility(false); }
+			LunarAudio::Play2D(this, TEXT("SFX_PowerDown"), 0.4f, 1.6f);
+			if (ULunarEconomySubsystem* E2 = GetWorld()->GetSubsystem<ULunarEconomySubsystem>()) { E2->ShowMessage(FText::FromString(TEXT("Baterka je vybitá. Dobije se jen v základně.")), 4.f); }
+		}
+		if (bFlash && Flash) { Flash->SetIntensity(Battery < 15.f ? (FMath::FRand() < 0.15f ? 60.f : 900.f * (0.4f + Battery / 25.f)) : 900.f); }
+	}
+	if (PC && PC->WasInputKeyJustPressed(EKeys::L) && (bFlash || Battery > 2.f)) // baterka na přilbě
 	{
 		bFlash = !bFlash;
 		if (!Flash)
