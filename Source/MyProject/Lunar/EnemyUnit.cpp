@@ -359,9 +359,9 @@ bool AEnemyUnit::TickHunt(float Dt, const FVector& Pos, bool& bHold)
 	const FVector Me = Ch->GetActorLocation();
 	const double D = FVector::Dist(Pos, Me);
 	const bool bInside = Pl->IsInBase(Me), bOpen = ALunarStation::BaseDoorOpen(GetWorld());
-	const bool bHidden = bInside && !bOpen;
+	const bool bSafe = bInside && !bOpen;
 	const bool bLit = Ch->bFlash || (Pl->IsOnPad(Me) && !bInside);                       // baterka / osvětlená plošina: vidí tě zdaleka
-	const double Sight = bHidden ? 0.0 : (bLit ? 2600.0 : bInside ? 1300.0 : 850.0) * (Ch->bSprint ? 1.6 : 1.0);
+	const double Sight = bSafe ? 0.0 : (bLit ? 2600.0 : bInside ? 1300.0 : 850.0) * (Ch->bSprint ? 1.6 : 1.0);
 	if (!bHunt && D < Sight)
 	{
 		bHunt = true; HuntLost = 0.f; Path.Reset();
@@ -370,8 +370,8 @@ bool AEnemyUnit::TickHunt(float Dt, const FVector& Pos, bool& bHold)
 		if (GetWorld()->GetTimeSeconds() - LastMsg > 20.0) { LastMsg = GetWorld()->GetTimeSeconds(); if (ULunarEconomySubsystem* E = GetWorld()->GetSubsystem<ULunarEconomySubsystem>()) { E->ShowMessage(FText::FromString(TEXT("Něco tě ve tmě ucítilo. Zhasni, schovej se, nebo bojuj.")), 4.f); } }
 	}
 	if (!bHunt) { return false; }
-	HuntLost = (bHidden || D > FMath::Max(Sight * 1.7, 3200.0)) ? HuntLost + Dt : 0.f;
-	if (HuntLost > (bHidden ? 10.f : 4.f)) { bHunt = false; Think = 0.f; return false; }    // ztratil stopu
+	HuntLost = (bSafe || D > FMath::Max(Sight * 1.7, 3200.0)) ? HuntLost + Dt : 0.f;
+	if (HuntLost > (bSafe ? 10.f : 4.f)) { bHunt = false; Think = 0.f; return false; }    // ztratil stopu
 	const FVector Door = ALunarStation::BaseDoorPos(GetWorld());
 	const FVector Out = Door + FVector(0, 260, 0);
 	if (bInside && !Pl->IsInBase(Pos)) // hráč je uvnitř: přes dveře
