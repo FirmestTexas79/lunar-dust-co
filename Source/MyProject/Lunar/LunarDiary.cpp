@@ -134,8 +134,10 @@ bool ALunarDiary::Draw(ALunarHUD* H)
 		  for (int32 K = 0; K < 72; ++K) { const float A = K * 2.f * PI / 72.f; H->DrawRect(FLinearColor(0.5f, 0.35f, 0.18f, 0.22f), Cx + FMath::Cos(A) * R, Cy + FMath::Sin(A) * R, 4.f * S, 4.f * S); } }
 		H->DrawRect(FLinearColor(0.55f, 0.55f, 0.6f), X + 40 * S, Y - 14 * S, 12 * S, 54 * S); H->DrawRect(FLinearColor(0.86f, 0.83f, 0.73f), X + 43 * S, Y - 8 * S, 6 * S, 40 * S); // sponka
 		H->DrawText(FString::Printf(TEXT("SPIS %02d / ÚDRŽBA ZÁKLADNY"), Reading + 3), DyFaded, X + 76 * S, Y + 26 * S, Fn, 0.55f * S);
-		{ FCanvasTextItem St(FVector2D(X + W - 230 * S, Y + 20 * S), FText::FromString(Reading % 2 ? TEXT("DŮVĚRNÉ") : TEXT("NEODESÍLAT")), Fn, FLinearColor(0.7f, 0.08f, 0.06f, 0.55f));
-		  St.Scale = FVector2D(1.15f * S, 1.15f * S); St.Rotation = FRotator(0.f, -8.f, 0.f); C->DrawItem(St); }                                                                // razítko
+		{ const FString St = Reading % 2 ? TEXT("DŮVĚRNÉ") : TEXT("NEODESÍLAT"); float Sw = 0.f, Sh = 0.f; H->GetTextSize(St, Sw, Sh, Fn, 1.1f * S);   // razítko v rámečku
+		  const float Sx = X + W - Sw - 50 * S, Sy = Y + 18 * S; const FLinearColor Rc(0.7f, 0.08f, 0.06f, 0.55f);
+		  H->DrawText(St, Rc, Sx, Sy, Fn, 1.1f * S);
+		  for (const FVector4f& Rb : { FVector4f(Sx - 8 * S, Sy - 4 * S, Sw + 16 * S, 3 * S), FVector4f(Sx - 8 * S, Sy + Sh + 1 * S, Sw + 16 * S, 3 * S), FVector4f(Sx - 8 * S, Sy - 4 * S, 3 * S, Sh + 8 * S), FVector4f(Sx + Sw + 5 * S, Sy - 4 * S, 3 * S, Sh + 8 * S) }) { H->DrawRect(Rc, Rb.X, Rb.Y, Rb.Z, Rb.W); } }
 		float Ly = Y + 80.f * S;
 		for (const FString& L : Lines) { H->DrawText(L, DyInk * Rs.FRandRange(0.8f, 1.2f), X + 74.f * S + Rs.FRandRange(-3.f, 3.f) * S, Ly + Rs.FRandRange(-2.f, 2.f) * S, Fn, 1.0f * S); Ly += 40.f * S; }
 		H->DrawText(TEXT("[E] odložit   (zapsáno v deníku, J)"), FLinearColor(0.8f, 0.78f, 0.7f), X, Y + Hh + 18.f * S, Fn, 0.7f * S);
