@@ -44,4 +44,16 @@ private:
 	float VoiceT = 3.f, Sub = 0.f;
 	FString SubText;
 	void Say(const TCHAR* Snd, const FString& Text, const FVector* At = nullptr);
+	/** Stanoviště posádky: Petr (vitrína), Mirek (garáž), Lenka (kapsle 7), Tomáš (rádio). */
+	bool CrewSpots(FVector Out[4], float OutYaw[4]) const;
+	/** OZVĚNY: po nalezení obou věcí člověka ze Ztrát a nálezů se v noci na jeho místě objeví (Puppet Combo panák),
+	 *  opakuje poslední chvíli svého života a při přiblížení se rozpadne v prach. Jednou na osobu (úroveň echo). */
+	void TickEchoes(float Dt, class ULunarEconomySubsystem* Eco);
+	struct FEcho { UStaticMeshComponent* Mesh = nullptr; FVector At = FVector::ZeroVector; float Yaw = 0.f, T = 0.f, Gone = -1.f; };
+	FEcho Echo[4];
+	float EchoScan = 0.f;
+public:
+	/** Test: ukáže ozvěnu I hned (ignoruje noc a nálezy). */
+	void ForceEcho(int32 I);
+private:
 };
