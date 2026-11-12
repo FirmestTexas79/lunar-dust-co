@@ -87,7 +87,7 @@ void ALunarScribe::Tick(float Dt)
 		Photo = NewObject<UTextureRenderTarget2D>(this); Photo->InitAutoFormat(256, 256); Photo->UpdateResourceImmediate(true);
 		Cam = NewObject<USceneCaptureComponent2D>(this); Cam->SetupAttachment(RootComponent);
 		Cam->FOVAngle = 65.f; Cam->TextureTarget = Photo; Cam->bCaptureEveryFrame = false; Cam->bCaptureOnMovement = false;
-		Cam->CaptureSource = ESceneCaptureSource::SCS_FinalColorLDR;
+		Cam->CaptureSource = ESceneCaptureSource::SCS_FinalColorLDR; Cam->bAlwaysPersistRenderingState = true;
 		Cam->PostProcessSettings.bOverride_AutoExposureBias = true; Cam->PostProcessSettings.AutoExposureBias = 1.f;
 		Cam->RegisterComponent();
 		Flash = NewObject<UPointLightComponent>(this); Flash->SetupAttachment(RootComponent);
@@ -95,7 +95,7 @@ void ALunarScribe::Tick(float Dt)
 		Flash->RegisterComponent();
 		Hum = LunarAudio::MakeLoop(Body, TEXT("SFX_Amb_Whisper"), 0.9f, 1600.f);
 	}
-	if (CaptureIn > 0 && --CaptureIn == 0) { Cam->CaptureScene(); }   // o snímek později, ať už svítí blesk
+	if (CaptureIn > 0) { --CaptureIn; Cam->CaptureScene(); }   // několik snímků za sebou: expozice záznamu se ustálí, blesk svítí
 	if (FlashT > 0.f && (FlashT -= Dt) <= 0.f) { Flash->SetVisibility(false); }
 	PhotoT -= Dt; SnapCool -= Dt;
 	for (int32 I = Glyphs.Num() - 1; I >= 0; --I) // znaky v prachu vyhasnou po 2,5 min
@@ -165,7 +165,7 @@ void ALunarScribe::Snap(bool bFree)
 	SnapCool = 1.6f;
 	FVector L; FRotator R; PC->GetPlayerViewPoint(L, R);
 	Cam->SetWorldLocationAndRotation(L, R);
-	Flash->SetWorldLocation(L + R.Vector() * 60.f); Flash->SetVisibility(true); FlashT = 0.2f; CaptureIn = 2;
+	Flash->SetWorldLocation(L + R.Vector() * 60.f); Flash->SetVisibility(true); FlashT = 0.3f; CaptureIn = 10;
 	LunarAudio::Play2D(this, TEXT("SFX_Clunk"), 0.55f, 1.9f);
 	const FVector F = R.Vector();
 	auto InView = [&](const FVector& P, float MaxD) { const FVector V = P - L; const float Dd = V.Size(); return Dd < MaxD && FVector::DotProduct(V / FMath::Max(Dd, 1.f), F) > 0.86f; };
@@ -190,7 +190,8 @@ void ALunarScribe::Snap(bool bFree)
 	}
 	if (Mimic && Mimic->IsVisible() && InView(Mimic->GetComponentLocation() + FVector(0, 0, 100), 2500.f)) { PhotoCap = KnockWho ? TEXT("MIREK?") : TEXT("PETR?"); }
 	PhotoT = 6.f;
-	UE_LOG(LogTemp, Display, TEXT("Lunar: snap scribe=%d glyphs=%d film=%d"), bPhotoScribe, Eco->GetLevel(TEXT("glyphs")), Eco->GetLevel(TEXT("film")));
+	const FVector Vs = Pos + FVector(0, 0, 180) - L;
+	UE_LOG(LogTemp, Display, TEXT("Lunar: snap scribe=%d glyphs=%d film=%d active=%d dist=%.0f dot=%.2f nglyph=%d"), bPhotoScribe, Eco->GetLevel(TEXT("glyphs")), Eco->GetLevel(TEXT("film")), bActive, Vs.Size(), FVector::DotProduct(Vs.GetSafeNormal(), F), Glyphs.Num());
 }
 
 void ALunarScribe::Draw(ALunarHUD* H)
@@ -314,15 +315,15 @@ static FAutoConsoleCommandWithWorldAndArgs GScribeTest(TEXT("lunar.scribetest"),
 			auto Shot = [&](const TCHAR* Nm) { if (bShot) { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Screenshots/scr_%02d_%s.png"), N, Nm), true, false); } };
 			const FVector Hall = St->GetActorTransform().TransformPosition(FVector(0, LunarBase::HallY - 300, 120));
 			if (N == 1) { E->SetLevel(TEXT("polaroid"), 1); E->SetLevel(TEXT("film"), 5); Me->SetActorLocation(Hall); PC->SetControlRotation(FRotator(-5.f, St->GetActorRotation().Yaw, 0.f)); }
-			if (N == 2) { Sc->Appear(Me->GetActorLocation() + FRotator(0.f, PC->GetControlRotation().Yaw, 0.f).Vector() * 600.f, 0.f); UE_LOG(LogTemp, Display, TEXT("Lunar: scribetest active=%d"), Sc->bActive); }
-			if (N == 4) { Shot(TEXT("noeye")); Sc->Snap(); }
+			if (N == 2) { Sc->Appear(Me->GetActorLocation() + FRotator(0.f, PC->GetControlRotation().Yaw, 0.f).Vector() * 900.f, 0.f); UE_LOG(LogTemp, Display, TEXT("Lunar: scribetest active=%d"), Sc->bActive); }
+			if (N == 3) { Shot(TEXT("noeye")); Sc->Snap(); }
 			if (N == 6) { Shot(TEXT("photo")); UE_LOG(LogTemp, Display, TEXT("Lunar: scribetest photo scribe=%d freeze=%.1f"), Sc->bPhotoScribe, Sc->Freeze); }
 			if (N == 7) { Sc->Snap(); }
 			if (N == 9) { Shot(TEXT("glyphs")); }
 			if (N == 10) { Sc->StartKnock(); }
 			if (N == 13) { UE_LOG(LogTemp, Display, TEXT("Lunar: scribetest knock t=%.1f"), Sc->KnockT); St->bDoorShut = true; St->bOuterShut = false; St->AirP = 0.f; }
 			if (N == 16) { UE_LOG(LogTemp, Display, TEXT("Lunar: scribetest after open knock=%.1f opened=%d"), Sc->KnockT, E->GetLevel(TEXT("knock_opened"))); }
-			if (N == 17) { Me->O2 = 12.f; }
+			if (N == 17) { Me->O2 = 12.f; St->bDoorShut = false; St->bOuterShut = false; }
 			if (N == 19) { Shot(TEXT("hallu")); UE_LOG(LogTemp, Display, TEXT("Lunar: scribetest o2=%.0f lie=%.0f"), Me->O2, Me->O2Lie); }
 			if (N == 21) { if (!GIsEditor) { FPlatformMisc::RequestExit(false); } }
 		}), 1.5f, true, 4.f);
