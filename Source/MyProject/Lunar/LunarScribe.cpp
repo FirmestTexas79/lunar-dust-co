@@ -320,7 +320,7 @@ void ALunarScribe::TickHallu(float Dt, ULunarEconomySubsystem* Eco, AMyProjectCh
 static FAutoConsoleCommandWithWorldAndArgs GScribeTest(TEXT("lunar.scribetest"), TEXT("Scribe, polaroid, knock, hallucination"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* W)
 	{
-		static FTimerHandle H1; static int32 N = 0; static bool bShot = false; N = 0; bShot = Args.Contains(TEXT("shot"));
+		static FTimerHandle H1; static int32 N = 0; static bool bShot = false, bProbe = false; N = 0; bShot = Args.Contains(TEXT("shot")); bProbe = Args.Contains(TEXT("probe"));
 		W->GetTimerManager().SetTimer(H1, FTimerDelegate::CreateLambda([W]()
 		{
 			++N;
@@ -333,14 +333,7 @@ static FAutoConsoleCommandWithWorldAndArgs GScribeTest(TEXT("lunar.scribetest"),
 			if (N == 1) { E->SetLevel(TEXT("polaroid"), 1); E->SetLevel(TEXT("film"), 5); Me->SetActorLocation(Hall); PC->SetControlRotation(FRotator(-5.f, St->GetActorRotation().Yaw, 0.f)); }
 			if (N == 2) { Sc->Appear(Me->GetActorLocation() + FRotator(0.f, PC->GetControlRotation().Yaw, 0.f).Vector() * 900.f, 0.f); Sc->bForced = true; UE_LOG(LogTemp, Display, TEXT("Lunar: scribetest active=%d"), Sc->bActive); }
 			if (N == 3) { Shot(TEXT("noeye")); Sc->Snap(); }
-			if (N == 5) // změř jas fotky při různé expozici (průměr 0-255 do logu)
-			{
-				for (const float B : { -4.f, -2.f, 0.f, 2.f, 4.f, 6.f, 8.f, 10.f })
-				{
-					GScribeBias = B; Sc->ProbeBias(B);
-				}
-				GScribeBias = 0.5f;
-			}
+			if (N == 5 && bProbe) { for (const float B : { -2.f, 0.f, 2.f, 4.f }) { Sc->ProbeBias(B); } }   // jas fotky při různé expozici (přepíše fotku)
 			if (N == 6) { Shot(TEXT("photo")); UE_LOG(LogTemp, Display, TEXT("Lunar: scribetest photo scribe=%d freeze=%.1f"), Sc->bPhotoScribe, Sc->Freeze); }
 			if (N == 7) { Sc->Snap(); }
 			if (N == 9) { Shot(TEXT("glyphs")); }
