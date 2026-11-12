@@ -233,13 +233,13 @@ bool ALunarRadio::Draw(ALunarHUD* H)
 	{
 		const float Ry = Y + 64 * S + I * 34 * S;
 		if (I == Sel) { H->DrawRect(Gr * 0.25f, X + 14 * S, Ry - 3 * S, LW, 30 * S); }
-		H->DrawText(Rs[I].Title, I == Sel ? Gr : Dim, X + 22 * S, Ry, F, 0.56f * S);
+		H->DrawText(Rs[I].Title, I == Sel ? Gr : Dim, X + 22 * S, Ry, F, 0.64f * S);
 	}
 	if (Rs.IsValidIndex(Sel))
 	{
-		TArray<FString> Ls; Wrap(Rs[Sel].Text, 0.62f, W - LW - 70 * S, Ls);
+		TArray<FString> Ls; Wrap(Rs[Sel].Text, 0.72f, W - LW - 70 * S, Ls);
 		float Ty = Y + 70 * S;
-		for (const FString& L : Ls) { H->DrawText(L, Gr, X + LW + 40 * S, Ty, F, 0.62f * S); Ty += 30 * S; }
+		for (const FString& L : Ls) { H->DrawText(L, Gr, X + LW + 40 * S, Ty, F, 0.72f * S); Ty += 34 * S; }
 		if (Voice && Voice->IsPlaying()) { for (int32 K = 0; K < 32; ++K) { const float A = 0.3f + 0.7f * FMath::Abs(FMath::Sin(T * 9.f + K * 0.7f)) * FMath::FRand(); H->DrawRect(Gr * 0.8f, X + LW + 40 * S + K * 14 * S, Y + Hh - 40 * S - 30 * S * A, 9 * S, 30 * S * A); } } // vlny hlasu
 	}
 	for (float Ly = Y; Ly < Y + Hh; Ly += 3 * S) { H->DrawRect(FLinearColor(0, 0, 0, 0.18f), X, Ly, W, 1 * S); } // řádky obrazovky
