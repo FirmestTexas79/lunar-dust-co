@@ -2,7 +2,7 @@
 #   1) zjednodušené plochy zdí (bez oken a dveří) -> Distribute Points on Faces (Poisson) -> Instance on Points z kolekce GR_WALL
 #      (serepetičky natočené osou X podle normály zdi, náhodný výběr a velikost)
 #   2) prstence střech šestiúhelníků -> body -> GR_ROOF (nádrže, klimatizace, stožáry z make_greebles_blender.py, bedny) s náhodným otočením
-#   3) prověšené kabely (řetězovky mezi střechami, po fasádě a ke kůlům v prachu) -> Set Curve Radius (náhodně) -> Curve to Mesh
+#   3) prověšené kabely (řetězovky mezi střechami, po fasádě a ke kůlům v prachu) -> Curve to Mesh (náhodná tloušťka přes Scale)
 #   Vše Realize Instances a UV do palety M_Palette. Souřadnice: půdorys z LunarBase (cm), v Blenderu y = -y (FBX import do UE zrcadlí Y).
 # Spuštění: LUNAR_OUT=<složka> LUNAR_GR=<složka s SM_Gr*.fbx> python3 make_base_greebles_gn.py
 import os, math, random
@@ -213,9 +213,9 @@ scatter(wall_ob, CW, 1.15, 1.6, 7, True)
 scatter(roof_ob, CR, 2.4, 0.6, 11, False)
 
 ng, gi, go = gn("GN_cables"); L = ng.links.new
-rs = ng.nodes.new('GeometryNodeSetCurveRadius'); L(gi.outputs[0], rs.inputs["Curve"]); L(rnd(ng, 'FLOAT', 0.012, 0.04, 5), rs.inputs["Radius"])
-pc = ng.nodes.new('GeometryNodeCurvePrimitiveCircle'); pc.inputs["Resolution"].default_value = 6; pc.inputs["Radius"].default_value = 1.0
-cm = ng.nodes.new('GeometryNodeCurveToMesh'); L(rs.outputs[0], cm.inputs["Curve"]); L(pc.outputs[0], cm.inputs["Profile Curve"])
+pc = ng.nodes.new('GeometryNodeCurvePrimitiveCircle'); pc.inputs["Resolution"].default_value = 6; pc.inputs["Radius"].default_value = 0.025
+cm = ng.nodes.new('GeometryNodeCurveToMesh'); L(gi.outputs[0], cm.inputs["Curve"]); L(pc.outputs[0], cm.inputs["Profile Curve"])
+L(rnd(ng, 'FLOAT', 0.5, 1.6, 5), cm.inputs["Scale"])                 # Blender 5: tloušťka kabelu přes Scale (poloměr křivky se už nepoužije)
 st = ng.nodes.new('GeometryNodeStoreNamedAttribute'); st.data_type = 'FLOAT2'; st.domain = 'CORNER'
 sock(st.inputs, "Name").default_value = "UVMap"
 val = sock(st.inputs, "Value")
