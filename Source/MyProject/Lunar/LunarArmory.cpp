@@ -140,7 +140,7 @@ void ALunarArmory::Draw(ALunarHUD* H)
 	}
 	FVector Eye = P; FRotator VR = FRotator::ZeroRotator;
 	if (H->PlayerOwner) { H->PlayerOwner->GetPlayerViewPoint(Eye, VR); }
-	for (const ALunarStation* St : TActorRange<ALunarStation>(GetWorld())) { FVector A; FString L; if (St->Kind == 3 && St->Prompt(Eye, VR.Vector(), A, L)) { Try(A, L, 300.f); } }
+	for (const ALunarStation* St : TActorRange<ALunarStation>(GetWorld())) { FVector A; FString L; if ((St->Kind == 3 || St->Kind == 4) && St->Prompt(Eye, VR.Vector(), A, L)) { Try(A, L, 300.f); } }
 	if (const ALunarMycelium* My = ALunarMycelium::Get(GetWorld()); My && My->Ready()) { Try(My->ShelfAt(), TEXT("Ochutnat"), 300.f); }
 	if (const ALunarBasement* Bs = ALunarBasement::Get(GetWorld())) { FVector A; FString L; if (Bs->LorePrompt(P, A, L)) { Try(A, L, 340.f); } }
 	if (const ALunarRadio* Rd = ALunarRadio::Get(GetWorld())) { FVector A; FString L; if (Rd->Prompt(P, A, L)) { Try(A, L, 300.f); } } // rádio správy stanice

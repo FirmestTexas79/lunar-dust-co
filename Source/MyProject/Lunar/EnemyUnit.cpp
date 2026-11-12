@@ -386,8 +386,8 @@ bool AEnemyUnit::TickHunt(float Dt, const FVector& Pos, bool& bHold)
 	if (!bHunt) { return false; }
 	HuntLost = (bSafe || D > FMath::Max(Sight * 1.7, 3200.0)) ? HuntLost + Dt : 0.f;
 	if (HuntLost > (bSafe ? 10.f : 4.f)) { bHunt = false; Think = 0.f; return false; }    // ztratil stopu
-	const FVector Door = ALunarStation::BaseDoorPos(GetWorld());
-	const FVector Out = Door + FVector(0, 260, 0);
+	FVector Out;
+	const FVector Door = ALunarStation::BaseDoorFor(GetWorld(), Pos, Out);   // přední, nebo zadní vchod (otevřený / bližší)
 	if (bInside && !Pl->IsInBase(Pos)) // hráč je uvnitř: přes dveře
 	{
 		TPos = Ground(bOpen && FVector::Dist(Pos, Out) < 220.0 ? Me : Out);
@@ -792,7 +792,7 @@ void AEnemyUnit::TickSpider(float Dt)
 	if (bJumper && !bBurst) { Face = Face.RotateAngleAxis(Twitch, Up); } // skákač: mezi dávkami cukne hlavou do strany
 	const FVector Fwd = FMath::Lerp(GetActorForwardVector(), Face.GetSafeNormal(), FMath::Min(1.f, Dt * (bJumper ? 18.f : 6.f))).GetSafeNormal();
 	FVector Next = Ground(Pos + Dir * Sp * Dt);
-	const bool bDoorway = bHunt && ALunarStation::BaseDoorOpen(GetWorld()) && FVector::Dist(Next, ALunarStation::BaseDoorPos(GetWorld())) < 190.0; // otevřenými dveřmi projde
+	const bool bDoorway = bHunt && ALunarStation::NearOpenDoor(GetWorld(), Next, 190.0); // otevřenými dveřmi projde
 	if (Pl->IsInBase(Next) && !Pl->IsInBase(Pos) && !bDoorway) // zeď základny: zkusit obejít do strany, jinak stát (kousat jde i zvenku)
 	{
 		bool bOk = false;

@@ -37,7 +37,10 @@ public:
 	FVector LockerButton() const;
 	/** Vchod do základny (budova, Kind 3): posuvné dveře, E je zavře / otevře. Zavřené = pavouci se dovnitř nedostanou a hráče nevidí. */
 	static bool BaseDoorOpen(const UWorld* W);
-	static FVector BaseDoorPos(const UWorld* W);   // střed prahu (na podlaze)
+	static FVector BaseDoorPos(const UWorld* W);
+	/** Vchod pro pavouka u From: otevřený (když je jen jeden), jinak bližší; OutSide = místo 2,6 m před ním venku. */
+	static FVector BaseDoorFor(const UWorld* W, const FVector& From, FVector& OutSide);
+	static bool NearOpenDoor(const UWorld* W, const FVector& P, double R);   // střed prahu (na podlaze)
 	bool bDoorShut = false;
 	/** Střed vitríny s houbami (před ní, svět). */
 	FVector ShelfAt() const { return GetActorTransform().TransformPosition(ShelfRel); }
@@ -69,7 +72,13 @@ private:
 	bool bWasDark = false;
 	UPROPERTY() UStaticMeshComponent* BackDoor = nullptr;   // zadní servisní vchod
 	float BackOpen = 0.f;
-	float TipT = 0.f;
+	float TipT = 0.f, CamT = 0.f;
+	int32 CamI = 0;
+	double BackMsgT = -100.0;
+	bool bSongOn = false;
+	UPROPERTY() TArray<class USceneCaptureComponent2D*> Cams;   // kamery nad vchody -> monitory v hale
+	UPROPERTY() class UAudioComponent* Song = nullptr;          // Lenčin zpěv z kapsle
+	UPROPERTY() UStaticMeshComponent* Bench = nullptr;          // garáž: pracovní stůl s nabíječkou
 public:
 	bool bBackShut = true;
 private:

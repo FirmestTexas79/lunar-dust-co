@@ -15,6 +15,9 @@
 #include "ProceduralMeshComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/AudioComponent.h"
+#include "Components/SceneCaptureComponent2D.h"
+#include "Engine/TextureRenderTarget2D.h"
+#include "MyProjectCharacter.h"
 #include "Engine/StaticMesh.h"
 #include "GameFramework/PlayerController.h"
 #include "Components/TextRenderComponent.h"
@@ -344,6 +347,33 @@ void ALunarStation::BuildInterior()
 	}
 	Text(FVector(BackDoorX, -HallY - 40, 290), 14.f, ScOrange, TEXT("SERVISNÍ VCHOD"));
 	Text(FVector(BackDoorX, -HallY + 40, 290), 12.f, FLinearColor(0.85f, 0.8f, 0.7f), TEXT("ZADNÍ VCHOD  /  NA NOC ZAVŘÍT"));
+	// kamery nad oběma vchody a dva monitory v hale nad skříňkami u vchodu (zrnité, pomalý snímek)
+	{
+		UMaterialInterface* PM = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_Poster.M_Poster"));
+		const FVector CamPos[2] = { FVector(0, HallY + 650, 330), FVector(BackDoorX, -HallY - 650, 330) };
+		const FVector CamLook[2] = { FVector(0, HallY, 110), FVector(BackDoorX, -HallY, 110) };
+		const TCHAR* CamName[2] = { TEXT("KAM 1  /  VCHOD"), TEXT("KAM 2  /  SERVIS") };
+		for (int32 I = 0; I < 2; ++I)
+		{
+			UTextureRenderTarget2D* RT = NewObject<UTextureRenderTarget2D>(this);
+			RT->InitAutoFormat(240, 136); RT->UpdateResourceImmediate(true);
+			USceneCaptureComponent2D* SC = NewObject<USceneCaptureComponent2D>(this);
+			SC->SetupAttachment(RootComponent); SC->SetRelativeLocationAndRotation(CamPos[I], (CamLook[I] - CamPos[I]).Rotation());
+			SC->FOVAngle = 75.f; SC->TextureTarget = RT; SC->bCaptureEveryFrame = false; SC->bCaptureOnMovement = false;
+			SC->CaptureSource = ESceneCaptureSource::SCS_FinalColorLDR;
+			SC->PostProcessSettings.bOverride_AutoExposureBias = true; SC->PostProcessSettings.AutoExposureBias = 1.5f;
+			SC->RegisterComponent();
+			Cams.Add(SC);
+			NoCol(Part(TEXT("Cube"), CamPos[I] + FVector(0, 0, 20), FVector(0.3f, 0.2f, 0.15f), ScDark));                    // kamera
+			NoCol(Part(TEXT("Cube"), CamPos[I] + FVector(0, 0, 32), FVector(0.04f, 0.04f, 0.04f), FLinearColor(1.f, 0.05f, 0.03f), FRotator::ZeroRotator, 8.f));
+			const FVector Mon(-380.f + I * 150.f, HallY - 16, 300);
+			NoCol(Part(TEXT("Cube"), Mon + FVector(0, 4, 0), FVector(1.36f, 0.08f, 0.84f), ScDark));                            // rámeček monitoru
+			UStaticMeshComponent* Sc = NoCol(Part(TEXT("Plane"), Mon, FVector(1.24f, 0.72f, 1.f), FLinearColor::White, FRotator(0.f, 180.f, 90.f), 0.f));
+			Sc->SetCastShadow(false);
+			if (PM) { UMaterialInstanceDynamic* M = UMaterialInstanceDynamic::Create(PM, Sc); M->SetTextureParameterValue(TEXT("Tex"), RT); Sc->SetMaterial(0, M); }
+			Text(Mon + FVector(0, -30, 52), 8.f, FLinearColor(0.4f, 1.f, 0.5f), CamName[I]);
+		}
+	}
 	// slabé výplňové světlo bez stínů: tma zůstane jen v koutech a za předměty
 	for (const FVector& At : { FVector(0, 0, 320), FVector(-HexX, 0, 360), FVector(HexX, 0, 360) })
 	{
@@ -564,6 +594,11 @@ void ALunarStation::BuildPod()
 	L->SetIntensityUnits(ELightUnits::Candelas); L->SetIntensity(9.f); L->SetAttenuationRadius(600.f); L->SetLightColor(FLinearColor(1.f, 0.7f, 0.45f)); L->SetCastShadows(true);
 	L->RegisterComponent();
 	PodTally = Text(Fl + Ax * 160.f - Side * 130.f + Up * 110.f, 11.f, FLinearColor(0.75f, 0.72f, 0.65f), TEXT("|")); // čárky za přežité dny (Tick)
+	{ // Lenčin zpěv z reproduktoru v kapsli (v noci, když nejsi uvnitř)
+		USceneComponent* Spk = NewObject<USceneComponent>(this); Spk->SetupAttachment(RootComponent); Spk->SetRelativeLocation(Mid + Up * 60.f); Spk->RegisterComponent();
+		Song = LunarAudio::MakeLoop(Spk, TEXT("VO_LenkaSong_Loop"), 0.55f, 1900.f);
+		NoCol(Part(TEXT("Cube"), Mid + Up * 60.f - Side * 128.f + Ax * 120.f, FVector(0.2f, 0.06f, 0.3f), ScDark, FRotator(0, YawO, 0)));   // vytržený reproduktor
+	}
 	Text(Fl + Ax * 30.f + Side * 130.f + Up * 120.f, 9.f, FLinearColor(0.8f, 0.75f, 0.6f), TEXT("T. K. - 212 dní. Kdo si přečte tohle, ať nevěří rádiu."));
 }
 
@@ -683,6 +718,32 @@ bool ALunarStation::BaseDoorOpen(const UWorld* W)
 	return true;
 }
 
+FVector ALunarStation::BaseDoorFor(const UWorld* W, const FVector& From, FVector& OutSide)
+{
+	for (const ALunarStation* St : TActorRange<ALunarStation>(const_cast<UWorld*>(W)))
+	{
+		if (St->Kind != 3) { continue; }
+		const FTransform& T = St->GetActorTransform();
+		const FVector Front = T.TransformPosition(FVector(0, LunarBase::HallY, 0)), Back = T.TransformPosition(FVector(BackDoorX, -LunarBase::HallY, 0));
+		const bool bF = !St->bDoorShut, bB = !St->bBackShut;
+		const bool bUseBack = bF != bB ? bB : FVector::Dist(From, Back) < FVector::Dist(From, Front); // otevřený vchod, jinak bližší
+		OutSide = (bUseBack ? Back : Front) + T.TransformVector(FVector(0, bUseBack ? -260.0 : 260.0, 0));
+		return bUseBack ? Back : Front;
+	}
+	OutSide = FVector::ZeroVector; return FVector::ZeroVector;
+}
+
+bool ALunarStation::NearOpenDoor(const UWorld* W, const FVector& P, double R)
+{
+	for (const ALunarStation* St : TActorRange<ALunarStation>(const_cast<UWorld*>(W)))
+	{
+		if (St->Kind != 3) { continue; }
+		const FTransform& T = St->GetActorTransform();
+		return (!St->bDoorShut && FVector::Dist(P, T.TransformPosition(FVector(0, LunarBase::HallY, 0))) < R) || (!St->bBackShut && FVector::Dist(P, T.TransformPosition(FVector(BackDoorX, -LunarBase::HallY, 0))) < R);
+	}
+	return false;
+}
+
 FVector ALunarStation::BaseDoorPos(const UWorld* W)
 {
 	for (const ALunarStation* St : TActorRange<ALunarStation>(const_cast<UWorld*>(W))) { if (St->Kind == 3) { return St->GetActorTransform().TransformPosition(St->bDoorShut && !St->bBackShut ? FVector(BackDoorX, -LunarBase::HallY, 0) : FVector(0, LunarBase::HallY, 0)); } }
@@ -691,6 +752,7 @@ FVector ALunarStation::BaseDoorPos(const UWorld* W)
 
 bool ALunarStation::Prompt(const FVector& Eye, const FVector& Dir, FVector& At, FString& Label) const
 {
+	if (Kind == 4) { if (Bench && FVector::Dist(Eye, Bench->GetComponentLocation()) < 230.f) { At = Bench->GetComponentLocation() + FVector(0, 0, 90); Label = TEXT("Nabít baterku"); return true; } return false; }
 	if (Door && FVector::Dist(Eye, Door->GetComponentLocation()) < 260.f) { At = GetActorTransform().TransformPosition(FVector(0, LunarBase::HallY - 60, 200)); Label = bDoorShut ? TEXT("Otevřít dveře") : TEXT("Zavřít dveře"); return true; }
 	if (BackDoor && FVector::Dist(Eye, BackDoor->GetComponentLocation()) < 260.f) { At = GetActorTransform().TransformPosition(FVector(BackDoorX, -LunarBase::HallY + 60, 200)); Label = bBackShut ? TEXT("Otevřít zadní dveře") : TEXT("Zavřít zadní dveře"); return true; }
 	if (PodPrompt(Eye, At, Label)) { return true; }
@@ -778,6 +840,13 @@ void ALunarStation::BuildGarage()
 		if (UAudioComponent* Hum = LunarAudio::MakeLoop(L, TEXT("SFX_Neon_Hum"), 0.4f, 1100.f)) { Hum->Play(); }
 	}
 	Text(FVector(560, 0, 524), 30.f, FLinearColor(0.35f, 0.95f, 1.f), TEXT("GARÁŽ  24/7"));
+	// pracovní stůl uvnitř u zadní stěny: nabíječka baterky (E), nářadí na zdi
+	Bench = Part(TEXT("Cube"), FVector(-360, 330, 45), FVector(0.7f, 1.8f, 0.9f), ScSteel);
+	NoCol(Part(TEXT("Cube"), FVector(-360, 330, 92), FVector(0.74f, 1.84f, 0.05f), ScOrange));
+	NoCol(Part(TEXT("Cube"), FVector(-380, 400, 112), FVector(0.25f, 0.3f, 0.35f), ScDark));
+	NoCol(Part(TEXT("Cube"), FVector(-366, 400, 118), FVector(0.02f, 0.2f, 0.12f), FLinearColor(0.2f, 1.f, 0.3f), FRotator::ZeroRotator, 3.f)); // nabíječka
+	for (int32 K = 0; K < 6; ++K) { NoCol(Part(TEXT("Cube"), FVector(-396, 250.f + K * 30.f, 160.f + 12.f * (K % 2)), FVector(0.03f, 0.04f, 0.3f + 0.1f * (K % 3)), K % 2 ? ScSteel : ScOrange)); } // nářadí
+	Text(FVector(-330, 330, 150), 10.f, FLinearColor(0.4f, 1.f, 0.5f), TEXT("[E] NABÍT BATERKU"));
 	Text(FVector(520, 0, 690), 40.f, ScOrange, TEXT("GARÁŽ"));
 	Text(FVector(550, 410, 300), 12.f, ScOrange, TEXT("[E] Garáž: vozidla a vylepšení"));
 }
@@ -927,6 +996,13 @@ void ALunarStation::Use(ULunarEconomySubsystem* Eco, APlayerController* PC, UPri
 		}
 		return;
 	}
+	if (Kind == 4 && Bench && HitAt && FVector::Dist(*HitAt, Bench->GetComponentLocation()) < 170.0) // pracovní stůl: baterka hned plná
+	{
+		if (AMyProjectCharacter* Me = PC ? Cast<AMyProjectCharacter>(PC->GetPawn()) : nullptr) { Me->Battery = 100.f; }
+		LunarAudio::PlayAt(this, TEXT("SFX_Unlock"), Bench->GetComponentLocation(), 0.6f, 1500.f);
+		if (Eco) { Eco->ShowMessage(FText::FromString(TEXT("Baterka nabitá. Nabíječka u stolu je rychlejší než v hale.")), 3.f); }
+		return;
+	}
 	if (Kind == 4) { LunarStationUi::Open(Eco, PC, 4); return; }
 	if (Kind < 2) { LunarStationUi::Open(Eco, PC, Kind + 1); return; }
 	if (Hit == Button || (HitAt && Button && FVector::Dist(*HitAt, Button->GetComponentLocation()) < 35.0)) // kolize modelu depozitu tlačítko obalí: stačí mířit kousek od něj
@@ -974,6 +1050,29 @@ void ALunarStation::Tick(float Dt)
 			Eco->ShowMessage(FText::FromString(TEXT("VÝPADEK PROUDU. Základna jede jen na rudá nouzová světla. Nouzová páka v dílně obnoví napájení.")), 6.f, TEXT("blip_ghost"));
 		}
 		bWasDark = bDark;
+		if (bDark && BackDoor && FMath::FRand() < Dt * 0.006f) // něco obchází základnu a zkouší to zezadu
+		{
+			LunarAudio::PlayAt(this, FMath::RandBool() ? TEXT("SFX_Chitin") : TEXT("SFX_Amb_Knock"), BackDoor->GetComponentLocation(), 0.8f, 2600.f);
+			if (GetWorld()->GetTimeSeconds() - BackMsgT > 90.0) { BackMsgT = GetWorld()->GetTimeSeconds(); Eco->ShowMessage(FText::FromString(bBackShut ? TEXT("Něco škrábe na zadní dveře.") : TEXT("Zadní dveře jsou otevřené. A něco je za nimi.")), 4.f, TEXT("blip_ghost")); }
+		}
+		const APawn* Pc = GetWorld()->GetFirstPlayerController() ? GetWorld()->GetFirstPlayerController()->GetPawn() : nullptr;
+		if (Cams.Num() && Pc && FVector::Dist(Pc->GetActorLocation(), GetActorTransform().TransformPosition(FVector(-310, LunarBase::HallY, 300))) < 1600.f && (CamT -= Dt) < 0.f)
+		{
+			CamT = 0.12f; CamI = (CamI + 1) % Cams.Num();                             // monitory v hale: snímek z jedné kamery za druhou
+			if (Cams[CamI]) { Cams[CamI]->CaptureScene(); }
+		}
+		if (Song && PodCrate && Pc)
+		{
+			const float Dp = FVector::Dist(Pc->GetActorLocation(), PodCrate->GetComponentLocation());
+			const bool bIn = LunarBase::Inside(Pc->GetActorLocation().X - GetActorLocation().X, Pc->GetActorLocation().Y - GetActorLocation().Y, 0.0);
+			const bool bSing = bDark && bIn && Dp > 380.f;
+			if (bSing != bSongOn) { bSongOn = bSing; LunarAudio::SetOn(Song, bSing, 1.5f); }
+			if (bDark && Dp < 380.f && Eco->GetLevel(TEXT("pod_song")) == 0 && Eco->GetLevel(TEXT("pod_seen")) > 0)
+			{
+				Eco->SetLevel(TEXT("pod_song"), 1);
+				Eco->ShowMessage(FText::FromString(TEXT("Zpěv utichl. Reproduktor je vytržený ze zdi a dráty jsou ještě teplé.")), 5.f, TEXT("blip_ghost"));
+			}
+		}
 		const APawn* Pw = GetWorld()->GetFirstPlayerController() ? GetWorld()->GetFirstPlayerController()->GetPawn() : nullptr;
 		if (Sil && SilRun < 0.f && bDark && Pw && LunarBase::Inside(Pw->GetActorLocation().X - GetActorLocation().X, Pw->GetActorLocation().Y - GetActorLocation().Y, 0.0))
 		{
