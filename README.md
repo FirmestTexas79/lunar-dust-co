@@ -122,6 +122,8 @@ Z první osoby ho vidíš jen jako stín a ruce, třetí osobu zapneš klávesou
 | J | deník (journal): úkoly a zápisy |
 | K | seznam achievementů |
 | L | baterka na přilbě (asi 90 s, dobíjí se v základně; pavouci tě s ní vidí zdálky) |
+| 5 / 6 | lékárnička (+50 životů, strhne pavučinu) / prášky na hlavu (vrátí jeden dílek mysli); kupují se v automatu v hale |
+| E u automatu / švih páčidlem | koupit, co se před automatem vznáší (náboje, lékárnička, prášky) / automat se otřese a přepne nabídku (občas něco vyplivne) |
 | Shift | sprint (stojí výdrž) |
 | V | první / třetí osoba |
 | Esc (v editoru P) | pauza: pokračovat, uložit, načíst, nastavení, hlavní menu, vypnout |
