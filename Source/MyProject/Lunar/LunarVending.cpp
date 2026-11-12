@@ -10,6 +10,7 @@
 #include "Components/PointLightComponent.h"
 #include "Engine/StaticMesh.h"
 #include "EngineUtils.h"
+#include "Kismet/GameplayStatics.h"
 #include "HAL/IConsoleManager.h"
 #include "UnrealClient.h"
 #include "Misc/Paths.h"
@@ -208,6 +209,17 @@ void ALunarVending::Tick(float Dt)
 	const ADayNightDirector* DN = TActorIterator<ADayNightDirector>(GetWorld()) ? *TActorIterator<ADayNightDirector>(GetWorld()) : nullptr;
 	const bool bNight = DN && DN->IsDark();                                       // v noci zlobí: displej vypadává, hologram se trhá, občas chrčí
 	if (bNight && FMath::FRand() < Dt * 0.12f) { LunarAudio::Play2D(this, TEXT("SFX_Static_Burst"), 0.12f, 0.6f); Shake = FMath::Max(Shake, 0.25f); }
+	if (bNight) // jednou za hru v noci: z automatu promluví zpomalený zkreslený Tomáš
+	{
+		ULunarEconomySubsystem* VEco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>();
+		const APawn* Pw = GetWorld()->GetFirstPlayerController() ? GetWorld()->GetFirstPlayerController()->GetPawn() : nullptr;
+		if (VEco && Pw && VEco->GetLevel(TEXT("vend_voice")) == 0 && FVector::Dist(Pw->GetActorLocation(), GetActorLocation()) < 450.f && FMath::FRand() < Dt * 0.25f)
+		{
+			VEco->SetLevel(TEXT("vend_voice"), 1); Shake = 1.f;
+			if (USoundBase* S = LunarAudio::Load(TEXT("VO_Call_7"))) { UGameplayStatics::PlaySoundAtLocation(this, S, GetActorLocation() + FVector(0, 0, 150), 0.9f, 0.55f, 0.f, LunarAudio::Att(1500.f)); }
+			VEco->ShowMessage(FText::FromString(TEXT("Z automatu zachrčí zpomalený hlas: „...ne-ku-puj... si... to...“")), 5.f, TEXT("blip_ghost"));
+		}
+	}
 	const bool bFlick = (Shake > 0.2f && FMath::FRand() < 0.5f) || (bNight && FMath::FRand() < 0.25f);
 	for (UStaticMeshComponent* L : Lit) { if (L) { L->SetVisibility(!bFlick); } }
 	if (Glow) { Glow->SetIntensity(bFlick ? 0.5f : 4.f + 0.6f * FMath::Sin(T * 3.f)); }
