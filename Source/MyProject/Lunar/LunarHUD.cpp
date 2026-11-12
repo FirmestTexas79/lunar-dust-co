@@ -11,6 +11,7 @@
 #include "Lunar/LunarMycelium.h"
 #include "Lunar/LunarDiary.h"
 #include "Lunar/LunarIntro.h"
+#include "Lunar/LunarHideSpot.h"
 #include "Lunar/EnemyUnit.h"
 #include "Lunar/LunarVehicle.h"
 #include "Lunar/LunarBasement.h"
@@ -420,6 +421,7 @@ void ALunarHUD::DrawHUD()
 	if (ALunarIntro* In = ALunarIntro::Get(GetWorld()); In && In->Draw(this)) { return; } // úvod nové hry (nápověda se kreslí přes HUD)
 	if (ALunarDiary* Dy = ALunarDiary::Get(GetWorld()); Dy && Dy->Draw(this)) { return; } // deník (J) // konec ROZPUŠTĚN: zelená mlha, chodba, spis
 	if (ALunarArmory* Arm = ALunarArmory::Get(GetWorld())) { Arm->Draw(this); } // [E] Vzít pistoli
+	if (ALunarHideSpot* Hs = ALunarHideSpot::Occupied(GetWorld()); Hs && Hs->Draw(this)) { return; } // v úkrytu: štěrbiny, dech
 	if (AMyProjectCharacter* VMe = Cast<AMyProjectCharacter>(PC->GetPawn()); VMe && !Eco->IsMenuOpen()) // životy, výdrž, mysl nad lištou nástrojů
 	{
 		const float Sv = Canvas->SizeY / 720.f, X0 = Canvas->SizeX * 0.5f - 412.f * Sv, Y0 = 598.f * Sv, SegW = 74.f * Sv, SegH = 13.f * Sv, Gap = 4.f * Sv;

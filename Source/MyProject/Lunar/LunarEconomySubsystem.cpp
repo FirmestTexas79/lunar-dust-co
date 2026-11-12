@@ -26,6 +26,7 @@
 #include "Lunar/LunarMycelium.h"
 #include "Lunar/LunarDiary.h"
 #include "Lunar/LunarIntro.h"
+#include "Lunar/LunarHideSpot.h"
 #include "Lunar/LunarAmbience.h"
 #include "Lunar/LunarVehicle.h"
 #include "MyProjectCharacter.h"
@@ -717,6 +718,7 @@ void ULunarEconomySubsystem::Tick(float DeltaTime)
 					if (ALunarAmbience* Amb = GetWorld()->SpawnActor<ALunarAmbience>(FVector::ZeroVector, FRotator::ZeroRotator)) { Amb->Init(Pl); } // zvuky prostředí, ozvěny, kroky, barvy obrazu
 					if (ALunarMycelium* My = GetWorld()->SpawnActor<ALunarMycelium>(FVector::ZeroVector, FRotator::ZeroRotator)) { My->Init(Pl); } // skrytý konec ROZPUŠTĚN
 					GetWorld()->SpawnActor<ALunarDiary>(FVector::ZeroVector, FRotator::ZeroRotator); // deník (J)
+					ALunarHideSpot::SpawnAll(GetWorld(), Pl); // úkryty pro noc
 					if (ALunarIntro* In = GetWorld()->SpawnActor<ALunarIntro>(FVector::ZeroVector, FRotator::ZeroRotator)) { In->Init(Pl); } // úvod nové hry
 				}
 				bTeleported = true;

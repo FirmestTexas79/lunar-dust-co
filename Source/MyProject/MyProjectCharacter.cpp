@@ -1,6 +1,7 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "MyProjectCharacter.h"
+#include "Lunar/LunarHideSpot.h"
 #include "Lunar/LunarMycelium.h"
 #include "Lunar/LunarPlanet.h"
 #include "Lunar/LunarStation.h"
@@ -1108,7 +1109,8 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 				ALunarTower* Tw = bHit ? Cast<ALunarTower>(SH.GetActor()) : nullptr; // věž / sklad munice: vysypat prach
 				if (!Tw && !bDrive && Ct < 0) { Tw = ALunarTower::Near(GetWorld(), bHit ? FVector(SH.ImpactPoint) : GetActorLocation(), 260.f); }
 				ALunarBellwether* Bw = bDrive ? nullptr : ALunarBellwether::Get(GetWorld());
-				if (Fin && Fin->Use(bHit ? SH.GetComponent() : nullptr, GetActorLocation())) {} // BATSIGNAL, auto v kráteru (konec hry)
+				if (!bDrive && ALunarHideSpot::UseE(GetWorld(), this)) {} // úkryt: zalézt / vylézt
+				else if (Fin && Fin->Use(bHit ? SH.GetComponent() : nullptr, GetActorLocation())) {} // BATSIGNAL, auto v kráteru (konec hry)
 				else if (Bw && Bw->UseLever(bHit ? SH.GetComponent() : nullptr, GetActorLocation())) {} // nouzová páka v hale
 				else if (ALunarArmory* Arm = bDrive ? nullptr : ALunarArmory::Get(GetWorld()); Arm && Arm->UsePickup(bHit ? SH.GetComponent() : nullptr, GetActorLocation())) {} // pistole na stole, houby z meteoritu, skříňka a duhové tlačítko
 				else if (ALunarRobots* Rb = bDrive ? nullptr : (TActorIterator<ALunarRobots>(GetWorld()) ? *TActorIterator<ALunarRobots>(GetWorld()) : nullptr); Rb && Rb->Unweb(VL, VR.Vector())) // zapředený robot: E strhne pavučinu
@@ -1395,7 +1397,7 @@ void AMyProjectCharacter::ExitVehicle(ULunarEconomySubsystem* Eco)
 
 void AMyProjectCharacter::DoJumpStart()
 {
-	if (bDrive || DeathT >= 0.f) { return; }
+	if (bDrive || DeathT >= 0.f || HideSpot.IsValid()) { return; } // v úkrytu je mezerník zadržení dechu
 	if (GetCharacterMovement()->IsMovingOnGround() && !UseStamina(10.f)) { return; } // skok stojí výdrž
 	// pass Jump to the character
 	Jump();

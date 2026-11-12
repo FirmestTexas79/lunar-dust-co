@@ -203,6 +203,7 @@ public:
 	bool bSprint = false, bExhausted = false, bFlash = false;   // bFlash: baterka (L) – vidíš, ale pavouci vidí tebe
 	UPROPERTY() class USpotLightComponent* Flash = nullptr;
 	TArray<FWebDot> WebDots;
+	TWeakObjectPtr<class ALunarHideSpot> HideSpot;   // úkryt, ve kterém hráč sedí (E)
 	void Hurt(float Amount);
 	void WebHit(float Amount, float Secs, float Slow);
 	bool UseStamina(float Amount);

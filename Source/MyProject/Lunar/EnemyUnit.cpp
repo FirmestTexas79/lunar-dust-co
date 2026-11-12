@@ -14,6 +14,7 @@
 #include "Lunar/LunarNest.h"
 #include "MyProjectCharacter.h"
 #include "Lunar/LunarStation.h"
+#include "Lunar/LunarHideSpot.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
@@ -356,6 +357,19 @@ bool AEnemyUnit::TickHunt(float Dt, const FVector& Pos, bool& bHold)
 	const ALunarPlanet* Pl = Planet.Get();
 	AMyProjectCharacter* Ch = GetWorld()->GetFirstPlayerController() ? Cast<AMyProjectCharacter>(GetWorld()->GetFirstPlayerController()->GetPawn()) : nullptr;
 	if (!Pl || !Ch || Ch->IsDriving() || Ch->DeathT >= 0.f) { bHunt = false; return false; }
+	if (ALunarHideSpot* Hs = Ch->HideSpot.Get()) // hráč v úkrytu: kdo ho viděl zalézt nebo slyšel dýchat, úkryt rozerve
+	{
+		if (!bHunt) { return false; }
+		if (Hs->bSeenEnter)
+		{
+			TPos = Ground(Hs->Mouth());
+			if (FVector::Dist(Pos, Hs->Mouth()) < 260.0) { bHold = true; if (Hs->Rip(this, Dt)) { BiteCool = 1.6f; } }
+			return true;
+		}
+		HuntLost += Dt; TPos = Ground(Hs->Mouth() + Hs->Front() * 300.0); // čenichá kolem, pak odejde
+		if (HuntLost > 8.f) { bHunt = false; Think = 0.f; return false; }
+		return true;
+	}
 	const FVector Me = Ch->GetActorLocation();
 	const double D = FVector::Dist(Pos, Me);
 	const bool bInside = Pl->IsInBase(Me), bOpen = ALunarStation::BaseDoorOpen(GetWorld());
