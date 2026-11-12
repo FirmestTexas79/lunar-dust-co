@@ -62,6 +62,7 @@ private:
 	void BuildPod();
 	bool PodPrompt(const FVector& Eye, FVector& At, FString& Label) const;
 	bool PodReady() const;
+	int32 PodTally = -1;
 	UPROPERTY() UStaticMeshComponent* PodCrate = nullptr;
 	UPROPERTY() class UPointLightComponent* FrontLight = nullptr;
 	float FrontT = 3.f;

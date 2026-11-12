@@ -1,6 +1,7 @@
 #include "Lunar/LunarAmbience.h"
 #include "Lunar/LunarPlanet.h"
 #include "Lunar/LunarAudio.h"
+#include "MyProjectCharacter.h"
 #include "Lunar/LunarStation.h"
 #include "Lunar/LunarBellwether.h"
 #include "Lunar/LunarEconomySubsystem.h"
@@ -73,7 +74,15 @@ void ALunarAmbience::Tick(float Dt)
 	const bool bCatch = Bw && (Bw->IsCatching() || Bw->State == ALunarBellwether::EBell::Ending);
 	const float Mute = (bMenu || bCatch) ? 0.f : 1.f;
 	if (BaseTone) { BaseTone->AdjustVolume(0.2f, FMath::Max(0.001f, In * Mute)); }
-	if (Suit) { Suit->AdjustVolume(0.2f, FMath::Max(0.001f, (1.f - In) * Mute * (Eco->bDriving ? 0.4f : 1.f))); }
+	if (Suit) // dech postavy: v klidu jemný všude, při sprintu a únavě silnější a rychlejší
+	{
+		static float Exert = 0.f;
+		const AMyProjectCharacter* Me = Cast<AMyProjectCharacter>(GetWorld()->GetFirstPlayerController() ? GetWorld()->GetFirstPlayerController()->GetPawn() : nullptr);
+		const float Want = Me ? FMath::Max(Me->bSprint ? 1.f : 0.f, 1.f - Me->Stamina / 100.f) : 0.f;
+		Exert = FMath::FInterpTo(Exert, Want, 0.2f, Want > Exert ? 3.f : 0.6f);
+		Suit->SetPitchMultiplier(1.f + 0.35f * Exert);
+		Suit->AdjustVolume(0.2f, FMath::Max(0.001f, (0.25f + 0.75f * Exert) * FMath::Lerp(0.6f, 1.f, 1.f - In) * Mute * (Eco->bDriving ? 0.4f : 1.f)));
+	}
 	for (UAudioComponent* A : Fluoro) { A->AdjustVolume(0.3f, FMath::Max(0.001f, Mute * (Eco->bEmergency ? 0.f : 1.f))); } // nouzové napájení: zářivky zhasnou
 	// barvy obrazu: v základně zelenavé zářivky, venku studeno a bez barev, v noci ještě tmavší a odbarvenější
 	if (Grade)

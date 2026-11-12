@@ -102,6 +102,7 @@ void ALunarStation::Poly(const TArray<FVector2D>& Pts, float Z, const FLinearCol
 }
 
 using namespace LunarPod;
+static int32 PodToday(const UWorld* W);
 namespace
 {
 	const FLinearColor ScWhite(0.5f, 0.51f, 0.55f), ScOrange(1.f, 0.38f, 0.04f), ScDark(0.08f, 0.09f, 0.11f), ScSteel(0.45f, 0.48f, 0.55f),
@@ -511,6 +512,7 @@ void ALunarStation::BuildPod()
 	L->SetupAttachment(RootComponent); L->SetRelativeLocation(Mid + Up * 90.f);
 	L->SetIntensityUnits(ELightUnits::Candelas); L->SetIntensity(4.f); L->SetAttenuationRadius(520.f); L->SetLightColor(FLinearColor(1.f, 0.75f, 0.5f)); L->SetCastShadows(false);
 	L->RegisterComponent();
+	PodTally = Text(Fl + Ax * 160.f - Side * 130.f + Up * 110.f, 11.f, FLinearColor(0.75f, 0.72f, 0.65f), TEXT("|")); // čárky za přežité dny (Tick)
 	Text(Fl + Ax * 30.f + Side * 130.f + Up * 120.f, 9.f, FLinearColor(0.8f, 0.75f, 0.6f), TEXT("T. K. - 212 dní. Kdo si přečte tohle, ať nevěří rádiu."));
 }
 
@@ -872,6 +874,18 @@ void ALunarStation::Tick(float Dt)
 			Eco->SetLevel(TEXT("pod_seen"), 1);
 			LunarAudio::Play2D(this, TEXT("SFX_Radio_Static"), 0.5f, 0.8f);
 			Eco->ShowMessage(FText::FromString(TEXT("Z haly zašumí rádio: „...vidím tě v sedmičce. Nesahej na jeho věci.“")), 6.f, TEXT("blip_ghost"));
+		}
+	}
+	if (PodCrate && Labels.IsValidIndex(PodTally)) // čárky ve skupinách po pěti; v noci občas kroky v kapsli, když tam nejsi
+	{
+		const int32 Days = FMath::Clamp(PodToday(GetWorld()), 1, 60);
+		FString T; for (int32 I = 1; I <= Days; ++I) { T += (I % 5 == 0) ? TEXT("/ ") : TEXT("|"); }
+		Labels[PodTally].S = T;
+		const ADayNightDirector* DN = TActorIterator<ADayNightDirector>(GetWorld()) ? *TActorIterator<ADayNightDirector>(GetWorld()) : nullptr;
+		const APawn* Pw = GetWorld()->GetFirstPlayerController() ? GetWorld()->GetFirstPlayerController()->GetPawn() : nullptr;
+		if (DN && DN->IsDark() && Pw && FVector::Dist(Pw->GetActorLocation(), PodCrate->GetComponentLocation()) > 900.f && FMath::FRand() < Dt * 0.015f)
+		{
+			LunarAudio::PlayAt(this, FMath::RandBool() ? TEXT("SFX_Amb_Steps") : TEXT("SFX_Amb_Knock"), PodCrate->GetComponentLocation(), 0.7f, 3000.f);
 		}
 	}
 	if (FlickLight) // vadná zářivka v hale: většinou svítí, občas zakoktá sérií záblesků
