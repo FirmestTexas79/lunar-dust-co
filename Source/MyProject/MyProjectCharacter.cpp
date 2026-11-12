@@ -51,6 +51,8 @@
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
 #include "Engine/World.h"
+#include "HAL/IConsoleManager.h"
+#include "TimerManager.h"
 
 // E na tanker na pásu: sebere ho do batohu (nebo do vozidla); vrátí kg
 static double PickTanker(ULunarEconomySubsystem* Eco, const FVector& Aim)
