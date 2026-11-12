@@ -170,7 +170,8 @@ void ALunarScribe::BuildBoard()
 	{
 		const FVector P = B + FVector(-58.f + (I % 3) * 58.f, -4.f, 26.f - (I / 3) * 56.f);
 		const float Tilt = FMath::FRandRange(-7.f, 7.f);
-		LunarVisual::Tint(Make(Cube, P + FVector(0, 1.5f, -4.f), FVector(0.44f, 0.01f, 0.52f), FRotator(Tilt, 0.f, 0.f)), FLinearColor(0.9f, 0.88f, 0.82f), 0.3f);
+		UStaticMeshComponent* Fr = Make(Cube, P + FVector(0, 1.5f, -4.f), FVector(0.44f, 0.01f, 0.52f), FRotator(Tilt, 0.f, 0.f));
+		LunarVisual::Tint(Fr, FLinearColor(0.9f, 0.88f, 0.82f), 0.3f); Fr->SetVisibility(false); Frames.Add(Fr);
 		UStaticMeshComponent* Pic = Make(Plane, P, FVector(0.38f, 0.38f, 1.f), FRotator(0.f, 180.f, 90.f + Tilt));
 		UMaterialInstanceDynamic* M = UMaterialInstanceDynamic::Create(PM, Pic); M->SetTextureParameterValue(TEXT("Tex"), Shots[I]); Pic->SetMaterial(0, M);
 		Pic->SetVisibility(false); Pins.Add(Pic);
@@ -178,6 +179,16 @@ void ALunarScribe::BuildBoard()
 }
 
 FVector ALunarScribe::BoardAt() const { return Pins.Num() > 1 ? Pins[1]->GetComponentLocation() : FVector::ZeroVector; }
+
+void ALunarScribe::LogGhost()
+{
+	for (UTextureRenderTarget2D* RT : { Ghost, Photo })
+	{
+		TArray<FColor> Px; if (RT) { RT->GameThread_GetRenderTargetResource()->ReadPixels(Px); }
+		double Sum = 0.0; for (const FColor& C : Px) { Sum += (C.R + C.G + C.B) / 3.0; }
+		UE_LOG(LogTemp, Display, TEXT("Lunar: ghost rt avg=%.1f same=%d target=%d"), Px.Num() ? Sum / Px.Num() : -1.0, RT == Photo, Cam && Cam->TextureTarget == RT);
+	}
+}
 
 void ALunarScribe::GhostShot(APawn* Me)
 {
@@ -265,7 +276,7 @@ void ALunarScribe::Snap(bool bFree)
 	SnapCool = 1.6f;
 	FVector L; FRotator R; PC->GetPlayerViewPoint(L, R);
 	const int32 Slot = ShotN++ % 6;
-	Photo = Shots[Slot]; Cam->TextureTarget = Photo; ShotPose[Slot] = FTransform(R, L); if (Pins.IsValidIndex(Slot)) { Pins[Slot]->SetVisibility(true); }
+	Photo = Shots[Slot]; Cam->TextureTarget = Photo; ShotPose[Slot] = FTransform(R, L); if (Pins.IsValidIndex(Slot)) { Pins[Slot]->SetVisibility(true); Frames[Slot]->SetVisibility(true); }
 	Cam->SetWorldLocationAndRotation(L, R);
 	if (APawn* P = PC->GetPawn()) { Cam->HiddenActors.AddUnique(P); }   // jinak je v záběru vnitřek vlastní hlavy
 	Flash->SetWorldLocation(L + R.Vector() * 60.f); Flash->SetVisibility(true); FlashT = 0.3f; CaptureIn = 10;
@@ -447,7 +458,7 @@ static FAutoConsoleCommandWithWorldAndArgs GScribeTest(TEXT("lunar.scribetest"),
 			if (N == 20) { Me->O2 = 100.f; E->SetLevel(TEXT("film"), 1); Sc->Snap(); UE_LOG(LogTemp, Display, TEXT("Lunar: scribetest last ghost=%d"), E->GetLevel(TEXT("ghost_photo"))); }
 			if (N == 21) { Sc->GhostShot(Me); }
 			if (N == 22) { Sc->RevealGhost(); }
-			if (N == 23) { Shot(TEXT("ghost")); Sc->Haunt(0); }
+			if (N == 23) { Sc->LogGhost(); Shot(TEXT("ghost")); Sc->Haunt(0); }
 			if (N == 24)
 			{
 				const FVector B = Sc->BoardAt(), Fwd = St->GetActorTransform().TransformVectorNoScale(FVector(-1, 0, 0));
@@ -456,7 +467,7 @@ static FAutoConsoleCommandWithWorldAndArgs GScribeTest(TEXT("lunar.scribetest"),
 				UE_LOG(LogTemp, Display, TEXT("Lunar: scribetest board=%s me=%s tp=%d"), *B.ToCompactString(), *Me->GetActorLocation().ToCompactString(), bTp);
 			}
 			if (N == 25) { PC->SetControlRotation(FRotator(0.f, St->GetActorTransform().TransformVectorNoScale(FVector(-1, 0, 0)).Rotation().Yaw, 0.f)); }
-			if (N == 26) { Shot(TEXT("board")); UE_LOG(LogTemp, Display, TEXT("Lunar: scribetest board yaw=%.0f"), PC->GetControlRotation().Yaw); }
+			if (N == 26) { Sc->LogGhost(); Shot(TEXT("board")); UE_LOG(LogTemp, Display, TEXT("Lunar: scribetest board yaw=%.0f"), PC->GetControlRotation().Yaw); }
 			if (N == 27) { if (!GIsEditor) { FPlatformMisc::RequestExit(false); } }
 		}), 1.5f, true, 4.f);
 	}));

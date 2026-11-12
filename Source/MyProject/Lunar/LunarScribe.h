@@ -41,6 +41,7 @@ public:
 	/** Nástěnka v hale (6 posledních fotek): v noci na jedné fotce přibude Písař. */
 	void Haunt(int32 Slot);
 	FVector BoardAt() const;
+	void LogGhost();
 	bool bActive = false, bRetreat = false, bForced = false;   // bForced: test/konzole, i ve dne
 	float Freeze = 0.f, Life = 0.f;
 	FVector Pos = FVector::ZeroVector;
@@ -54,6 +55,7 @@ private:
 	UPROPERTY() USceneCaptureComponent2D* Cam = nullptr;
 	UPROPERTY() TArray<UTextureRenderTarget2D*> Shots;      // 6 fotek, visí na nástěnce
 	UPROPERTY() TArray<UStaticMeshComponent*> Pins;
+	UPROPERTY() TArray<UStaticMeshComponent*> Frames;
 	UPROPERTY() UTextureRenderTarget2D* Ghost = nullptr;      // nevyvolaná poslední fotka
 	TArray<FTransform> ShotPose;
 	int32 ShotN = 0, HauntDay = -1, HauntSlot = -1, GhostDay = -1;
