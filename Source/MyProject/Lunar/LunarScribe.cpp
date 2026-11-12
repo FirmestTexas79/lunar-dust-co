@@ -27,10 +27,10 @@
 
 namespace
 {
-	const TCHAR* Words[8] = { TEXT("TOMÁŠ"), TEXT("NEBYL"), TEXT("PRVNÍ."), TEXT("ZVON"), TEXT("ZVONÍ"), TEXT("PRO"), TEXT("KAŽDÉHO"), TEXT("ZAMETAČE.") };
-	UStaticMesh* Mesh(const TCHAR* N) { return LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/Art/Meshes/%s.%s"), N, N)); }
-	ADayNightDirector* Director(UWorld* W) { return TActorIterator<ADayNightDirector>(W) ? *TActorIterator<ADayNightDirector>(W) : nullptr; }
-	ALunarStation* House(UWorld* W) { for (ALunarStation* St : TActorRange<ALunarStation>(W)) { if (St->Kind == 3) { return St; } } return nullptr; }
+	const TCHAR* ScWords[8] = { TEXT("TOMÁŠ"), TEXT("NEBYL"), TEXT("PRVNÍ."), TEXT("ZVON"), TEXT("ZVONÍ"), TEXT("PRO"), TEXT("KAŽDÉHO"), TEXT("ZAMETAČE.") };
+	UStaticMesh* ScMesh(const TCHAR* N) { return LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/Art/Meshes/%s.%s"), N, N)); }
+	ADayNightDirector* ScDirector(UWorld* W) { return TActorIterator<ADayNightDirector>(W) ? *TActorIterator<ADayNightDirector>(W) : nullptr; }
+	ALunarStation* ScHouse(UWorld* W) { for (ALunarStation* St : TActorRange<ALunarStation>(W)) { if (St->Kind == 3) { return St; } } return nullptr; }
 }
 
 ALunarScribe::ALunarScribe()
@@ -78,7 +78,7 @@ void ALunarScribe::Tick(float Dt)
 	if (!Cam) // jednou: Písař, foťák (záznam + blesk), smyčka šepotu, mimik a halucinace
 	{
 		Body = NewObject<UStaticMeshComponent>(this); Body->SetupAttachment(RootComponent); Body->RegisterComponent();
-		Body->SetStaticMesh(Mesh(TEXT("SM_Scribe"))); Body->SetCollisionEnabled(ECollisionEnabled::NoCollision); Body->SetCastShadow(false);
+		Body->SetStaticMesh(ScMesh(TEXT("SM_Scribe"))); Body->SetCollisionEnabled(ECollisionEnabled::NoCollision); Body->SetCastShadow(false);
 		Body->bVisibleInSceneCaptureOnly = true; Body->SetVisibility(false);
 		Mimic = NewObject<UStaticMeshComponent>(this); Mimic->SetupAttachment(RootComponent); Mimic->RegisterComponent();
 		Mimic->SetCollisionEnabled(ECollisionEnabled::NoCollision); Mimic->bVisibleInSceneCaptureOnly = true; Mimic->SetVisibility(false);
@@ -111,7 +111,7 @@ void ALunarScribe::Tick(float Dt)
 
 void ALunarScribe::TickScribe(float Dt, ULunarEconomySubsystem* Eco, APawn* Me)
 {
-	const ADayNightDirector* DN = Director(GetWorld());
+	const ADayNightDirector* DN = ScDirector(GetWorld());
 	const bool bNight = DN && DN->IsNight();
 	if (bNight && !bWasNight) { NightT = 0.f; SpawnAt = FMath::FRandRange(40.f, 160.f); }
 	bWasNight = bNight;
@@ -132,7 +132,7 @@ void ALunarScribe::TickScribe(float Dt, ULunarEconomySubsystem* Eco, APawn* Me)
 	{
 		LastGlyph = Pos;
 		UStaticMeshComponent* G = NewObject<UStaticMeshComponent>(this);
-		G->SetStaticMesh(Mesh(*FString::Printf(TEXT("SM_Glyph_%d"), FMath::RandRange(0, 3))));
+		G->SetStaticMesh(ScMesh(*FString::Printf(TEXT("SM_Glyph_%d"), FMath::RandRange(0, 3))));
 		G->SetupAttachment(RootComponent); G->RegisterComponent();
 		G->SetCollisionEnabled(ECollisionEnabled::NoCollision); G->SetCastShadow(false);
 		G->SetWorldLocationAndRotation(FVector(Pos.X, Pos.Y, Ground(Pos) + 1.5f), FRotator(0.f, FMath::FRandRange(0.f, 360.f), 0.f));
@@ -169,7 +169,7 @@ void ALunarScribe::Snap(bool bFree)
 	LunarAudio::Play2D(this, TEXT("SFX_Clunk"), 0.55f, 1.9f);
 	const FVector F = R.Vector();
 	auto InView = [&](const FVector& P, float MaxD) { const FVector V = P - L; const float Dd = V.Size(); return Dd < MaxD && FVector::DotProduct(V / FMath::Max(Dd, 1.f), F) > 0.86f; };
-	const ADayNightDirector* DN = Director(GetWorld());
+	const ADayNightDirector* DN = ScDirector(GetWorld());
 	PhotoCap = FString::Printf(TEXT("den %d"), DN ? DN->GetDay() : 0);
 	bPhotoScribe = bActive && InView(Pos + FVector(0, 0, 180), 3500.f);
 	if (bPhotoScribe)
@@ -184,9 +184,9 @@ void ALunarScribe::Snap(bool bFree)
 	{
 		const int32 G = Eco->GetLevel(TEXT("glyphs")) + 1;
 		Eco->SetLevel(TEXT("glyphs"), G);
-		FString S; for (int32 K = 0; K < 8; ++K) { S += K < G ? Words[K] : TEXT("____"); S += TEXT(" "); }
+		FString S; for (int32 K = 0; K < 8; ++K) { S += K < G ? ScWords[K] : TEXT("____"); S += TEXT(" "); }
 		Eco->ShowMessage(FText::FromString(FString::Printf(TEXT("Znaky v prachu (%d/8): %s"), G, *S)), 7.f, TEXT("blip_ghost"));
-		if (!bPhotoScribe) { PhotoCap = Words[G - 1]; }
+		if (!bPhotoScribe) { PhotoCap = ScWords[G - 1]; }
 	}
 	if (Mimic && Mimic->IsVisible() && InView(Mimic->GetComponentLocation() + FVector(0, 0, 100), 2500.f)) { PhotoCap = KnockWho ? TEXT("MIREK?") : TEXT("PETR?"); }
 	PhotoT = 6.f;
@@ -208,7 +208,7 @@ void ALunarScribe::Draw(ALunarHUD* H)
 
 void ALunarScribe::StartKnock()
 {
-	ALunarStation* St = House(GetWorld());
+	ALunarStation* St = ScHouse(GetWorld());
 	if (!St || !St->OuterDoor || !Mimic) { return; }
 	KnockT = 0.f; KnockHit = 0.f; KnockWho = FMath::RandBool() ? 1 : 0;
 	const FVector Out = St->GetActorTransform().TransformVectorNoScale(FVector(0, 1, 0));
@@ -222,8 +222,8 @@ void ALunarScribe::StartKnock()
 
 void ALunarScribe::TickKnock(float Dt, ULunarEconomySubsystem* Eco, APawn* Me)
 {
-	ALunarStation* St = House(GetWorld());
-	ADayNightDirector* DN = Director(GetWorld());
+	ALunarStation* St = ScHouse(GetWorld());
+	ADayNightDirector* DN = ScDirector(GetWorld());
 	ALunarPlanet* Pl = TActorIterator<ALunarPlanet>(GetWorld()) ? *TActorIterator<ALunarPlanet>(GetWorld()) : nullptr;
 	if (!St || !DN || !Pl || St->bPrologue) { return; }
 	const int32 Day = DN->GetDay();
@@ -307,7 +307,7 @@ static FAutoConsoleCommandWithWorldAndArgs GScribeTest(TEXT("lunar.scribetest"),
 		W->GetTimerManager().SetTimer(H1, FTimerDelegate::CreateLambda([W]()
 		{
 			++N;
-			ALunarScribe* Sc = ALunarScribe::Get(W); ALunarStation* St = House(W);
+			ALunarScribe* Sc = ALunarScribe::Get(W); ALunarStation* St = ScHouse(W);
 			ULunarEconomySubsystem* E = W->GetSubsystem<ULunarEconomySubsystem>();
 			APlayerController* PC = W->GetFirstPlayerController(); AMyProjectCharacter* Me = PC ? Cast<AMyProjectCharacter>(PC->GetPawn()) : nullptr;
 			if (!Sc || !St || !E || !Me) { if (!GIsEditor) { FPlatformMisc::RequestExit(false); } return; }
