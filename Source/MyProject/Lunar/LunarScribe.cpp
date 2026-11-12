@@ -213,7 +213,7 @@ void ALunarScribe::StartKnock()
 	KnockT = 0.f; KnockHit = 0.f; KnockWho = FMath::RandBool() ? 1 : 0;
 	const FVector Out = St->GetActorTransform().TransformVectorNoScale(FVector(0, 1, 0));
 	const FVector Door = St->OuterDoor->GetComponentLocation();
-	Mimic->SetStaticMesh(Mesh(KnockWho ? TEXT("SM_Crew_Mirek") : TEXT("SM_Crew_Petr")));
+	Mimic->SetStaticMesh(ScMesh(KnockWho ? TEXT("SM_Crew_Mirek") : TEXT("SM_Crew_Petr")));
 	Mimic->SetWorldLocationAndRotation(Door + Out * 170.f - FVector(0, 0, 150), FRotator(0.f, (-Out).Rotation().Yaw, 0.f));
 	Mimic->SetVisibility(true);
 	if (ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>()) { Eco->ShowMessage(FText::FromString(TEXT("Někdo klepe na venkovní dveře přechodové komory.")), 4.f, TEXT("blip_ghost")); }
@@ -292,7 +292,7 @@ void ALunarScribe::TickHallu(float Dt, ULunarEconomySubsystem* Eco, AMyProjectCh
 	{
 		static const TCHAR* Who[4] = { TEXT("SM_Crew_Petr"), TEXT("SM_Crew_Mirek"), TEXT("SM_Crew_Lenka"), TEXT("SM_Crew_Tomas") };
 		FVector P = Me->GetActorLocation() + Me->GetActorForwardVector() * 900.f; P.Z = Ground(P);
-		Hallu->SetStaticMesh(Mesh(Who[FMath::RandRange(0, 3)]));
+		Hallu->SetStaticMesh(ScMesh(Who[FMath::RandRange(0, 3)]));
 		Hallu->SetWorldLocationAndRotation(P, FRotator(0.f, (Me->GetActorLocation() - P).Rotation().Yaw, 0.f));
 		Hallu->SetVisibility(true); HalluLife = 0.7f;
 	}
