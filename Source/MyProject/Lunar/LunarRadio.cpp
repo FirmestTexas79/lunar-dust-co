@@ -7,6 +7,7 @@
 #include "Lunar/LunarBasement.h"
 #include "Lunar/DayNightDirector.h"
 #include "Lunar/LunarIntro.h"
+#include "Lunar/LunarDayOne.h"
 #include "Lunar/LunarBellwether.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
@@ -164,7 +165,7 @@ void ALunarRadio::Tick(float Dt)
 	T += Dt;
 	ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>();
 	const ADayNightDirector* DN = TActorIterator<ADayNightDirector>(GetWorld()) ? *TActorIterator<ADayNightDirector>(GetWorld()) : nullptr;
-	if (!Eco || !DN || Eco->IsMenuOpen()) { return; }
+	if (!Eco || !DN || Eco->IsMenuOpen() || ALunarDayOne::IsActive(GetWorld())) { return; } // v kapitole DEN 1 rádio mlčí (Tomáš jsi ty)
 	if (const ALunarIntro* In = ALunarIntro::Get(GetWorld()); In && In->InFilm()) { return; } // ne během úvodu
 	// ráno (nový den, už světlo): správa stanice zavolá; jeden hovor na den, po osmém už jen šum
 	const int32 Day = DN->GetDay();

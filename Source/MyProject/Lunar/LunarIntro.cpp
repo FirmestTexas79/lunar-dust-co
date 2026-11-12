@@ -1,4 +1,5 @@
 #include "Lunar/LunarIntro.h"
+#include "Lunar/LunarDayOne.h"
 #include "Lunar/LunarPlanet.h"
 #include "Lunar/LunarHUD.h"
 #include "Lunar/LunarAudio.h"
@@ -94,7 +95,7 @@ void ALunarIntro::Tick(float Dt)
 		bChecked = true;
 		const ADayNightDirector* DN = TActorIterator<ADayNightDirector>(GetWorld()) ? *TActorIterator<ADayNightDirector>(GetWorld()) : nullptr;
 		if (Eco->GetLevel(InState) == 0 && (Eco->GetDeliveredDust() > 0.0 || (DN && DN->GetDay() > 1))) { Eco->SetLevel(InState, 2); }
-		else if (Eco->GetLevel(InState) == 0 && !FParse::Param(FCommandLine::Get(), TEXT("lunarslot")) && !FApp::IsUnattended()) { Start(); }
+		else if (Eco->GetLevel(InState) == 0 && !ALunarDayOne::bPending && !ALunarDayOne::IsActive(GetWorld()) && !FParse::Param(FCommandLine::Get(), TEXT("lunarslot")) && !FApp::IsUnattended()) { Start(); }
 	}
 	if (T >= 0.f) // film
 	{

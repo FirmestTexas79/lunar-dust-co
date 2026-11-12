@@ -14,6 +14,7 @@
 #include "Lunar/LunarHideSpot.h"
 #include "Lunar/LunarRadio.h"
 #include "Lunar/LunarVending.h"
+#include "Lunar/LunarDayOne.h"
 #include "Lunar/EnemyUnit.h"
 #include "Lunar/LunarVehicle.h"
 #include "Lunar/LunarBasement.h"
@@ -393,6 +394,15 @@ void ALunarHUD::DrawHUD()
 						if (MX >= X * S && MX <= (X + 64.f) * S && MY >= Yc * S && MY <= (Yc + 64.f) * S) { HintStr = bOwn ? FString(GAchName[Cs[K].Ach]) : FString(Cs[K].Hint); HintOut = &HintStr; }
 					}
 				};
+				if (ALunarDayOne::Unlocked() && Button(48.f, 720.f - 362.f, 320.f, 44.f, TEXT("DEN 1  /  O 212 DNÍ DŘÍV"), true, FLinearColor(1.f, 0.35f, 0.15f))) // kapitola po kterémkoli konci
+				{
+					ALunarDayOne::bPending = true;
+					Eco->DeleteSlot(7); Eco->PlaySlot(7);
+					ArmedDelete = 0; MenuT0 = -1.0;
+					if (MenuMusic) { MenuMusic->FadeOut(1.5f, 0.f); MenuMusic = nullptr; }
+					CloseMenus();
+					return;
+				}
 				CardRow(TEXT("KONCE"), Ends, 720.f - 300.f, 4);
 				CardRow(TEXT("TAJEMSTVÍ"), Secr, 720.f - 190.f, 3);
 				if (HintOut) { Rect(FLinearColor(0.f, 0.f, 0.f, 0.7f * Fade), 48.f, 720.f - 80.f, 520.f, 34.f); Text(*HintOut, 60.f, 720.f - 76.f, FLinearColor(0.92f, 0.88f, 0.8f, Fade), 0.7f); }
@@ -448,6 +458,7 @@ void ALunarHUD::DrawHUD()
 	if (ALunarBellwether* Bw = ALunarBellwether::Get(GetWorld()); Bw && Bw->Draw(this)) { return; }
 	if (ALunarMycelium* My = ALunarMycelium::Get(GetWorld()); My && My->Draw(this)) { return; }
 	if (ALunarIntro* In = ALunarIntro::Get(GetWorld()); In && In->Draw(this)) { return; } // úvod nové hry (nápověda se kreslí přes HUD)
+	if (ALunarDayOne* D1 = ALunarDayOne::Get(GetWorld()); D1 && D1->Draw(this)) { return; } // kapitola DEN 1 (titulky na konci)
 	if (ALunarRadio* Rd = ALunarRadio::Get(GetWorld()); Rd && Rd->Draw(this)) { return; }
 	for (const ALunarStation* St : TActorRange<ALunarStation>(GetWorld())) { if (St->Kind == 3 && St->DrawLost(this)) { return; } } // ztráty a nálezy // rádio: titulky hovoru, záznamy
 	if (ALunarDiary* Dy = ALunarDiary::Get(GetWorld()); Dy && Dy->Draw(this)) { return; } // deník (J) // konec ROZPUŠTĚN: zelená mlha, chodba, spis

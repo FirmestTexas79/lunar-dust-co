@@ -69,6 +69,12 @@ public:
 	/** Panel ZTRÁTY A NÁLEZY (true = zakrývá HUD). */
 	bool DrawLost(class ALunarHUD* H) const;
 	bool bLostOpen = false;
+	/** Kapitola DEN 1: nová základna (schová opotřebení a obal, světla bez závad, ztráty a nálezy pryč). */
+	void SetPrologue(bool bOn);
+	bool bPrologue = false;
+	/** Kde v kapsli stojí člověk (u vchodu). */
+	FVector PodStand() const;
+	UPROPERTY() TArray<USceneComponent*> OldParts;
 	float LostOpenT = 0.f;
 	UPROPERTY() UStaticMeshComponent* LostBox = nullptr;
 	UPROPERTY() TArray<UStaticMeshComponent*> LostMeshes;   // věci na víku krabice

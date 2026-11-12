@@ -278,7 +278,10 @@ void ALunarStation::BuildHouse()
 	BuildLocker();
 	BuildShelf();
 	BuildInterior();
+	TArray<UActorComponent*> Before; GetComponents(Before);
 	BuildWeathering();
+	TArray<UActorComponent*> After; GetComponents(After);
+	for (UActorComponent* Cmp : After) { if (!Before.Contains(Cmp)) { if (USceneComponent* Sc = Cast<USceneComponent>(Cmp)) { OldParts.Add(Sc); } } } // opotřebení a obal: v kapitole DEN 1 se schová
 	BuildPod();
 	for (const float S : { -1.f, 1.f }) { Mesh(TEXT("SM_Vent"), FVector(S * (HexX + HexAp - 14), S * 650.f, 480), S > 0 ? 180.f : 0.f); }
 	// obchod (vlevo): skříňky; dílna (vpravo): bedny a regál
@@ -715,6 +718,18 @@ bool ALunarStation::DrawLost(ALunarHUD* H) const
 	return true;
 }
 
+void ALunarStation::SetPrologue(bool bOn)
+{
+	bPrologue = bOn;
+	for (USceneComponent* C : OldParts) { if (C) { C->SetVisibility(!bOn, true); if (UPrimitiveComponent* Pc = Cast<UPrimitiveComponent>(C)) { if (bOn) { Pc->SetCollisionEnabled(ECollisionEnabled::NoCollision); } } } }
+	for (UStaticMeshComponent* M : LostMeshes) { if (M) { M->SetVisibility(false); } }
+	if (LostBox) { LostBox->SetVisibility(!bOn); }
+	for (FLabel& L : Labels) { if (L.S == TEXT("ZÁKL  DNA")) { L.S = bOn ? TEXT("ZÁKLADNA") : TEXT("ZÁKL  DNA"); } if (L.S == TEXT("ZÁKLADNA") && !bOn) { L.S = TEXT("ZÁKL  DNA"); } }
+	if (FlickLight) { FlickLight->SetIntensity(70.f); } if (FlickBulb) { FlickBulb->SetVisibility(true); }
+}
+
+FVector ALunarStation::PodStand() const { return Ghost ? Ghost->GetComponentLocation() - FVector(0, 0, 85) : GetActorLocation(); }
+
 bool ALunarStation::PodPrompt(const FVector& Eye, FVector& At, FString& Label) const
 {
 	const ULunarEconomySubsystem* Eco = GetWorld() ? GetWorld()->GetSubsystem<ULunarEconomySubsystem>() : nullptr;
@@ -860,7 +875,7 @@ bool ALunarStation::Prompt(const FVector& Eye, const FVector& Dir, FVector& At, 
 	if (Kind == 4 && Mug && FVector::Dist(Eye, Mug->GetComponentLocation()) < 260.f && FVector::DotProduct(Dir, (Mug->GetComponentLocation() - Eye).GetSafeNormal()) > 0.97f) { At = Mug->GetComponentLocation() + FVector(0, 0, 30); Label = TEXT("Prohlédnout hrnek"); return true; }
 	if (Kind == 4) { if (Bench && FVector::Dist(Eye, Bench->GetComponentLocation()) < 230.f) { At = Bench->GetComponentLocation() + FVector(0, 0, 90); Label = TEXT("Nabít baterku"); return true; } return false; }
 	if (Door && FVector::Dist(Eye, Door->GetComponentLocation()) < 260.f) { At = GetActorTransform().TransformPosition(FVector(0, LunarBase::HallY - 60, 200)); Label = bDoorShut ? TEXT("Otevřít dveře") : TEXT("Zavřít dveře"); return true; }
-	if (LostBox && !bLostOpen && FVector::Dist(Eye, LostBox->GetComponentLocation()) < 230.f) { At = LostBox->GetComponentLocation() + FVector(0, 0, 70); Label = TEXT("Ztráty a nálezy"); return true; }
+	if (LostBox && !bPrologue && !bLostOpen && FVector::Dist(Eye, LostBox->GetComponentLocation()) < 230.f) { At = LostBox->GetComponentLocation() + FVector(0, 0, 70); Label = TEXT("Ztráty a nálezy"); return true; }
 	if (BackDoor && FVector::Dist(Eye, BackDoor->GetComponentLocation()) < 260.f) { At = GetActorTransform().TransformPosition(FVector(BackDoorX, -LunarBase::HallY + 60, 200)); Label = bBackShut ? TEXT("Otevřít zadní dveře") : TEXT("Zavřít zadní dveře"); return true; }
 	if (PodPrompt(Eye, At, Label)) { return true; }
 	const int32 A = LockerAim(Eye, Dir);
@@ -1145,7 +1160,7 @@ void ALunarStation::Tick(float Dt)
 	Super::Tick(Dt);
 	ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>();
 	if (Kind == 2 && Eco && AutoSell > 0.f) { AutoSell -= Dt; if (AutoSell <= 0.f) { Eco->SellMachine(); } }
-	if (FrontLight) // světlo nad vchodem dodělává: slabé, občas na chvíli zhasne
+	if (FrontLight && !bPrologue) // světlo nad vchodem dodělává: slabé, občas na chvíli zhasne
 	{
 		FrontT -= Dt;
 		if (FrontT < -0.25f) { FrontT = FMath::FRandRange(1.5f, 7.f); }
@@ -1161,7 +1176,7 @@ void ALunarStation::Tick(float Dt)
 			Eco->ShowMessage(FText::FromString(TEXT("Z haly zašumí rádio: „...vidím tě v sedmičce. Nesahej na jeho věci.“")), 6.f, TEXT("blip_ghost"));
 		}
 	}
-	if (Kind == 3 && Eco) // noc: výpadek proudu (od 3. dne asi každou třetí noc) a silueta za oknem
+	if (Kind == 3 && Eco && !bPrologue) // noc: výpadek proudu (od 3. dne asi každou třetí noc) a silueta za oknem
 	{
 		const ADayNightDirector* DN = TActorIterator<ADayNightDirector>(GetWorld()) ? *TActorIterator<ADayNightDirector>(GetWorld()) : nullptr;
 		const bool bDark = DN && DN->IsDark();
@@ -1306,7 +1321,7 @@ void ALunarStation::Tick(float Dt)
 		APlayerController* LPC = GetWorld()->GetFirstPlayerController();
 		const APawn* Lp = LPC ? LPC->GetPawn() : nullptr;
 		const int32 M = Eco->GetLevel(LostLvl);
-		if (Lp && M != 0xFF && Eco->IsVacuuming() && Eco->bPlanetTools && !LunarBase::Inside(Lp->GetActorLocation().X - GetActorLocation().X, Lp->GetActorLocation().Y - GetActorLocation().Y, 0.0) && FMath::FRand() < Dt / 140.f)
+		if (Lp && !bPrologue && M != 0xFF && Eco->IsVacuuming() && Eco->bPlanetTools && !LunarBase::Inside(Lp->GetActorLocation().X - GetActorLocation().X, Lp->GetActorLocation().Y - GetActorLocation().Y, 0.0) && FMath::FRand() < Dt / 140.f)
 		{
 			int32 Free[8]; int32 Nf = 0; for (int32 I = 0; I < 8; ++I) { if (!(M & (1 << I))) { Free[Nf++] = I; } }
 			const int32 I = Free[FMath::RandRange(0, Nf - 1)];
@@ -1320,7 +1335,7 @@ void ALunarStation::Tick(float Dt)
 			if (LPC && LostOpenT > 0.3f && (LPC->WasInputKeyJustPressed(EKeys::E) || LPC->WasInputKeyJustPressed(EKeys::Escape))) { bLostOpen = false; LPC->SetIgnoreMoveInput(false); }
 		}
 	}
-	if (FlickLight) // vadná zářivka v hale: většinou svítí, občas zakoktá sérií záblesků
+	if (FlickLight && !bPrologue) // vadná zářivka v hale: většinou svítí, občas zakoktá sérií záblesků
 	{
 		FlickT -= Dt;
 		const bool bOn = FlickT > 0.f ? true : FlickT > -0.9f ? FMath::FRand() < 0.45f : (FlickT = FMath::FRandRange(3.f, 11.f), true);
