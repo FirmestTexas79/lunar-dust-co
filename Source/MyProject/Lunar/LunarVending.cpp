@@ -1,5 +1,6 @@
 #include "Lunar/LunarVending.h"
 #include "Lunar/LunarPlanet.h"
+#include "Lunar/DayNightDirector.h"
 #include "Lunar/LunarStation.h"
 #include "Lunar/LunarAudio.h"
 #include "Lunar/LunarVisual.h"
@@ -204,7 +205,10 @@ void ALunarVending::Tick(float Dt)
 		const float Sc = 1.f + 0.07f * FMath::Sin(Pop * PI);
 		Body->SetRelativeScale3D(Body->GetStaticMesh() && Body->GetStaticMesh()->GetName() == TEXT("Cube") ? FVector(0.8f, 1.f, 2.f) * Sc : FVector(Sc));
 	}
-	const bool bFlick = Shake > 0.2f && FMath::FRand() < 0.5f;
+	const ADayNightDirector* DN = TActorIterator<ADayNightDirector>(GetWorld()) ? *TActorIterator<ADayNightDirector>(GetWorld()) : nullptr;
+	const bool bNight = DN && DN->IsDark();                                       // v noci zlobí: displej vypadává, hologram se trhá, občas chrčí
+	if (bNight && FMath::FRand() < Dt * 0.12f) { LunarAudio::Play2D(this, TEXT("SFX_Static_Burst"), 0.12f, 0.6f); Shake = FMath::Max(Shake, 0.25f); }
+	const bool bFlick = (Shake > 0.2f && FMath::FRand() < 0.5f) || (bNight && FMath::FRand() < 0.25f);
 	for (UStaticMeshComponent* L : Lit) { if (L) { L->SetVisibility(!bFlick); } }
 	if (Glow) { Glow->SetIntensity(bFlick ? 0.5f : 4.f + 0.6f * FMath::Sin(T * 3.f)); }
 	for (int32 I = 0; I < Holo.Num(); ++I)
@@ -213,7 +217,8 @@ void ALunarVending::Tick(float Dt)
 		const bool bOn = I == Offer && Swap <= 0.f && !(Shake > 0.4f && FMath::FRand() < 0.4f);
 		Holo[I]->SetVisibility(bOn, true);
 		Holo[I]->SetRelativeLocationAndRotation(FVector(85, 0, 150 + FMath::Sin(T * 2.f) * 5.f), FRotator(0.f, T * 70.f, 0.f));
-		Holo[I]->SetRelativeScale3D(FVector(1.f + 0.35f * FMath::Sin(Pop * PI)));
+		Holo[I]->SetRelativeScale3D(FVector(1.f + 0.35f * FMath::Sin(Pop * PI)) * (bNight && FMath::FRand() < 0.15f ? FVector(FMath::FRandRange(0.6f, 1.5f), FMath::FRandRange(0.6f, 1.5f), 0.2f) : FVector::OneVector));
+		if (bNight && FMath::FRand() < 0.1f) { Holo[I]->SetVisibility(false, true); }
 	}
 }
 

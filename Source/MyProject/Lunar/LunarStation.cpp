@@ -8,6 +8,7 @@
 #include "Lunar/LunarVisual.h"
 #include "Lunar/LunarBelts.h"
 #include "Lunar/LunarVending.h"
+#include "Lunar/DayNightDirector.h"
 #include "EngineUtils.h"
 #include "Components/StaticMeshComponent.h"
 #include "Lunar/LunarPlanet.h"
@@ -513,10 +514,18 @@ void ALunarStation::BuildPod()
 	Text(Fl + Ax * 30.f + Side * 130.f + Up * 120.f, 9.f, FLinearColor(0.8f, 0.75f, 0.6f), TEXT("T. K. - 212 dní. Kdo si přečte tohle, ať nevěří rádiu."));
 }
 
+static int32 PodToday(const UWorld* W) { const ADayNightDirector* DN = W && TActorIterator<ADayNightDirector>(const_cast<UWorld*>(W)) ? *TActorIterator<ADayNightDirector>(const_cast<UWorld*>(W)) : nullptr; return DN ? DN->GetDay() : 0; }
+
+bool ALunarStation::PodReady() const // bedna je plná poprvé a pak vždy po 5 dnech (pod_day = den posledního vybrání)
+{
+	const ULunarEconomySubsystem* Eco = GetWorld() ? GetWorld()->GetSubsystem<ULunarEconomySubsystem>() : nullptr;
+	return Eco && (Eco->GetLevel(TEXT("pod_loot")) == 0 || PodToday(GetWorld()) >= Eco->GetLevel(TEXT("pod_day")) + 5);
+}
+
 bool ALunarStation::PodPrompt(const FVector& Eye, FVector& At, FString& Label) const
 {
 	const ULunarEconomySubsystem* Eco = GetWorld() ? GetWorld()->GetSubsystem<ULunarEconomySubsystem>() : nullptr;
-	if (!PodCrate || !Eco || Eco->GetLevel(TEXT("pod_loot")) > 0 || FVector::Dist(Eye, PodCrate->GetComponentLocation()) > 230.f) { return false; }
+	if (!PodCrate || !Eco || !PodReady() || FVector::Dist(Eye, PodCrate->GetComponentLocation()) > 230.f) { return false; }
 	At = PodCrate->GetComponentLocation() + FVector(0, 0, 50); Label = TEXT("Prohledat bednu");
 	return true;
 }
@@ -793,13 +802,17 @@ void ALunarStation::Use(ULunarEconomySubsystem* Eco, APlayerController* PC, UPri
 		LunarAudio::PlayAt(this, TEXT("SFX_Door_Open"), Door->GetComponentLocation(), 0.9f, 2500.f);
 		return;
 	}
-	if (Kind == 3 && PodCrate && Eco && (Hit == PodCrate || (HitAt && FVector::Dist(*HitAt, PodCrate->GetComponentLocation()) < 120.0)) && Eco->GetLevel(TEXT("pod_loot")) == 0) // bedna v kapsli
+	if (Kind == 3 && PodCrate && Eco && (Hit == PodCrate || (HitAt && FVector::Dist(*HitAt, PodCrate->GetComponentLocation()) < 120.0)) && PodReady()) // bedna v kapsli
 	{
-		Eco->SetLevel(TEXT("pod_loot"), 1);
+		const bool bFirst = Eco->GetLevel(TEXT("pod_loot")) == 0;
+		Eco->SetLevel(TEXT("pod_loot"), 1); Eco->SetLevel(TEXT("pod_day"), PodToday(GetWorld()));
 		LunarShop::Ammo(Eco); Eco->SetLevel(TEXT("ammo"), Eco->GetLevel(TEXT("ammo")) + 20);
-		Eco->SetLevel(TEXT("medkit"), Eco->GetLevel(TEXT("medkit")) + 1); Eco->SetLevel(TEXT("pills"), Eco->GetLevel(TEXT("pills")) + 1);
+		const bool bMed = bFirst || FMath::RandBool();
+		if (bMed) { Eco->SetLevel(TEXT("medkit"), Eco->GetLevel(TEXT("medkit")) + 1); }
+		if (bFirst) { Eco->SetLevel(TEXT("pills"), Eco->GetLevel(TEXT("pills")) + 1); }
 		LunarAudio::PlayAt(this, TEXT("SFX_Clunk"), PodCrate->GetComponentLocation(), 0.6f, 1500.f);
-		Eco->ShowMessage(FText::FromString(TEXT("V bedně: lékárnička, prášky a 20 nábojů. Na víku je vyškrábáno: NEZAVÍREJ OČI, KDYŽ ZVONÍ.")), 6.f);
+		Eco->ShowMessage(FText::FromString(bFirst ? TEXT("V bedně: lékárnička, prášky a 20 nábojů. Na víku je vyškrábáno: NEZAVÍREJ OČI, KDYŽ ZVONÍ.")
+			: bMed ? TEXT("Bedna je zase plná. Lékárnička a 20 nábojů. Kdo ji doplňuje?") : TEXT("Bedna je zase plná. 20 nábojů. Kdo ji doplňuje?")), 5.f);
 		return;
 	}
 	if (Kind == 3) // budova: skříňka za VYLEPŠENÍM a duhové tlačítko v ní
@@ -850,6 +863,16 @@ void ALunarStation::Tick(float Dt)
 		FrontT -= Dt;
 		if (FrontT < -0.25f) { FrontT = FMath::FRandRange(1.5f, 7.f); }
 		FrontLight->SetIntensity(FrontT < 0.f ? 0.f : 9.f + FMath::FRand() * 2.f);
+	}
+	if (PodCrate && Eco && Eco->GetLevel(TEXT("pod_seen")) == 0) // první návštěva kapsle: rádio v hale zašumí
+	{
+		const APawn* Me = GetWorld()->GetFirstPlayerController() ? GetWorld()->GetFirstPlayerController()->GetPawn() : nullptr;
+		if (Me && FVector::Dist(Me->GetActorLocation(), PodCrate->GetComponentLocation()) < 380.f)
+		{
+			Eco->SetLevel(TEXT("pod_seen"), 1);
+			LunarAudio::Play2D(this, TEXT("SFX_Radio_Static"), 0.5f, 0.8f);
+			Eco->ShowMessage(FText::FromString(TEXT("Z haly zašumí rádio: „...vidím tě v sedmičce. Nesahej na jeho věci.“")), 6.f, TEXT("blip_ghost"));
+		}
 	}
 	if (FlickLight) // vadná zářivka v hale: většinou svítí, občas zakoktá sérií záblesků
 	{
