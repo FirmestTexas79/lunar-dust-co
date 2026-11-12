@@ -183,7 +183,7 @@ void ALunarStation::BuildHouse()
 	for (const float X : { -400.f, 400.f })
 	{
 		Mesh(TEXT("SM_CageLamp"), FVector(X, 0, 640), 0.f)->SetCollisionEnabled(ECollisionEnabled::NoCollision); // lampa v kleci (svítí difuzor)
-		UStaticMeshComponent* Bulb = Part(TEXT("Cylinder"), FVector(X, 0, 551), FVector(0.33f, 0.33f, 0.02f), FLinearColor(1.f, 0.85f, 0.6f), 4.f);
+		UStaticMeshComponent* Bulb = Part(TEXT("Cylinder"), FVector(X, 0, 551), FVector(0.33f, 0.33f, 0.02f), FLinearColor(1.f, 0.85f, 0.6f), FRotator::ZeroRotator, 4.f);
 		UPointLightComponent* L = NewObject<UPointLightComponent>(this);
 		L->SetupAttachment(RootComponent); L->SetRelativeLocation(FVector(X, 0, 520));
 		L->SetIntensityUnits(ELightUnits::Candelas); L->SetIntensity(14.f); L->SetAttenuationRadius(1700.f); L->SetCastShadows(false); L->SetLightColor(FLinearColor(1.f, 0.82f, 0.6f));
