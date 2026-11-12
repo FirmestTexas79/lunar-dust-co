@@ -252,6 +252,15 @@ static FAutoConsoleCommandWithWorldAndArgs GVendTest(TEXT("lunar.vendtest"), TEX
 					Me->HP, E->GetLevel(TEXT("bell_contacts")), E->GetLevel(TEXT("medkit")), E->GetLevel(TEXT("pills")), A0, E->GetLevel(TEXT("ammo")), bT, V->Offer);
 			}
 			if (N == 6) { V->Whack(); Shot(TEXT("whack")); }
-			if (N == 8) { FPlatformMisc::RequestExit(false); }
+			if (N >= 7 && N <= 10) // záběry interiéru: hala k oknům, šestiúhelník, zvenku na okno, hala k automatu
+			{
+				const FVector Base = V->GetActorLocation() - FVector(-280.0, -LunarBase::HallY + 52.0, 2.0);
+				const FVector Pos[4] = { FVector(-100, -300, 170), FVector(LunarBase::HexX - 300, -200, 170), FVector(LunarBase::HexX, 1700, 200), FVector(300, 350, 170) };
+				const FVector Look[4] = { FVector(-500, 560, 200), FVector(LunarBase::HexX + 300, 900, 250), FVector(LunarBase::HexX, 600, 200), FVector(-400, -560, 150) };
+				Me->SetActorLocation(Base + Pos[N - 7]);
+				W->GetFirstPlayerController()->SetControlRotation((Look[N - 7] - Pos[N - 7]).Rotation());
+			}
+			if (N >= 8 && N <= 11) { Shot(*FString::Printf(TEXT("view%d"), N - 8)); }
+			if (N == 13) { FPlatformMisc::RequestExit(false); }
 		}), 1.5f, true, 4.f);
 	}));
