@@ -451,10 +451,11 @@ static FAutoConsoleCommandWithWorldAndArgs GScribeTest(TEXT("lunar.scribetest"),
 			{
 				const FVector B = Sc->BoardAt(), Fwd = St->GetActorTransform().TransformVectorNoScale(FVector(0, 1, 0));
 				const bool bTp = Me->SetActorLocation(B - Fwd * 260.f - FVector(0, 0, 60), false, nullptr, ETeleportType::TeleportPhysics);
-				PC->SetControlRotation(Fwd.Rotation());
+				PC->SetControlRotation(Fwd.Rotation()); Me->SetActorRotation(FRotator(0.f, Fwd.Rotation().Yaw, 0.f));
 				UE_LOG(LogTemp, Display, TEXT("Lunar: scribetest board=%s me=%s tp=%d"), *B.ToCompactString(), *Me->GetActorLocation().ToCompactString(), bTp);
 			}
-			if (N == 26) { Shot(TEXT("board")); }
+			if (N == 25) { PC->SetControlRotation(FRotator(0.f, 90.f, 0.f)); }
+			if (N == 26) { Shot(TEXT("board")); UE_LOG(LogTemp, Display, TEXT("Lunar: scribetest board yaw=%.0f"), PC->GetControlRotation().Yaw); }
 			if (N == 27) { if (!GIsEditor) { FPlatformMisc::RequestExit(false); } }
 		}), 1.5f, true, 4.f);
 	}));
