@@ -26,7 +26,7 @@
 #include "Misc/Paths.h"
 #include "TimerManager.h"
 
-static float GScribeBias = 1.5f;   // změřeno lunar.scribetest v hale: 0 -> jas 44, 2 -> 116 (z 255)
+static float GScribeBias = 0.5f;   // změřeno lunar.scribetest v hale: 0 -> jas 44, 2 -> 116 (z 255)
 static FAutoConsoleVariableRef CVarScribeBias(TEXT("lunar.photobias"), GScribeBias, TEXT("Expozice fotky (EV)"));
 namespace
 {
@@ -96,7 +96,7 @@ void ALunarScribe::Tick(float Dt)
 		Cam->PostProcessSettings.bOverride_AutoExposureBias = true; Cam->PostProcessSettings.AutoExposureBias = GScribeBias;
 		Cam->RegisterComponent();
 		Flash = NewObject<UPointLightComponent>(this); Flash->SetupAttachment(RootComponent);
-		Flash->SetIntensityUnits(ELightUnits::Candelas); Flash->SetIntensity(400.f); Flash->SetAttenuationRadius(2500.f); Flash->SetCastShadows(false); Flash->SetVisibility(false);
+		Flash->SetIntensityUnits(ELightUnits::Candelas); Flash->SetIntensity(60.f); Flash->SetAttenuationRadius(1800.f); Flash->SetCastShadows(false); Flash->SetVisibility(false);
 		Flash->RegisterComponent();
 		Hum = LunarAudio::MakeLoop(Body, TEXT("SFX_Amb_Whisper"), 0.9f, 1600.f);
 	}
@@ -339,7 +339,7 @@ static FAutoConsoleCommandWithWorldAndArgs GScribeTest(TEXT("lunar.scribetest"),
 				{
 					GScribeBias = B; Sc->ProbeBias(B);
 				}
-				GScribeBias = 1.5f;
+				GScribeBias = 0.5f;
 			}
 			if (N == 6) { Shot(TEXT("photo")); UE_LOG(LogTemp, Display, TEXT("Lunar: scribetest photo scribe=%d freeze=%.1f"), Sc->bPhotoScribe, Sc->Freeze); }
 			if (N == 7) { Sc->Snap(); }
