@@ -487,6 +487,18 @@ void ALunarHUD::DrawHUD()
 			DrawRect(FLinearColor(0, 0, 0, 0.7f), Bx - Sv, By - Sv, Bw + 2.f * Sv, Bh + 2.f * Sv); DrawRect(Bc, Bx + Bw + Sv, By + 4.f * Sv, 3.f * Sv, Bh - 8.f * Sv);
 			DrawRect(Bc, Bx + 2.f * Sv, By + 2.f * Sv, (Bw - 4.f * Sv) * VMe->Battery / 100.f, Bh - 4.f * Sv);
 		}
+		{ // láhev kyslíku vlevo od životů: světle modrá náplň ubývá, pod 25 % bliká
+			const float Bw = 22.f * Sv, Bh = 50.f * Sv, Bx = X0 - 44.f * Sv, By = Y0 - 34.f * Sv, F = FMath::Clamp(VMe->O2 / 100.f, 0.f, 1.f);
+			const bool bLow = VMe->O2 < 25.f && FMath::Fmod(T, 0.8f) < 0.4f;
+			DrawRect(FLinearColor(0, 0, 0, 0.75f), Bx - 2.f * Sv, By - 2.f * Sv, Bw + 4.f * Sv, Bh + 4.f * Sv);
+			DrawRect(FLinearColor(0.08f, 0.12f, 0.16f, 0.9f), Bx, By, Bw, Bh);
+			DrawRect(bLow ? FLinearColor(0.9f, 0.25f, 0.2f) : FLinearColor(0.45f, 0.8f, 1.f, 0.85f), Bx + 2.f * Sv, By + 2.f * Sv + (Bh - 4.f * Sv) * (1.f - F), Bw - 4.f * Sv, (Bh - 4.f * Sv) * F);
+			DrawRect(FLinearColor(1.f, 1.f, 1.f, 0.25f), Bx + 4.f * Sv, By + 4.f * Sv, 3.f * Sv, Bh - 8.f * Sv);                      // odlesk
+			DrawRect(FLinearColor(0.55f, 0.55f, 0.6f), Bx + Bw * 0.3f, By - 7.f * Sv, Bw * 0.4f, 6.f * Sv);                            // ventil
+			DrawRect(FLinearColor(0.55f, 0.55f, 0.6f), Bx + Bw * 0.2f, By - 10.f * Sv, Bw * 0.6f, 3.f * Sv);
+			DrawText(FString::Printf(TEXT("O2 %d%%"), FMath::RoundToInt(VMe->O2)), bLow ? FLinearColor(1.f, 0.35f, 0.3f) : FLinearColor(0.6f, 0.85f, 1.f), Bx - 6.f * Sv, By + Bh + 4.f * Sv, GEngine->GetLargeFont(), 0.42f * Sv);
+		}
+		if (VMe->O2 <= 0.f) { for (int32 K = 0; K < 6; ++K) { const float E = (0.04f + 0.03f * K) * Canvas->SizeX; DrawRect(FLinearColor(0, 0, 0.02f, 0.12f), 0, 0, E, Canvas->SizeY); DrawRect(FLinearColor(0, 0, 0.02f, 0.12f), Canvas->SizeX - E, 0, E, Canvas->SizeY); } } // dušení
 		{ // zásoby z automatu: lékárničky, prášky, náboje (jen se střelnou zbraní v ruce)
 			FString Inv;
 			const int32 Med = Eco->GetLevel(TEXT("medkit")), Pil = Eco->GetLevel(TEXT("pills"));

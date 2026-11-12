@@ -78,7 +78,7 @@ void ALunarAmbience::Tick(float Dt)
 	{
 		static float Exert = 0.f;
 		const AMyProjectCharacter* Br = Cast<AMyProjectCharacter>(GetWorld()->GetFirstPlayerController() ? GetWorld()->GetFirstPlayerController()->GetPawn() : nullptr);
-		const float Want = Br ? FMath::Max(Br->bSprint ? 1.f : 0.f, 1.f - Br->Stamina / 100.f) : 0.f;
+		const float Want = Br ? FMath::Max3(Br->bSprint ? 1.f : 0.f, 1.f - Br->Stamina / 100.f, Br->O2 < 25.f ? 1.f - Br->O2 / 25.f : 0.f) : 0.f;
 		Exert = FMath::FInterpTo(Exert, Want, 0.2f, Want > Exert ? 3.f : 0.6f);
 		Suit->SetPitchMultiplier(1.f + 0.35f * Exert);
 		Suit->AdjustVolume(0.2f, FMath::Max(0.001f, (0.25f + 0.75f * Exert) * FMath::Lerp(0.6f, 1.f, 1.f - In) * Mute * (Eco->bDriving ? 0.4f : 1.f)));

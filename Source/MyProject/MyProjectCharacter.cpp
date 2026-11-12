@@ -318,7 +318,7 @@ void AMyProjectCharacter::TickVitals(float Dt)
 			EnterPlanet(Planet.Get(), FVector(0, 0, 1), FVector(1, 0, 0));
 			const double Lost = Eco->GetCredits() * 0.2;
 			Eco->TakeDust(Eco->GetInventory()); Eco->AddCredits(-Lost);
-			HP = 50.f; HPPending = 0.f; WebDots.Empty(); WebT = 0.f; Stamina = 100.f;
+			HP = 50.f; HPPending = 0.f; WebDots.Empty(); WebT = 0.f; Stamina = 100.f; O2 = 100.f;
 			Eco->ShowMessage(FText::FromString(FString::Printf(TEXT("Probudil ses v hale. Něco tě sem dotáhlo. Prach je pryč a z účtu zmizelo %.0f kr."), Lost)), 6.f);
 		}
 		if (DeathT > 4.f) { DeathT = -1.f; if (APlayerController* P = Cast<APlayerController>(GetController())) { P->SetIgnoreMoveInput(false); P->SetIgnoreLookInput(false); } }
@@ -341,6 +341,21 @@ void AMyProjectCharacter::TickVitals(float Dt)
 	}
 	// výdrž: Shift = sprint (jen pěšky a v pohybu), po vyčerpání se musí vrátit aspoň na 30
 	APlayerController* PC = Cast<APlayerController>(GetController());
+	const FVector O2L = Planet.IsValid() ? GetActorLocation() - Planet->PoleTop() : FVector::ZeroVector;
+	const bool bO2Special = FMath::Abs(O2L.Z) >= 2000.0 && LunarBase::Inside(O2L.X, O2L.Y, 3000.0); // sklep pod pólem, chodba ROZPUŠTĚN nad ním: kyslík stojí
+	if (Planet.IsValid() && !bCine && !bO2Special && Eco && Eco->bPlanetTools) // kyslík
+	{
+		const bool bBase = Planet->IsInBase(GetActorLocation());
+		const bool bSealed = bBase && !ALunarStation::BaseDoorOpen(GetWorld());
+		if (bSealed) { O2 = FMath::Min(100.f, O2 + 9.f * Dt); }                                   // přetlak: plní se postupně
+		else if (bDrive) { }                                                                       // vozítko má vlastní okruh
+		else if (!bBase) { O2 = FMath::Max(0.f, O2 - (100.f / 360.f) * Dt * (bSprint ? 1.6f : 1.f)); } // venku: asi 6 minut
+		const float Was = O2Warn; O2Warn = O2;
+		if (Was >= 25.f && O2 < 25.f) { Eco->ShowMessage(FText::FromString(TEXT("KYSLÍK POD 25 %. Vrať se do základny a zavři za sebou oba vchody.")), 5.f, TEXT("blip_ghost")); LunarAudio::Play2D(this, TEXT("blip_base"), 0.8f, 0.7f); }
+		if (Was >= 10.f && O2 < 10.f) { Eco->ShowMessage(FText::FromString(TEXT("KYSLÍK: 10 %!")), 3.f, TEXT("blip_ghost")); }
+		if (bBase && !bSealed && O2 < 99.f && FMath::Fmod(GetWorld()->GetTimeSeconds(), 20.0) < Dt) { Eco->ShowMessage(FText::FromString(TEXT("Vchod je otevřený: vzduch se vyfukuje, láhev se neplní.")), 3.f); }
+		if (O2 <= 0.f && DeathT < 0.f) { HPPending += 6.f * Dt; NoHurtT = 0.f; HurtT = FMath::Max(HurtT, 0.3f); }   // dušení
+	}
 	{ // baterie baterky: svítí asi 90 s, dobíjí se jen v základně; pod 15 % bliká, na nule zhasne
 		const bool bBase = Planet.IsValid() && Planet->IsInBase(GetActorLocation());
 		if (bFlash) { Battery = FMath::Max(0.f, Battery - 1.1f * Dt); }

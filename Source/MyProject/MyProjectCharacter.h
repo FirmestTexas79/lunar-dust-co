@@ -202,6 +202,7 @@ public:
 	float HP = 100.f, HPPending = 0.f, Stamina = 100.f, NoHurtT = 99.f, StamCool = 0.f, DeathT = -1.f;
 	bool bSprint = false, bExhausted = false, bFlash = false;   // bFlash: baterka (L) – vidíš, ale pavouci vidí tebe
 	UPROPERTY() class USpotLightComponent* Flash = nullptr;
+	float O2 = 100.f, O2Warn = 0.f;   // kyslík v láhvi: venku ubývá (plná asi 6 min), v základně se doplní jen se zavřenými vchody
 	float PillT = 0.f, CoffeeT = 0.f;   // CoffeeT: káva z automatu, výdrž se obnovuje 2x rychleji       // po prášcích: 30 s rozmazaný obraz a pomalejší krok
 	float Battery = 100.f;   // baterka: svítí asi 90 s, dobíjí se jen v základně
 	TArray<FWebDot> WebDots;

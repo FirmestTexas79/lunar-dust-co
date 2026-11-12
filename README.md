@@ -52,6 +52,7 @@ Co začne jako klidné čištění, se časem změní na továrnu. A když je uk
 - **Útržky spisů:** pět papírů od předchozí posádky (u vitríny, u nouzové páky, před skříňkou za VYLEPŠENÍM, v garáži, u skříně na plošině). Každý nenápadně navede k něčemu skrytému a zapíše se do deníku. Test `lunar.notetest`.
 - **Ranní hovory správy stanice:** každé ráno zavolá Tomáš (vysílačka, titulky) a dá úkol, který se objeví v deníku. Postupně se prořekne, že je mrtvý správce předchozí posádky (ten z kazet). Rádio v hale (E) přehraje všechny hovory podle dne i nalezené kazety. Test `lunar.radiotest`.
 - **Automat v hale:** před automatem se točí hologram nabídky (náboje, lékárnička, prášky na hlavu), E koupí, švih páčidlem automat otřese a přepne nabídku (občas něco vyplivne). Střelné zbraně berou náboje; 5 = lékárnička, 6 = prášky.
+- **Kyslík:** láhev vlevo od životů; venku vydrží asi 6 minut, v základně se plní jen se zavřenými oběma vchody, na nule se dusíš.
 - **Baterka:** svítí asi 90 s, dobíjí se jen v základně, pod 15 % bliká.
 - **Základna jako opuštěná stanice:** zevnitř Alien Isolation / Dead Space (tmavé obložení, sloupy, trubky, nosníky, lampy v kleci, blikající zářivka, rudá nouzová světla, skutečná okna s výhledem ven), zvenku technopunk z geometry nodes (stovky serepetiček, svazky prověšených kabelů, kůly, nádrže a stožáry na střeše), neonové cedule s brumem, šmouhy, závěje a harampádí.
 - **Konec SPRÁVCE:** po Tomášově přiznání jde na rádiu převzít směnu; Tomáš během hry reaguje na to, co děláš (kapsle, tlačítko, prášky, výpadek).
