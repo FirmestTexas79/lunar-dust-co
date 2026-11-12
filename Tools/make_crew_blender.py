@@ -81,26 +81,87 @@ def person(name, ox=0.0):
         box((hx + 0.15 * k, 0, hz + 0.05 * k), (0.1, 0.19 * k, 0.02), "orange")                     # kšilt
         box((hx + 0.115 * k, 0, hz - 0.045 * k), (0.015, 0.09 * k, 0.022), "dark")                  # knír
 
+COLS = {"grey": (0.32, 0.33, 0.36), "dark": (0.03, 0.03, 0.035), "white": (0.8, 0.78, 0.72), "orange": (1.0, 0.38, 0.04), "blue": (0.1, 0.35, 0.9), "sand": (0.62, 0.5, 0.42)}
+
+def dirty(cn):
+    """Barva části se špínou: šum (skvrny) a tmavší spodek (prach od kolen dolů)."""
+    m = bpy.data.materials.get("D_" + cn)
+    if m: return m
+    m = bpy.data.materials.new("D_" + cn); m.use_nodes = True; nt = m.node_tree; N = nt.nodes; L = nt.links
+    b = N["Principled BSDF"]
+    nz = N.new("ShaderNodeTexNoise"); nz.inputs["Scale"].default_value = 28.0; nz.inputs["Detail"].default_value = 6.0
+    ramp = N.new("ShaderNodeValToRGB"); ramp.color_ramp.elements[0].position = 0.35; ramp.color_ramp.elements[0].color = (0.55, 0.52, 0.48, 1); ramp.color_ramp.elements[1].position = 0.7
+    L.new(nz.outputs["Fac"], ramp.inputs["Fac"])
+    geo = N.new("ShaderNodeNewGeometry"); sep = N.new("ShaderNodeSeparateXYZ"); L.new(geo.outputs["Position"], sep.inputs[0])
+    mr = N.new("ShaderNodeMapRange"); mr.inputs["From Min"].default_value = 0.0; mr.inputs["From Max"].default_value = 0.55; mr.inputs["To Min"].default_value = 0.55; mr.inputs["To Max"].default_value = 1.0
+    L.new(sep.outputs["Z"], mr.inputs["Value"])
+    m1 = N.new("ShaderNodeMix"); m1.data_type = 'RGBA'; m1.blend_type = 'MULTIPLY'; m1.inputs["Factor"].default_value = 1.0
+    m1.inputs[6].default_value = (*COLS[cn], 1); L.new(ramp.outputs["Color"], m1.inputs[7])
+    m2 = N.new("ShaderNodeMix"); m2.data_type = 'RGBA'; m2.blend_type = 'MULTIPLY'; m2.inputs["Factor"].default_value = 1.0
+    L.new(m1.outputs[2], m2.inputs[6]); L.new(mr.outputs["Result"], m2.inputs[7])
+    L.new(m2.outputs[2], b.inputs["Base Color"]); b.inputs["Roughness"].default_value = 0.9
+    return m
+
+def baked(n, ox=0.0, res=256):
+    """Postava s PS1 texturou: špinavé barvy + zapečené stíny (AO, světlo shora) do res×res, nový UV, zrnitost bez filtrování."""
+    n0 = len(P); person(n, ox); parts = P[n0:]
+    inv = {v: k for k, v in CELL.items()}
+    for o in parts:
+        cn = inv[tuple(round(x, 2) for x in o.data.uv_layers.active.data[0].uv)]
+        o.data.materials.clear(); o.data.materials.append(dirty(cn))
+    bpy.ops.object.select_all(action='DESELECT')
+    for o in parts: o.select_set(True)
+    bpy.context.view_layer.objects.active = parts[0]; bpy.ops.object.join(); o = bpy.context.object; o.name = "SM_Crew_" + n
+    bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
+    uv = o.data.uv_layers.new(name="T"); o.data.uv_layers.active = uv
+    bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT')
+    bpy.ops.uv.smart_project(angle_limit=rad(60), island_margin=0.03); bpy.ops.object.mode_set(mode='OBJECT')
+    img = bpy.data.images.new("Crew_" + n, res, res)
+    for m in o.data.materials:
+        t = m.node_tree.nodes.new("ShaderNodeTexImage"); t.image = img; m.node_tree.nodes.active = t
+    sc = bpy.context.scene; sc.render.engine = 'CYCLES'; sc.cycles.device = 'CPU'; sc.cycles.samples = 32
+    bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o
+    sc.render.bake.margin = 2
+    sc.render.bake.use_pass_direct = sc.render.bake.use_pass_indirect = False; sc.render.bake.use_pass_color = True
+    bpy.ops.object.bake(type='DIFFUSE')                                 # barvy se špínou
+    import numpy as np
+    col = np.array(img.pixels[:]).reshape(-1, 4).copy()
+    bpy.ops.object.bake(type='AO')                                      # zastínění (podpaží, mezi nohama, pod bradou)
+    ao = np.array(img.pixels[:]).reshape(-1, 4)[:, :1]
+    col[:, :3] *= 0.5 + 0.5 * ao
+    col[:, :3] = np.clip(col[:, :3] * 1.15, 0, 1)
+    img.pixels[:] = col.ravel()
+    o.data.uv_layers.remove(o.data.uv_layers[0])                 # pryč s paletovým UV, zůstane T
+    return o, img
+
+def show_tex(o, img):
+    """Materiál jen s texturou (nejbližší pixel), na náhled a export."""
+    m = bpy.data.materials.new("M_" + o.name); m.use_nodes = True; N = m.node_tree.nodes
+    t = N.new("ShaderNodeTexImage"); t.image = img; t.interpolation = 'Closest'
+    m.node_tree.links.new(t.outputs["Color"], N["Principled BSDF"].inputs["Base Color"]); N["Principled BSDF"].inputs["Roughness"].default_value = 0.9
+    o.data.materials.clear(); o.data.materials.append(m)
+
 PREV = os.environ.get("LUNAR_PREVIEW")
 if PREV:
     reset()
     for i, n in enumerate(CREW):
-        n0 = len(P); person(n)
-        for o in P[n0:]: o.location.y += (i - 1.5) * 0.8
-    sc = bpy.context.scene; sc.render.engine = 'CYCLES'; sc.cycles.samples = 32; sc.cycles.device = 'CPU'
+        o, img = baked(n, 0.0); o.location.y = (i - 1.5) * 0.8; show_tex(o, img)
+    sc = bpy.context.scene; sc.cycles.samples = 32
+    for ob in list(sc.objects):
+        if ob.type == 'LIGHT': bpy.data.objects.remove(ob)
     sc.render.resolution_x, sc.render.resolution_y = 960, 540
-    cols = {"grey": (0.32, 0.33, 0.36), "dark": (0.03, 0.03, 0.035), "white": (0.8, 0.78, 0.72), "orange": (1.0, 0.38, 0.04), "blue": (0.1, 0.35, 0.9), "sand": (0.62, 0.5, 0.42)}
-    inv = {v: k for k, v in CELL.items()}
-    for o in P:
-        cn = inv[tuple(round(x, 2) for x in o.data.uv_layers.active.data[0].uv)]
-        m = bpy.data.materials.get(cn) or bpy.data.materials.new(cn); m.use_nodes = True
-        m.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (*cols[cn], 1); o.data.materials.append(m)
     cam = bpy.data.objects.new("c", bpy.data.cameras.new("c")); sc.collection.objects.link(cam); sc.camera = cam
     cam.location = (3.6, 1.8, 1.45); cam.rotation_euler = (Vector((0, 0, 1.05)) - cam.location).to_track_quat('-Z', 'Y').to_euler(); cam.data.lens = 40
-    for e, rot in ((3.5, (rad(55), 0, rad(20))), (1.0, (rad(70), 0, rad(160)))):
+    for e, rot in ((2.5, (rad(55), 0, rad(20))), (0.6, (rad(70), 0, rad(160)))):
         l = bpy.data.objects.new("s", bpy.data.lights.new("s", 'SUN')); l.data.energy = e; l.rotation_euler = rot; sc.collection.objects.link(l)
-    w = bpy.data.worlds.new("w"); sc.world = w; w.use_nodes = True; w.node_tree.nodes["Background"].inputs[0].default_value = (0.05, 0.05, 0.06, 1)
+    if not sc.world: sc.world = bpy.data.worlds.new("w"); sc.world.use_nodes = True
+    sc.world.node_tree.nodes["Background"].inputs[0].default_value = (0.05, 0.05, 0.06, 1); sc.world.node_tree.nodes["Background"].inputs[1].default_value = 1.0
     sc.render.filepath = PREV; bpy.ops.render.render(write_still=True); print("PREVIEW_OK")
 else:
     for n in CREW:
-        reset(); person(n); export("SM_Crew_" + n)
+        reset(); o, img = baked(n)
+        img.filepath_raw = os.path.join(OUT, "T_Crew_%s.png" % n); img.file_format = 'PNG'; img.save()
+        show_tex(o, img)
+        bpy.ops.object.select_all(action='DESELECT'); o.select_set(True)
+        bpy.ops.export_scene.fbx(filepath=os.path.join(OUT, o.name + ".fbx"), use_selection=True, mesh_smooth_type='FACE')
+        print("MODEL_OK", o.name, len(o.data.polygons))

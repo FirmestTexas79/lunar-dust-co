@@ -1,0 +1,63 @@
+// THE LAST SWEEP - PÍSAŘ, polaroid, klepání na komoru a halucinace z nedostatku kyslíku.
+//   PÍSAŘ (SM_Scribe, make_scribe_blender.py): od 3. noci jednou za noc levituje k hráči skrz zdi. Pouhým okem ho nevidíš
+//     (bVisibleInSceneCaptureOnly) - jen na kamerách u dveří, v zrcátku v kapsli a na fotce. Za sebou nechává svítící znaky v prachu.
+//     Dotek: rána a šepot v hlavě (bell_contacts). Vyfocený zamrzne a zmizí.
+//   POLAROID (automat): [C] blesk a fotka na 5 s. Vyfocené znaky skládají větu (úroveň glyphs, 8 slov).
+//   KLEPÁNÍ: od 3. noci jednou za noc, když jsi v základně, někdo klepe na venkovní dveře komory a hlasem Mirka nebo Petra
+//     prosí o kyslík. Na kameře u vchodu stojí (jen na kameře). Otevřeš komoru = pavouci.
+//   HALUCINACE: pod 20 % kyslíku HUD lže (ukazuje víc), chodí falešné zprávy a před tebou se mihne člen posádky.
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "LunarScribe.generated.h"
+
+class UStaticMeshComponent;
+class USceneCaptureComponent2D;
+class UTextureRenderTarget2D;
+class UPointLightComponent;
+class UAudioComponent;
+class ALunarHUD;
+
+UCLASS()
+class MYPROJECT_API ALunarScribe : public AActor
+{
+	GENERATED_BODY()
+public:
+	ALunarScribe();
+	virtual void Tick(float Dt) override;
+	static ALunarScribe* Get(const UWorld* W);
+	/** Fotka přes HUD (nic nezakrývá). */
+	void Draw(ALunarHUD* H);
+	/** Písař se objeví asi 25 m od bodu (test: Dist). */
+	void Appear(const FVector& Near, float Dist = 2500.f);
+	/** [C]: vyfotit (blesk, fotka, co je v záběru). */
+	void Snap(bool bFree = false);
+	void StartKnock();
+	bool bActive = false, bRetreat = false;
+	float Freeze = 0.f, Life = 0.f;
+	FVector Pos = FVector::ZeroVector;
+	float KnockT = -1.f;
+	bool bPhotoScribe = false;
+private:
+	UPROPERTY() UStaticMeshComponent* Body = nullptr;
+	UPROPERTY() TArray<UStaticMeshComponent*> Glyphs;
+	TArray<float> GlyphAge;
+	TArray<bool> GlyphShot;
+	UPROPERTY() USceneCaptureComponent2D* Cam = nullptr;
+	UPROPERTY() UTextureRenderTarget2D* Photo = nullptr;
+	UPROPERTY() UPointLightComponent* Flash = nullptr;
+	UPROPERTY() UAudioComponent* Hum = nullptr;
+	UPROPERTY() UStaticMeshComponent* Mimic = nullptr;
+	UPROPERTY() UStaticMeshComponent* Hallu = nullptr;
+	FVector LastGlyph = FVector::ZeroVector;
+	float NightT = 0.f, SpawnAt = 0.f, SnapCool = 0.f, FlashT = 0.f, PhotoT = 0.f, HalluT = 8.f, HalluLife = 0.f, KnockHit = 0.f;
+	int32 ScribeDay = -1, KnockDay = -1, KnockWho = 0, CaptureIn = -1;
+	bool bWasNight = false;
+	FString PhotoCap;
+	float Ground(const FVector& P) const;
+	void Vanish(bool bForNight);
+	void TickScribe(float Dt, class ULunarEconomySubsystem* Eco, class APawn* Me);
+	void TickKnock(float Dt, class ULunarEconomySubsystem* Eco, class APawn* Me);
+	void TickHallu(float Dt, class ULunarEconomySubsystem* Eco, class AMyProjectCharacter* Me);
+};

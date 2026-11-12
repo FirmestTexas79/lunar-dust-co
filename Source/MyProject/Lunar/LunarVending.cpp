@@ -23,6 +23,8 @@ namespace LunarShop
 		{ TEXT("Lékárnička"), TEXT("medkit"), 1, 900.0 },
 		{ TEXT("Prášky na hlavu"), TEXT("pills"), 1, 1500.0 },
 		{ TEXT("Káva"), TEXT("coffee"), 1, 80.0 },
+		{ TEXT("Polaroid (5 snímků)"), TEXT("polaroid"), 1, 1200.0 },
+		{ TEXT("Film (5 snímků)"), TEXT("film"), 5, 150.0 },
 	};
 
 	int32 Ammo(ULunarEconomySubsystem* Eco)
@@ -141,6 +143,18 @@ void ALunarVending::Init(ALunarPlanet* InPlanet)
 			Prim(Hr, TEXT("Cube"), FVector(0, 10, 0), FVector(3, 5, 10), FLinearColor(0.95f, 0.9f, 0.8f), 1.6f);
 			for (int32 K = 0; K < 3; ++K) { Prim(Hr, TEXT("Sphere"), FVector(0, -3.f + K * 3.f, 16.f + K * 6.f), FVector(4, 4, 6), FLinearColor(0.7f, 0.8f, 0.9f), 0.8f); }
 		}
+		else if (I == 4) // polaroid: tělo, objektiv, blesk
+		{
+			Prim(Hr, TEXT("Cube"), FVector::ZeroVector, FVector(14, 30, 22), FLinearColor(0.9f, 0.88f, 0.82f), 1.6f);
+			Prim(Hr, TEXT("Cylinder"), FVector(9, 0, -1), FVector(13, 13, 6), FLinearColor(0.1f, 0.1f, 0.12f), 1.2f, FRotator(90.f, 0.f, 0.f));
+			Prim(Hr, TEXT("Cube"), FVector(8, 9, 8), FVector(2, 8, 5), Cyan, 4.f);
+			Prim(Hr, TEXT("Cube"), FVector(0, 0, -13), FVector(4, 26, 3), Red, 2.5f);
+		}
+		else if (I == 5) // kazeta filmu
+		{
+			Prim(Hr, TEXT("Cube"), FVector::ZeroVector, FVector(6, 24, 20), FLinearColor(0.15f, 0.15f, 0.18f), 1.2f);
+			Prim(Hr, TEXT("Cube"), FVector(3.5f, 0, 0), FVector(1, 18, 14), Orange, 2.5f);
+		}
 		else // lahvička a dvě tobolky
 		{
 			Prim(Hr, TEXT("Cylinder"), FVector(0, -6, 0), FVector(14, 14, 22), FLinearColor(0.75f, 0.45f, 1.f), 1.6f);
@@ -202,8 +216,15 @@ void ALunarVending::Give(int32 I, bool bFree)
 		return;
 	}
 	if (I == 0) { LunarShop::Ammo(Eco); }
+	if (I == 4) // polaroid: druhý foťák nemá smysl, přidá se jen film
+	{
+		Eco->SetLevel(TEXT("polaroid"), 1); Eco->SetLevel(TEXT("film"), Eco->GetLevel(TEXT("film")) + 5);
+		Eco->ShowMessage(FText::FromString(FString::Printf(TEXT("%sPolaroid. [C] fotit (filmu: %d). Fotka ukáže i to, co oko nevidí."), bFree ? TEXT("Automat se zakuckal a vyplivl: ") : TEXT(""), Eco->GetLevel(TEXT("film")))), 5.f);
+		LunarAudio::Play2D(this, TEXT("SFX_Buy"), 0.5f, 1.f); Pop = 1.f;
+		return;
+	}
 	Eco->SetLevel(It.Level, Eco->GetLevel(It.Level) + It.Amount);
-	const TCHAR* Key = I == 0 ? TEXT("") : I == 1 ? TEXT("  [5] použít") : TEXT("  [6] použít");
+	const TCHAR* Key = I == 0 ? TEXT("") : I == 1 ? TEXT("  [5] použít") : I == 5 ? TEXT("  [C] fotit") : TEXT("  [6] použít");
 	Eco->ShowMessage(FText::FromString(FString::Printf(TEXT("%s%s  (máš %d)%s"), bFree ? TEXT("Automat se zakuckal a něco vyplivl: ") : TEXT("Automat vydal: "), It.Name, Eco->GetLevel(It.Level), Key)), 3.f);
 	LunarAudio::Play2D(this, TEXT("SFX_Buy"), 0.5f, bFree ? 0.8f : 1.f);
 	Pop = 1.f;

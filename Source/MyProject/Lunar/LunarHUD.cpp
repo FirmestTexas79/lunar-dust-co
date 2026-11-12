@@ -15,6 +15,7 @@
 #include "Lunar/LunarRadio.h"
 #include "Lunar/LunarVending.h"
 #include "Lunar/LunarDayOne.h"
+#include "Lunar/LunarScribe.h"
 #include "Lunar/EnemyUnit.h"
 #include "Lunar/LunarVehicle.h"
 #include "Lunar/LunarBasement.h"
@@ -458,6 +459,7 @@ void ALunarHUD::DrawHUD()
 	if (ALunarBellwether* Bw = ALunarBellwether::Get(GetWorld()); Bw && Bw->Draw(this)) { return; }
 	if (ALunarMycelium* My = ALunarMycelium::Get(GetWorld()); My && My->Draw(this)) { return; }
 	if (ALunarIntro* In = ALunarIntro::Get(GetWorld()); In && In->Draw(this)) { return; } // úvod nové hry (nápověda se kreslí přes HUD)
+	if (ALunarScribe* Sc = ALunarScribe::Get(GetWorld())) { Sc->Draw(this); } // polaroid
 	if (ALunarDayOne* D1 = ALunarDayOne::Get(GetWorld()); D1 && D1->Draw(this)) { return; } // kapitola DEN 1 (titulky na konci)
 	if (ALunarRadio* Rd = ALunarRadio::Get(GetWorld()); Rd && Rd->Draw(this)) { return; }
 	for (const ALunarStation* St : TActorRange<ALunarStation>(GetWorld())) { if (St->Kind == 3 && St->DrawLost(this)) { return; } } // ztráty a nálezy // rádio: titulky hovoru, záznamy
@@ -500,15 +502,15 @@ void ALunarHUD::DrawHUD()
 			DrawRect(Bc, Bx + 2.f * Sv, By + 2.f * Sv, (Bw - 4.f * Sv) * VMe->Battery / 100.f, Bh - 4.f * Sv);
 		}
 		{ // láhev kyslíku vlevo od životů: světle modrá náplň ubývá, pod 25 % bliká
-			const float Bw = 22.f * Sv, Bh = 50.f * Sv, Bx = X0 - 44.f * Sv, By = Y0 - 34.f * Sv, F = FMath::Clamp(VMe->O2 / 100.f, 0.f, 1.f);
-			const bool bLow = VMe->O2 < 25.f && FMath::Fmod(T, 0.8f) < 0.4f;
+			const float Bw = 22.f * Sv, Bh = 50.f * Sv, Bx = X0 - 44.f * Sv, By = Y0 - 34.f * Sv, F = FMath::Clamp((VMe->O2 + VMe->O2Lie) / 100.f, 0.f, 1.f);
+			const bool bLow = VMe->O2 + VMe->O2Lie < 25.f && FMath::Fmod(T, 0.8f) < 0.4f;
 			DrawRect(FLinearColor(0, 0, 0, 0.75f), Bx - 2.f * Sv, By - 2.f * Sv, Bw + 4.f * Sv, Bh + 4.f * Sv);
 			DrawRect(FLinearColor(0.08f, 0.12f, 0.16f, 0.9f), Bx, By, Bw, Bh);
 			DrawRect(bLow ? FLinearColor(0.9f, 0.25f, 0.2f) : FLinearColor(0.45f, 0.8f, 1.f, 0.85f), Bx + 2.f * Sv, By + 2.f * Sv + (Bh - 4.f * Sv) * (1.f - F), Bw - 4.f * Sv, (Bh - 4.f * Sv) * F);
 			DrawRect(FLinearColor(1.f, 1.f, 1.f, 0.25f), Bx + 4.f * Sv, By + 4.f * Sv, 3.f * Sv, Bh - 8.f * Sv);                      // odlesk
 			DrawRect(FLinearColor(0.55f, 0.55f, 0.6f), Bx + Bw * 0.3f, By - 7.f * Sv, Bw * 0.4f, 6.f * Sv);                            // ventil
 			DrawRect(FLinearColor(0.55f, 0.55f, 0.6f), Bx + Bw * 0.2f, By - 10.f * Sv, Bw * 0.6f, 3.f * Sv);
-			DrawText(FString::Printf(TEXT("O2 %d%%"), FMath::RoundToInt(VMe->O2)), bLow ? FLinearColor(1.f, 0.35f, 0.3f) : FLinearColor(0.6f, 0.85f, 1.f), Bx - 10.f * Sv, By + Bh + 3.f * Sv, GEngine->GetLargeFont(), 0.58f * Sv);
+			DrawText(FString::Printf(TEXT("O2 %d%%"), FMath::RoundToInt(VMe->O2 + VMe->O2Lie)), bLow ? FLinearColor(1.f, 0.35f, 0.3f) : FLinearColor(0.6f, 0.85f, 1.f), Bx - 10.f * Sv, By + Bh + 3.f * Sv, GEngine->GetLargeFont(), 0.58f * Sv);
 		}
 		if (VMe->O2 <= 0.f) { for (int32 K = 0; K < 6; ++K) { const float E = (0.04f + 0.03f * K) * Canvas->SizeX; DrawRect(FLinearColor(0, 0, 0.02f, 0.12f), 0, 0, E, Canvas->SizeY); DrawRect(FLinearColor(0, 0, 0.02f, 0.12f), Canvas->SizeX - E, 0, E, Canvas->SizeY); } } // dušení
 		{ // zásoby z automatu: lékárničky, prášky, náboje (jen se střelnou zbraní v ruce)
@@ -516,6 +518,7 @@ void ALunarHUD::DrawHUD()
 			const int32 Med = Eco->GetLevel(TEXT("medkit")), Pil = Eco->GetLevel(TEXT("pills"));
 			if (Med > 0) { Inv += FString::Printf(TEXT("[5] LÉK %d   "), Med); }
 			if (Pil > 0) { Inv += FString::Printf(TEXT("[6] PRÁŠKY %d   "), Pil); }
+			if (Eco->GetLevel(TEXT("polaroid")) > 0) { Inv += FString::Printf(TEXT("[C] FOŤÁK %d   "), Eco->GetLevel(TEXT("film"))); }
 			if (VMe->GetHand() == 2) { Inv += FString::Printf(TEXT("NÁBOJE %d"), Eco->GetLevel(TEXT("ammo_init")) ? Eco->GetLevel(TEXT("ammo")) : LunarShop::StartAmmo); }
 			if (!Inv.IsEmpty()) { DrawText(Inv, FLinearColor(0.85f, 0.85f, 0.8f), X0 + StW + 22.f * Sv + 3 * 22.f * Sv + 50.f * Sv, Y0 - 1.f * Sv, GEngine->GetLargeFont(), 0.5f * Sv); }
 		}
