@@ -53,7 +53,7 @@ void ALunarHideSpot::SpawnAll(UWorld* W, ALunarPlanet* Pl)
 		FVector Up = (At - Pl->Center()).GetSafeNormal();
 		At = Pl->SurfacePoint(Up);
 		FHitResult H; FCollisionQueryParams Q(SCENE_QUERY_STAT(HideGround), true);
-		if (W->LineTraceSingleByChannel(H, At + Up * 400.0, At - Up * 600.0, ECC_Visibility, Q)) { At = H.ImpactPoint; } // podlaha haly / plošina
+		if (W->LineTraceSingleByChannel(H, At + Up * 400.0, At - Up * 600.0, ECC_Visibility, Q)) { At = H.ImpactPoint; Up = (Up * 0.3 + FVector(H.ImpactNormal) * 0.7).GetSafeNormal(); } // podlaha / svah: leží po terénu
 		const FVector Fw = FVector(FMath::Cos(FMath::DegreesToRadians(S.Yaw)), FMath::Sin(FMath::DegreesToRadians(S.Yaw)), 0.0);
 		const FQuat Rot = FRotationMatrix::MakeFromZX(Up, Fw - Up * FVector::DotProduct(Fw, Up)).ToQuat();
 		if (ALunarHideSpot* Hs = W->SpawnActor<ALunarHideSpot>(At, Rot.Rotator())) { Hs->Setup(S.Type); }
