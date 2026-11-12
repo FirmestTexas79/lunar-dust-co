@@ -158,12 +158,13 @@ void ALunarScribe::BuildBoard()
 	UMaterialInterface* PM = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_Poster.M_Poster"));
 	UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")), *Plane = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane"));
 	if (!St || !PM || !Cube || !Plane) { return; }
-	const FTransform T = St->GetActorTransform();
+	const FTransform T = FTransform(FRotator(0.f, 90.f, 0.f), FVector(-170.f, LunarBase::HallY - 330.f, 0.f)) * St->GetActorTransform();   // volně stojící nástěnka v hale, čelem do haly
 	auto Make = [&](UStaticMesh* M, const FVector& L, const FVector& Sc, const FRotator& R) {
 		UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(this); C->SetStaticMesh(M); C->SetupAttachment(RootComponent); C->RegisterComponent();
 		C->SetCollisionEnabled(ECollisionEnabled::NoCollision); C->SetCastShadow(false);
 		C->SetWorldTransform(FTransform(R, L, Sc) * T); return C; };
-	const FVector B(330.f, LunarBase::HallY - 14.f, 175.f);   // nástěnka na přední zdi haly, vpravo od vchodu
+	const FVector B(0.f, 0.f, 175.f);   // korková deska na dvou nohách, čelem k -Y (v hale k +X)
+	for (const float X : { -80.f, 80.f }) { LunarVisual::Tint(Make(Cube, FVector(X, 5.f, 88.f), FVector(0.05f, 0.05f, 1.76f), FRotator::ZeroRotator), FLinearColor(0.15f, 0.15f, 0.17f)); }
 	LunarVisual::Tint(Make(Cube, B, FVector(1.9f, 0.04f, 1.15f), FRotator::ZeroRotator), FLinearColor(0.32f, 0.2f, 0.1f));
 	for (int32 I = 0; I < 6; ++I)
 	{
@@ -449,12 +450,12 @@ static FAutoConsoleCommandWithWorldAndArgs GScribeTest(TEXT("lunar.scribetest"),
 			if (N == 23) { Shot(TEXT("ghost")); Sc->Haunt(0); }
 			if (N == 24)
 			{
-				const FVector B = Sc->BoardAt(), Fwd = St->GetActorTransform().TransformVectorNoScale(FVector(0, 1, 0));
+				const FVector B = Sc->BoardAt(), Fwd = St->GetActorTransform().TransformVectorNoScale(FVector(-1, 0, 0));
 				const bool bTp = Me->SetActorLocation(B - Fwd * 260.f - FVector(0, 0, 60), false, nullptr, ETeleportType::TeleportPhysics);
 				PC->SetControlRotation(Fwd.Rotation()); Me->SetActorRotation(FRotator(0.f, Fwd.Rotation().Yaw, 0.f));
 				UE_LOG(LogTemp, Display, TEXT("Lunar: scribetest board=%s me=%s tp=%d"), *B.ToCompactString(), *Me->GetActorLocation().ToCompactString(), bTp);
 			}
-			if (N == 25) { PC->SetControlRotation(FRotator(0.f, 90.f, 0.f)); }
+			if (N == 25) { PC->SetControlRotation(FRotator(0.f, St->GetActorTransform().TransformVectorNoScale(FVector(-1, 0, 0)).Rotation().Yaw, 0.f)); }
 			if (N == 26) { Shot(TEXT("board")); UE_LOG(LogTemp, Display, TEXT("Lunar: scribetest board yaw=%.0f"), PC->GetControlRotation().Yaw); }
 			if (N == 27) { if (!GIsEditor) { FPlatformMisc::RequestExit(false); } }
 		}), 1.5f, true, 4.f);
