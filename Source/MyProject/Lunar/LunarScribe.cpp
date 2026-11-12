@@ -15,6 +15,8 @@
 #include "Components/PointLightComponent.h"
 #include "Components/AudioComponent.h"
 #include "Engine/TextureRenderTarget2D.h"
+#include "Kismet/KismetRenderingLibrary.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "TextureResource.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/Canvas.h"
@@ -87,7 +89,12 @@ void ALunarScribe::Tick(float Dt)
 		Mimic->SetCollisionEnabled(ECollisionEnabled::NoCollision); Mimic->bVisibleInSceneCaptureOnly = true; Mimic->SetVisibility(false);
 		Hallu = NewObject<UStaticMeshComponent>(this); Hallu->SetupAttachment(RootComponent); Hallu->RegisterComponent();
 		Hallu->SetCollisionEnabled(ECollisionEnabled::NoCollision); Hallu->SetCastShadow(false); Hallu->SetVisibility(false);
-		Photo = NewObject<UTextureRenderTarget2D>(this); Photo->InitAutoFormat(256, 256); Photo->UpdateResourceImmediate(true);
+		for (int32 I = 0; I < 7; ++I) // 6 fotek na nástěnku + nevyvolaná
+		{
+			UTextureRenderTarget2D* RT = NewObject<UTextureRenderTarget2D>(this); RT->InitAutoFormat(256, 256); RT->ClearColor = FLinearColor::Black; RT->UpdateResourceImmediate(true);
+			if (I < 6) { Shots.Add(RT); ShotPose.Add(FTransform::Identity); } else { Ghost = RT; }
+		}
+		Photo = Shots[0];
 		Cam = NewObject<USceneCaptureComponent2D>(this); Cam->SetupAttachment(RootComponent);
 		Cam->FOVAngle = 65.f; Cam->TextureTarget = Photo; Cam->bCaptureEveryFrame = false; Cam->bCaptureOnMovement = false;
 		Cam->CaptureSource = ESceneCaptureSource::SCS_FinalColorLDR; Cam->bAlwaysPersistRenderingState = true;
@@ -103,6 +110,13 @@ void ALunarScribe::Tick(float Dt)
 	if (CaptureIn > 0) { --CaptureIn; Cam->PostProcessSettings.AutoExposureBias = GScribeBias; Cam->CaptureScene(); }   // několik snímků za sebou: expozice záznamu se ustálí, blesk svítí
 	if (FlashT > 0.f && (FlashT -= Dt) <= 0.f) { Flash->SetVisibility(false); }
 	PhotoT -= Dt; SnapCool -= Dt;
+	if (Pins.Num() == 0) { BuildBoard(); }
+	if (HauntSlot >= 0) // nástěnka: Písař je na místě, teď ho vyfotit do staré fotky a uklidit
+	{
+		Cam->TextureTarget = Shots[HauntSlot]; Cam->SetWorldTransform(ShotPose[HauntSlot]); Cam->CaptureScene();
+		if (!bActive) { Body->SetVisibility(false); } else { Body->SetWorldLocation(Pos); }
+		UE_LOG(LogTemp, Display, TEXT("Lunar: haunt slot=%d"), HauntSlot); HauntSlot = -1;
+	}
 	for (int32 I = Glyphs.Num() - 1; I >= 0; --I) // znaky v prachu vyhasnou po 2,5 min
 	{
 		if ((GlyphAge[I] += Dt) > 150.f) { if (Glyphs[I]) { Glyphs[I]->DestroyComponent(); } Glyphs.RemoveAt(I); GlyphAge.RemoveAt(I); GlyphShot.RemoveAt(I); }
@@ -112,6 +126,84 @@ void ALunarScribe::Tick(float Dt)
 	TickScribe(Dt, Eco, Me);
 	TickKnock(Dt, Eco, Me);
 	TickHallu(Dt, Eco, Me);
+	ALunarStation* St = ScHouse(GetWorld());
+	const ADayNightDirector* DN = ScDirector(GetWorld());
+	if (St && DN)
+	{
+		const int32 Day = DN->GetDay();
+		const int32 Gh = Eco->GetLevel(TEXT("ghost_photo"));
+		if (Gh == 1 && DN->IsNight() && NightT > 90.f && GhostDay != Day && St->bPrologue == false) { GhostDay = Day; GhostShot(Me); }   // foťák cvakne sám, za tvými zády
+		if (bWasLostOpen && !St->bLostOpen && Gh == 2 && !DN->IsDark()) { RevealGhost(); }                                              // ráno, po zavření krabice
+		bWasLostOpen = St->bLostOpen;
+		if (DN->IsNight() && NightT > 120.f && HauntDay != Day && ShotN > 0) // jednou za noc (napůl): na fotce na nástěnce přibude Písař
+		{
+			HauntDay = Day;
+			if (FMath::RandBool() && Pins.Num() && FVector::Dist(Me->GetActorLocation(), Pins[0]->GetComponentLocation()) > 800.f) { Haunt(FMath::RandRange(0, FMath::Min(ShotN, 6) - 1)); }
+		}
+		if (bActive && !bCamHacked && St->Cams.Num() && FVector::Dist2D(Pos, Me->GetActorLocation()) < 1400.f) // 5: kamera v hale na chvíli ukáže jeho pohled
+		{
+			bCamHacked = true; CamHackT = 1.6f; CamHackOld = St->Cams[0]->GetComponentTransform();
+			St->Cams[0]->HideComponent(Body);
+			const FVector Eye = Pos + FVector(0, 0, 270);
+			St->Cams[0]->SetWorldLocationAndRotation(Eye, (Me->GetActorLocation() + FVector(0, 0, 60) - Eye).Rotation());
+		}
+		if (CamHackT > 0.f && (CamHackT -= Dt) <= 0.f) { St->Cams[0]->SetWorldTransform(CamHackOld); }
+		else if (CamHackT > 0.f && bActive) { const FVector Eye = Pos + FVector(0, 0, 270); St->Cams[0]->SetWorldLocationAndRotation(Eye, (Me->GetActorLocation() + FVector(0, 0, 60) - Eye).Rotation()); }
+	}
+}
+
+void ALunarScribe::BuildBoard()
+{
+	ALunarStation* St = ScHouse(GetWorld());
+	UMaterialInterface* PM = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_Poster.M_Poster"));
+	UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")), *Plane = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane"));
+	if (!St || !PM || !Cube || !Plane) { return; }
+	const FTransform T = St->GetActorTransform();
+	auto Make = [&](UStaticMesh* M, const FVector& L, const FVector& Sc, const FRotator& R) {
+		UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(this); C->SetStaticMesh(M); C->SetupAttachment(RootComponent); C->RegisterComponent();
+		C->SetCollisionEnabled(ECollisionEnabled::NoCollision); C->SetCastShadow(false);
+		C->SetWorldTransform(FTransform(R, L, Sc) * T); return C; };
+	const FVector B(330.f, LunarBase::HallY - 14.f, 175.f);   // nástěnka na přední zdi haly, vpravo od vchodu
+	LunarVisual::Tint(Make(Cube, B, FVector(1.9f, 0.04f, 1.15f), FRotator::ZeroRotator), FLinearColor(0.32f, 0.2f, 0.1f));
+	for (int32 I = 0; I < 6; ++I)
+	{
+		const FVector P = B + FVector(-58.f + (I % 3) * 58.f, -4.f, 26.f - (I / 3) * 56.f);
+		const float Tilt = FMath::FRandRange(-7.f, 7.f);
+		LunarVisual::Tint(Make(Cube, P + FVector(0, 1.5f, -4.f), FVector(0.44f, 0.01f, 0.52f), FRotator(Tilt, 0.f, 0.f)), FLinearColor(0.9f, 0.88f, 0.82f), 0.3f);
+		UStaticMeshComponent* Pic = Make(Plane, P, FVector(0.38f, 0.38f, 1.f), FRotator(0.f, 180.f, 90.f + Tilt));
+		UMaterialInstanceDynamic* M = UMaterialInstanceDynamic::Create(PM, Pic); M->SetTextureParameterValue(TEXT("Tex"), Shots[I]); Pic->SetMaterial(0, M);
+		Pic->SetVisibility(false); Pins.Add(Pic);
+	}
+}
+
+void ALunarScribe::GhostShot(APawn* Me)
+{
+	if (!Me || !Cam || !Ghost) { return; }
+	const FVector Head = Me->GetActorLocation() + FVector(0, 0, 60), L = Head - Me->GetActorForwardVector() * 230.f + FVector(0, 0, 40);
+	Cam->HiddenActors.Remove(Me);
+	Cam->TextureTarget = Ghost; Cam->SetWorldLocationAndRotation(L, (Head - L).Rotation());
+	Flash->SetWorldLocation(L); Flash->SetVisibility(true); FlashT = 0.15f; CaptureIn = 3;
+	LunarAudio::PlayAt(this, TEXT("SFX_Clunk"), L, 0.25f, 1200.f);   // tiché cvaknutí za zády
+	if (ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>()) { Eco->SetLevel(TEXT("ghost_photo"), 2); }
+	UE_LOG(LogTemp, Display, TEXT("Lunar: ghostshot"));
+}
+
+void ALunarScribe::RevealGhost()
+{
+	ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>();
+	if (!Eco || !Ghost) { return; }
+	Eco->SetLevel(TEXT("ghost_photo"), 3);
+	Photo = Ghost; PhotoT = 9.f; PhotoCap = TEXT("TY. VČERA V NOCI.");
+	Eco->ShowMessage(FText::FromString(TEXT("Na víku krabice ležel polaroid. Ten poslední, co se nevyvolal. Vyvolal se.")), 7.f, TEXT("blip_ghost"));
+}
+
+void ALunarScribe::Haunt(int32 Slot)
+{
+	if (!Body || !Shots.IsValidIndex(Slot)) { return; }
+	const FTransform& P = ShotPose[Slot];
+	FVector At = P.GetLocation() + P.GetRotation().Vector() * 450.f; At.Z = Ground(At) + 35.f;
+	Body->SetWorldLocationAndRotation(At, FRotator(0.f, (P.GetLocation() - At).Rotation().Yaw, 0.f)); Body->SetVisibility(true);
+	HauntSlot = Slot;   // vyfotí se příští snímek, až je tělo v renderu
 }
 
 void ALunarScribe::TickScribe(float Dt, ULunarEconomySubsystem* Eco, APawn* Me)
@@ -169,6 +261,8 @@ void ALunarScribe::Snap(bool bFree)
 	}
 	SnapCool = 1.6f;
 	FVector L; FRotator R; PC->GetPlayerViewPoint(L, R);
+	const int32 Slot = ShotN++ % 6;
+	Photo = Shots[Slot]; Cam->TextureTarget = Photo; ShotPose[Slot] = FTransform(R, L); if (Pins.IsValidIndex(Slot)) { Pins[Slot]->SetVisibility(true); }
 	Cam->SetWorldLocationAndRotation(L, R);
 	if (APawn* P = PC->GetPawn()) { Cam->HiddenActors.AddUnique(P); }   // jinak je v záběru vnitřek vlastní hlavy
 	Flash->SetWorldLocation(L + R.Vector() * 60.f); Flash->SetVisibility(true); FlashT = 0.3f; CaptureIn = 10;
@@ -196,6 +290,11 @@ void ALunarScribe::Snap(bool bFree)
 	}
 	if (Mimic && Mimic->IsVisible() && InView(Mimic->GetComponentLocation() + FVector(0, 0, 100), 2500.f)) { PhotoCap = KnockWho ? TEXT("MIREK?") : TEXT("PETR?"); }
 	PhotoT = 6.f;
+	if (!bFree && Eco->GetLevel(TEXT("film")) == 0 && Eco->GetLevel(TEXT("ghost_photo")) == 0) // poslední snímek filmu se nevyvolá
+	{
+		CaptureIn = 0; UKismetRenderingLibrary::ClearRenderTarget2D(this, Photo, FLinearColor(0.02f, 0.02f, 0.025f));
+		PhotoCap = TEXT("nevyvolala se"); Eco->SetLevel(TEXT("ghost_photo"), 1);
+	}
 	const FVector Vs = Pos + FVector(0, 0, 180) - L;
 	UE_LOG(LogTemp, Display, TEXT("Lunar: snap scribe=%d glyphs=%d film=%d active=%d dist=%.0f dot=%.2f nglyph=%d"), bPhotoScribe, Eco->GetLevel(TEXT("glyphs")), Eco->GetLevel(TEXT("film")), bActive, Vs.Size(), FVector::DotProduct(Vs.GetSafeNormal(), F), Glyphs.Num());
 }
@@ -342,7 +441,13 @@ static FAutoConsoleCommandWithWorldAndArgs GScribeTest(TEXT("lunar.scribetest"),
 			if (N == 16) { UE_LOG(LogTemp, Display, TEXT("Lunar: scribetest after open knock=%.1f opened=%d"), Sc->KnockT, E->GetLevel(TEXT("knock_opened"))); }
 			if (N == 17) { Me->O2 = 12.f; St->bDoorShut = false; St->bOuterShut = false; }
 			if (N == 19) { Shot(TEXT("hallu")); UE_LOG(LogTemp, Display, TEXT("Lunar: scribetest o2=%.0f lie=%.0f"), Me->O2, Me->O2Lie); }
-			if (N == 21) { if (!GIsEditor) { FPlatformMisc::RequestExit(false); } }
+			if (N == 20) { Me->O2 = 100.f; E->SetLevel(TEXT("film"), 1); Sc->Snap(); UE_LOG(LogTemp, Display, TEXT("Lunar: scribetest last ghost=%d"), E->GetLevel(TEXT("ghost_photo"))); }
+			if (N == 21) { Sc->GhostShot(Me); }
+			if (N == 22) { Sc->RevealGhost(); }
+			if (N == 23) { Shot(TEXT("ghost")); Sc->Haunt(0); }
+			if (N == 24) { Me->SetActorLocation(St->GetActorTransform().TransformPosition(FVector(330.f, LunarBase::HallY - 260.f, 100.f))); PC->SetControlRotation(FRotator(0.f, St->GetActorRotation().Yaw + 90.f, 0.f)); }
+			if (N == 26) { Shot(TEXT("board")); }
+			if (N == 27) { if (!GIsEditor) { FPlatformMisc::RequestExit(false); } }
 		}), 1.5f, true, 4.f);
 	}));
 

@@ -35,6 +35,11 @@ public:
 	void Snap(bool bFree = false);
 	void StartKnock();
 	void ProbeBias(float B);
+	/** Poslední snímek filmu se nevyvolá; v noci se „vyfotí sám“ (hráč zezadu, s bleskem) a ráno leží v krabici ztrát a nálezů. */
+	void GhostShot(class APawn* Me);
+	void RevealGhost();
+	/** Nástěnka v hale (6 posledních fotek): v noci na jedné fotce přibude Písař. */
+	void Haunt(int32 Slot);
 	bool bActive = false, bRetreat = false, bForced = false;   // bForced: test/konzole, i ve dne
 	float Freeze = 0.f, Life = 0.f;
 	FVector Pos = FVector::ZeroVector;
@@ -46,6 +51,15 @@ private:
 	TArray<float> GlyphAge;
 	TArray<bool> GlyphShot;
 	UPROPERTY() USceneCaptureComponent2D* Cam = nullptr;
+	UPROPERTY() TArray<UTextureRenderTarget2D*> Shots;      // 6 fotek, visí na nástěnce
+	UPROPERTY() TArray<UStaticMeshComponent*> Pins;
+	UPROPERTY() UTextureRenderTarget2D* Ghost = nullptr;      // nevyvolaná poslední fotka
+	TArray<FTransform> ShotPose;
+	int32 ShotN = 0, HauntDay = -1, HauntSlot = -1, GhostDay = -1;
+	bool bWasLostOpen = false, bCamHacked = false;
+	float CamHackT = 0.f;
+	FTransform CamHackOld;
+	void BuildBoard();
 	UPROPERTY() UTextureRenderTarget2D* Photo = nullptr;
 	UPROPERTY() UPointLightComponent* Flash = nullptr;
 	UPROPERTY() UAudioComponent* Hum = nullptr;
