@@ -1,4 +1,8 @@
 #include "Lunar/LunarStation.h"
+#include "HAL/IConsoleManager.h"
+#include "UnrealClient.h"
+#include "TimerManager.h"
+#include "Misc/Paths.h"
 #include "Lunar/LunarAudio.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Kismet/GameplayStatics.h"
@@ -1381,3 +1385,27 @@ void ALunarStation::Tick(float Dt)
 	Pile->SetRelativeLocation(FVector(62, 0, 47.f + H * 0.25f)); // na podložce (60 x 120 cm), roste s prachem v přijímači
 	if (Labels.IsValidIndex(Screen)) { Labels[Screen].S = FString::Printf(TEXT("%.2f kg = %.0f kr"), Target, Target * LunarTools::KrPerKg); }
 }
+
+// lunar.losttest [shot]: všech 8 nálezů, záběr na krabici s věcmi na víku, pak otevřený panel.
+static FAutoConsoleCommandWithWorldAndArgs GLostTest(TEXT("lunar.losttest"), TEXT("Lost and found: all items, box shot and panel shot"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* W)
+	{
+		static FTimerHandle H1; static int32 N = 0; static bool bShot = false; N = 0; bShot = Args.Contains(TEXT("shot"));
+		W->GetTimerManager().SetTimer(H1, FTimerDelegate::CreateLambda([W]()
+		{
+			++N;
+			ALunarStation* House = nullptr; for (ALunarStation* St : TActorRange<ALunarStation>(W)) { if (St->Kind == 3) { House = St; } }
+			ULunarEconomySubsystem* E = W->GetSubsystem<ULunarEconomySubsystem>();
+			APlayerController* PC = W->GetFirstPlayerController();
+			APawn* Me = PC ? PC->GetPawn() : nullptr;
+			if (!House || !E || !Me || !House->LostBox) { UE_LOG(LogTemp, Display, TEXT("Lunar: losttest missing")); if (!GIsEditor) { FPlatformMisc::RequestExit(false); } return; }
+			auto Shot = [&](const TCHAR* Nm) { if (bShot) { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Screenshots/lost_%02d_%s.png"), N, Nm), true, false); } };
+			const FVector Box = House->LostBox->GetComponentLocation();
+			const FVector Toward = (House->GetActorLocation() + FVector(-LunarBase::HexX, 0, 0) - Box).GetSafeNormal2D();
+			if (N == 1) { E->SetLevel(TEXT("lost"), 0xFF); const FVector From = Box + Toward * 150.0 + FVector(0, 0, 120); Me->SetActorLocation(From); Me->SetActorRotation(FRotator(0, (-Toward).Rotation().Yaw, 0)); PC->SetControlRotation(FRotator(-35.f, (-Toward).Rotation().Yaw, 0.f)); }
+			if (N == 3) { Shot(TEXT("box")); }
+			if (N == 4) { House->bLostOpen = true; House->LostOpenT = 0.f; UE_LOG(LogTemp, Display, TEXT("Lunar: losttest open=%d"), House->bLostOpen); }
+			if (N == 5) { Shot(TEXT("panel")); }
+			if (N == 7) { if (!GIsEditor) { FPlatformMisc::RequestExit(false); } }
+		}), 1.5f, true, 4.f);
+	}));
