@@ -379,11 +379,12 @@ void ALunarHUD::DrawHUD()
 				auto CardRow = [&](const TCHAR* Title, const FCard* Cs, float Y)
 				{
 					int32 Got = 0; for (int32 K = 0; K < 3; ++K) { Got += (Mask & (1 << Cs[K].Ach)) ? 1 : 0; }
-					Text(FString::Printf(TEXT("%s  %d / 3"), Title, Got), 60.f, Y, FLinearColor(0.92f, 0.86f, 0.74f, Fade), 0.62f);
+					Rect(FLinearColor(0.f, 0.f, 0.f, 0.55f * Fade), 48.f, Y - 6.f, 246.f, 106.f); // tmavý podklad, ať je to čitelné přes obrázek
+					Text(FString::Printf(TEXT("%s  %d / 3"), Title, Got), 60.f, Y, FLinearColor(1.f, 0.6f, 0.2f, Fade), 0.95f);
 					for (int32 K = 0; K < 3; ++K)
 					{
 						const bool bOwn = (Mask & (1 << Cs[K].Ach)) != 0;
-						const float X = 60.f + K * 74.f, Yc = Y + 30.f;
+						const float X = 60.f + K * 74.f, Yc = Y + 34.f;
 						Rect(FLinearColor(0.f, 0.f, 0.f, 0.7f * Fade), X - 2.f, Yc - 2.f, 68.f, 68.f);
 						if (bOwn) { if (UTexture2D* Tx = UiTex(GAchIcon[Cs[K].Ach])) { DrawTexture(Tx, X * S, Yc * S, 64.f * S, 64.f * S, 0.f, 0.f, 1.f, 1.f, FLinearColor(1, 1, 1, Fade)); } }
 						else { Rect(FLinearColor(0.06f, 0.06f, 0.08f, Fade), X, Yc, 64.f, 64.f); Text(TEXT("?"), X + 24.f, Yc + 12.f, FLinearColor(0.4f, 0.38f, 0.36f, Fade), 1.1f); }
@@ -392,7 +393,7 @@ void ALunarHUD::DrawHUD()
 				};
 				CardRow(TEXT("KONCE"), Ends, 720.f - 300.f);
 				CardRow(TEXT("TAJEMSTVÍ"), Secr, 720.f - 190.f);
-				if (HintOut) { Text(*HintOut, 60.f, 720.f - 76.f, FLinearColor(0.75f, 0.72f, 0.66f, Fade), 0.55f); }
+				if (HintOut) { Rect(FLinearColor(0.f, 0.f, 0.f, 0.7f * Fade), 48.f, 720.f - 80.f, 520.f, 34.f); Text(*HintOut, 60.f, 720.f - 76.f, FLinearColor(0.92f, 0.88f, 0.8f, Fade), 0.7f); }
 			}
 			else if (MenuPage == 1)
 			{
