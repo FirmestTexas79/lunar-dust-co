@@ -231,7 +231,8 @@ static FAutoConsoleCommandWithWorldAndArgs GVendTest(TEXT("lunar.vendtest"), TEX
 			auto Shot = [&](const TCHAR* Nm) { if (bShot) { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Screenshots/vend_%02d_%s.png"), N, Nm), true, false); } };
 			if (N == 1)
 			{
-				Me->SetActorLocation(V->GetActorLocation() + V->GetActorForwardVector() * 230.0 + FVector(0, 0, 100));
+				const FVector From = V->GetActorLocation() + V->GetActorForwardVector() * 230.0 + FVector(0, 0, 100);
+				Me->SetActorLocation(From); Me->SetActorRotation(FRotator(0.f, (-V->GetActorForwardVector()).Rotation().Yaw, 0.f));
 				W->GetFirstPlayerController()->SetControlRotation((-V->GetActorForwardVector()).Rotation() + FRotator(-8.f, 0.f, 0.f));
 				E->AddCredits(10000.0);
 			}
@@ -258,7 +259,7 @@ static FAutoConsoleCommandWithWorldAndArgs GVendTest(TEXT("lunar.vendtest"), TEX
 				const FVector Pos[4] = { FVector(-100, -300, 170), FVector(LunarBase::HexX - 300, -200, 170), FVector(LunarBase::HexX, 1700, 200), FVector(300, 350, 170) };
 				const FVector Look[4] = { FVector(-500, 560, 200), FVector(LunarBase::HexX + 300, 900, 250), FVector(LunarBase::HexX, 600, 200), FVector(-400, -560, 150) };
 				const int32 I = (N - 7) / 2;
-				Me->SetActorLocation(Base + Pos[I]);
+				Me->SetActorLocation(Base + Pos[I]); Me->SetActorRotation(FRotator(0.f, (Look[I] - Pos[I]).Rotation().Yaw, 0.f));
 				W->GetFirstPlayerController()->SetControlRotation((Look[I] - Pos[I]).Rotation());
 			}
 			if (N >= 8 && N <= 14 && N % 2 == 0) { Shot(*FString::Printf(TEXT("view%d"), (N - 8) / 2)); }
