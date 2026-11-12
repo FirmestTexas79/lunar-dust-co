@@ -376,7 +376,7 @@ void ALunarHUD::DrawHUD()
 				static const FCard Ends[3] = { { 0, TEXT("Ukliď celý Měsíc a zavolej si odvoz.") }, { 3, TEXT("Něco zvoní v dálce. Nech ho přijít třikrát.") }, { 4, TEXT("Některé vzorky by se neměly jíst. Hlavně ne v noci.") } };
 				static const FCard Secr[3] = { { 1, TEXT("Tlačítko ve skříňce jede jen dolů.") }, { 2, TEXT("Na odvrácené straně je trůn.") }, { 5, TEXT("Tři kazety. Jedna svítí modře.") } };
 				const FString* HintOut = nullptr; FString HintStr;
-				auto Row = [&](const TCHAR* Title, const FCard* Cs, float Y)
+				auto CardRow = [&](const TCHAR* Title, const FCard* Cs, float Y)
 				{
 					int32 Got = 0; for (int32 K = 0; K < 3; ++K) { Got += (Mask & (1 << Cs[K].Ach)) ? 1 : 0; }
 					Text(FString::Printf(TEXT("%s  %d / 3"), Title, Got), 60.f, Y, FLinearColor(0.92f, 0.86f, 0.74f, Fade), 0.62f);
@@ -390,8 +390,8 @@ void ALunarHUD::DrawHUD()
 						if (MX >= X * S && MX <= (X + 64.f) * S && MY >= Yc * S && MY <= (Yc + 64.f) * S) { HintStr = bOwn ? FString(GAchName[Cs[K].Ach]) : FString(Cs[K].Hint); HintOut = &HintStr; }
 					}
 				};
-				Row(TEXT("KONCE"), Ends, 720.f - 300.f);
-				Row(TEXT("TAJEMSTVÍ"), Secr, 720.f - 190.f);
+				CardRow(TEXT("KONCE"), Ends, 720.f - 300.f);
+				CardRow(TEXT("TAJEMSTVÍ"), Secr, 720.f - 190.f);
 				if (HintOut) { Text(*HintOut, 60.f, 720.f - 76.f, FLinearColor(0.75f, 0.72f, 0.66f, Fade), 0.55f); }
 			}
 			else if (MenuPage == 1)
