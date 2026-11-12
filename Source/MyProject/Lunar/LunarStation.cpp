@@ -364,6 +364,28 @@ void ALunarStation::BuildWeathering()
 			NoCol(Part(TEXT("Cylinder"), FVector(R.A + D * Uc + Out * 24.f, R.H - 220.f), FVector(0.04f, 0.04f, 4.4f), ScDark, FRotator(0, Yaw, Rs.FRandRange(-9.f, 9.f))));
 		}
 	}
+	// technopunkový obal z geometry nodes (Tools/make_base_greebles_gn.py): serepetičky po zdech a střechách, prověšené kabely, kůly
+	NoCol(Mesh(TEXT("SM_BaseGreebles"), FVector::ZeroVector, 0.f));
+	// neonové cedule (rám SM_GrSign, svítící plocha, nápis kreslí HUD, barevné světlo do prachu)
+	auto Neon = [&](FVector2D A, FVector2D B, FVector2D Ref, float U, float Z, const TCHAR* Str, const FLinearColor& Col)
+	{
+		const FVector2D D = (B - A).GetSafeNormal();
+		FVector2D Out(D.Y, -D.X);
+		if (FVector2D::DotProduct((A + B) * 0.5 - Ref, Out) < 0.0) { Out = -Out; }
+		const FVector2D At = A + D * U + Out * 10.0;
+		const float Yo = FMath::RadiansToDegrees(FMath::Atan2(Out.Y, Out.X));
+		NoCol(Mesh(TEXT("SM_GrSign"), FVector(At, Z), Yo));
+		Part(TEXT("Cube"), FVector(At + Out * 52.0, Z + 40), FVector(0.02f, 2.3f, 0.7f), Col * 0.3f, FRotator(0, Yo, 0), 1.5f);
+		Text(FVector(At + Out * 75.0, Z + 40), 30.f, Col, Str);
+		UPointLightComponent* L = NewObject<UPointLightComponent>(this);
+		L->SetupAttachment(RootComponent); L->SetRelativeLocation(FVector(At + Out * 160.0, Z + 20));
+		L->SetIntensityUnits(ELightUnits::Candelas); L->SetIntensity(6.f); L->SetAttenuationRadius(700.f); L->SetLightColor(Col); L->SetCastShadows(false);
+		L->RegisterComponent();
+	};
+	Neon(FVector2D(-HexX, HexR), FVector2D(-HexX + HexAp, HexR * 0.5), FVector2D(-HexX, 0), 600.f, 585.f, TEXT("NÁKUP 24/7"), FLinearColor(0.75f, 1.f, 0.2f));
+	Neon(FVector2D(HexX - HexAp, HexR * 0.5), FVector2D(HexX, HexR), FVector2D(HexX, 0), 600.f, 585.f, TEXT("UPGRADE!"), FLinearColor(1.f, 0.35f, 0.08f));
+	Neon(FVector2D(-HallX, HallY), FVector2D(-100, HallY), FVector2D(0, 0), 280.f, 262.f, TEXT("PRACH = KREDITY"), FLinearColor(0.3f, 0.9f, 1.f));
+	Neon(FVector2D(-HallX, -HallY), FVector2D(473, -HallY), FVector2D(0, 0), 300.f, 430.f, TEXT("HLEDÁME ZAMETAČE"), FLinearColor(1.f, 0.15f, 0.1f));
 	// prasklé okno vlevo od vchodu: paprsky prasklin na skle
 	for (int32 K = 0; K < 7; ++K)
 	{
