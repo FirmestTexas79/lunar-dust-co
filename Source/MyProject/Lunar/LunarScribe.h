@@ -34,7 +34,7 @@ public:
 	/** [C]: vyfotit (blesk, fotka, co je v záběru). */
 	void Snap(bool bFree = false);
 	void StartKnock();
-	bool bActive = false, bRetreat = false;
+	bool bActive = false, bRetreat = false, bForced = false;   // bForced: test/konzole, i ve dne
 	float Freeze = 0.f, Life = 0.f;
 	FVector Pos = FVector::ZeroVector;
 	float KnockT = -1.f;

@@ -56,7 +56,7 @@ void ALunarScribe::Appear(const FVector& Near, float Dist)
 	if (!Body) { return; }
 	const float A = FMath::FRandRange(0.f, 2.f * PI);
 	Pos = Near + FVector(FMath::Cos(A), FMath::Sin(A), 0.f) * Dist; Pos.Z = Ground(Pos) + 35.f;
-	LastGlyph = Pos; bActive = true; bRetreat = false; Freeze = 0.f; Life = 0.f;
+	LastGlyph = Pos; bActive = true; bForced = false; bRetreat = false; Freeze = 0.f; Life = 0.f;
 	Body->SetWorldLocation(Pos); Body->SetVisibility(true);
 	LunarAudio::SetOn(Hum, true);
 	UE_LOG(LogTemp, Display, TEXT("Lunar: scribe appear %s"), *Pos.ToCompactString());
@@ -119,7 +119,7 @@ void ALunarScribe::TickScribe(float Dt, ULunarEconomySubsystem* Eco, APawn* Me)
 	const int32 Day = DN ? DN->GetDay() : 0;
 	if (!bActive && bNight && Day >= 3 && ScribeDay != Day && NightT > SpawnAt && !ALunarDayOne::IsActive(GetWorld())) { ScribeDay = Day; Appear(Me->GetActorLocation()); }
 	if (!bActive) { return; }
-	if (!DN || !DN->IsDark() || (Life += Dt) > 300.f) { Vanish(true); return; }
+	if (((!DN || !DN->IsDark()) && !bForced) || (Life += Dt) > 300.f) { Vanish(true); return; }
 	FVector To = Me->GetActorLocation() - Pos; To.Z = 0.f;
 	const float D = To.Size();
 	const FVector Dir = To.GetSafeNormal();
@@ -315,7 +315,7 @@ static FAutoConsoleCommandWithWorldAndArgs GScribeTest(TEXT("lunar.scribetest"),
 			auto Shot = [&](const TCHAR* Nm) { if (bShot) { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Screenshots/scr_%02d_%s.png"), N, Nm), true, false); } };
 			const FVector Hall = St->GetActorTransform().TransformPosition(FVector(0, LunarBase::HallY - 300, 120));
 			if (N == 1) { E->SetLevel(TEXT("polaroid"), 1); E->SetLevel(TEXT("film"), 5); Me->SetActorLocation(Hall); PC->SetControlRotation(FRotator(-5.f, St->GetActorRotation().Yaw, 0.f)); }
-			if (N == 2) { Sc->Appear(Me->GetActorLocation() + FRotator(0.f, PC->GetControlRotation().Yaw, 0.f).Vector() * 900.f, 0.f); UE_LOG(LogTemp, Display, TEXT("Lunar: scribetest active=%d"), Sc->bActive); }
+			if (N == 2) { Sc->Appear(Me->GetActorLocation() + FRotator(0.f, PC->GetControlRotation().Yaw, 0.f).Vector() * 900.f, 0.f); Sc->bForced = true; UE_LOG(LogTemp, Display, TEXT("Lunar: scribetest active=%d"), Sc->bActive); }
 			if (N == 3) { Shot(TEXT("noeye")); Sc->Snap(); }
 			if (N == 6) { Shot(TEXT("photo")); UE_LOG(LogTemp, Display, TEXT("Lunar: scribetest photo scribe=%d freeze=%.1f"), Sc->bPhotoScribe, Sc->Freeze); }
 			if (N == 7) { Sc->Snap(); }
@@ -334,5 +334,5 @@ static FAutoConsoleCommandWithWorldAndArgs GScribeCmd(TEXT("lunar.scribe"), TEXT
 	{
 		ALunarScribe* Sc = ALunarScribe::Get(W); APlayerController* PC = W->GetFirstPlayerController();
 		if (!Sc || !PC || !PC->GetPawn()) { return; }
-		if (A.Contains(TEXT("knock"))) { Sc->StartKnock(); } else { Sc->Appear(PC->GetPawn()->GetActorLocation()); }
+		if (A.Contains(TEXT("knock"))) { Sc->StartKnock(); } else { Sc->Appear(PC->GetPawn()->GetActorLocation()); Sc->bForced = true; }
 	}));
