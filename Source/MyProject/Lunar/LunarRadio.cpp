@@ -187,6 +187,19 @@ void ALunarRadio::Tick(float Dt)
 		}
 	}
 	if (ReactT >= 0.f) { ReactT -= Dt; if (ReactT < 0.f) { React(); } }
+	if (DN->IsDark() && !bOpen && SubT <= 0.f && RingT < 0.f && FMath::FRand() < Dt * 0.035f) // v noci u rádia: cizí kanál
+	{
+		const APawn* Pw = GetWorld()->GetFirstPlayerController() ? GetWorld()->GetFirstPlayerController()->GetPawn() : nullptr;
+		if (Pw && FVector::Dist(Pw->GetActorLocation(), GetActorLocation()) < 500.f)
+		{
+			static const TCHAR* Odd[4][2] = { { TEXT("VO_LenkaA_2"), TEXT("(cizí kanál)  ...ta-ta... ta... někdo zpívá pozpátku...") }, { TEXT("VO_Call_3"), TEXT("(cizí kanál)  ...zpomalený hlas: ...přežij... noc...") },
+				{ TEXT("VO_Tape_2"), TEXT("(cizí kanál)  ...šum... dětská říkanka... zametač, zametač, kde máš tvář...") }, { TEXT("VO_Radio_3"), TEXT("(cizí kanál)  ...Tady základna Jižní pól... je tu někdo?...") } };
+			const int32 K = FMath::RandRange(0, 3);
+			LunarAudio::Play2D(this, TEXT("SFX_Radio_Static"), 0.45f, 0.7f);
+			if (USoundBase* S = LunarAudio::Load(Odd[K][0])) { UGameplayStatics::PlaySoundAtLocation(this, S, GetActorLocation() + FVector(0, 0, 110), 0.5f, FMath::FRandRange(0.45f, 0.62f), FMath::FRandRange(0.f, 3.f), LunarAudio::Att(900.f)); }
+			Sub = Odd[K][1]; SubT = 6.f;
+		}
+	}
 	SubT -= Dt;
 	if (Lamp) { Lamp->SetIntensity(Voice && Voice->IsPlaying() ? 3.f + 2.f * FMath::Sin(T * 14.f) : 0.6f); }
 	if (bOpen) // panel záznamů

@@ -22,6 +22,7 @@ namespace LunarShop
 		{ TEXT("Náboje (40 ks)"), TEXT("ammo"), 40, 400.0 },
 		{ TEXT("Lékárnička"), TEXT("medkit"), 1, 900.0 },
 		{ TEXT("Prášky na hlavu"), TEXT("pills"), 1, 1500.0 },
+		{ TEXT("Káva"), TEXT("coffee"), 1, 80.0 },
 	};
 
 	int32 Ammo(ULunarEconomySubsystem* Eco)
@@ -133,6 +134,13 @@ void ALunarVending::Init(ALunarPlanet* InPlanet)
 				Prim(Hr, TEXT("Cube"), FVector(S * 6.5f, 0, 0), FVector(1, 5, 16), Red, 4.f);
 			}
 		}
+		else if (I == 3) // kelímek kávy s párou
+		{
+			Prim(Hr, TEXT("Cylinder"), FVector::ZeroVector, FVector(14, 14, 20), FLinearColor(0.95f, 0.9f, 0.8f), 1.6f);
+			Prim(Hr, TEXT("Cylinder"), FVector(0, 0, 9), FVector(12, 12, 2), FLinearColor(0.35f, 0.18f, 0.08f), 1.2f);
+			Prim(Hr, TEXT("Cube"), FVector(0, 10, 0), FVector(3, 5, 10), FLinearColor(0.95f, 0.9f, 0.8f), 1.6f);
+			for (int32 K = 0; K < 3; ++K) { Prim(Hr, TEXT("Sphere"), FVector(0, -3.f + K * 3.f, 16.f + K * 6.f), FVector(4, 4, 6), FLinearColor(0.7f, 0.8f, 0.9f), 0.8f); }
+		}
 		else // lahvička a dvě tobolky
 		{
 			Prim(Hr, TEXT("Cylinder"), FVector(0, -6, 0), FVector(14, 14, 22), FLinearColor(0.75f, 0.45f, 1.f), 1.6f);
@@ -182,6 +190,17 @@ void ALunarVending::Give(int32 I, bool bFree)
 	ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>();
 	if (!Eco) { return; }
 	const LunarShop::FItem& It = LunarShop::Items[I];
+	if (I == 3) // káva: vypije se hned (minutu rychlejší výdrž), občas jen prázdný kelímek se vzkazem
+	{
+		if (FMath::RandRange(0, 5) == 0) { Eco->ShowMessage(FText::FromString(TEXT("Kelímek je prázdný. Na dně je fixou napsáno: JE TU S TEBOU.")), 5.f, TEXT("blip_ghost")); }
+		else
+		{
+			if (AMyProjectCharacter* Me = Cast<AMyProjectCharacter>(GetWorld()->GetFirstPlayerController() ? GetWorld()->GetFirstPlayerController()->GetPawn() : nullptr)) { Me->CoffeeT = 60.f; }
+			Eco->ShowMessage(FText::FromString(TEXT("Káva. Hořká, vlažná, ale funguje: minutu se rychleji vydýcháš.")), 3.f);
+		}
+		LunarAudio::Play2D(this, TEXT("SFX_Buy"), 0.5f, 1.2f); Pop = 1.f;
+		return;
+	}
 	if (I == 0) { LunarShop::Ammo(Eco); }
 	Eco->SetLevel(It.Level, Eco->GetLevel(It.Level) + It.Amount);
 	const TCHAR* Key = I == 0 ? TEXT("") : I == 1 ? TEXT("  [5] použít") : TEXT("  [6] použít");

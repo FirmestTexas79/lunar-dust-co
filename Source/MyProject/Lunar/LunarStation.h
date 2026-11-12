@@ -79,6 +79,15 @@ private:
 	UPROPERTY() TArray<class USceneCaptureComponent2D*> Cams;   // kamery nad vchody -> monitory v hale
 	UPROPERTY() class UAudioComponent* Song = nullptr;          // Lenčin zpěv z kapsle
 	UPROPERTY() UStaticMeshComponent* Bench = nullptr;          // garáž: pracovní stůl s nabíječkou
+	UPROPERTY() UStaticMeshComponent* Mug = nullptr;            // garáž: Tomášův hrnek
+	UPROPERTY() class USceneCaptureComponent2D* MirrorCap = nullptr;   // zrcátko v kapsli
+	UPROPERTY() UStaticMeshComponent* Ghost = nullptr;          // postava vidět jen v zrcadle
+	UPROPERTY() USceneComponent* Prints = nullptr;              // stopy od zadních dveří
+	UPROPERTY() TArray<UStaticMeshComponent*> Statics;          // šum na monitorech
+	TArray<int32> PodNotes; TArray<FString> PodNoteText;
+	float MirrorT = 0.f, GhostT = -1.f, InPodT = 0.f, CreepT = 0.f, CreepCool = 60.f, PAT = 120.f;
+	float Glitch[2] = { 0.f, 0.f };
+	bool bBackNight = false, bOutNight = false;
 public:
 	bool bBackShut = true;
 private:

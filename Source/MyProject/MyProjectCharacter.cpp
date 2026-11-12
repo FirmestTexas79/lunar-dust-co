@@ -306,7 +306,7 @@ bool AMyProjectCharacter::UseStamina(float Amount)
 
 void AMyProjectCharacter::TickVitals(float Dt)
 {
-	PillT = FMath::Max(0.f, PillT - Dt);
+	PillT = FMath::Max(0.f, PillT - Dt); CoffeeT = FMath::Max(0.f, CoffeeT - Dt);
 	ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>();
 	NoHurtT += Dt;
 	if (DeathT >= 0.f) // smrt: tma, pak probuzení v hale
@@ -372,7 +372,7 @@ void AMyProjectCharacter::TickVitals(float Dt)
 	if (bExhausted && Stamina >= 30.f) { bExhausted = false; }
 	bSprint = bWant && !bExhausted && WebT <= 0.f;
 	if (bSprint) { Stamina = FMath::Max(0.f, Stamina - 22.f * Dt); StamCool = 1.f; }
-	else if ((StamCool -= Dt) <= 0.f) { Stamina = FMath::Min(100.f, Stamina + 30.f * Dt); }
+	else if ((StamCool -= Dt) <= 0.f) { Stamina = FMath::Min(100.f, Stamina + 30.f * Dt * (CoffeeT > 0.f ? 2.f : 1.f)); }
 }
 
 void AMyProjectCharacter::Webbed(float Secs)
