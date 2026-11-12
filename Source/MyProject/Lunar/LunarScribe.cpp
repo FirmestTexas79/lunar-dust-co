@@ -176,6 +176,8 @@ void ALunarScribe::BuildBoard()
 	}
 }
 
+FVector ALunarScribe::BoardAt() const { return Pins.Num() > 1 ? Pins[1]->GetComponentLocation() : FVector::ZeroVector; }
+
 void ALunarScribe::GhostShot(APawn* Me)
 {
 	if (!Me || !Cam || !Ghost) { return; }
@@ -445,7 +447,13 @@ static FAutoConsoleCommandWithWorldAndArgs GScribeTest(TEXT("lunar.scribetest"),
 			if (N == 21) { Sc->GhostShot(Me); }
 			if (N == 22) { Sc->RevealGhost(); }
 			if (N == 23) { Shot(TEXT("ghost")); Sc->Haunt(0); }
-			if (N == 24) { Me->SetActorLocation(St->GetActorTransform().TransformPosition(FVector(330.f, LunarBase::HallY - 260.f, 100.f))); PC->SetControlRotation(FRotator(0.f, St->GetActorRotation().Yaw + 90.f, 0.f)); }
+			if (N == 24)
+			{
+				const FVector B = Sc->BoardAt(), Fwd = St->GetActorTransform().TransformVectorNoScale(FVector(0, 1, 0));
+				const bool bTp = Me->SetActorLocation(B - Fwd * 260.f - FVector(0, 0, 60), false, nullptr, ETeleportType::TeleportPhysics);
+				PC->SetControlRotation(Fwd.Rotation());
+				UE_LOG(LogTemp, Display, TEXT("Lunar: scribetest board=%s me=%s tp=%d"), *B.ToCompactString(), *Me->GetActorLocation().ToCompactString(), bTp);
+			}
 			if (N == 26) { Shot(TEXT("board")); }
 			if (N == 27) { if (!GIsEditor) { FPlatformMisc::RequestExit(false); } }
 		}), 1.5f, true, 4.f);

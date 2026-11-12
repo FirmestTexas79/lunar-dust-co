@@ -40,6 +40,7 @@ public:
 	void RevealGhost();
 	/** Nástěnka v hale (6 posledních fotek): v noci na jedné fotce přibude Písař. */
 	void Haunt(int32 Slot);
+	FVector BoardAt() const;
 	bool bActive = false, bRetreat = false, bForced = false;   // bForced: test/konzole, i ve dne
 	float Freeze = 0.f, Life = 0.f;
 	FVector Pos = FVector::ZeroVector;
