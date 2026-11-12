@@ -42,6 +42,9 @@
 #include "ImageUtils.h"
 #include "Engine/Texture2D.h"
 #include "Misc/Paths.h"
+#include "HAL/IConsoleManager.h"
+#include "UnrealClient.h"
+#include "Containers/Ticker.h"
 
 UTexture2D* ALunarHUD::UiTex(const TCHAR* Name)
 {
@@ -367,6 +370,29 @@ void ALunarHUD::DrawHUD()
 						else { Quit(); }
 					}
 				}
+				// konce a tajemství vlevo dole: zamčené karty s otazníkem, po najetí myší nápověda (hráč ví, že je co hledat)
+				int32 Mask = 0; GConfig->GetInt(TEXT("Lunar"), TEXT("Ach"), Mask, GGameUserSettingsIni);
+				struct FCard { int32 Ach; const TCHAR* Hint; };
+				static const FCard Ends[3] = { { 0, TEXT("Ukliď celý Měsíc a zavolej si odvoz.") }, { 3, TEXT("Něco zvoní v dálce. Nech ho přijít třikrát.") }, { 4, TEXT("Některé vzorky by se neměly jíst. Hlavně ne v noci.") } };
+				static const FCard Secr[3] = { { 1, TEXT("Tlačítko ve skříňce jede jen dolů.") }, { 2, TEXT("Na odvrácené straně je trůn.") }, { 5, TEXT("Tři kazety. Jedna svítí modře.") } };
+				const FString* HintOut = nullptr; FString HintStr;
+				auto Row = [&](const TCHAR* Title, const FCard* Cs, float Y)
+				{
+					int32 Got = 0; for (int32 K = 0; K < 3; ++K) { Got += (Mask & (1 << Cs[K].Ach)) ? 1 : 0; }
+					Text(FString::Printf(TEXT("%s  %d / 3"), Title, Got), 60.f, Y, FLinearColor(0.92f, 0.86f, 0.74f, Fade), 0.62f);
+					for (int32 K = 0; K < 3; ++K)
+					{
+						const bool bOwn = (Mask & (1 << Cs[K].Ach)) != 0;
+						const float X = 60.f + K * 74.f, Yc = Y + 30.f;
+						Rect(FLinearColor(0.f, 0.f, 0.f, 0.7f * Fade), X - 2.f, Yc - 2.f, 68.f, 68.f);
+						if (bOwn) { if (UTexture2D* Tx = UiTex(GAchIcon[Cs[K].Ach])) { DrawTexture(Tx, X * S, Yc * S, 64.f * S, 64.f * S, 0.f, 0.f, 1.f, 1.f, FLinearColor(1, 1, 1, Fade)); } }
+						else { Rect(FLinearColor(0.06f, 0.06f, 0.08f, Fade), X, Yc, 64.f, 64.f); Text(TEXT("?"), X + 24.f, Yc + 12.f, FLinearColor(0.4f, 0.38f, 0.36f, Fade), 1.1f); }
+						if (MX >= X * S && MX <= (X + 64.f) * S && MY >= Yc * S && MY <= (Yc + 64.f) * S) { HintStr = bOwn ? FString(GAchName[Cs[K].Ach]) : FString(Cs[K].Hint); HintOut = &HintStr; }
+					}
+				};
+				Row(TEXT("KONCE"), Ends, 720.f - 300.f);
+				Row(TEXT("TAJEMSTVÍ"), Secr, 720.f - 190.f);
+				if (HintOut) { Text(*HintOut, 60.f, 720.f - 76.f, FLinearColor(0.75f, 0.72f, 0.66f, Fade), 0.55f); }
 			}
 			else if (MenuPage == 1)
 			{
@@ -1716,3 +1742,16 @@ void ALunarHUD::DrawHUD()
 		Eco->BuyUpgrade(Sel->Id);
 	}
 }
+// lunar.menushot: snímek hlavního menu po úvodu (pouštět bez -lunarslot), pak konec. Menu pozastaví hru, proto jádrový ticker.
+static FAutoConsoleCommandWithWorld GMenuShot(TEXT("lunar.menushot"), TEXT("Screenshot of the main menu"),
+	FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld*)
+	{
+		static float Tm = 0.f; Tm = 0.f;
+		FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([](float Dt)
+		{
+			Tm += Dt;
+			if (Tm > 8.f && Tm - Dt <= 8.f) { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Screenshots/menu.png"), true, false); }
+			if (Tm > 10.f) { FPlatformMisc::RequestExit(false); return false; }
+			return true;
+		}));
+	}));
