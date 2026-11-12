@@ -542,7 +542,7 @@ void ALunarStation::BuildPod()
 	NoCol(Part(TEXT("Cube"), Mid + Up * (Ri - 14.f), FVector(1.2f, 0.12f, 0.03f), FLinearColor(1.f, 0.8f, 0.55f), FRotator(0, YawO, 0), 3.f));
 	UPointLightComponent* L = NewObject<UPointLightComponent>(this);
 	L->SetupAttachment(RootComponent); L->SetRelativeLocation(Mid + Up * 90.f);
-	L->SetIntensityUnits(ELightUnits::Candelas); L->SetIntensity(25.f); L->SetAttenuationRadius(700.f); L->SetLightColor(FLinearColor(1.f, 0.75f, 0.5f)); L->SetCastShadows(true);
+	L->SetIntensityUnits(ELightUnits::Candelas); L->SetIntensity(9.f); L->SetAttenuationRadius(600.f); L->SetLightColor(FLinearColor(1.f, 0.7f, 0.45f)); L->SetCastShadows(true);
 	L->RegisterComponent();
 	PodTally = Text(Fl + Ax * 160.f - Side * 130.f + Up * 110.f, 11.f, FLinearColor(0.75f, 0.72f, 0.65f), TEXT("|")); // čárky za přežité dny (Tick)
 	Text(Fl + Ax * 30.f + Side * 130.f + Up * 120.f, 9.f, FLinearColor(0.8f, 0.75f, 0.6f), TEXT("T. K. - 212 dní. Kdo si přečte tohle, ať nevěří rádiu."));

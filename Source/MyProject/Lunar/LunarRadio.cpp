@@ -350,14 +350,14 @@ bool ALunarRadio::DrawEnd(ALunarHUD* H)
 	{
 		const FString Top = EndPhase == 1 ? TEXT("DEN 1   /   NA ORBITĚ SE PROBOUZÍ NOVÝ ZAMETAČ") : TEXT("TOMÁŠ");
 		const FString Who = EndPhase == 1 ? TEXT("SPRÁVA STANICE (TY):") : TEXT("");
-		float Tw = 0.f, Th = 0.f; H->GetTextSize(Top, Tw, Th, F, 0.7f * S);
-		H->DrawText(Top, FLinearColor(0.45f, 0.45f, 0.45f), (SX - Tw) * 0.5f, SY * 0.3f, F, 0.7f * S);
-		H->DrawText(Who, FLinearColor(0.3f, 1.f, 0.45f), SX * 0.15f, SY * 0.48f, F, 0.75f * S);
+		float Tw = 0.f, Th = 0.f; H->GetTextSize(Top, Tw, Th, F, 1.0f * S);
+		H->DrawText(Top, FLinearColor(0.45f, 0.45f, 0.45f), (SX - Tw) * 0.5f, SY * 0.28f, F, 1.0f * S);
+		H->DrawText(Who, FLinearColor(0.3f, 1.f, 0.45f), SX * 0.12f, SY * 0.44f, F, 1.0f * S);
 		const int32 N = FMath::Min(Sub.Len(), static_cast<int32>((Tm - (EndPhaseAt - (EndPhase == 1 ? 12.f : 6.f))) * 22.f) + 1);
 		TArray<FString> Ws; Sub.Left(FMath::Max(0, N)).ParseIntoArray(Ws, TEXT(" "));
-		FString Ln; float Ly = SY * 0.53f;
-		for (const FString& W : Ws) { H->GetTextSize(Ln + TEXT(" ") + W, Tw, Th, F, 0.8f * S); if (Tw > SX * 0.7f && !Ln.IsEmpty()) { H->DrawText(Ln, FLinearColor(0.85f, 0.85f, 0.8f), SX * 0.15f, Ly, F, 0.8f * S); Ly += 36.f * S; Ln.Empty(); } Ln = Ln.IsEmpty() ? W : Ln + TEXT(" ") + W; }
-		if (!Ln.IsEmpty()) { H->DrawText(Ln, FLinearColor(0.85f, 0.85f, 0.8f), SX * 0.15f, Ly, F, 0.8f * S); }
+		FString Ln; float Ly = SY * 0.51f;
+		for (const FString& W : Ws) { H->GetTextSize(Ln + TEXT(" ") + W, Tw, Th, F, 1.2f * S); if (Tw > SX * 0.76f && !Ln.IsEmpty()) { H->DrawText(Ln, FLinearColor(0.85f, 0.85f, 0.8f), SX * 0.12f, Ly, F, 1.2f * S); Ly += 50.f * S; Ln.Empty(); } Ln = Ln.IsEmpty() ? W : Ln + TEXT(" ") + W; }
+		if (!Ln.IsEmpty()) { H->DrawText(Ln, FLinearColor(0.85f, 0.85f, 0.8f), SX * 0.12f, Ly, F, 1.2f * S); }
 		for (float Y = 0; Y < SY; Y += 3 * S) { H->DrawRect(FLinearColor(0, 0, 0, 0.25f), 0, Y, SX, 1 * S); }
 	}
 	if (EndPhase == 3)
