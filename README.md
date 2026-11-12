@@ -51,6 +51,10 @@ Co začne jako klidné čištění, se časem změní na továrnu. A když je uk
 - **Úkryty:** 12 míst (nouzové skříně se štěrbinami v hale a u plošiny, převrácené kontejnery, vraky vozítek na pláni). E = zalézt / vylézt. Schovaného hráče pavouk nevidí; kdo tě viděl zalézt, úkryt rozerve a vytáhne tě. Zblízka slyší dech: mezerník ho zadrží (bere výdrž), když dojde, zalapáš po dechu. Modely `Tools/make_hideouts_blender.py`, test `lunar.hidetest`.
 - **Útržky spisů:** pět papírů od předchozí posádky (u vitríny, u nouzové páky, před skříňkou za VYLEPŠENÍM, v garáži, u skříně na plošině). Každý nenápadně navede k něčemu skrytému a zapíše se do deníku. Test `lunar.notetest`.
 - **Ranní hovory správy stanice:** každé ráno zavolá Tomáš (vysílačka, titulky) a dá úkol, který se objeví v deníku. Postupně se prořekne, že je mrtvý správce předchozí posádky (ten z kazet). Rádio v hale (E) přehraje všechny hovory podle dne i nalezené kazety. Test `lunar.radiotest`.
+- **Automat v hale:** před automatem se točí hologram nabídky (náboje, lékárnička, prášky na hlavu), E koupí, švih páčidlem automat otřese a přepne nabídku (občas něco vyplivne). Střelné zbraně berou náboje; 5 = lékárnička, 6 = prášky.
+- **Baterka:** svítí asi 90 s, dobíjí se jen v základně, pod 15 % bliká.
+- **Základna jako opuštěná stanice:** zevnitř Alien Isolation / Dead Space (tmavé obložení, sloupy, trubky, nosníky, lampy v kleci, blikající zářivka, rudá nouzová světla, skutečná okna s výhledem ven), zvenku technopunk z geometry nodes (stovky serepetiček, svazky prověšených kabelů, kůly, nádrže a stožáry na střeše), neonové cedule s brumem, šmouhy, závěje a harampádí.
+- **Kapsle 7:** schody v dílně vedou do patra a chodbičkou do obytné kapsle venku s panoramatickým oknem a bednou výbavy.
 - **Deník (J):** úkoly vlevo, zápisy hlavního hrdiny vpravo; přibývají podle toho, co se ve hře stane.
 - **Lenčin příběh:** po odemčení sklepa s ní jde mluvit (E). Pošle hráče pro tři kazety (garáž, hala u výtahu, venku u modrého světla). Po všech třech dořekne, co se stalo se směnou, a klec zůstane prázdná (achievement Poslední píseň).
 - **Skrytý konec MYCELIUM / ROZPUŠTĚN:** v noci s aspoň 5 houbami ve vitríně vitrína šeptá a jde je [E] ochutnat. Následuje nekonečná chodba, která se postupně rozpadá (houby, dýchající zdi, rudá světla, Bellwether vpředu).
@@ -179,6 +183,13 @@ Starší plochá aréna (voxelový terén, drony, noční vlny) zůstává v kó
 
 Modely a materiály se generují skripty v `Tools/` (Blender: `make_models_v3_blender.py`, `make_vehicles_blender.py`, `make_towers_blender.py`, `make_nest_blender.py`, `make_brood_blender.py`, `make_bellwether_blender.py`, `make_weapons_blender.py` + sdílené `blender_lib.py`; Unreal:
 `make_moon_material.py`, `import_models_v3.py`, `import_nest.py`, `import_brood.py`, `import_bellwether.py`, `import_weapons.py`). Zvuky Bellwethera syntetizuje `make_bell_audio.py` (numpy).
+
+Přestavba základny (12. 11.): `make_base_blender.py` + `import_base.py` (automat, obklady, sloupy, rámy oken, lampy, trubky),
+`make_greebles_blender.py` + `import_greebles.py` (nádrže, klimatizace, stožáry, cedule) a `make_base_greebles_gn.py`
+(Blender 5, geometry nodes: Distribute Points on Faces + Instance on Points na zjednodušené zdi a střechy, řetězovky kabelů
+přes Curve to Mesh, vše jako jeden model `SM_BaseGreebles`). FBX jdou přes Git LFS. Nové třídy: `ALunarVending` (automat, test
+`lunar.vendtest shot`), `ALunarRadio` (hovory správy stanice, `lunar.radiotest`); `ALunarStation` staví interiér, opotřebení a kapsli
+(`BuildInterior`, `BuildWeathering`, `BuildPod`).
 
 ## Dokumentace
 
