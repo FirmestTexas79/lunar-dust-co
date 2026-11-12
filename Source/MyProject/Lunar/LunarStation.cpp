@@ -366,8 +366,8 @@ void ALunarStation::BuildInterior()
 			Cams.Add(SC);
 			NoCol(Part(TEXT("Cube"), CamPos[I] + FVector(0, 0, 20), FVector(0.3f, 0.2f, 0.15f), ScDark));                    // kamera
 			NoCol(Part(TEXT("Cube"), CamPos[I] + FVector(0, 0, 32), FVector(0.04f, 0.04f, 0.04f), FLinearColor(1.f, 0.05f, 0.03f), FRotator::ZeroRotator, 8.f));
-			const FVector Mon(-380.f + I * 150.f, HallY - 16, 300);
-			NoCol(Part(TEXT("Cube"), Mon + FVector(0, 4, 0), FVector(1.36f, 0.08f, 0.84f), ScDark));                            // rámeček monitoru
+			const FVector Mon(-380.f + I * 150.f, HallY - 45, 420);                                         // nad svazkem trubek (290-330 cm)
+			NoCol(Part(TEXT("Cube"), Mon + FVector(0, 4, 0), FVector(1.36f, 0.08f, 0.84f), ScDark)); NoCol(Part(TEXT("Cube"), Mon + FVector(0, 22, 0), FVector(0.1f, 0.36f, 0.1f), ScDark)); // držák do zdi                            // rámeček monitoru
 			UStaticMeshComponent* Sc = NoCol(Part(TEXT("Plane"), Mon, FVector(1.24f, 0.72f, 1.f), FLinearColor::White, FRotator(0.f, 180.f, 90.f), 0.f));
 			Sc->SetCastShadow(false);
 			if (PM) { UMaterialInstanceDynamic* M = UMaterialInstanceDynamic::Create(PM, Sc); M->SetTextureParameterValue(TEXT("Tex"), RT); Sc->SetMaterial(0, M); }
@@ -1056,7 +1056,7 @@ void ALunarStation::Tick(float Dt)
 			if (GetWorld()->GetTimeSeconds() - BackMsgT > 90.0) { BackMsgT = GetWorld()->GetTimeSeconds(); Eco->ShowMessage(FText::FromString(bBackShut ? TEXT("Něco škrábe na zadní dveře.") : TEXT("Zadní dveře jsou otevřené. A něco je za nimi.")), 4.f, TEXT("blip_ghost")); }
 		}
 		const APawn* Pc = GetWorld()->GetFirstPlayerController() ? GetWorld()->GetFirstPlayerController()->GetPawn() : nullptr;
-		if (Cams.Num() && Pc && FVector::Dist(Pc->GetActorLocation(), GetActorTransform().TransformPosition(FVector(-310, LunarBase::HallY, 300))) < 1600.f && (CamT -= Dt) < 0.f)
+		if (Cams.Num() && Pc && FVector::Dist(Pc->GetActorLocation(), GetActorTransform().TransformPosition(FVector(-310, LunarBase::HallY, 420))) < 1600.f && (CamT -= Dt) < 0.f)
 		{
 			CamT = 0.12f; CamI = (CamI + 1) % Cams.Num();                             // monitory v hale: snímek z jedné kamery za druhou
 			if (Cams[CamI]) { Cams[CamI]->CaptureScene(); }
