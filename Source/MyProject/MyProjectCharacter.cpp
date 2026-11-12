@@ -1,6 +1,7 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "MyProjectCharacter.h"
+#include "Lunar/LunarVending.h"
 #include "Lunar/LunarHideSpot.h"
 #include "Lunar/LunarMycelium.h"
 #include "Lunar/LunarPlanet.h"
@@ -502,7 +503,13 @@ void AMyProjectCharacter::TickCombat(APlayerController* PC, ULunarEconomySubsyst
 		const FDef& D = Defs[G];
 		const bool bTrig = D.bAuto ? (PC->IsInputKeyDown(EKeys::LeftMouseButton) || PC->IsInputKeyDown(EKeys::RightMouseButton))
 			: (PC->WasInputKeyJustPressed(EKeys::LeftMouseButton) || PC->WasInputKeyJustPressed(EKeys::RightMouseButton));
-		if (bTrig)
+		if (bTrig && !LunarShop::TakeAmmo(GetWorld()->GetSubsystem<ULunarEconomySubsystem>())) // došly náboje: cvaknutí
+		{
+			GunCool = 0.5f;
+			LunarAudio::Play2D(this, TEXT("SFX_Clunk"), 0.35f, 2.2f);
+			if (ULunarEconomySubsystem* E3 = GetWorld()->GetSubsystem<ULunarEconomySubsystem>()) { E3->ShowMessage(FText::FromString(TEXT("Cvak. Došly náboje. Automat v hale je má.")), 2.f); }
+		}
+		else if (bTrig)
 		{
 			GunCool = D.Cooldown; Recoil = 1.f;
 			FVector VL; FRotator VR; PC->GetPlayerViewPoint(VL, VR);
@@ -542,6 +549,7 @@ void AMyProjectCharacter::TickCombat(APlayerController* PC, ULunarEconomySubsyst
 		if (Hits.Num() == 0 && GetWorld()->LineTraceSingleByChannel(Hit, VL, VL + VR.Vector() * 320.f, ECC_Visibility, Q))
 		{
 			if (ALunarNest* Nest = Cast<ALunarNest>(Hit.GetActor())) { Nest->HitComponent(Hit.GetComponent(), Defs[0].Damage); }
+			else if (ALunarVending* Vd = Cast<ALunarVending>(Hit.GetActor())) { Vd->Whack(); } // kopanec do automatu
 		}
 	}
 }
@@ -644,7 +652,7 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 				{
 					if (!PC->WasInputKeyJustPressed(Keys[I])) { continue; }
 					if (I == 2 || I == 3) { continue; } // 3 páčidlo, 4 střelná zbraň (TickCombat)
-					if (I >= 4) { LockedMsg(TEXT("Klávesy: 1 a 2 úklid, 3 páčidlo, 4 střelná zbraň.")); }
+					if (I >= 4) { LunarShop::UseItem(Eco, this, I - 4); } // 5 lékárnička, 6 prášky
 					else if (Eco->Slots[I] >= 0) { Want = Eco->Slots[I]; NewTool = 0; Eco->BuildItem = 0; RequestHand(0); }
 					else { LockedMsg(TEXT("Slot 2 je prázdný. Druhý nástroj si vezmi ve stanici NÁSTROJE.")); }
 				}

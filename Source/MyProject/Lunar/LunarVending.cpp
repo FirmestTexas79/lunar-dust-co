@@ -1,0 +1,257 @@
+#include "Lunar/LunarVending.h"
+#include "Lunar/LunarPlanet.h"
+#include "Lunar/LunarAudio.h"
+#include "Lunar/LunarVisual.h"
+#include "Lunar/LunarEconomySubsystem.h"
+#include "MyProjectCharacter.h"
+#include "Components/StaticMeshComponent.h"
+#include "Components/PointLightComponent.h"
+#include "Engine/StaticMesh.h"
+#include "EngineUtils.h"
+#include "HAL/IConsoleManager.h"
+#include "UnrealClient.h"
+#include "Misc/Paths.h"
+#include "TimerManager.h"
+
+namespace LunarShop
+{
+	const FItem Items[Count] = {
+		{ TEXT("Náboje (40 ks)"), TEXT("ammo"), 40, 400.0 },
+		{ TEXT("Lékárnička"), TEXT("medkit"), 1, 900.0 },
+		{ TEXT("Prášky na hlavu"), TEXT("pills"), 1, 1500.0 },
+	};
+
+	int32 Ammo(ULunarEconomySubsystem* Eco)
+	{
+		if (!Eco) { return 0; }
+		if (Eco->GetLevel(TEXT("ammo_init")) == 0) { Eco->SetLevel(TEXT("ammo_init"), 1); Eco->SetLevel(TEXT("ammo"), Eco->GetLevel(TEXT("ammo")) + StartAmmo); }
+		return Eco->GetLevel(TEXT("ammo"));
+	}
+
+	bool TakeAmmo(ULunarEconomySubsystem* Eco)
+	{
+		if (Ammo(Eco) <= 0) { return false; }
+		Eco->SetLevel(TEXT("ammo"), Eco->GetLevel(TEXT("ammo")) - 1);
+		return true;
+	}
+
+	void UseItem(ULunarEconomySubsystem* Eco, AMyProjectCharacter* Me, int32 Which)
+	{
+		if (!Eco || !Me) { return; }
+		const FName L = Which == 0 ? TEXT("medkit") : TEXT("pills");
+		auto Msg = [&](const TCHAR* S) { Eco->ShowMessage(FText::FromString(S), 2.5f); };
+		if (Eco->GetLevel(L) <= 0) { Msg(Which == 0 ? TEXT("Nemáš lékárničku. Automat stojí v hale.") : TEXT("Nemáš prášky. Automat stojí v hale.")); return; }
+		if (Which == 0)
+		{
+			if (Me->HP >= 99.5f && Me->WebDots.Num() == 0) { Msg(TEXT("Nejsi zraněný.")); return; }
+			Me->HP = FMath::Min(100.f, Me->HP + MedkitHP); Me->HPPending = FMath::Max(0.f, Me->HPPending - MedkitHP); Me->WebDots.Empty();
+			Msg(TEXT("Lékárnička: rány stažené, pavučina pryč."));
+		}
+		else
+		{
+			const int32 C = Eco->GetLevel(TEXT("bell_contacts"));
+			if (C <= 0) { Msg(TEXT("Hlava je čistá. Prášky si nech na horší noc.")); return; }
+			Eco->SetLevel(TEXT("bell_contacts"), C - 1);
+			Msg(TEXT("Prášky zabírají. Šepot ustupuje."));
+		}
+		Eco->SetLevel(L, Eco->GetLevel(L) - 1);
+		LunarAudio::Play2D(Me, TEXT("SFX_Clunk"), 0.3f, Which == 0 ? 1.4f : 1.8f);
+	}
+}
+
+ALunarVending::ALunarVending()
+{
+	PrimaryActorTick.bCanEverTick = true;
+	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
+}
+
+ALunarVending* ALunarVending::Get(const UWorld* W)
+{
+	return W && TActorIterator<ALunarVending>(const_cast<UWorld*>(W)) ? *TActorIterator<ALunarVending>(const_cast<UWorld*>(W)) : nullptr;
+}
+
+void ALunarVending::Init(ALunarPlanet* InPlanet)
+{
+	if (!InPlanet) { return; }
+	// u zadní zdi haly mezi podstavcem BATSIGNALu a přijímačem, čelem do haly (+Y)
+	SetActorLocationAndRotation(InPlanet->PoleTop() + FVector(-280.0, -LunarBase::HallY + 52.0, 2.0), FRotator(0.f, 90.f, 0.f));
+	auto Prim = [&](USceneComponent* Parent, const TCHAR* Mesh, const FVector& At, const FVector& Sz, const FLinearColor& Col, float GlowAmt, const FRotator& R = FRotator::ZeroRotator)
+	{
+		UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(this);
+		C->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Engine/BasicShapes/%s.%s"), Mesh, Mesh)));
+		C->SetupAttachment(Parent); C->SetRelativeLocationAndRotation(At, R); C->SetRelativeScale3D(Sz / 100.f);
+		C->SetCollisionEnabled(ECollisionEnabled::NoCollision); C->SetCastShadow(false); C->RegisterComponent();
+		LunarVisual::Tint(C, Col, GlowAmt);
+		return C;
+	};
+	Body = NewObject<UStaticMeshComponent>(this);
+	UStaticMesh* SM = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Art/Meshes/SM_Vending.SM_Vending"));
+	Body->SetStaticMesh(SM ? SM : LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
+	if (!SM) { Body->SetRelativeScale3D(FVector(0.8f, 1.f, 2.f)); }
+	Body->SetupAttachment(RootComponent); Body->SetCollisionProfileName(TEXT("BlockAll")); Body->SetCastShadow(false); Body->RegisterComponent();
+	const FLinearColor Cyan(0.3f, 0.9f, 1.f), Orange(1.f, 0.38f, 0.04f), Red(1.f, 0.08f, 0.05f);
+	if (SM) // svítící části modelu
+	{
+		Lit.Add(Prim(Body, TEXT("Cube"), FVector(41, 36, 148), FVector(1, 16, 10), Cyan, 3.f));                // displej
+		Lit.Add(Prim(Body, TEXT("Cube"), FVector(41, 0, 197), FVector(1, 92, 11), Orange, 2.5f));              // cedule
+		Lit.Add(Prim(Body, TEXT("Cube"), FVector(30, -12, 115), FVector(1, 64, 116), FLinearColor(0.15f, 0.35f, 0.4f), 0.35f)); // nasvícená výloha
+		Lit.Add(Prim(Body, TEXT("Cube"), FVector(41, 36, 89), FVector(1, 3, 8), Red, 4.f));                     // mincovník
+	}
+	Glow = NewObject<UPointLightComponent>(this);
+	Glow->SetupAttachment(RootComponent); Glow->SetRelativeLocation(FVector(110, 0, 150));
+	Glow->SetIntensityUnits(ELightUnits::Candelas); Glow->SetIntensity(4.f); Glow->SetAttenuationRadius(450.f); Glow->SetLightColor(Cyan); Glow->SetCastShadows(false);
+	Glow->RegisterComponent();
+	// hologramy nabídky (vznáší se před automatem jako výzva E)
+	for (int32 I = 0; I < LunarShop::Count; ++I)
+	{
+		USceneComponent* Hr = NewObject<USceneComponent>(this);
+		Hr->SetupAttachment(RootComponent); Hr->SetRelativeLocation(FVector(85, 0, 150)); Hr->RegisterComponent();
+		if (I == 0) // tři náboje
+		{
+			for (int32 K = -1; K <= 1; ++K)
+			{
+				Prim(Hr, TEXT("Cylinder"), FVector(0, K * 9.f, 0), FVector(6, 6, 16), Orange, 2.2f);
+				Prim(Hr, TEXT("Cone"), FVector(0, K * 9.f, 12), FVector(6, 6, 8), FLinearColor(1.f, 0.75f, 0.4f), 2.5f);
+			}
+			Prim(Hr, TEXT("Cube"), FVector(0, 0, -10), FVector(10, 30, 4), Cyan, 1.5f);
+		}
+		else if (I == 1) // lékárnička s křížem
+		{
+			Prim(Hr, TEXT("Cube"), FVector::ZeroVector, FVector(12, 30, 22), FLinearColor(0.85f, 0.9f, 0.95f), 1.6f);
+			Prim(Hr, TEXT("Cube"), FVector(0, 0, 13), FVector(4, 12, 4), FLinearColor(0.6f, 0.6f, 0.65f), 1.f);
+			for (const float S : { -1.f, 1.f })
+			{
+				Prim(Hr, TEXT("Cube"), FVector(S * 6.5f, 0, 0), FVector(1, 16, 5), Red, 4.f);
+				Prim(Hr, TEXT("Cube"), FVector(S * 6.5f, 0, 0), FVector(1, 5, 16), Red, 4.f);
+			}
+		}
+		else // lahvička a dvě tobolky
+		{
+			Prim(Hr, TEXT("Cylinder"), FVector(0, -6, 0), FVector(14, 14, 22), FLinearColor(0.75f, 0.45f, 1.f), 1.6f);
+			Prim(Hr, TEXT("Cylinder"), FVector(0, -6, 13), FVector(15, 15, 5), FLinearColor(0.95f, 0.95f, 1.f), 2.f);
+			for (const float S : { 0.f, 1.f })
+			{
+				const FVector C(0, 12 + S * 2, 4 + S * 12);
+				const FRotator R(0, 0, 60.f - S * 100.f);
+				Prim(Hr, TEXT("Cylinder"), C, FVector(4.5f, 4.5f, 7), S ? Red : Cyan, 2.5f, R);
+				Prim(Hr, TEXT("Sphere"), C + R.RotateVector(FVector(0, 0, 3.5f)), FVector(4.5f, 4.5f, 4.5f), S ? Red : Cyan, 2.5f);
+				Prim(Hr, TEXT("Sphere"), C - R.RotateVector(FVector(0, 0, 3.5f)), FVector(4.5f, 4.5f, 4.5f), FLinearColor(0.9f, 0.9f, 0.95f), 2.f);
+			}
+		}
+		Holo.Add(Hr);
+	}
+}
+
+bool ALunarVending::Prompt(const FVector& P, FVector& At, FString& Label) const
+{
+	if (FVector::Dist(P, GetActorLocation() + GetActorForwardVector() * 60.0 + FVector(0, 0, 100)) > 240.f) { return false; }
+	const LunarShop::FItem& It = LunarShop::Items[Offer];
+	At = GetActorLocation() + GetActorForwardVector() * 85.0 + FVector(0, 0, 200);
+	Label = FString::Printf(TEXT("Koupit: %s  %.0f kr   (páčidlem přepneš)"), It.Name, It.Price);
+	return true;
+}
+
+bool ALunarVending::Use(const FVector& P)
+{
+	FVector A; FString L;
+	if (!Prompt(P, A, L)) { return false; }
+	ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>();
+	const LunarShop::FItem& It = LunarShop::Items[Offer];
+	if (!Eco) { return true; }
+	if (Eco->GetCredits() < It.Price)
+	{
+		Eco->ShowMessage(FText::FromString(FString::Printf(TEXT("Automat chce %.0f kr. Máš %.0f."), It.Price, Eco->GetCredits())), 2.5f);
+		LunarAudio::Play2D(this, TEXT("SFX_Clunk"), 0.3f, 0.6f);
+		return true;
+	}
+	Eco->AddCredits(-It.Price);
+	Give(Offer, false);
+	return true;
+}
+
+void ALunarVending::Give(int32 I, bool bFree)
+{
+	ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>();
+	if (!Eco) { return; }
+	const LunarShop::FItem& It = LunarShop::Items[I];
+	if (I == 0) { LunarShop::Ammo(Eco); }
+	Eco->SetLevel(It.Level, Eco->GetLevel(It.Level) + It.Amount);
+	const TCHAR* Key = I == 0 ? TEXT("") : I == 1 ? TEXT("  [5] použít") : TEXT("  [6] použít");
+	Eco->ShowMessage(FText::FromString(FString::Printf(TEXT("%s%s  (máš %d)%s"), bFree ? TEXT("Automat se zakuckal a něco vyplivl: ") : TEXT("Automat vydal: "), It.Name, Eco->GetLevel(It.Level), Key)), 3.f);
+	LunarAudio::Play2D(this, TEXT("SFX_Buy"), 0.5f, bFree ? 0.8f : 1.f);
+	Pop = 1.f;
+}
+
+void ALunarVending::Whack()
+{
+	Shake = 1.f; Pop = 1.f; Swap = 0.18f;
+	LunarAudio::Play2D(this, TEXT("SFX_Clunk"), 0.6f, 0.5f);
+	if (FMath::RandRange(0, 7) == 0) { Give(FMath::RandRange(0, LunarShop::Count - 1), true); }
+}
+
+void ALunarVending::Tick(float Dt)
+{
+	Super::Tick(Dt);
+	T += Dt;
+	if (Swap > 0.f) { Swap -= Dt; if (Swap <= 0.f) { Offer = (Offer + 1) % LunarShop::Count; } }
+	Shake = FMath::Max(0.f, Shake - Dt * 2.5f); Pop = FMath::Max(0.f, Pop - Dt * 3.f);
+	if (Body)
+	{
+		const float S = Shake * Shake;
+		Body->SetRelativeLocationAndRotation(FVector(FMath::FRandRange(-3.f, 3.f) * S, FMath::FRandRange(-4.f, 4.f) * S, 0.f),
+			FRotator(FMath::Sin(T * 47.f) * 2.5f * S, 0.f, FMath::Sin(T * 61.f) * 3.f * S));
+		const float Sc = 1.f + 0.07f * FMath::Sin(Pop * PI);
+		Body->SetRelativeScale3D(Body->GetStaticMesh() && Body->GetStaticMesh()->GetName() == TEXT("Cube") ? FVector(0.8f, 1.f, 2.f) * Sc : FVector(Sc));
+	}
+	const bool bFlick = Shake > 0.2f && FMath::FRand() < 0.5f;
+	for (UStaticMeshComponent* L : Lit) { if (L) { L->SetVisibility(!bFlick); } }
+	if (Glow) { Glow->SetIntensity(bFlick ? 0.5f : 4.f + 0.6f * FMath::Sin(T * 3.f)); }
+	for (int32 I = 0; I < Holo.Num(); ++I)
+	{
+		if (!Holo[I]) { continue; }
+		const bool bOn = I == Offer && Swap <= 0.f && !(Shake > 0.4f && FMath::FRand() < 0.4f);
+		Holo[I]->SetVisibility(bOn, true);
+		Holo[I]->SetRelativeLocationAndRotation(FVector(85, 0, 150 + FMath::Sin(T * 2.f) * 5.f), FRotator(0.f, T * 70.f, 0.f));
+		Holo[I]->SetRelativeScale3D(FVector(1.f + 0.35f * FMath::Sin(Pop * PI)));
+	}
+}
+
+// lunar.vendtest [shot]: nabídka, rána páčidlem přepne, nákup všech tří, použití lékárničky a prášků, náboje.
+static FAutoConsoleCommandWithWorldAndArgs GVendTest(TEXT("lunar.vendtest"), TEXT("Headless test of the vending machine"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* W)
+	{
+		static FTimerHandle H1; static int32 N = 0; static bool bShot = false; N = 0; bShot = Args.Contains(TEXT("shot"));
+		W->GetTimerManager().SetTimer(H1, FTimerDelegate::CreateLambda([W]()
+		{
+			++N;
+			ALunarVending* V = ALunarVending::Get(W);
+			ULunarEconomySubsystem* E = W->GetSubsystem<ULunarEconomySubsystem>();
+			AMyProjectCharacter* Me = Cast<AMyProjectCharacter>(W->GetFirstPlayerController()->GetPawn());
+			if (!V || !E || !Me) { UE_LOG(LogTemp, Display, TEXT("Lunar: vendtest missing v=%d"), V != nullptr); FPlatformMisc::RequestExit(false); return; }
+			auto Shot = [&](const TCHAR* Nm) { if (bShot) { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Screenshots/vend_%02d_%s.png"), N, Nm), true, false); } };
+			if (N == 1)
+			{
+				Me->SetActorLocation(V->GetActorLocation() + V->GetActorForwardVector() * 230.0 + FVector(0, 0, 100));
+				W->GetFirstPlayerController()->SetControlRotation((-V->GetActorForwardVector()).Rotation() + FRotator(-8.f, 0.f, 0.f));
+				E->AddCredits(10000.0);
+			}
+			if (N >= 2 && N <= 4)
+			{
+				const int32 Before = E->GetLevel(LunarShop::Items[V->Offer].Level);
+				const bool bUse = V->Use(Me->GetActorLocation());
+				UE_LOG(LogTemp, Display, TEXT("Lunar: vendtest buy offer=%d use=%d %d->%d credits=%.0f"), V->Offer, bUse, Before, E->GetLevel(LunarShop::Items[V->Offer].Level), E->GetCredits());
+				Shot(*FString::Printf(TEXT("offer%d"), V->Offer));
+				V->Whack();
+			}
+			if (N == 5)
+			{
+				Me->HP = 30.f; E->SetLevel(TEXT("bell_contacts"), 2);
+				LunarShop::UseItem(E, Me, 0); LunarShop::UseItem(E, Me, 1);
+				const int32 A0 = LunarShop::Ammo(E); const bool bT = LunarShop::TakeAmmo(E);
+				UE_LOG(LogTemp, Display, TEXT("Lunar: vendtest use hp=%.0f contacts=%d medkit=%d pills=%d ammo %d->%d take=%d offer=%d"),
+					Me->HP, E->GetLevel(TEXT("bell_contacts")), E->GetLevel(TEXT("medkit")), E->GetLevel(TEXT("pills")), A0, E->GetLevel(TEXT("ammo")), bT, V->Offer);
+			}
+			if (N == 6) { V->Whack(); Shot(TEXT("whack")); }
+			if (N == 8) { FPlatformMisc::RequestExit(false); }
+		}), 1.5f, true, 4.f);
+	}));

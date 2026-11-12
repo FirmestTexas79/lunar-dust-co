@@ -108,18 +108,37 @@ void ALunarStation::BuildHouse()
 {
 	using namespace LunarBase;
 	auto Hex = [](double Cx) { TArray<FVector2D> P; for (int32 K = 0; K < 6; ++K) { const double A = FMath::DegreesToRadians(90.0 - 60.0 * K); P.Add(FVector2D(Cx + HexR * FMath::Cos(A), HexR * FMath::Sin(A))); } return P; };
-	// vnější zeď s detaily: oranžový pruh, tmavý sokl, (volitelně) okno uprostřed; N = směr ven
-	auto Wall = [&](FVector2D A, FVector2D B, float H, FVector2D N, bool bWindow)
+	// vnější zeď s detaily: oranžový pruh, tmavý sokl a skutečná okna (otvor 2,8 x 1,2 m se sklem a masivním rámem); N = směr ven.
+	// Wins = středy oken (cm od A); RowMask = řady oken. Každá zeď se zapíše do Runs pro vnitřní obklady (BuildInterior).
+	UMaterialInterface* GlassM = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_LunarGlass.M_LunarGlass"));
+	auto Wall = [&](FVector2D A, FVector2D B, float H, FVector2D N, TArray<float> Wins, int32 RowMask)
 	{
-		Beam(A, B, 0, H, 20, ScWhite);
+		const FVector2D D = (B - A).GetSafeNormal();
+		const float Len = (B - A).Size(), Yaw = FMath::RadiansToDegrees(FMath::Atan2(D.Y, D.X));
+		auto Slab = [&](float U0, float U1, float Z0, float Z1) { if (U1 - U0 > 1.f && Z1 - Z0 > 1.f) { Part(TEXT("Cube"), FVector(A + D * ((U0 + U1) * 0.5f), (Z0 + Z1) * 0.5f), FVector((U1 - U0) / 100.f, 0.2f, (Z1 - Z0) / 100.f), ScWhite, FRotator(0, Yaw, 0)); } };
+		TArray<FVector2f> Rows;                                                        // 1 = dolní řada oken, 2 = horní
+		if (RowMask & 1) { Rows.Add(FVector2f(115.f, 235.f)); }
+		if (RowMask & 2) { Rows.Add(FVector2f(440.f, 560.f)); }
+		float U = -10.f;                                                               // zeď přesahuje o 10 cm do rohu (jako dřív Beam)
+		for (const float C : Wins)
+		{
+			Slab(U, C - 140.f, 0.f, H);
+			float Z = 0.f;
+			for (const FVector2f& R : Rows)
+			{
+				Slab(C - 140.f, C + 140.f, Z, R.X); Z = R.Y;
+				UStaticMeshComponent* G = Part(TEXT("Cube"), FVector(A + D * C, (R.X + R.Y) * 0.5f), FVector(2.8f, 0.03f, 1.2f), ScGlass, FRotator(0, Yaw, 0));
+				if (GlassM) { UMaterialInstanceDynamic* M = UMaterialInstanceDynamic::Create(GlassM, G); M->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.5f, 0.75f, 0.9f)); M->SetScalarParameterValue(TEXT("Opacity"), 0.16f); G->SetMaterial(0, M); }
+				Mesh(TEXT("SM_WinFrame"), FVector(A + D * C, R.X), Yaw + 90.f)->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			}
+			Slab(C - 140.f, C + 140.f, Z, H);
+			U = C + 140.f;
+		}
+		Slab(U, Len + 10.f, 0.f, H);
 		Beam(A + N * 12, B + N * 12, H - 130, 18, 4, ScOrange, 0.3f);
 		Beam(A + N * 12, B + N * 12, 330, 14, 4, ScOrange, 0.3f); // pás mezi patry
 		Beam(A + N * 12, B + N * 12, 0, 28, 4, ScDark);
-		if (bWindow)
-		{
-			const FVector2D M = (A + B) * 0.5, D = (B - A).GetSafeNormal();
-			for (const float Z : { 175.f, 500.f }) { Part(TEXT("Cube"), FVector(M, Z), FVector(FMath::Min(2.8, (B - A).Size() * 0.5 / 100.0), 0.26f, 0.95f), ScGlass, FRotator(0, FMath::RadiansToDegrees(FMath::Atan2(D.Y, D.X)), 0), 0.5f); } // okna ve dvou patrech
-		}
+		Runs.Add({ A, B, -N, H, Wins });
 	};
 	for (const double Cx : { -HexX, HexX })
 	{
@@ -130,7 +149,7 @@ void ALunarStation::BuildHouse()
 			const FVector2D A = P[K], B = P[(K + 1) % 6];
 			Part(TEXT("Cylinder"), FVector(A, 355), FVector(0.36f, 0.36f, 7.1f), ScWhite); // sloupek v rohu
 			if (K == Skip) { continue; }
-			Wall(A, B, 700, ((A + B) * 0.5 - FVector2D(Cx, 0)).GetSafeNormal(), true);
+			Wall(A, B, 700, ((A + B) * 0.5 - FVector2D(Cx, 0)).GetSafeNormal(), { 600.f }, (Cx < 0 && (K == 4 || K == 5)) || (Cx > 0 && K == 1) ? 2 : 3); // za skříňkami a vitrínou jen horní okno
 		}
 		const double Jx = Cx > 0 ? HallX : -HallX;
 		Beam(FVector2D(Jx, HallY), FVector2D(Jx, HexR * 0.5), 0, 700, 20, ScWhite);      // doplnění mezi halou a hranou šestiúhelníku
@@ -142,19 +161,17 @@ void ALunarStation::BuildHouse()
 		Part(TEXT("Cylinder"), FVector(Cx, 0, 692), FVector(3.6f, 3.6f, 0.03f), ScWhite, FRotator::ZeroRotator, 0.8f); // světelný kruh na stropě
 		UPointLightComponent* L = NewObject<UPointLightComponent>(this);
 		L->SetupAttachment(RootComponent); L->SetRelativeLocation(FVector(Cx, 0, 560));
-		L->SetIntensityUnits(ELightUnits::Candelas); L->SetIntensity(30.f); L->SetAttenuationRadius(2600.f); L->SetCastShadows(false);
+		L->SetIntensityUnits(ELightUnits::Candelas); L->SetIntensity(24.f); L->SetAttenuationRadius(2600.f); L->SetCastShadows(false); L->SetLightColor(FLinearColor(0.75f, 0.92f, 1.f));
 		L->RegisterComponent();
 	}
 	// hala: zadní zeď (vstup pásu přijímače prochází ven), přední zeď s dveřmi uprostřed
 	// zadní zeď má otvor pro tajný výtah (střed x = LiftX, šířka 134 cm, výška 255 cm); kabina stojí venku za zdí, dveře jsou v rovině zdi
-	Wall(FVector2D(-HallX, -HallY), FVector2D(LiftX - 67, -HallY), 640, FVector2D(0, -1), false);
-	Wall(FVector2D(LiftX + 67, -HallY), FVector2D(HallX, -HallY), 640, FVector2D(0, -1), false);
+	Wall(FVector2D(-HallX, -HallY), FVector2D(LiftX - 67, -HallY), 640, FVector2D(0, -1), {}, 0);
+	Wall(FVector2D(LiftX + 67, -HallY), FVector2D(HallX, -HallY), 640, FVector2D(0, -1), {}, 0);
 	Beam(FVector2D(LiftX - 67, -HallY), FVector2D(LiftX + 67, -HallY), 255, 385, 20, ScWhite);
-	Wall(FVector2D(-HallX, HallY), FVector2D(-100, HallY), 640, FVector2D(0, 1), false);
-	Wall(FVector2D(100, HallY), FVector2D(HallX, HallY), 640, FVector2D(0, 1), false);
+	Wall(FVector2D(-HallX, HallY), FVector2D(-100, HallY), 640, FVector2D(0, 1), { 280.f }, 1);
+	Wall(FVector2D(100, HallY), FVector2D(HallX, HallY), 640, FVector2D(0, 1), { 420.f }, 1);
 	Beam(FVector2D(-100, HallY), FVector2D(100, HallY), 260, 380, 20, ScWhite);
-	for (const FVector2D Wn : { FVector2D(-520, 500), FVector2D(520, 500), FVector2D(0, 500) }) { Part(TEXT("Cube"), FVector(Wn.X, HallY, Wn.Y), FVector(1.5f, 0.26f, 0.9f), ScGlass, FRotator::ZeroRotator, 0.5f); } // okna 2. patra
-	for (const float X : { -520.f, 520.f }) { Part(TEXT("Cube"), FVector(X, HallY, 175), FVector(1.5f, 0.26f, 0.9f), ScGlass, FRotator::ZeroRotator, 0.5f); } // okna u dveří
 	Part(TEXT("Cube"), FVector(-108, HallY + 12, 130), FVector(0.12f, 0.1f, 2.6f), ScOrange, FRotator::ZeroRotator, 0.3f); // rám dveří
 	Part(TEXT("Cube"), FVector(108, HallY + 12, 130), FVector(0.12f, 0.1f, 2.6f), ScOrange, FRotator::ZeroRotator, 0.3f);
 	Part(TEXT("Cube"), FVector(0, HallY + 12, 264), FVector(2.3f, 0.1f, 0.1f), ScOrange, FRotator::ZeroRotator, 0.3f);
@@ -165,11 +182,13 @@ void ALunarStation::BuildHouse()
 	Part(TEXT("Cube"), FVector(0, 0, 650), FVector(2 * HallX / 100.f + 0.2f, 2 * HallY / 100.f + 0.4f, 0.2f), ScWhite); // střecha haly
 	for (const float X : { -400.f, 400.f })
 	{
-		Part(TEXT("Cube"), FVector(X, 0, 637), FVector(1.6f, 0.5f, 0.03f), ScWhite, FRotator::ZeroRotator, 0.8f); // stropní světlo
+		Mesh(TEXT("SM_CageLamp"), FVector(X, 0, 640), 0.f)->SetCollisionEnabled(ECollisionEnabled::NoCollision); // lampa v kleci (svítí difuzor)
+		UStaticMeshComponent* Bulb = Part(TEXT("Cylinder"), FVector(X, 0, 551), FVector(0.33f, 0.33f, 0.02f), FLinearColor(1.f, 0.85f, 0.6f), 4.f);
 		UPointLightComponent* L = NewObject<UPointLightComponent>(this);
 		L->SetupAttachment(RootComponent); L->SetRelativeLocation(FVector(X, 0, 520));
-		L->SetIntensityUnits(ELightUnits::Candelas); L->SetIntensity(16.f); L->SetAttenuationRadius(1700.f); L->SetCastShadows(false);
+		L->SetIntensityUnits(ELightUnits::Candelas); L->SetIntensity(14.f); L->SetAttenuationRadius(1700.f); L->SetCastShadows(false); L->SetLightColor(FLinearColor(1.f, 0.82f, 0.6f));
 		L->RegisterComponent();
+		if (X > 0.f) { FlickLight = L; FlickBulb = Bulb; } // pravá lampa zlobí (zářivka z backrooms)
 		Part(TEXT("Cube"), FVector(X, 0, 685), FVector(3.0f, 1.8f, 0.05f), FLinearColor(0.05f, 0.1f, 0.3f), FRotator(0, 0, 18)); // solární panel
 		Part(TEXT("Cube"), FVector(X, 0, 668), FVector(0.1f, 0.1f, 0.3f), ScSteel);
 	}
@@ -213,6 +232,7 @@ void ALunarStation::BuildHouse()
 	Mesh(TEXT("SM_Locker"), FVector(-HexX - HexAp + 45, 0, 0), 0.f);
 	BuildLocker();
 	BuildShelf();
+	BuildInterior();
 	for (const float S : { -1.f, 1.f }) { Mesh(TEXT("SM_Vent"), FVector(S * (HexX + HexAp - 14), S * 650.f, 480), S > 0 ? 180.f : 0.f); }
 	// obchod (vlevo): skříňky; dílna (vpravo): bedny a regál
 	for (const float Y : { -660.f, 660.f })
@@ -233,6 +253,70 @@ void ALunarStation::BuildHouse()
 	Part(TEXT("Sphere"), FVector(HexX, 440, 1155), FVector(0.24f, 0.24f, 0.24f), ScRed, FRotator::ZeroRotator, 6.f);
 	Part(TEXT("Cylinder"), FVector(HexX, -230, 750), FVector(0.12f, 0.12f, 0.6f), ScSteel);
 	Part(TEXT("Cone"), FVector(HexX, -460, 790), FVector(1.1f, 1.1f, 0.3f), ScWhite, FRotator(140, 200, 0));
+}
+
+void ALunarStation::BuildInterior()
+{
+	using namespace LunarBase;
+	const FLinearColor Red(1.f, 0.06f, 0.04f), Amber(1.f, 0.55f, 0.15f);
+	const FVector2D SA(-HexX - HexAp, HexR * 0.5), ShelfC = SA + (FVector2D(-HexX, HexR) - SA).GetSafeNormal() * 600.0; // vitrína s houbami
+	auto NoCol = [](UStaticMeshComponent* C) { C->SetCollisionEnabled(ECollisionEnabled::NoCollision); return C; };
+	for (const FRun& R : Runs) // podél každé zdi zevnitř: obklad spodku, svazek trubek ve 2,9 m, sloupy kolem oken šestiúhelníků
+	{
+		const FVector2D D = (R.B - R.A).GetSafeNormal();
+		const float Len = (R.B - R.A).Size(), Yaw = FMath::RadiansToDegrees(FMath::Atan2(R.In.Y, R.In.X));
+		auto At = [&](float U, float Off) { return R.A + D * U + R.In * (10.f + Off); };
+		for (float U = 50.f; U < Len - 20.f; U += 100.f) { if (FVector2D::Distance(At(U, 0), ShelfC) > 240.0) { NoCol(Mesh(TEXT("SM_WallDado"), FVector(At(U, 0), 0), Yaw)); } }
+		for (float U = 100.f; U + 100.f <= Len + 5.f; U += 200.f) { if (FVector2D::Distance(At(U, 0), ShelfC) > 320.0) { NoCol(Mesh(TEXT("SM_PipeRun"), FVector(At(U, 0), 290), Yaw)); } }
+		if (Len < 1000.f) { continue; }
+		for (const float C : R.Wins)
+		{
+			for (const float S : { -1.f, 1.f })
+			{
+				NoCol(Mesh(TEXT("SM_Column"), FVector(At(C + S * 235.f, 0), 0), Yaw));
+				Part(TEXT("Cube"), FVector(At(C + S * 235.f, 32.f), 225), FVector(0.06f, 0.14f, 0.05f), Red, FRotator(0, Yaw, 0), 6.f); // nouzová kontrolka
+			}
+		}
+	}
+	// hala: sloupy u dveří a v zadních rozích, příčné nosníky a podélné vaznice pod stropem
+	for (const float X : { -160.f, 160.f }) { NoCol(Mesh(TEXT("SM_Column"), FVector(X, HallY - 10, 0), -90.f)); }
+	for (const float X : { -760.f, 760.f }) { NoCol(Mesh(TEXT("SM_Column"), FVector(X, -HallY + 10, 0), 90.f)); }
+	for (const float X : { -660.f, -200.f, 200.f, 660.f })
+	{
+		Beam(FVector2D(X, -HallY + 10), FVector2D(X, HallY - 10), 592, 40, 22, ScDark);
+		Beam(FVector2D(X, -HallY + 10), FVector2D(X, HallY - 10), 586, 6, 40, ScSteel);
+	}
+	for (const float Y : { -300.f, 300.f }) { Beam(FVector2D(-HallX, Y), FVector2D(HallX, Y), 606, 26, 16, ScDark); }
+	// šestiúhelníky: paprsčité nosníky od světla ke sloupkům v rozích, rudé nouzové světlo nízko u zdi
+	for (const double Cx : { -HexX, HexX })
+	{
+		for (int32 K = 0; K < 6; ++K)
+		{
+			const double A = FMath::DegreesToRadians(90.0 - 60.0 * K);
+			const FVector2D Dir(FMath::Cos(A), FMath::Sin(A));
+			Beam(FVector2D(Cx, 0) + Dir * 230.0, FVector2D(Cx, 0) + Dir * HexR * 0.95, 640, 34, 22, ScDark);
+			Beam(FVector2D(Cx, 0) + Dir * 230.0, FVector2D(Cx, 0) + Dir * HexR * 0.95, 634, 6, 36, ScSteel);
+		}
+		UPointLightComponent* L = NewObject<UPointLightComponent>(this);
+		L->SetupAttachment(RootComponent); L->SetRelativeLocation(FVector(Cx, Cx < 0 ? -HexR * 0.7 : HexR * 0.7, 80));
+		L->SetIntensityUnits(ELightUnits::Candelas); L->SetIntensity(3.f); L->SetAttenuationRadius(900.f); L->SetLightColor(Red); L->SetCastShadows(false);
+		L->RegisterComponent();
+	}
+	// výstražné pruhy na podlaze u vchodu a u výtahu
+	for (int32 K = 0; K < 10; ++K)
+	{
+		Part(TEXT("Cube"), FVector(-90 + 20 * K, HallY - 40, 3), FVector(0.09f, 0.42f, 0.01f), K % 2 ? ScDark : ScOrange, FRotator(0, 45, 0), 0.12f);
+		if (K < 7) { Part(TEXT("Cube"), FVector(LiftX - 60 + 20 * K, -HallY + 40, 3), FVector(0.09f, 0.42f, 0.01f), K % 2 ? ScDark : ScOrange, FRotator(0, 45, 0), 0.12f); }
+	}
+	// jantarová světýlka nad vchodem a cedule (kreslí HUD, zeď je zakryje zvenku)
+	for (const float X : { -160.f, 160.f }) { Part(TEXT("Cube"), FVector(X, HallY - 50, 430), FVector(0.12f, 0.06f, 0.08f), Amber, FRotator::ZeroRotator, 5.f); }
+	const FLinearColor Sign(0.85f, 0.8f, 0.7f);
+	Text(FVector(0, HallY - 45, 320), 16.f, ScOrange, TEXT("VÝSTUP NA POVRCH  /  DVEŘE NA NOC ZAVŘÍT"));
+	Text(FVector(LiftX, -HallY + 45, 290), 13.f, Sign, TEXT("SERVISNÍ VÝTAH  /  MIMO PROVOZ"));
+	Text(FVector(-HexX, -HexR + 120, 420), 18.f, Sign, TEXT("SEKCE A  /  NÁKUP"));
+	Text(FVector(HexX, -HexR + 120, 420), 18.f, Sign, TEXT("SEKCE B  /  DÍLNA"));
+	Text(FVector(-HallX + 60, 0, 520), 14.f, Sign, TEXT("PŘETLAK 0,97 atm"));
+	Text(FVector(HallX - 60, 0, 520), 14.f, FLinearColor(0.9f, 0.2f, 0.15f), TEXT("O2: 21 %   ODPOČET SMĚNY: 212"));
 }
 
 void ALunarStation::BuildLocker()
@@ -549,6 +633,13 @@ void ALunarStation::Tick(float Dt)
 	Super::Tick(Dt);
 	ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>();
 	if (Kind == 2 && Eco && AutoSell > 0.f) { AutoSell -= Dt; if (AutoSell <= 0.f) { Eco->SellMachine(); } }
+	if (FlickLight) // vadná zářivka v hale: většinou svítí, občas zakoktá sérií záblesků
+	{
+		FlickT -= Dt;
+		const bool bOn = FlickT > 0.f ? true : FlickT > -0.9f ? FMath::FRand() < 0.45f : (FlickT = FMath::FRandRange(3.f, 11.f), true);
+		FlickLight->SetIntensity(bOn ? 14.f : 0.6f);
+		if (FlickBulb) { FlickBulb->SetVisibility(bOn); }
+	}
 	if (LockHinge) // dvířka skříňky se pomalu otevřou / zavřou, tlačítko se při zmáčknutí zamáčkne a jeho barvy obíhají
 	{
 		LockOpen = FMath::FInterpConstantTo(LockOpen, bLockOpen ? 1.f : 0.f, Dt, 1.7f);

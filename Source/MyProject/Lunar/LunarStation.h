@@ -53,6 +53,13 @@ private:
 	/** Vodorovný mnohoúhelník (podlaha, střecha) ve výšce Z, viditelný z obou stran. */
 	void Poly(const TArray<FVector2D>& Pts, float Z, const FLinearColor& Col, float Glow = 0.f);
 	void BuildHouse();
+	/** Interiér (Alien Isolation / Dead Space): obklady, sloupy, trubky, nosníky, výstražné pruhy, nouzová světla, cedule. */
+	void BuildInterior();
+	struct FRun { FVector2D A, B, In; float H; TArray<float> Wins; };   // vnitřní líc zdi (In = do místnosti), středy oken
+	TArray<FRun> Runs;
+	UPROPERTY() class UPointLightComponent* FlickLight = nullptr;
+	UPROPERTY() UStaticMeshComponent* FlickBulb = nullptr;
+	float FlickT = 0.f;
 
 	UStaticMeshComponent* Pile = nullptr;
 	UStaticMeshComponent* Button = nullptr;

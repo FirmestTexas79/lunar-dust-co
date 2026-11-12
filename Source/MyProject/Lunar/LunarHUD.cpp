@@ -13,6 +13,7 @@
 #include "Lunar/LunarIntro.h"
 #include "Lunar/LunarHideSpot.h"
 #include "Lunar/LunarRadio.h"
+#include "Lunar/LunarVending.h"
 #include "Lunar/EnemyUnit.h"
 #include "Lunar/LunarVehicle.h"
 #include "Lunar/LunarBasement.h"
@@ -485,6 +486,14 @@ void ALunarHUD::DrawHUD()
 			const FLinearColor Bc = VMe->Battery < 15.f ? FLinearColor(0.9f, 0.2f, 0.1f) : VMe->bFlash ? FLinearColor(1.f, 0.9f, 0.6f) : FLinearColor(0.5f, 0.5f, 0.5f);
 			DrawRect(FLinearColor(0, 0, 0, 0.7f), Bx - Sv, By - Sv, Bw + 2.f * Sv, Bh + 2.f * Sv); DrawRect(Bc, Bx + Bw + Sv, By + 4.f * Sv, 3.f * Sv, Bh - 8.f * Sv);
 			DrawRect(Bc, Bx + 2.f * Sv, By + 2.f * Sv, (Bw - 4.f * Sv) * VMe->Battery / 100.f, Bh - 4.f * Sv);
+		}
+		{ // zásoby z automatu: lékárničky, prášky, náboje (jen se střelnou zbraní v ruce)
+			FString Inv;
+			const int32 Med = Eco->GetLevel(TEXT("medkit")), Pil = Eco->GetLevel(TEXT("pills"));
+			if (Med > 0) { Inv += FString::Printf(TEXT("[5] LÉK %d   "), Med); }
+			if (Pil > 0) { Inv += FString::Printf(TEXT("[6] PRÁŠKY %d   "), Pil); }
+			if (VMe->GetHand() == 2) { Inv += FString::Printf(TEXT("NÁBOJE %d"), Eco->GetLevel(TEXT("ammo_init")) ? Eco->GetLevel(TEXT("ammo")) : LunarShop::StartAmmo); }
+			if (!Inv.IsEmpty()) { DrawText(Inv, FLinearColor(0.85f, 0.85f, 0.8f), X0 + StW + 22.f * Sv + 3 * 22.f * Sv + 50.f * Sv, Y0 - 1.f * Sv, GEngine->GetLargeFont(), 0.5f * Sv); }
 		}
 		if (VMe->HP < 30.f && VMe->DeathT < 0.f) { const float A = 0.18f + 0.12f * FMath::Sin(T * 5.f); DrawRect(FLinearColor(0.5f, 0.f, 0.f, A * (1.f - VMe->HP / 30.f)), 0, 0, Canvas->SizeX, Canvas->SizeY); } // tepající rudá
 		if (VMe->DeathT >= 0.f) { DrawRect(FLinearColor(0.f, 0.f, 0.f, FMath::Clamp(FMath::Min(VMe->DeathT / 0.8f, (4.f - VMe->DeathT) / 1.2f), 0.f, 1.f)), 0, 0, Canvas->SizeX, Canvas->SizeY); }
