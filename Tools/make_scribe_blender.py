@@ -28,13 +28,17 @@ def scribe():
     z = 2.6
     for k in range(6):
         seg((0.0, 0, z), (0.02 * (k % 2), 0, z - 0.32), 0.07 - k * 0.006, 0.06 - k * 0.006, W, 1.0, 5); z -= 0.32
-    # paže: od okrajů lebky šikmo dolů, loket vytočený ven, předloktí dovnitř, dlouhé prsty
-    for s in (-1, 1):
-        a = (0.05, s * 0.3, 2.52); e = (0.25, s * 0.95, 1.75); w = (0.3, s * 0.28, 1.15)
-        seg(a, e, 0.06, 0.045, W, 1.0, 5); ico(e, (0.07, 0.07, 0.07), W, 1); seg(e, w, 0.045, 0.035, W, 1.0, 5)
+    # dva páry paží (loket vytočený ven, předloktí dovnitř, zápěstí vysoko, dlouhé prsty dolů):
+    #   horní pár od okrajů lebky, dolní (nový) pár níž z ramen, delší, s mohutným zápěstím
+    def arm(s, a, e, w, r, wr, fl):
+        seg(a, e, r, r * 0.75, W, 1.0, 5); ico(e, (r * 1.15,) * 3, W, 1); seg(e, w, r * 0.75, wr * 0.8, W, 1.0, 5)
+        ico(w, (wr, wr, wr * 1.2), W, 1)                                                   # zápěstí
         for f in range(4):
-            tip = (w[0] + 0.05 + 0.03 * f, w[1] - s * 0.05 * (f - 1.5), w[2] - 0.32 - 0.04 * (f % 2))
-            seg(w, tip, 0.012, 0.004, W, 1.0, 4)
+            tip = (w[0] + 0.05 + 0.03 * f, w[1] - s * 0.05 * (f - 1.5), w[2] - fl - 0.04 * (f % 2))
+            seg(w, tip, wr * 0.3, 0.004, W, 1.0, 4)
+    for s in (-1, 1):
+        arm(s, (0.05, s * 0.3, 2.52), (0.25, s * 0.95, 1.95), (0.32, s * 0.3, 1.6), 0.06, 0.045, 0.32)
+        arm(s, (0.02, s * 0.24, 2.3), (0.12, s * 0.8, 1.3), (0.26, s * 0.22, 1.05), 0.055, 0.085, 0.42)
     # nohy: velmi dlouhé, visí, kolena mírně pokrčená
     for s in (-1, 1):
         h = (0.0, s * 0.12, 0.75); kn = (0.08, s * 0.16, 0.4)
