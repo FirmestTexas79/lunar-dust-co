@@ -100,6 +100,7 @@ void ALunarStation::Poly(const TArray<FVector2D>& Pts, float Z, const FLinearCol
 	LunarVisual::Tint(M, Col, Glow);
 }
 
+using namespace LunarPod;
 namespace
 {
 	const FLinearColor ScWhite(0.5f, 0.51f, 0.55f), ScOrange(1.f, 0.38f, 0.04f), ScDark(0.08f, 0.09f, 0.11f), ScSteel(0.45f, 0.48f, 0.55f),

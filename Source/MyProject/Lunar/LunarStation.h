@@ -7,6 +7,7 @@
 #include "LunarStation.generated.h"
 
 class UStaticMeshComponent;
+namespace LunarPod { constexpr float PodFloor = 420.f, PodDoorU = 960.f; }   // kapsle: výška patra a střed průchodu na zdi (cm)
 class UTextRenderComponent;
 
 UCLASS()
@@ -60,7 +61,6 @@ private:
 	/** Obytná kapsle: schody v pravém šestiúhelníku, průchod v patře, chodbička a kapsle venku (bedna s výbavou, jednou). */
 	void BuildPod();
 	bool PodPrompt(const FVector& Eye, FVector& At, FString& Label) const;
-	static constexpr float PodFloor = 420.f, PodDoorU = 960.f;
 	UPROPERTY() UStaticMeshComponent* PodCrate = nullptr;
 	UPROPERTY() class UPointLightComponent* FrontLight = nullptr;
 	float FrontT = 3.f;
