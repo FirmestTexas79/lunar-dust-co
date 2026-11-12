@@ -54,6 +54,7 @@ void ALunarAmbience::Init(ALunarPlanet* InPlanet)
 	S.bOverride_VignetteIntensity = true; S.VignetteIntensity = 0.5f;
 	S.bOverride_SceneFringeIntensity = true; S.SceneFringeIntensity = 0.35f;
 	S.bOverride_ColorSaturation = true; S.bOverride_ColorGain = true; S.bOverride_ColorContrast = true;
+	S.bOverride_AutoExposureBias = true; S.AutoExposureBias = 0.f;
 }
 
 void ALunarAmbience::Tick(float Dt)
@@ -84,6 +85,7 @@ void ALunarAmbience::Tick(float Dt)
 		S.ColorContrast = FVector4(1.f, 1.f, 1.f, 1.06f + 0.06f * N);
 		S.FilmGrainIntensity = 0.25f + 0.15f * N;
 		S.VignetteIntensity = 0.45f + 0.2f * N;
+		S.AutoExposureBias = FMath::FInterpTo(S.AutoExposureBias, -1.7f * N * (1.f - In), Dt, 1.5f); // v noci je venku mimo světla tma (baterka L)
 	}
 	if (bMenu || bCatch) { return; }
 	TickSteps(Me, bInside, Dt);

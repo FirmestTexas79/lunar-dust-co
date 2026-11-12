@@ -34,6 +34,10 @@ public:
 	int32 LockerAim(const FVector& Eye, const FVector& Dir) const;
 	bool IsLockerOpen() const { return bLockOpen; }
 	FVector LockerButton() const;
+	/** Vchod do základny (budova, Kind 3): posuvné dveře, E je zavře / otevře. Zavřené = pavouci se dovnitř nedostanou a hráče nevidí. */
+	static bool BaseDoorOpen(const UWorld* W);
+	static FVector BaseDoorPos(const UWorld* W);   // střed prahu (na podlaze)
+	bool bDoorShut = false;
 	/** Střed vitríny s houbami (před ní, svět). */
 	FVector ShelfAt() const { return GetActorTransform().TransformPosition(ShelfRel); }
 

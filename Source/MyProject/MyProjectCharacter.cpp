@@ -338,6 +338,20 @@ void AMyProjectCharacter::TickVitals(float Dt)
 	}
 	// výdrž: Shift = sprint (jen pěšky a v pohybu), po vyčerpání se musí vrátit aspoň na 30
 	APlayerController* PC = Cast<APlayerController>(GetController());
+	if (PC && PC->WasInputKeyJustPressed(EKeys::L)) // baterka na přilbě
+	{
+		bFlash = !bFlash;
+		if (!Flash)
+		{
+			Flash = NewObject<USpotLightComponent>(this);
+			Flash->SetupAttachment(FirstPersonCameraComponent); Flash->SetRelativeLocation(FVector(10, 12, -8));
+			Flash->SetIntensityUnits(ELightUnits::Candelas); Flash->SetIntensity(900.f); Flash->SetAttenuationRadius(2600.f);
+			Flash->SetInnerConeAngle(12.f); Flash->SetOuterConeAngle(24.f); Flash->SetLightColor(FLinearColor(1.f, 0.93f, 0.8f)); Flash->SetCastShadows(true);
+			Flash->RegisterComponent();
+		}
+		Flash->SetVisibility(bFlash);
+		LunarAudio::Play2D(this, TEXT("SFX_Clunk"), 0.3f, 2.4f);
+	}
 	const bool bWant = PC && PC->IsInputKeyDown(EKeys::LeftShift) && !bDrive && GetVelocity().SizeSquared() > 100.f * 100.f;
 	if (Stamina <= 0.f) { bExhausted = true; }
 	if (bExhausted && Stamina >= 30.f) { bExhausted = false; }

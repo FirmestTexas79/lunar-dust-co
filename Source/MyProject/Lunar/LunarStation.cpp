@@ -158,6 +158,7 @@ void ALunarStation::BuildHouse()
 	Part(TEXT("Cube"), FVector(-108, HallY + 12, 130), FVector(0.12f, 0.1f, 2.6f), ScOrange, FRotator::ZeroRotator, 0.3f); // rám dveří
 	Part(TEXT("Cube"), FVector(108, HallY + 12, 130), FVector(0.12f, 0.1f, 2.6f), ScOrange, FRotator::ZeroRotator, 0.3f);
 	Part(TEXT("Cube"), FVector(0, HallY + 12, 264), FVector(2.3f, 0.1f, 0.1f), ScOrange, FRotator::ZeroRotator, 0.3f);
+	Door = Part(TEXT("Cube"), FVector(0, HallY + 4, 130), FVector(2.0f, 0.08f, 2.6f), ScSteel); // posuvné dveře vchodu (Tick)
 	for (const float X : { -150.f, 150.f }) { Part(TEXT("Cube"), FVector(X, HallY + 14, 245), FVector(0.25f, 0.06f, 0.12f), ScWhite, FRotator::ZeroRotator, 3.f); } // světla u vchodu
 	Text(FVector(0, HallY + 25, 340), 34.f, ScOrange, TEXT("ZÁKLADNA"));
 	Part(TEXT("Cube"), FVector(0, 0, 2), FVector(2 * HallX / 100.f, 2 * HallY / 100.f, 0.04f), ScFloor);
@@ -328,8 +329,21 @@ int32 ALunarStation::LockerAim(const FVector& Eye, const FVector& Dir) const
 	return FVector::Dist(Eye, LockDoor->Bounds.Origin) < 260.f ? 1 : 0;
 }
 
+bool ALunarStation::BaseDoorOpen(const UWorld* W)
+{
+	for (const ALunarStation* St : TActorRange<ALunarStation>(const_cast<UWorld*>(W))) { if (St->Kind == 3) { return !St->bDoorShut; } }
+	return true;
+}
+
+FVector ALunarStation::BaseDoorPos(const UWorld* W)
+{
+	for (const ALunarStation* St : TActorRange<ALunarStation>(const_cast<UWorld*>(W))) { if (St->Kind == 3) { return St->GetActorTransform().TransformPosition(FVector(0, LunarBase::HallY, 0)); } }
+	return FVector::ZeroVector;
+}
+
 bool ALunarStation::Prompt(const FVector& Eye, const FVector& Dir, FVector& At, FString& Label) const
 {
+	if (Door && FVector::Dist(Eye, Door->GetComponentLocation()) < 260.f) { At = GetActorTransform().TransformPosition(FVector(0, LunarBase::HallY - 60, 200)); Label = bDoorShut ? TEXT("Otevřít dveře") : TEXT("Zavřít dveře"); return true; }
 	const int32 A = LockerAim(Eye, Dir);
 	if (A == 2) { At = BtnRoot->GetComponentLocation() + GetActorUpVector() * 16.0; Label = TEXT("Zmáčknout"); return true; }
 	if (A == 1) { At = LockDoor->Bounds.Origin + GetActorUpVector() * 30.0; Label = bLockOpen ? TEXT("Zavřít") : TEXT("Otevřít"); return true; }
@@ -486,6 +500,12 @@ void ALunarStation::Build(int32 InKind)
 
 void ALunarStation::Use(ULunarEconomySubsystem* Eco, APlayerController* PC, UPrimitiveComponent* Hit, const FVector* HitAt)
 {
+	if (Kind == 3 && Door && HitAt && FVector::Dist(*HitAt, Door->GetComponentLocation()) < 260.0) // vchod: zavřít / otevřít
+	{
+		bDoorShut = !bDoorShut;
+		LunarAudio::PlayAt(this, TEXT("SFX_Door_Open"), Door->GetComponentLocation(), 0.9f, 2500.f);
+		return;
+	}
 	if (Kind == 3) // budova: skříňka za VYLEPŠENÍM a duhové tlačítko v ní
 	{
 		if (!LockDoor || !BtnRoot) { return; }
@@ -551,6 +571,12 @@ void ALunarStation::Tick(float Dt)
 		for (int32 K = 0; K < Shrooms.Num(); ++K) { Shrooms[K]->SetVisibility(K < ShownShrooms); }
 	}
 	if (Globe) { Globe->AddLocalRotation(FRotator(0.f, 14.f * Dt, 0.f)); Globe->SetRelativeLocation(FVector(LunarBase::HexX - 520.0, 0, 250.f + 6.f * FMath::Sin(GetWorld()->GetTimeSeconds() * 1.3f))); } // holo koule se otáčí a vznáší
+	if (Kind == 3 && Door) // posuvné dveře vchodu: zajedou doprava do zdi
+	{
+		DoorOpen = FMath::FInterpConstantTo(DoorOpen, bDoorShut ? 0.f : 1.f, Dt, 1.6f);
+		Door->SetRelativeLocation(FVector(205.f * FMath::SmoothStep(0.f, 1.f, DoorOpen), LunarBase::HallY + 4, 130));
+		Door->SetCollisionEnabled(DoorOpen > 0.6f ? ECollisionEnabled::NoCollision : ECollisionEnabled::QueryAndPhysics);
+	}
 	if (Kind == 4 && Door && Eco) // vrata: otevřou se, když přijede vozidlo (do 12 m před vraty) nebo když je hráč uvnitř
 	{
 		bool bOpen = false;

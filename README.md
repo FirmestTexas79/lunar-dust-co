@@ -46,6 +46,8 @@ Co začne jako klidné čištění, se časem změní na továrnu. A když je uk
 - **Automatizace.** Pásy bez mřížky se zatáčkami, tankery, lis na cihly, kontejnery daleko od základny a roboti, kteří kolem nich uklízejí sami.
 - **Dvě vozidla v garáži:** Zametač Z-1 a těžký pásový sběrač TS-9 „Krtek“ (9000 kr, 3 m válec, kabina se světlomety, majáky, 4× větší zásobník, silnější náraz). Vylepšení platí pro obě, v garáži se mezi nimi přepíná.
 - **Úvod nové hry:** dopis z personálního oddělení (začerněné slovo), přílet nad základnu se vzkazy řídícího střediska, probuzení v hale a pět kroků nápovědy. Mezerník (podržet) přeskočí film.
+- **Životy, výdrž, mysl:** 4 dílky života nad lištou. Prach v nádrži je štít: kousnutí bere prach, bez prachu jde do života, ale postupně. Pavučinová koule královny dílek zalepí a ten pomalu krvácí. Výdrž pro sprint, skok a páčidlo. Mysl (3 kosočtverce) ubírají dotyky Bellwethera. Na nule životů se hráč probudí v hale bez prachu a s −20 % kreditů.
+- **Noc:** venku mimo světla je tma. Pavouci tě zahlédnou zblízka, s baterkou, na osvětlené plošině nebo při sprintu zdálky, pak loví a koušou. Vchod do základny má posuvné dveře (E): zavřené = jsi v bezpečí, pavouk chvíli škrábe a odejde. Otevřenými dveřmi vleze dovnitř.
 - **Deník (J):** úkoly vlevo, zápisy hlavního hrdiny vpravo; přibývají podle toho, co se ve hře stane.
 - **Lenčin příběh:** po odemčení sklepa s ní jde mluvit (E). Pošle hráče pro tři kazety (garáž, hala u výtahu, venku u modrého světla). Po všech třech dořekne, co se stalo se směnou, a klec zůstane prázdná (achievement Poslední píseň).
 - **Skrytý konec MYCELIUM / ROZPUŠTĚN:** v noci s aspoň 5 houbami ve vitríně vitrína šeptá a jde je [E] ochutnat. Následuje nekonečná chodba, která se postupně rozpadá (houby, dýchající zdi, rudá světla, Bellwether vpředu).
@@ -116,6 +118,8 @@ Z první osoby ho vidíš jen jako stín a ruce, třetí osobu zapneš klávesou
 | pravé tlačítko | bez zbraně střílí vysavač (blaster); podržením na robotu ho vezmeš do inventáře |
 | J | deník (journal): úkoly a zápisy |
 | K | seznam achievementů |
+| L | baterka na přilbě (pavouci tě pak vidí zdálky) |
+| Shift | sprint (stojí výdrž) |
 | V | první / třetí osoba |
 | Esc (v editoru P) | pauza: pokračovat, uložit, načíst, nastavení, hlavní menu, vypnout |
 | M | mapa (pohled shora, celý Měsíc) |

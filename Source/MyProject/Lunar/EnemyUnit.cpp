@@ -13,6 +13,7 @@
 #include "Lunar/LunarBelts.h"
 #include "Lunar/LunarNest.h"
 #include "MyProjectCharacter.h"
+#include "Lunar/LunarStation.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
@@ -350,6 +351,49 @@ bool AEnemyUnit::TickQueen(float Dt, const FVector& Pos, const FVector& Up, APaw
 	return false;
 }
 
+bool AEnemyUnit::TickHunt(float Dt, const FVector& Pos, bool& bHold)
+{
+	const ALunarPlanet* Pl = Planet.Get();
+	AMyProjectCharacter* Ch = GetWorld()->GetFirstPlayerController() ? Cast<AMyProjectCharacter>(GetWorld()->GetFirstPlayerController()->GetPawn()) : nullptr;
+	if (!Pl || !Ch || Ch->IsDriving() || Ch->DeathT >= 0.f) { bHunt = false; return false; }
+	const FVector Me = Ch->GetActorLocation();
+	const double D = FVector::Dist(Pos, Me);
+	const bool bInside = Pl->IsInBase(Me), bOpen = ALunarStation::BaseDoorOpen(GetWorld());
+	const bool bHidden = bInside && !bOpen;
+	const bool bLit = Ch->bFlash || (Pl->IsOnPad(Me) && !bInside);                       // baterka / osvětlená plošina: vidí tě zdaleka
+	const double Sight = bHidden ? 0.0 : (bLit ? 2600.0 : bInside ? 1300.0 : 850.0) * (Ch->bSprint ? 1.6 : 1.0);
+	if (!bHunt && D < Sight)
+	{
+		bHunt = true; HuntLost = 0.f; Path.Reset();
+		LunarAudio::PlayAt(this, TEXT("SFX_Chitin"), Pos, 1.f, 3500.f);
+		static double LastMsg = -100.0;
+		if (GetWorld()->GetTimeSeconds() - LastMsg > 20.0) { LastMsg = GetWorld()->GetTimeSeconds(); if (ULunarEconomySubsystem* E = GetWorld()->GetSubsystem<ULunarEconomySubsystem>()) { E->ShowMessage(FText::FromString(TEXT("Něco tě ve tmě ucítilo. Zhasni, schovej se, nebo bojuj.")), 4.f); } }
+	}
+	if (!bHunt) { return false; }
+	HuntLost = (bHidden || D > FMath::Max(Sight * 1.7, 3200.0)) ? HuntLost + Dt : 0.f;
+	if (HuntLost > (bHidden ? 10.f : 4.f)) { bHunt = false; Think = 0.f; return false; }    // ztratil stopu
+	const FVector Door = ALunarStation::BaseDoorPos(GetWorld());
+	const FVector Out = Door + FVector(0, 260, 0);
+	if (bInside && !Pl->IsInBase(Pos)) // hráč je uvnitř: přes dveře
+	{
+		TPos = Ground(bOpen && FVector::Dist(Pos, Out) < 220.0 ? Me : Out);
+		if (!bOpen && FVector::Dist(Pos, Out) < 320.0) // zavřeno: škrábe na dveře
+		{
+			bHold = true; ScratchT -= Dt;
+			if (ScratchT <= 0.f) { ScratchT = FMath::FRandRange(0.6f, 1.6f); LunarAudio::PlayAt(this, FMath::FRand() < 0.5f ? TEXT("SFX_Chitin") : TEXT("SFX_Clunk"), Door + FVector(0, 0, 120), 0.9f, 2500.f); }
+		}
+		return true;
+	}
+	TPos = Ground(Me);
+	BiteCool -= Dt;
+	if (D < 260.0)
+	{
+		bHold = true;
+		if (BiteCool <= 0.f) { BiteCool = 1.6f; Ch->Bitten(0.25f, Pos); LunarAudio::PlayAt(this, TEXT("SFX_Bite"), Pos, 1.f, 3000.f); }
+	}
+	return true;
+}
+
 void AEnemyUnit::QueenThrow(const FVector& Mouth, APawn* Me)
 {
 	const FVector Aim = Me->GetActorLocation() + FVector(0, 0, 40);
@@ -425,7 +469,7 @@ void AEnemyUnit::Retreat()
 {
 	if (bRetreat || !Planet.IsValid()) { return; }
 	if (JState == EJump::Attached) { Detach(false); } // ráno skákač pustí hledí a uteče
-	bRetreat = true; bChasePlayer = false; TKind = ETarget::None; RetreatT = 0.f;
+	bRetreat = true; bChasePlayer = false; bHunt = false; TKind = ETarget::None; RetreatT = 0.f;
 	PlanPath(Home);
 }
 
@@ -705,6 +749,7 @@ void AEnemyUnit::TickSpider(float Dt)
 	{
 		bHold = TickGuard(Dt, Pos, Up);
 	}
+	else if (Kind == ESpiderKind::Spider && TickHunt(Dt, Pos, bHold)) {} // noční lov hráče
 	else
 	{
 		Think -= Dt;
@@ -714,9 +759,9 @@ void AEnemyUnit::TickSpider(float Dt)
 	}
 	const FVector GoalP = bRetreat ? Home : TPos;
 	Repath -= Dt;
-	if (!bChasePlayer && (Repath <= 0.f || Path.Num() == 0 || FVector::Dist(Path.Last(), GoalP) > 500.0)) { PlanPath(GoalP); }
+	if (!bChasePlayer && !bHunt && (Repath <= 0.f || Path.Num() == 0 || FVector::Dist(Path.Last(), GoalP) > 500.0)) { PlanPath(GoalP); }
 	while (PathI < Path.Num() - 1 && FVector::Dist(Pos, Path[PathI]) < 230.0) { ++PathI; }
-	const FVector Way = !bChasePlayer && Path.IsValidIndex(PathI) ? Path[PathI] : GoalP;
+	const FVector Way = !bChasePlayer && !bHunt && Path.IsValidIndex(PathI) ? Path[PathI] : GoalP;
 	FVector Dir = Way - Pos; Dir -= Up * FVector::DotProduct(Dir, Up); Dir = Dir.GetSafeNormal();
 	const FVector Side = FVector::CrossProduct(Up, Dir);
 	Dir += Side * (FMath::Sin(GetWorld()->GetTimeSeconds() * (bJumper ? 4.3f : 1.7f) + Seed) * 0.45f); // kroucení: pavouk nejde jako po pravítku
@@ -733,7 +778,8 @@ void AEnemyUnit::TickSpider(float Dt)
 	if (bJumper && !bBurst) { Face = Face.RotateAngleAxis(Twitch, Up); } // skákač: mezi dávkami cukne hlavou do strany
 	const FVector Fwd = FMath::Lerp(GetActorForwardVector(), Face.GetSafeNormal(), FMath::Min(1.f, Dt * (bJumper ? 18.f : 6.f))).GetSafeNormal();
 	FVector Next = Ground(Pos + Dir * Sp * Dt);
-	if (Pl->IsInBase(Next) && !Pl->IsInBase(Pos)) // zeď základny: zkusit obejít do strany, jinak stát (kousat jde i zvenku)
+	const bool bDoorway = bHunt && ALunarStation::BaseDoorOpen(GetWorld()) && FVector::Dist(Next, ALunarStation::BaseDoorPos(GetWorld())) < 190.0; // otevřenými dveřmi projde
+	if (Pl->IsInBase(Next) && !Pl->IsInBase(Pos) && !bDoorway) // zeď základny: zkusit obejít do strany, jinak stát (kousat jde i zvenku)
 	{
 		bool bOk = false;
 		for (const float Turn : { 60.f, -60.f, 110.f, -110.f })

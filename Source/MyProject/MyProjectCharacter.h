@@ -200,7 +200,8 @@ public:
 	// Mysl (3 dílky) = 3 - dotyky Bellwethera, jen se zobrazuje. Na nule životů: tma a probuzení v hale (bez prachu, -20 % kreditů).
 	struct FWebDot { float Left = 0.f, Rate = 0.f; };
 	float HP = 100.f, HPPending = 0.f, Stamina = 100.f, NoHurtT = 99.f, StamCool = 0.f, DeathT = -1.f;
-	bool bSprint = false, bExhausted = false;
+	bool bSprint = false, bExhausted = false, bFlash = false;   // bFlash: baterka (L) – vidíš, ale pavouci vidí tebe
+	UPROPERTY() class USpotLightComponent* Flash = nullptr;
 	TArray<FWebDot> WebDots;
 	void Hurt(float Amount);
 	void WebHit(float Amount, float Secs, float Slow);

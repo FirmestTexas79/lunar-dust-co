@@ -85,6 +85,11 @@ private:
 	EJump JState = EJump::Ground;
 	float JT = 0.f, JDur = 0.f, JumpCool = 2.f, BurstT = 0.f, Twitch = 0.f, DrainT = 0.f, StunFor = 0.f;
 	bool bBurst = true, bThrown = false, bChasePlayer = false;
+	// noční lov: pavouk hráče zahlédne / uslyší (světlo, baterka, sprint = dál, tma = jen zblízka), pronásleduje a kouše;
+	// hráč za zavřenými dveřmi základny je v bezpečí (pavouk chvíli škrábe na dveře a odejde)
+	bool bHunt = false;
+	float HuntLost = 0.f, ScratchT = 0.f;
+	bool TickHunt(float Dt, const FVector& Pos, bool& bHold);
 	int32 Slot = -1;
 	FVector JFrom = FVector::ZeroVector, JTo = FVector::ZeroVector;
 	double StolenKr = 0.0;
