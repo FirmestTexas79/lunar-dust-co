@@ -90,6 +90,7 @@ public:
 	float LostOpenT = 0.f;
 	UPROPERTY() UStaticMeshComponent* LostBox = nullptr;
 	UPROPERTY() TArray<UStaticMeshComponent*> LostMeshes;   // věci na víku krabice
+	UPROPERTY() TArray<class USceneCaptureComponent2D*> Cams;   // kamery nad vchody -> monitory v hale
 private:
 	int32 PodTally = -1;
 	UPROPERTY() USceneComponent* Sil = nullptr;   // silueta pavouka za oknem
@@ -102,7 +103,6 @@ private:
 	int32 CamI = 0;
 	double BackMsgT = -100.0;
 	bool bSongOn = false;
-	UPROPERTY() TArray<class USceneCaptureComponent2D*> Cams;   // kamery nad vchody -> monitory v hale
 	UPROPERTY() class UAudioComponent* Song = nullptr;          // Lenčin zpěv z kapsle
 	UPROPERTY() UStaticMeshComponent* Bench = nullptr;          // garáž: pracovní stůl s nabíječkou
 	UPROPERTY() UStaticMeshComponent* Mug = nullptr;            // garáž: Tomášův hrnek
