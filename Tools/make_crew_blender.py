@@ -25,67 +25,61 @@ CREW = {  # výška, šířka ramen, kombinéza, vlasy, styl účesu
     "Tomas": dict(h=1.82, sh=0.48, suit="white", hair="grey",   style="short"),
 }
 
-def rlimb(a, b, w, d, col, bev=0.4, seg=2):
-    """Zaoblený článek končetiny z bodu a do b (šířka w, hloubka d), vyhlazený."""
+def seg(a, b, r1, r2, col, depth=0.75, verts=6):
+    """PS1 článek: zkosený hranol (6 až 8 hran) z bodu a (poloměr r1) do b (r2), hloubka = depth × šířka, ploché stínování."""
     a, b = Vector(a), Vector(b); v = b - a
-    o = rbox((a + b) / 2, (d, w, v.length + w * 0.3), col, bev, seg)
-    o.rotation_mode = 'QUATERNION'; o.rotation_quaternion = Vector((0, 0, 1)).rotation_difference(v); return o
+    bpy.ops.mesh.primitive_cone_add(vertices=verts, radius1=r1, radius2=r2, depth=v.length, location=(a + b) / 2, rotation=(0, 0, math.pi / verts))
+    o = bpy.context.object; o.scale = (depth, 1, 1)
+    bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
+    o.rotation_mode = 'QUATERNION'; o.rotation_quaternion = Vector((0, 0, 1)).rotation_difference(v)
+    return paint(o, col)
 
 def person(name, ox=0.0):
-    c = CREW[name]; k = c["h"] / 1.8; sh = c["sh"] * 0.82; suit = c["suit"]
-    hip, neck = 0.95 * k, 1.50 * k
+    c = CREW[name]; k = c["h"] / 1.8; sh = c["sh"] * 0.5 * 0.9; suit = c["suit"]
+    hip, waist, chest, neck = 0.93 * k, 1.08 * k, 1.3 * k, 1.48 * k
     trim = "dark" if suit != "dark" else "grey"
-    # nohy: stehno, lýtko (lehce pokrčené koleno), chránič kolena, bota s podrážkou a špičkou
+    # nohy: stehno a lýtko jako zkosené hranoly, bota z kvádrů
     for s in (-1, 1):
-        y = s * 0.11 * k; kn = (ox + 0.025, y, hip * 0.5)
-        rlimb((ox, y, hip - 0.02), kn, 0.16, 0.18, suit)
-        rlimb(kn, (ox - 0.01, y, 0.12), 0.14, 0.15, suit)
-        rbox((kn[0] + 0.075, y, kn[2]), (0.04, 0.11, 0.1), trim, 0.4, 2)
-        rbox((ox + 0.04, y, 0.075), (0.29, 0.15, 0.11), "dark", 0.4, 2)
-        rbox((ox + 0.04, y, 0.015), (0.31, 0.16, 0.03), "grey", 0.3, 1, smooth=False)
-    # trup: pánev, břicho, hrudník (hlubší, vyhlazený), ramena, límec, zip, opasek, kapsy
-    rbox((ox, 0, hip), (0.22, sh * 0.78, 0.16), suit, 0.35, 2)
-    rbox((ox + 0.005, 0, hip + 0.17 * k), (0.22, sh * 0.8, 0.24 * k), suit, 0.4, 3)
-    rbox((ox + 0.01, 0, neck - 0.16 * k), (0.28, sh, 0.32 * k), suit, 0.38, 3, taper=0.9)
-    for s in (-1, 1): rbox((ox - 0.005, s * (sh / 2 - 0.02), neck - 0.06), (0.2, 0.15, 0.13), suit, 0.45, 3)   # ramena
-    rbox((ox + 0.005, 0, neck - 0.005), (0.18, 0.2, 0.06), suit, 0.45, 2)                                   # límec
-    box((ox + 0.152, 0, hip + 0.28 * k), (0.012, 0.012, 0.5 * k), trim)                                     # zip
-    rbox((ox + 0.01, 0, hip + 0.06), (0.25, sh * 0.82, 0.05), "dark", 0.3, 1)                                # opasek
-    box((ox + 0.126, 0, hip + 0.06), (0.012, 0.06, 0.04), "grey")                                            # přezka
-    for s in (-1, 1): rbox((ox + 0.14, s * 0.11 * k, neck - 0.2 * k), (0.035, 0.1, 0.11), suit, 0.35, 2)   # náprsní kapsy
-    box((ox + 0.16, -0.11 * k, neck - 0.13 * k), (0.01, 0.08, 0.025), "white")                              # jmenovka
-    for s in (-1, 1): box((ox + 0.002, s * (sh / 2 + 0.07), neck - 0.1), (0.1, 0.012, 0.035), "orange" if suit != "orange" else "dark")   # pruh na rukávu
-    rbox((ox + 0.02, 0, neck + 0.04), (0.11, 0.11, 0.1), "sand", 0.35, 2)                                    # krk
-    # paže: nadloktí, předloktí (pokrčené), manžeta, dlaň s palcem
+        y = s * 0.1 * k; kn = (ox + 0.02, y * 1.05, hip * 0.5)
+        seg((ox, y, hip), kn, 0.1, 0.07, suit, 0.95)
+        seg(kn, (ox - 0.01, y * 1.1, 0.1), 0.068, 0.05, suit, 0.95)
+        box((ox + 0.045, y * 1.1, 0.05), (0.26, 0.11, 0.1), "dark")
+        box((ox + 0.06, y * 1.1, 0.012), (0.28, 0.12, 0.025), "grey")
+    # trup: pánev, pas, hrudník (široký v ramenou), kombinéza s opaskem a zipem
+    seg((ox, 0, hip - 0.04), (ox, 0, waist), sh * 0.68, sh * 0.62, suit, 0.7, 8)
+    seg((ox, 0, waist), (ox, 0, chest), sh * 0.62, sh * 0.9, suit, 0.68, 8)
+    seg((ox, 0, chest), (ox, 0, neck), sh * 0.9, sh * 0.5, suit, 0.62, 8)
+    seg((ox, 0, hip + 0.02), (ox, 0, hip + 0.07), sh * 0.71, sh * 0.71, "dark", 0.72, 8)                   # opasek
+    box((ox + sh * 0.5 * 0.9, 0, (hip + neck) / 2 + 0.05), (0.01, 0.012, neck - hip - 0.12), trim)        # zip
+    box((ox + sh * 0.56, -sh * 0.45, chest - 0.02), (0.01, 0.1, 0.035), "white")                          # jmenovka
+    box((ox + sh * 0.58, 0, chest + 0.03), (0.01, sh * 1.3, 0.04), "orange" if suit != "orange" else "dark")
+    seg((ox + 0.01, 0, neck - 0.02), (ox + 0.02, 0, neck + 0.08), 0.06, 0.055, "sand", 0.95)                # krk
+    # paže: nadloktí, předloktí, dlaň (kvádr), lehce od těla
     for s in (-1, 1):
-        a = (ox, s * (sh / 2 + 0.035), neck - 0.07); e = (ox + 0.0, s * (sh / 2 + 0.07), neck - 0.34 * k); w = (ox + 0.08, s * (sh / 2 + 0.07), hip - 0.04)
-        rlimb(a, e, 0.11, 0.12, suit); rlimb(e, w, 0.095, 0.1, suit)
-        rbox(w, (0.1, 0.1, 0.04), trim, 0.4, 2)
-        rbox((w[0] + 0.015, w[1], w[2] - 0.08), (0.08, 0.05, 0.11), "sand", 0.4, 2)
-        rbox((w[0] + 0.05, w[1] - s * 0.025, w[2] - 0.05), (0.03, 0.025, 0.06), "sand", 0.45, 2)
-    # hlava (předsunutá, jako loutka): zaoblená krabice, nadočnicový oblouk, zapadlé oči, lícní kosti, brada
-    k = k * 1.18; hx = ox + 0.025; hz = neck + 0.17 * k; H = 0.27 * k
-    rbox((hx, 0, hz), (0.25 * k, 0.22 * k, H), "sand", 0.32, 3, taper=0.86)
-    rbox((hx + 0.1 * k, 0, hz + 0.04), (0.055, 0.19 * k, 0.035), "sand", 0.45, 2)                   # nadočnicový oblouk
+        a = (ox, s * sh * 0.95, neck - 0.04); e = (ox - 0.01, s * (sh + 0.05), chest - 0.2 * k); w = (ox + 0.05, s * (sh + 0.06), hip + 0.02)
+        seg(a, e, 0.062, 0.05, suit, 0.95); seg(e, w, 0.05, 0.042, suit, 0.95)
+        box((w[0] + 0.01, w[1], w[2] - 0.07), (0.08, 0.045, 0.11), "sand")
+    # hlava: zaoblená krabice (jediná vyhlazená část), obličej z plochých prvků
+    k = k * 1.15; hx = ox + 0.02; hz = neck + 0.16 * k; H = 0.26 * k
+    rbox((hx, 0, hz), (0.24 * k, 0.21 * k, H), "sand", 0.28, 2, taper=0.84)
     for s in (-1, 1):
-        rbox((hx + 0.1 * k, s * 0.05 * k, hz + 0.015), (0.05, 0.06, 0.04), "dark", 0.45, 2)          # zapadlé oční důlky
-        box((hx + 0.123 * k, s * 0.05 * k, hz + 0.015), (0.006, 0.014, 0.012), "white")              # zornička
-        rbox((hx + 0.095 * k, s * 0.07 * k, hz - 0.035 * k), (0.06, 0.05, 0.04), "sand", 0.45, 2)    # lícní kost
-        rbox((hx - 0.005, s * 0.112 * k, hz), (0.05, 0.025, 0.065), "sand", 0.45, 2)                 # uši
-    rbox((hx + 0.13 * k, 0, hz - 0.025), (0.05, 0.038, 0.07), "sand", 0.45, 2)                      # nos
-    rbox((hx + 0.085 * k, 0, hz - 0.115 * k), (0.07, 0.1 * k, 0.05), "sand", 0.45, 2)               # brada
-    box((hx + 0.12 * k, 0, hz - 0.075 * k), (0.012, 0.065, 0.009), "dark")                          # ústa
-    # vlasy / čepice: stejná zaoblená krabice jen o kousek větší, posazená výš a dozadu
+        box((hx + 0.115 * k, s * 0.048 * k, hz + 0.02), (0.012, 0.045, 0.022), "dark")          # oči
+        box((hx + 0.121 * k, s * 0.048 * k, hz + 0.02), (0.004, 0.012, 0.012), "white")
+        box((hx + 0.115 * k, s * 0.048 * k, hz + 0.05), (0.012, 0.05, 0.012), c["hair"] if c["hair"] != "blue" else "dark")   # obočí
+        box((hx, s * 0.107 * k, hz), (0.045, 0.02, 0.06), "sand")                                 # uši
+    cone((hx + 0.125 * k, 0, hz - 0.015), 0.022, 0.006, 0.06, "sand", 4)                          # nos
+    box((hx + 0.112 * k, 0, hz - 0.075 * k), (0.012, 0.06, 0.01), "dark")                         # ústa
+    # vlasy / čepice
     st = c["style"]; hc = c["hair"]
     if st in ("short", "long"):
-        rbox((hx - 0.035, 0, hz + 0.08 * k), (0.25 * k, 0.235 * k, 0.15 * k), hc, 0.4, 3)
+        rbox((hx - 0.03, 0, hz + 0.08 * k), (0.24 * k, 0.225 * k, 0.14 * k), hc, 0.3, 2)
         if st == "long":
-            rbox((hx - 0.08, 0, hz - 0.09 * k), (0.1, 0.24 * k, 0.32 * k), hc, 0.4, 2)           # vlasy přes záda
-            for s in (-1, 1): rbox((hx + 0.02, s * 0.11 * k, hz - 0.03), (0.12, 0.035, 0.16), hc, 0.4, 2)
+            box((hx - 0.08, 0, hz - 0.08 * k), (0.09, 0.22 * k, 0.3 * k), hc)
+            for s in (-1, 1): box((hx + 0.01, s * 0.105 * k, hz - 0.03), (0.13, 0.03, 0.16), hc)
     else:
-        rbox((hx - 0.005, 0, hz + 0.085 * k), (0.26 * k, 0.24 * k, 0.12 * k), "orange", 0.35, 3)   # čepice
-        rbox((hx + 0.14 * k, 0, hz + 0.06 * k), (0.1, 0.2 * k, 0.025), "orange", 0.4, 2)          # kšilt
-        rbox((hx + 0.11 * k, 0, hz - 0.06 * k), (0.03, 0.1 * k, 0.025), "dark", 0.45, 2)          # knír
+        rbox((hx - 0.005, 0, hz + 0.085 * k), (0.25 * k, 0.23 * k, 0.11 * k), "orange", 0.3, 2)    # čepice
+        box((hx + 0.15 * k, 0, hz + 0.05 * k), (0.1, 0.19 * k, 0.02), "orange")                     # kšilt
+        box((hx + 0.115 * k, 0, hz - 0.045 * k), (0.015, 0.09 * k, 0.022), "dark")                  # knír
 
 PREV = os.environ.get("LUNAR_PREVIEW")
 if PREV:
