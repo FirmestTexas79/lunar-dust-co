@@ -43,7 +43,7 @@ void ALunarAmbience::Init(ALunarPlanet* InPlanet)
 	{
 		USceneComponent* S = NewObject<USceneComponent>(this);
 		S->SetupAttachment(RootComponent); S->SetRelativeLocation(At); S->RegisterComponent();
-		if (UAudioComponent* A = LunarAudio::MakeLoop(S, TEXT("SFX_Amb_Fluoro_Loop"), 0.5f, 1700.f)) { Fluoro.Add(A); }
+		if (UAudioComponent* A = LunarAudio::MakeLoop(S, TEXT("SFX_Amb_Fluoro_Loop"), 0.14f, 1200.f)) { Fluoro.Add(A); }
 	}
 	for (UAudioComponent* A : { BaseTone, Suit }) { if (A && A->GetSound()) { A->Play(); A->AdjustVolume(0.f, 0.01f); } }
 	for (UAudioComponent* A : Fluoro) { if (A->GetSound()) { A->Play(FMath::FRandRange(0.f, 5.f)); } }

@@ -256,8 +256,8 @@ static FAutoConsoleCommandWithWorldAndArgs GVendTest(TEXT("lunar.vendtest"), TEX
 			if (N >= 7 && N <= 13 && N % 2 == 1) // záběry interiéru: hala k oknům, šestiúhelník, zvenku na okno, hala k automatu
 			{
 				const FVector Base = V->GetActorLocation() - FVector(-280.0, -LunarBase::HallY + 52.0, 2.0);
-				const FVector Pos[4] = { FVector(-100, -300, 170), FVector(LunarBase::HexX - 300, -200, 170), FVector(-700, 1500, 260), FVector(2400, 3300, 700) };
-				const FVector Look[4] = { FVector(-500, 560, 200), FVector(LunarBase::HexX + 300, 900, 250), FVector(300, 560, 300), FVector(-300, 0, 350) };
+				const FVector Pos[4] = { FVector(-100, -300, 170), FVector(LunarBase::HexX - 150, 250, 170), FVector(-700, 1500, 260), FVector(3700, -3400, 800) };
+				const FVector Look[4] = { FVector(-500, 560, 200), FVector(2047, -1080, 380), FVector(300, 560, 300), FVector(2250, -1450, 520) };
 				const int32 I = (N - 7) / 2;
 				Me->SetActorLocation(Base + Pos[I]); Me->SetActorRotation(FRotator(0.f, (Look[I] - Pos[I]).Rotation().Yaw, 0.f));
 				W->GetFirstPlayerController()->SetControlRotation((Look[I] - Pos[I]).Rotation());

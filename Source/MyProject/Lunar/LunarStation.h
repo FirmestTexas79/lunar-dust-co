@@ -57,6 +57,11 @@ private:
 	void BuildInterior();
 	/** Zvenku stará opuštěná základna: šmouhy, závěje, chybějící panely, kabely, prasklé okno, harampádí. */
 	void BuildWeathering();
+	/** Obytná kapsle: schody v pravém šestiúhelníku, průchod v patře, chodbička a kapsle venku (bedna s výbavou, jednou). */
+	void BuildPod();
+	bool PodPrompt(const FVector& Eye, FVector& At, FString& Label) const;
+	static constexpr float PodFloor = 420.f, PodDoorU = 960.f;
+	UPROPERTY() UStaticMeshComponent* PodCrate = nullptr;
 	UPROPERTY() class UPointLightComponent* FrontLight = nullptr;
 	float FrontT = 3.f;
 	struct FRun { FVector2D A, B, In; float H; TArray<float> Wins; };   // vnitřní líc zdi (In = do místnosti), středy oken

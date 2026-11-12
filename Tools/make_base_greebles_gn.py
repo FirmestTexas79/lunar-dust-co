@@ -82,10 +82,10 @@ for cx in (-HexX, HexX):
     for k in range(6):
         if k == skip: continue
         mask = 2 if (cx < 0 and k in (4, 5)) or (cx > 0 and k == 1) else 3
-        walls.append((p[k], p[(k + 1) % 6], 700.0, mask, [600.0], (cx, 0)))
-walls.append(((-HallX, HallY), (-100, HallY), 640.0, 1, [280.0], None))
-walls.append(((100, HallY), (HallX, HallY), 640.0, 1, [420.0], None))
-walls.append(((-HallX, -HallY), (350, -HallY), 640.0, 0, [], None))
+        walls.append((p[k], p[(k + 1) % 6], 700.0, mask, [600.0], (cx, 0), (700.0, 1200.0) if cx > 0 and k == 2 else None))   # průchod do kapsle
+walls.append(((-HallX, HallY), (-100, HallY), 640.0, 1, [280.0], None, None))
+walls.append(((100, HallY), (HallX, HallY), 640.0, 1, [420.0], None, None))
+walls.append(((-HallX, -HallY), (350, -HallY), 640.0, 0, [], None, None))
 
 def outward(A, B, hexc):
     ax, ay = A; bx, by = B; dx, dy = bx - ax, by - ay; L = math.hypot(dx, dy); nx, ny = dy / L, -dx / L
@@ -108,22 +108,34 @@ def catenary(a, b, sag, n=18):
     return [tuple(a[i] + (b[i] - a[i]) * t for i in range(3)) for t in [k / n for k in range(n + 1)]] and \
         [(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t - sag * 4 * t * (1 - t)) for t in [k / n for k in range(n + 1)]]
 
-for (A, B, H, mask, wins, hexc) in walls:
+def bundle(a, b, sag, n=None):                                     # svazek 1-4 kabelů vedle sebe, každý jinak prověšený
+    for j in range(n or random.choice((1, 2, 2, 3, 4))):
+        o = (random.uniform(-9, 9), random.uniform(-9, 9), random.uniform(-6, 6))
+        cable_pts.append(catenary(tuple(a[i] + o[i] for i in range(3)), tuple(b[i] + o[i] for i in range(3)), sag * random.uniform(0.8, 1.35)))
+
+for (A, B, H, mask, wins, hexc, hole) in walls:
     nx, ny, L, dx, dy = outward(A, B, hexc)
     rows = [(r0, r1) for bit, r0, r1 in ((1, 105, 250), (2, 430, 575)) if mask & bit]
     lim0, lim1 = (40, L - 40) if hexc else ((40, L - 120) if A[0] < 0 and B[0] < 0 and A[1] > 0 else (120, L - 40)) if A[1] > 0 else (40, L - 40)
     cuts = [20, 105, 250, 430, 575, H - 140]
     for z0, z1 in zip(cuts, cuts[1:]):
         blocked = [(c - 160, c + 160) for c in wins for (r0, r1) in rows if r0 <= z0 and z1 <= r1 + 1]
+        if hole and z0 >= 330: blocked.append(hole)
         u = lim0
         for (b0, b1) in sorted(blocked):
             rect(A, (nx, ny), (dx, dy), u, b0, z0, z1); u = b1
         rect(A, (nx, ny), (dx, dy), u, lim1, z0, z1)
-    for k in range(int(L // 350)):           # kabely prověšené po fasádě
-        u0 = random.uniform(lim0, lim1 - 200); u1 = min(lim1, u0 + random.uniform(180, 520)); z = random.uniform(380, H - 160)
-        off = random.uniform(16, 30)
-        a = (A[0] + dx * u0 + nx * off, A[1] + dy * u0 + ny * off, z); b = (A[0] + dx * u1 + nx * off, A[1] + dy * u1 + ny * off, z + random.uniform(-40, 40))
-        cable_pts.append(catenary(a, b, random.uniform(30, 110)))
+    for k in range(int(L // 110)):           # kabely prověšené po fasádě (svazky, nahoře i dole)
+        u0 = random.uniform(lim0, lim1 - 200); u1 = min(lim1, u0 + random.uniform(150, 650)); z = random.uniform(150, H - 120)
+        if hole and z > 330 and (hole[0] - 100 < u0 < hole[1] or hole[0] - 100 < u1 < hole[1]): continue
+        off = random.uniform(16, 40)
+        a = (A[0] + dx * u0 + nx * off, A[1] + dy * u0 + ny * off, z); b = (A[0] + dx * u1 + nx * off, A[1] + dy * u1 + ny * off, z + random.uniform(-60, 60))
+        bundle(a, b, random.uniform(25, 140))
+    for k in range(int(L // 300)):           # svislé svody ze střechy k zemi
+        u = random.uniform(lim0, lim1)
+        if hole and hole[0] - 60 < u < hole[1]: continue
+        off = random.uniform(14, 26); x, y = A[0] + dx * u + nx * off, A[1] + dy * u + ny * off
+        bundle((x, y, H + 5), (x + nx * random.uniform(20, 80), y + ny * random.uniform(20, 80), -5), random.uniform(5, 30), random.choice((1, 2, 3)))
 
 wall_me = bpy.data.meshes.new("wall_proxy"); bmw.to_mesh(wall_me); bmw.free()
 wall_ob = bpy.data.objects.new("wall_proxy", wall_me); scene.collection.objects.link(wall_ob)
@@ -147,19 +159,30 @@ for cx in (-HexX, HexX):
     p = hexpts(cx); s = 1 if cx > 0 else -1
     inner = [p[2], p[1]] if cx < 0 else [p[4], p[5]]
     for (hx, hy) in inner:                                           # šestiúhelník -> střecha haly
-        for j in range(3):
+        for j in range(6):
             a = (hx * 0.98 + cx * 0.02, hy * 0.96 + random.uniform(-60, 60), 705)
-            b = (s * (HallX - random.uniform(60, 260)), math.copysign(random.uniform(150, 480), hy), 662)
-            cable_pts.append(catenary(a, b, random.uniform(40, 140)))
+            b = (s * (HallX - random.uniform(60, 400)), math.copysign(random.uniform(100, 500), hy), 662)
+            bundle(a, b, random.uniform(40, 170))
     for k in (0, 3) + ((1, 2) if cx > 0 else (4, 5)):                 # vnější rohy -> kůly
         hx, hy = p[k]; dirx, diry = (hx - cx) / HexR, hy / HexR
         dist = random.uniform(450, 800); px, py = hx + dirx * dist + random.uniform(-150, 150), hy + diry * dist
         poles.append((px, py))
-        for j in range(2): cable_pts.append(catenary((hx, hy, 700 - j * 25), (px, py, 260 - j * 15), random.uniform(60, 160)))
+        bundle((hx, hy, 700), (px, py, 260), random.uniform(60, 180), 3)
 for sx in (-1, 1):                                                   # průčelí haly dolů ke kůlům
     px, py = sx * random.uniform(250, 650), HallY + random.uniform(500, 800)
     poles.append((px, py))
     cable_pts.append(catenary((sx * 400, HallY + 5, 655), (px, py, 260), random.uniform(80, 150)))
+# kapsle (LunarStation::BuildPod): pravý šestiúhelník, zeď K=2, průchod u = 960, kapsle 2,65-7,15 m od zdi, osa ve 5,6 m
+pA, pB = hexpts(HexX)[2], hexpts(HexX)[3]
+pdx, pdy = (pB[0] - pA[0]) / HexR, (pB[1] - pA[1]) / HexR
+pox, poy = pdy, -pdx
+if (pA[0] + pB[0]) / 2 * pox - HexX * pox + (pA[1] + pB[1]) / 2 * poy < 0: pox, poy = -pox, -poy
+pcx, pcy = pA[0] + pdx * 960, pA[1] + pdy * 960
+for t in (300, 480, 690):                                            # z kapsle na střechu šestiúhelníku a k zemi
+    top = (pcx + pox * t + random.uniform(-60, 60) * pdx, pcy + poy * t + random.uniform(-60, 60) * pdy, 705)
+    bundle(top, (pcx - pox * 150 + pdx * random.uniform(-300, 200), pcy - poy * 150 + pdy * random.uniform(-300, 200), 702), random.uniform(50, 120), 3)
+    gp = (pcx + pox * (t + 300) + pdx * random.uniform(-400, 400), pcy + poy * (t + 300) + pdy * random.uniform(-400, 400))
+    poles.append(gp); bundle(top, (gp[0], gp[1], 260), random.uniform(80, 160), 2)
 for (px, py) in poles:                                               # kůly s izolátory
     pipe(V(px, py, 0), V(px, py, 275), 0.05, "dark"); box(V(px, py, 262), (0.36, 0.08, 0.06), "grey")
     for s2 in (-1, 1): cyl(V(px + s2 * 15, py, 270), 0.03, 0.06, "orange", 8)
@@ -209,8 +232,8 @@ def scatter(ob, coll, dist, density, seed, align):
     re = ng.nodes.new('GeometryNodeRealizeInstances'); L(ip.outputs[0], re.inputs[0]); L(re.outputs[0], go.inputs[0])
     ob.modifiers.new("GN", 'NODES').node_group = ng
 
-scatter(wall_ob, CW, 1.15, 1.6, 7, True)
-scatter(roof_ob, CR, 2.4, 0.6, 11, False)
+scatter(wall_ob, CW, 0.75, 3.5, 7, True)
+scatter(roof_ob, CR, 1.9, 1.0, 11, False)
 
 ng, gi, go = gn("GN_cables"); L = ng.links.new
 pc = ng.nodes.new('GeometryNodeCurvePrimitiveCircle'); pc.inputs["Resolution"].default_value = 6; pc.inputs["Radius"].default_value = 0.025
