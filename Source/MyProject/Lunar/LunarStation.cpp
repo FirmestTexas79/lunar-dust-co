@@ -423,7 +423,6 @@ void ALunarStation::BuildInterior()
 			LostMeshes.Add(Lm);
 		}
 	}
-	}
 	// slabé výplňové světlo bez stínů: tma zůstane jen v koutech a za předměty
 	for (const FVector& At : { FVector(0, 0, 320), FVector(-HexX, 0, 360), FVector(HexX, 0, 360) })
 	{
