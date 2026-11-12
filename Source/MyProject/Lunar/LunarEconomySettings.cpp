@@ -36,6 +36,9 @@ ULunarEconomySettings::ULunarEconomySettings()
 	Add(TEXT("filter"), TEXT("Efektivn\u00ed filtry"), 400.0, 1.6, 0.10, E::Multiplier, 2, 0, 0, TEXT(""), 0);
 	Add(TEXT("rocket"), TEXT("V\u011bt\u0161\u00ed raketa (depo)"), 1500.0, 3.0, 200.0, E::Capacity, 2, 1, 0, TEXT(""), 2); // each level: bigger rocket, +200 backpack (more load per trip home)
 	Add(TEXT("route"), TEXT("Optimalizace tras"), 3000.0, 1.0, 0.5, E::Multiplier, 2, 0, 1, TEXT("filter"), 1);
+	// výbava (tab Základna, sloupec 2): láhev kyslíku +50 % výdrže za úroveň, baterka +60 % výdrže a jasnější za úroveň
+	Add(TEXT("o2tank"), TEXT("Větší láhev kyslíku"), 600.0, 2.0, 0.5, E::Gear, 2, 2, 0, TEXT(""), 3);
+	Add(TEXT("battery"), TEXT("Lepší baterka"), 400.0, 1.8, 0.6, E::Gear, 2, 2, 1, TEXT(""), 3);
 
 	// Obrana (tab 3): turrets and base integrity for the night waves.
 	Add(TEXT("turret"), TEXT("Obrann\u00e1 v\u011b\u017e"), 200.0, 1.8, 1.0, E::TurretCount, 3, 0, 0, TEXT(""), 4);

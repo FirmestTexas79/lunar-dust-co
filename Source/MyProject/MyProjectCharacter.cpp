@@ -349,7 +349,7 @@ void AMyProjectCharacter::TickVitals(float Dt)
 		const bool bSealed = bBase && !ALunarStation::BaseDoorOpen(GetWorld());
 		if (bSealed) { O2 = FMath::Min(100.f, O2 + 9.f * Dt); }                                   // přetlak: plní se postupně
 		else if (bDrive) { }                                                                       // vozítko má vlastní okruh
-		else if (!bBase) { O2 = FMath::Max(0.f, O2 - (100.f / 360.f) * Dt * (bSprint ? 1.6f : 1.f)); } // venku: asi 6 minut
+		else if (!bBase) { O2 = FMath::Max(0.f, O2 - (100.f / 360.f) * Dt * (bSprint ? 1.6f : 1.f) / (1.f + 0.5f * Eco->GetLevel(TEXT("o2tank")))); } // venku: asi 6 minut, větší láhev +50 % za úroveň
 		const float Was = O2Warn; O2Warn = O2;
 		if (Was >= 25.f && O2 < 25.f) { Eco->ShowMessage(FText::FromString(TEXT("KYSLÍK POD 25 %. Vrať se do základny a zavři za sebou oba vchody.")), 5.f, TEXT("blip_ghost")); LunarAudio::Play2D(this, TEXT("blip_base"), 0.8f, 0.7f); }
 		if (Was >= 10.f && O2 < 10.f) { Eco->ShowMessage(FText::FromString(TEXT("KYSLÍK: 10 %!")), 3.f, TEXT("blip_ghost")); }
@@ -358,7 +358,9 @@ void AMyProjectCharacter::TickVitals(float Dt)
 	}
 	{ // baterie baterky: svítí asi 90 s, dobíjí se jen v základně; pod 15 % bliká, na nule zhasne
 		const bool bBase = Planet.IsValid() && Planet->IsInBase(GetActorLocation());
-		if (bFlash) { Battery = FMath::Max(0.f, Battery - 1.1f * Dt); }
+		const int32 BatLvl = Eco ? Eco->GetLevel(TEXT("battery")) : 0;                // lepší baterka: déle vydrží a svítí dál
+		if (bFlash) { Battery = FMath::Max(0.f, Battery - 1.1f * Dt / (1.f + 0.6f * BatLvl)); }
+		if (Flash && BatLvl > 0) { Flash->SetAttenuationRadius(FMath::Max(Flash->AttenuationRadius, 2600.f * (1.f + 0.25f * BatLvl))); }
 		if (bBase) { Battery = FMath::Min(100.f, Battery + 7.f * Dt); }
 		if (bFlash && Battery <= 0.f)
 		{
@@ -366,7 +368,7 @@ void AMyProjectCharacter::TickVitals(float Dt)
 			LunarAudio::Play2D(this, TEXT("SFX_PowerDown"), 0.4f, 1.6f);
 			if (ULunarEconomySubsystem* E2 = GetWorld()->GetSubsystem<ULunarEconomySubsystem>()) { E2->ShowMessage(FText::FromString(TEXT("Baterka je vybitá. Dobije se jen v základně.")), 4.f); }
 		}
-		if (bFlash && Flash) { Flash->SetIntensity(Battery < 15.f ? (FMath::FRand() < 0.15f ? 60.f : 900.f * (0.4f + Battery / 25.f)) : 900.f); }
+		if (bFlash && Flash) { Flash->SetIntensity(Battery < 15.f ? (FMath::FRand() < 0.15f ? 60.f : 900.f * (0.4f + Battery / 25.f)) : 900.f) * (1.f + 0.2f * BatLvl); }
 	}
 	if (PC && PC->WasInputKeyJustPressed(EKeys::L) && (bFlash || Battery > 2.f)) // baterka na přilbě
 	{

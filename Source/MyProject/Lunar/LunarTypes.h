@@ -16,7 +16,8 @@ enum class ELunarUpgradeEffect : uint8
 	TurretCount UMETA(DisplayName = "Defense turrets built (max 4)"),
 	TurretDamage UMETA(DisplayName = "Turret damage per shot (added)"),
 	BaseHealth UMETA(DisplayName = "Base integrity (added)"),
-	DrillSize UMETA(DisplayName = "Hand drill width in 2.5 cm voxels (added to 2)")
+	DrillSize UMETA(DisplayName = "Hand drill width in 2.5 cm voxels (added to 2)"),
+	Gear UMETA(DisplayName = "Personal gear (read by the character: oxygen tank, flashlight)")
 };
 
 /** One upgrade row of the balance table. Edited in Project Settings > Game > Lunar Dust Co. */
