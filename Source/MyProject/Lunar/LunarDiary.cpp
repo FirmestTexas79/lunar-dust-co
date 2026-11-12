@@ -112,7 +112,7 @@ bool ALunarDiary::Draw(ALunarHUD* H)
 	if (C && GEngine && Reading >= 0 && !bOpen) // čtení útržku: papír uprostřed obrazovky
 	{
 		UFont* Fn = GEngine->GetLargeFont();
-		const float S = C->SizeY / 720.f, W = 520.f * S, Hh = 330.f * S, X = (C->SizeX - W) * 0.5f, Y = (C->SizeY - Hh) * 0.5f;
+		const float S = C->SizeY / 720.f, W = 600.f * S, Hh = 360.f * S, X = (C->SizeX - W) * 0.5f, Y = (C->SizeY - Hh) * 0.5f;
 		H->DrawRect(FLinearColor(0, 0, 0, 0.6f), 0, 0, C->SizeX, C->SizeY);
 		H->DrawRect(FLinearColor(0.85f, 0.82f, 0.72f), X, Y, W, Hh);
 		H->DrawRect(FLinearColor(0.7f, 0.62f, 0.45f, 0.35f), X + W * 0.62f, Y + Hh * 0.55f, W * 0.3f, Hh * 0.3f);   // skvrna
@@ -120,10 +120,10 @@ bool ALunarDiary::Draw(ALunarHUD* H)
 		int32 Q = INDEX_NONE; if (Body.FindLastChar(TCHAR(0x201C), Q)) { Body = Body.Left(Q + 1); }          // jen text papíru, bez komentáře hrdiny
 		TArray<FString> Words; Body.ParseIntoArray(Words, TEXT(" "));
 		FString Ln; float Ly = Y + 34.f * S;
-		auto Flush = [&]() { H->DrawText(Ln, DyInk, X + 30.f * S, Ly, Fn, 0.7f * S); Ly += 30.f * S; Ln.Empty(); };
-		for (const FString& Wd : Words) { float Tw = 0.f, Th = 0.f; H->GetTextSize(Ln + TEXT(" ") + Wd, Tw, Th, Fn, 0.7f * S); if (Tw > W - 60.f * S && !Ln.IsEmpty()) { Flush(); } Ln = Ln.IsEmpty() ? Wd : Ln + TEXT(" ") + Wd; }
+		auto Flush = [&]() { H->DrawText(Ln, DyInk, X + 34.f * S, Ly, Fn, 1.0f * S); Ly += 40.f * S; Ln.Empty(); };
+		for (const FString& Wd : Words) { float Tw = 0.f, Th = 0.f; H->GetTextSize(Ln + TEXT(" ") + Wd, Tw, Th, Fn, 1.0f * S); if (Tw > W - 68.f * S && !Ln.IsEmpty()) { Flush(); } Ln = Ln.IsEmpty() ? Wd : Ln + TEXT(" ") + Wd; }
 		if (!Ln.IsEmpty()) { Flush(); }
-		H->DrawText(TEXT("[E] odložit   (zapsáno v deníku, J)"), DyFaded, X + 30.f * S, Y + Hh - 34.f * S, Fn, 0.5f * S);
+		H->DrawText(TEXT("[E] odložit   (zapsáno v deníku, J)"), DyFaded, X + 30.f * S, Y + Hh - 38.f * S, Fn, 0.6f * S);
 		return true;
 	}
 	if (!bOpen || !C || !GEngine) { return false; }
