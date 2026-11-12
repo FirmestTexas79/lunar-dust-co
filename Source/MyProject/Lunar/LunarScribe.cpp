@@ -170,6 +170,7 @@ void ALunarScribe::Snap(bool bFree)
 	SnapCool = 1.6f;
 	FVector L; FRotator R; PC->GetPlayerViewPoint(L, R);
 	Cam->SetWorldLocationAndRotation(L, R);
+	if (APawn* P = PC->GetPawn()) { Cam->HiddenActors.AddUnique(P); }   // jinak je v záběru vnitřek vlastní hlavy
 	Flash->SetWorldLocation(L + R.Vector() * 60.f); Flash->SetVisibility(true); FlashT = 0.3f; CaptureIn = 10;
 	LunarAudio::Play2D(this, TEXT("SFX_Clunk"), 0.55f, 1.9f);
 	const FVector F = R.Vector();
@@ -202,6 +203,7 @@ void ALunarScribe::Snap(bool bFree)
 void ALunarScribe::ProbeBias(float B)
 {
 	if (!Cam || !Photo) { return; }
+	if (const APlayerController* PC = GetWorld()->GetFirstPlayerController()) { if (PC->GetPawn()) { Cam->HiddenActors.AddUnique(PC->GetPawn()); } }
 	Cam->PostProcessSettings.AutoExposureBias = B; Cam->CaptureScene();
 	TArray<FColor> Px; Photo->GameThread_GetRenderTargetResource()->ReadPixels(Px);
 	double Sum = 0.0; for (const FColor& C : Px) { Sum += (C.R + C.G + C.B) / 3.0; }
