@@ -48,7 +48,7 @@ UStaticMeshComponent* ALunarStation::Part(const TCHAR* Mesh, FVector Loc, FVecto
 	C->SetupAttachment(RootComponent);
 	C->SetRelativeLocation(Loc); C->SetRelativeRotation(Rot); C->SetRelativeScale3D(Size);
 	C->SetCollisionProfileName(Glow > 0.f ? TEXT("NoCollision") : TEXT("BlockAll")); // svítící kusy (okna, panely) neblokují
-	C->SetCastShadow(false); // viz LunarPlanet: obrovský svět a virtuální stínové mapy
+	C->SetCastShadow(Kind == 3 && Glow <= 0.f); // budova vrhá stíny (slunce nepronikne zdí, za lampami je tma); jinde ne kvůli VSM
 	C->RegisterComponent();
 	LunarVisual::Tint(C, Col, Glow);
 	return C;
@@ -61,7 +61,7 @@ UStaticMeshComponent* ALunarStation::Mesh(const TCHAR* Name, FVector Loc, float 
 	C->SetupAttachment(RootComponent);
 	C->SetRelativeLocationAndRotation(Loc, FRotator(0.f, Yaw, 0.f));
 	C->SetCollisionProfileName(TEXT("BlockAll"));
-	C->SetCastShadow(false);
+	C->SetCastShadow(Kind == 3);
 	C->RegisterComponent();
 	return C;
 }
@@ -79,7 +79,7 @@ void ALunarStation::Poly(const TArray<FVector2D>& Pts, float Z, const FLinearCol
 {
 	UProceduralMeshComponent* M = NewObject<UProceduralMeshComponent>(this);
 	M->SetupAttachment(RootComponent);
-	M->SetCastShadow(false);
+	M->SetCastShadow(Kind == 3);
 	TArray<FVector> V, Nr; TArray<int32> Tr; TArray<FVector2D> Uv;
 	FVector2D C(0, 0);
 	for (const FVector2D& P : Pts) { C += P / Pts.Num(); }
@@ -139,6 +139,7 @@ void ALunarStation::BuildHouse()
 				Slab(C - 140.f, C + 140.f, Z, R.X); Z = R.Y;
 				UStaticMeshComponent* G = Part(TEXT("Cube"), FVector(A + D * C, (R.X + R.Y) * 0.5f), FVector(2.8f, 0.03f, 1.2f), ScGlass, FRotator(0, Yaw, 0));
 				if (GlassM) { UMaterialInstanceDynamic* M = UMaterialInstanceDynamic::Create(GlassM, G); M->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.5f, 0.75f, 0.9f)); M->SetScalarParameterValue(TEXT("Opacity"), 0.16f); G->SetMaterial(0, M); }
+				G->SetCastShadow(false); // sklem světlo projde
 				Mesh(TEXT("SM_WinFrame"), FVector(A + D * C, R.X), Yaw + 90.f)->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 			}
 			Slab(C - 140.f, C + 140.f, Z, H);
@@ -177,7 +178,7 @@ void ALunarStation::BuildHouse()
 		Part(TEXT("Cylinder"), FVector(Cx, 0, 692), FVector(3.6f, 3.6f, 0.03f), ScWhite, FRotator::ZeroRotator, 0.8f); // světelný kruh na stropě
 		UPointLightComponent* L = NewObject<UPointLightComponent>(this);
 		L->SetupAttachment(RootComponent); L->SetRelativeLocation(FVector(Cx, 0, 560));
-		L->SetIntensityUnits(ELightUnits::Candelas); L->SetIntensity(24.f); L->SetAttenuationRadius(2600.f); L->SetCastShadows(false); L->SetLightColor(FLinearColor(0.75f, 0.92f, 1.f));
+		L->SetIntensityUnits(ELightUnits::Candelas); L->SetIntensity(18.f); L->SetAttenuationRadius(1000.f); L->SetCastShadows(true); L->SetLightColor(FLinearColor(0.75f, 0.92f, 1.f));
 		L->RegisterComponent();
 	}
 	// hala: zadní zeď (vstup pásu přijímače prochází ven), přední zeď s dveřmi uprostřed
@@ -203,7 +204,7 @@ void ALunarStation::BuildHouse()
 		UStaticMeshComponent* Bulb = Part(TEXT("Cylinder"), FVector(X, 0, 551), FVector(0.33f, 0.33f, 0.02f), FLinearColor(1.f, 0.85f, 0.6f), FRotator::ZeroRotator, 4.f);
 		UPointLightComponent* L = NewObject<UPointLightComponent>(this);
 		L->SetupAttachment(RootComponent); L->SetRelativeLocation(FVector(X, 0, 520));
-		L->SetIntensityUnits(ELightUnits::Candelas); L->SetIntensity(14.f); L->SetAttenuationRadius(1700.f); L->SetCastShadows(false); L->SetLightColor(FLinearColor(1.f, 0.82f, 0.6f));
+		L->SetIntensityUnits(ELightUnits::Candelas); L->SetIntensity(12.f); L->SetAttenuationRadius(750.f); L->SetCastShadows(true); L->SetLightColor(FLinearColor(1.f, 0.82f, 0.6f));
 		L->RegisterComponent();
 		if (X > 0.f) { FlickLight = L; FlickBulb = Bulb; } // pravá lampa zlobí (zářivka z backrooms)
 		Part(TEXT("Cube"), FVector(X, 0, 685), FVector(3.0f, 1.8f, 0.05f), FLinearColor(0.05f, 0.1f, 0.3f) * (X > 0 ? 0.4f : 1.f), X > 0 ? FRotator(9, 14, 38) : FRotator(0, 0, 18)); // solární panel (pravý utržený z držáku)
@@ -480,6 +481,7 @@ void ALunarStation::BuildPod()
 	Part(TEXT("Cube"), Back + Up * 118.f, FVector(0.08f, 2.8f, 0.4f), ScWhite, FRotator(0, YawO, 0));
 	UStaticMeshComponent* G = Part(TEXT("Cube"), Front, FVector(0.04f, 2.6f, 2.6f), ScGlass, FRotator(0, YawO, 0));          // panoramatické okno
 	if (UMaterialInterface* GM = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_LunarGlass.M_LunarGlass"))) { UMaterialInstanceDynamic* M = UMaterialInstanceDynamic::Create(GM, G); M->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.5f, 0.75f, 0.9f)); M->SetScalarParameterValue(TEXT("Opacity"), 0.14f); G->SetMaterial(0, M); }
+				G->SetCastShadow(false); // sklem světlo projde
 	for (const float S : { -1.f, 1.f })
 	{
 		NoCol(Part(TEXT("Cube"), Front + Side * (S * 132.f), FVector(0.14f, 0.16f, 2.8f), ScDark, FRotator(0, YawO, 0)));
