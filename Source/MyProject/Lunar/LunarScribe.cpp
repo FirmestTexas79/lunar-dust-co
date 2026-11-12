@@ -15,6 +15,8 @@
 #include "Components/PointLightComponent.h"
 #include "Components/AudioComponent.h"
 #include "Engine/TextureRenderTarget2D.h"
+#include "TextureResource.h"
+#include "RenderingThread.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
