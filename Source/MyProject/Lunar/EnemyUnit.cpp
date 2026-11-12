@@ -1194,3 +1194,28 @@ static FAutoConsoleCommandWithWorldAndArgs GQueenTest(TEXT("lunar.queentest"), T
 			if (N == 33 && FApp::IsUnattended()) { FPlatformMisc::RequestExit(false); }
 		}), 1.f, true);
 	}));
+
+// lunar.hunttest: noc. Pavouk 14 m od hráče ve tmě (nevidí), baterka (vidí, loví), hráč v hale se zavřenými dveřmi (škrábe, ztratí stopu).
+static FAutoConsoleCommandWithWorld GHuntTest(TEXT("lunar.hunttest"), TEXT("Headless test of night hunting and the base door"),
+	FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* W)
+	{
+		static FTimerHandle H1; static int32 N = 0; static TWeakObjectPtr<AEnemyUnit> Sp; N = 0;
+		W->GetTimerManager().SetTimer(H1, FTimerDelegate::CreateLambda([W]()
+		{
+			++N;
+			ALunarPlanet* Pl = TActorIterator<ALunarPlanet>(W) ? *TActorIterator<ALunarPlanet>(W) : nullptr;
+			ADayNightDirector* DN = TActorIterator<ADayNightDirector>(W) ? *TActorIterator<ADayNightDirector>(W) : nullptr;
+			AMyProjectCharacter* Me = W->GetFirstPlayerController() ? Cast<AMyProjectCharacter>(W->GetFirstPlayerController()->GetPawn()) : nullptr;
+			ALunarStation* House = nullptr; for (ALunarStation* St : TActorRange<ALunarStation>(W)) { if (St->Kind == 3) { House = St; } }
+			if (!Pl || !Me || !House) { UE_LOG(LogTemp, Display, TEXT("Lunar: hunttest missing")); FPlatformMisc::RequestExit(false); return; }
+			const FVector Out = Pl->SurfacePoint((Pl->PoleTop() + FVector(2500.0, 6500.0, 0.0) - Pl->Center()).GetSafeNormal()) + FVector(0, 0, 110);
+			auto Log = [&](const TCHAR* What) { AEnemyUnit* S = Sp.Get(); UE_LOG(LogTemp, Display, TEXT("Lunar: hunttest t=%d %s hunt=%d dist=%.0f door=%d hp=%.0f"), N, What, S ? S->IsHunting() : -1, S ? FVector::Dist(S->GetActorLocation(), Me->GetActorLocation()) : -1.f, ALunarStation::BaseDoorOpen(W), Me->HP); };
+			if (N == 1) { House->bDoorShut = false; Me->SetActorLocation(Out); Me->bFlash = false; if (AEnemyUnit* E = W->SpawnActor<AEnemyUnit>(Out + FVector(1400, 0, 0), FRotator::ZeroRotator)) { E->Init(DN, Pl->PoleTop(), 60.f, 250.f, 5.0); E->InitSpider(Pl); Sp = E; } Log(TEXT("dark, 14 m")); }
+			if (N == 4) { Log(TEXT("still dark (expect hunt=0)")); Me->bFlash = true; }
+			if (N == 6) { Log(TEXT("flashlight (expect hunt=1)")); }
+			if (N == 8) { Me->bFlash = false; Me->SetActorLocation(Pl->PoleTop() + FVector(0, 0, 120)); House->bDoorShut = true; Log(TEXT("inside, door shut")); }
+			if (N == 12) { Log(TEXT("scratching")); }
+			if (N == 22) { Log(TEXT("gave up (expect hunt=0)")); }
+			if (N == 23) { FPlatformMisc::RequestExit(false); }
+		}), 1.f, true, 4.f);
+	}));

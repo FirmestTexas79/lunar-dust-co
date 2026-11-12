@@ -46,6 +46,7 @@ public:
 	 *  Královna (bInQueen): obří, s korunou, plive pavučinu. */
 	void InitGuard(class ALunarNest* N, bool bInQueen);
 	bool IsQueen() const { return bQueen; }
+	bool IsHunting() const { return bHunt; }
 	/** Souboj s královnou běží (hráč u trůnu): HUD kreslí její lištu životů. */
 	bool IsBossEngaged() const { return bQueen && bBossOn && !bDead && Health > 0.f; }
 	float BossHealthFrac() const { return MaxHealth > 0.f ? FMath::Clamp(Health / MaxHealth, 0.f, 1.f) : 0.f; }
