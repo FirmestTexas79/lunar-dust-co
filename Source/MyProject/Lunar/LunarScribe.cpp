@@ -26,7 +26,7 @@
 #include "Misc/Paths.h"
 #include "TimerManager.h"
 
-static float GScribeBias = 5.f;   // změřeno lunar.scribetest: 4 -> jas 80, 6 -> 157 (z 255)
+static float GScribeBias = 1.5f;   // změřeno lunar.scribetest v hale: 0 -> jas 44, 2 -> 116 (z 255)
 static FAutoConsoleVariableRef CVarScribeBias(TEXT("lunar.photobias"), GScribeBias, TEXT("Expozice fotky (EV)"));
 namespace
 {
@@ -339,7 +339,7 @@ static FAutoConsoleCommandWithWorldAndArgs GScribeTest(TEXT("lunar.scribetest"),
 				{
 					GScribeBias = B; Sc->ProbeBias(B);
 				}
-				GScribeBias = 5.f;
+				GScribeBias = 1.5f;
 			}
 			if (N == 6) { Shot(TEXT("photo")); UE_LOG(LogTemp, Display, TEXT("Lunar: scribetest photo scribe=%d freeze=%.1f"), Sc->bPhotoScribe, Sc->Freeze); }
 			if (N == 7) { Sc->Snap(); }
