@@ -55,6 +55,10 @@ private:
 	void BuildHouse();
 	/** Interiér (Alien Isolation / Dead Space): obklady, sloupy, trubky, nosníky, výstražné pruhy, nouzová světla, cedule. */
 	void BuildInterior();
+	/** Zvenku stará opuštěná základna: šmouhy, závěje, chybějící panely, kabely, prasklé okno, harampádí. */
+	void BuildWeathering();
+	UPROPERTY() class UPointLightComponent* FrontLight = nullptr;
+	float FrontT = 3.f;
 	struct FRun { FVector2D A, B, In; float H; TArray<float> Wins; };   // vnitřní líc zdi (In = do místnosti), středy oken
 	TArray<FRun> Runs;
 	UPROPERTY() class UPointLightComponent* FlickLight = nullptr;
