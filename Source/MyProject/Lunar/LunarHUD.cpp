@@ -496,7 +496,7 @@ void ALunarHUD::DrawHUD()
 			DrawRect(FLinearColor(1.f, 1.f, 1.f, 0.25f), Bx + 4.f * Sv, By + 4.f * Sv, 3.f * Sv, Bh - 8.f * Sv);                      // odlesk
 			DrawRect(FLinearColor(0.55f, 0.55f, 0.6f), Bx + Bw * 0.3f, By - 7.f * Sv, Bw * 0.4f, 6.f * Sv);                            // ventil
 			DrawRect(FLinearColor(0.55f, 0.55f, 0.6f), Bx + Bw * 0.2f, By - 10.f * Sv, Bw * 0.6f, 3.f * Sv);
-			DrawText(FString::Printf(TEXT("O2 %d%%"), FMath::RoundToInt(VMe->O2)), bLow ? FLinearColor(1.f, 0.35f, 0.3f) : FLinearColor(0.6f, 0.85f, 1.f), Bx - 6.f * Sv, By + Bh + 4.f * Sv, GEngine->GetLargeFont(), 0.42f * Sv);
+			DrawText(FString::Printf(TEXT("O2 %d%%"), FMath::RoundToInt(VMe->O2)), bLow ? FLinearColor(1.f, 0.35f, 0.3f) : FLinearColor(0.6f, 0.85f, 1.f), Bx - 10.f * Sv, By + Bh + 3.f * Sv, GEngine->GetLargeFont(), 0.58f * Sv);
 		}
 		if (VMe->O2 <= 0.f) { for (int32 K = 0; K < 6; ++K) { const float E = (0.04f + 0.03f * K) * Canvas->SizeX; DrawRect(FLinearColor(0, 0, 0.02f, 0.12f), 0, 0, E, Canvas->SizeY); DrawRect(FLinearColor(0, 0, 0.02f, 0.12f), Canvas->SizeX - E, 0, E, Canvas->SizeY); } } // dušení
 		{ // zásoby z automatu: lékárničky, prášky, náboje (jen se střelnou zbraní v ruce)
