@@ -42,6 +42,7 @@ public:
 	void Haunt(int32 Slot);
 	FVector BoardAt() const;
 	void LogGhost();
+	void ShowSlot(int32 I) { if (Shots.IsValidIndex(I)) { Photo = Shots[I]; PhotoT = 6.f; PhotoCap = TEXT("z nástěnky"); } }
 	bool bActive = false, bRetreat = false, bForced = false;   // bForced: test/konzole, i ve dne
 	float Freeze = 0.f, Life = 0.f;
 	FVector Pos = FVector::ZeroVector;
@@ -58,7 +59,7 @@ private:
 	UPROPERTY() TArray<UStaticMeshComponent*> Frames;
 	UPROPERTY() UTextureRenderTarget2D* Ghost = nullptr;      // nevyvolaná poslední fotka
 	TArray<FTransform> ShotPose;
-	int32 ShotN = 0, HauntDay = -1, HauntSlot = -1, GhostDay = -1;
+	int32 ShotN = 0, HauntDay = -1, HauntSlot = -1, GhostDay = -1, HauntFrames = 0;
 	bool bWasLostOpen = false, bCamHacked = false;
 	float CamHackT = 0.f;
 	FTransform CamHackOld;

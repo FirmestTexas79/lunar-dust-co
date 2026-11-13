@@ -111,12 +111,18 @@ void ALunarScribe::Tick(float Dt)
 	if (FlashT > 0.f && (FlashT -= Dt) <= 0.f) { Flash->SetVisibility(false); }
 	PhotoT -= Dt; SnapCool -= Dt;
 	if (Pins.Num() == 0) { BuildBoard(); }
-	if (HauntSlot >= 0) // nástěnka: Písař je na místě, teď ho vyfotit do staré fotky a uklidit
+	if (HauntSlot >= 0) // nástěnka: Písař stojí na místě staré fotky, pár snímků do ní a pak uklidit
 	{
-		if (Me) { Cam->HiddenActors.AddUnique(Me); }   // hráč nesmí stát ve „starém“ záběru
-		Cam->TextureTarget = Shots[HauntSlot]; Cam->SetWorldTransform(ShotPose[HauntSlot]); Cam->CaptureScene();
-		if (!bActive) { Body->SetVisibility(false); } else { Body->SetWorldLocation(Pos); }
-		UE_LOG(LogTemp, Display, TEXT("Lunar: haunt slot=%d"), HauntSlot); HauntSlot = -1;
+		if (HauntFrames == 0)
+		{
+			if (Me) { Cam->HiddenActors.AddUnique(Me); }
+			Cam->TextureTarget = Shots[HauntSlot]; Cam->SetWorldTransform(ShotPose[HauntSlot]); CaptureIn = 4; HauntFrames = 6;
+		}
+		else if (--HauntFrames == 0)
+		{
+			if (!bActive) { Body->SetVisibility(false); } else { Body->SetWorldLocation(Pos); }
+			UE_LOG(LogTemp, Display, TEXT("Lunar: haunt slot=%d"), HauntSlot); HauntSlot = -1;
+		}
 	}
 	for (int32 I = Glyphs.Num() - 1; I >= 0; --I) // znaky v prachu vyhasnou po 2,5 min
 	{
@@ -472,7 +478,7 @@ static FAutoConsoleCommandWithWorldAndArgs GScribeTest(TEXT("lunar.scribetest"),
 				UE_LOG(LogTemp, Display, TEXT("Lunar: scribetest board=%s me=%s tp=%d"), *B.ToCompactString(), *Me->GetActorLocation().ToCompactString(), bTp);
 			}
 			if (N == 25) { PC->SetControlRotation(FRotator(0.f, St->GetActorTransform().TransformVectorNoScale(FVector(-1, 0, 0)).Rotation().Yaw, 0.f)); }
-			if (N == 26) { Sc->LogGhost(); Shot(TEXT("board")); UE_LOG(LogTemp, Display, TEXT("Lunar: scribetest board yaw=%.0f"), PC->GetControlRotation().Yaw); }
+			if (N == 26) { Sc->ShowSlot(0); Shot(TEXT("board")); UE_LOG(LogTemp, Display, TEXT("Lunar: scribetest board yaw=%.0f"), PC->GetControlRotation().Yaw); }
 			if (N == 27) { if (!GIsEditor) { FPlatformMisc::RequestExit(false); } }
 		}), 1.5f, true, 4.f);
 	}));
