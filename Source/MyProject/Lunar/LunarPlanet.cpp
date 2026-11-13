@@ -105,6 +105,29 @@ void ALunarPlanet::BeginPlay()
 
 // Prach = textura na každé stěně krychle: B,G,R,A = (okraj plošiny, dlažba, odstín prachu, vrstva je/není). Skutečný stav hry je tahle pole.
 // Sektory = Voronoiho dlaždice kolem NumSectors semínek na kouli (většinou 5-6úhelníky, v rozích se stýkají tři); čáry jsou statická textura.
+// obrazec bytosti v metrech (Y = k pólu): svatozář, protáhlá lebka s okem a rohy, páteř s žebry, dlouhé paže s drápy, chapadla
+bool ALunarPlanet::GlyphAt(double X, double Y)
+{
+	auto Seg = [](double Px, double Py, double Ax, double Ay, double Bx, double By)
+	{
+		const double Vx = Bx - Ax, Vy = By - Ay, T = FMath::Clamp(((Px - Ax) * Vx + (Py - Ay) * Vy) / (Vx * Vx + Vy * Vy), 0.0, 1.0);
+		return FMath::Sqrt(FMath::Square(Px - Ax - Vx * T) + FMath::Square(Py - Ay - Vy * T));
+	};
+	if (FMath::Abs(FMath::Sqrt(X * X + FMath::Square(Y - 20.0)) - 26.0) < 0.9) { return true; }                       // svatozář
+	if (FMath::Abs(FMath::Sqrt(FMath::Square(X / 3.2) + FMath::Square((Y - 26.0) / 5.5)) - 1.0) < 0.17) { return true; } // lebka
+	if (FMath::Sqrt(X * X + FMath::Square(Y - 25.0)) < 1.3) { return true; }                                             // oko
+	for (const double S : { -1.0, 1.0 }) { if (Y > 30.0 && FMath::Abs(X) > 1.5 && FMath::Abs(FMath::Sqrt(FMath::Square(X - S * 4.0) + FMath::Square(Y - 30.0)) - 6.0) < 0.5 && X * S < 0.0) { return true; } } // rohy
+	if (Seg(X, Y, 0, 20.5, 0, 2) < 0.6) { return true; }                                                                   // páteř
+	for (int32 K = 0; K < 6; ++K) { const double Yk = 18.0 - 2.4 * K - 0.07 * X * X; if (FMath::Abs(Y - Yk) < 0.4 && FMath::Abs(X) < 6.5 - 0.7 * K && FMath::Abs(X) > 0.8) { return true; } } // žebra
+	for (const double S : { -1.0, 1.0 })                                                                                    // paže s drápy
+	{
+		if (Seg(X, Y, S * 2.5, 19, S * 15, 9) < 0.65 || Seg(X, Y, S * 15, 9, S * 18, -14) < 0.6) { return true; }
+		if (Seg(X, Y, S * 18, -14, S * 21, -22) < 0.4 || Seg(X, Y, S * 18, -14, S * 18.5, -23) < 0.4 || Seg(X, Y, S * 18, -14, S * 15.5, -21) < 0.4) { return true; }
+	}
+	if (Y < 2.0 && Y > -42.0) { for (int32 K = 0; K < 9; ++K) { const double X0 = -4.0 + K, Xk = X0 * (1.0 - Y / 30.0) + 2.2 * FMath::Sin(Y * 0.22 + K * 1.3); if (FMath::Abs(X - Xk) < 0.45) { return true; } } } // chapadla
+	return false;
+}
+
 void ALunarPlanet::BuildDust()
 {
 	const FVector Off(Seed * 0.37, Seed * 0.11, Seed * 0.73);
@@ -184,6 +207,24 @@ void ALunarPlanet::BuildDust()
 		for (int32 J = 0; J < N; ++J) { for (int32 I = 0; I < N; ++I) { uint8 M = 0; for (int32 D = -1; D <= 1; ++D) { const int32 X = I + D; if (X >= 0 && X < N) { M = FMath::Max(M, Line[F][J * N + X]); } } T[J * N + I] = M; } }
 		for (int32 J = 0; J < N; ++J) { for (int32 I = 0; I < N; ++I) { uint8 M = 0; for (int32 D = -1; D <= 1; ++D) { const int32 Y = J + D; if (Y >= 0 && Y < N) { M = FMath::Max(M, T[Y * N + I]); } } Line[F][J * N + I] = M; } }
 	});
+	// VYRYTÝ OBRAZEC: pod prachem je do podloží vyrytá obří bytost se svatozáří (asi 90 m). Vidět je až na vysátých místech,
+	// nejlíp z mapy M; v noci slabě rudě pulzuje (M_MoonBedrock čte hodnotu ~100 v Lines). Stejná bytost létá po obloze (ALunarSky).
+	{
+		const FVector Gc = GlyphCenter(), East = FVector::CrossProduct(FVector::UpVector, Gc).GetSafeNormal(), North = FVector::CrossProduct(Gc, East);
+		const double Rm = Radius / 100.0, CosLim = FMath::Cos(60.0 / Rm);
+		ParallelFor(6 * N, [&](int32 Row)
+		{
+			const int32 F = Row / N, J = Row % N;
+			for (int32 I = 0; I < N; ++I)
+			{
+				uint8& L = Line[F][J * N + I];
+				if (L != 0 || Pix[F][J * N + I].A == 0) { continue; }
+				const FVector D = CellDir(F, I, J);
+				if (FVector::DotProduct(D, Gc) < CosLim) { continue; }
+				if (GlyphAt(FVector::DotProduct(D - Gc, East) * Rm, FVector::DotProduct(D - Gc, North) * Rm)) { L = 100; }
+			}
+		});
+	}
 	Total = 0;
 	for (int32 K = 0; K < NumSectors; ++K) { SectorTotal[K] = Cnt[K]; Total += Cnt[K]; }
 	Remaining = Total;
@@ -568,7 +609,7 @@ void ALunarPlanet::SectorBorder(int32 S, TArray<FVector>& Out) const
 		{
 			const FVector D = (SeedDir + T1 * A + T2 * B).GetSafeNormal();
 			int32 F, I, J;
-			if (!DirToCell(D, F, I, J) || SecId[F][J * N + I] != S || Line[F][J * N + I] == 0) { continue; }
+			if (!DirToCell(D, F, I, J) || SecId[F][J * N + I] != S || Line[F][J * N + I] < 200) { continue; }   // < 200: vyrytý obrazec není hranice
 			const FVector P = SurfacePoint(D) + D * 4.0;
 			const FIntVector Key(FMath::RoundToInt(P.X / 25.0), FMath::RoundToInt(P.Y / 25.0), FMath::RoundToInt(P.Z / 25.0)); // jeden bod na 25 cm
 			if (!Seen.Contains(Key)) { Seen.Add(Key); Out.Add(P); }

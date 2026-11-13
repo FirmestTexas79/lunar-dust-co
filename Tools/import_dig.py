@@ -5,7 +5,10 @@ ART = os.environ.get("LUNAR_DIG", os.path.abspath(os.path.join(os.path.dirname(o
 at = unreal.AssetToolsHelpers.get_asset_tools()
 L = unreal.MaterialEditingLibrary
 COMPLEX = ("Wreck_Module", "Wreck_Ring", "Wreck_Debris", "Wreck_Plate", "Wreck_Drift")
-for N in ("Tool_Magnet", "Wreck_Module", "Wreck_Ring", "Wreck_Debris", "Wreck_Plate", "Wreck_Drift", "DataModule", "Urn", "Dig_Box"):
+import sys
+ONLY = os.environ.get("LUNAR_ONLY")
+for N in ("Tool_Magnet", "Wreck_Module", "Wreck_Ring", "Wreck_Debris", "Wreck_Plate", "Wreck_Drift", "DataModule", "Urn", "Dig_Box", "Leviathan", "Leviathan_Halo"):
+    if ONLY and N not in ONLY.split(","): continue
     t = unreal.AssetImportTask()
     t.filename = os.path.join(ART, "T_" + N + ".png"); t.destination_path = "/Game/Art/Textures"; t.destination_name = "T_" + N
     t.automated = True; t.replace_existing = True; t.save = True

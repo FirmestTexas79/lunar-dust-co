@@ -63,7 +63,9 @@ def param(m, name, v, x, y):
     c.set_editor_property("default_value", v)
     return c
 
-def lines(m, base):
+GLOW = []
+
+def lines(m, base, glyph=False):
     # detail povrchu (dlaždice 1 m, předpečené stínování v R) a odstín vrstvy "Shade"; pak žluté hranice sektorů z textury "Lines"
     tc = L.create_material_expression(m, unreal.MaterialExpressionTextureCoordinate, -1500, 1000)
     tc.set_editor_property("u_tiling", 236.0); tc.set_editor_property("v_tiling", 236.0)
@@ -76,7 +78,12 @@ def lines(m, base):
     cm = L.create_material_expression(m, unreal.MaterialExpressionComponentMask, -650, 700)
     cm.set_editor_property("r", True); cm.set_editor_property("g", False); cm.set_editor_property("b", False); cm.set_editor_property("a", False)
     ok(L.connect_material_expressions(ln, "", cm, ""), "lines mask")
-    line = un(m, unreal.MaterialExpressionSaturate, bin_(m, unreal.MaterialExpressionMultiply, cm, scalar(m, 3.0, -650, 800), -500, 700), -350, 700)
+    # Lines: 255 = hranice sektoru (žlutě), ~100 = vyrytý obrazec pod prachem (jen podloží, ALunarPlanet::BuildDust)
+    line = custom(m, "return saturate((L - 0.6) * 4.0);", [("L", cm, "")], -500, 700, unreal.CustomMaterialOutputType.CMOT_FLOAT1)
+    if glyph:
+        base = custom(m, "float g = saturate(1.0 - abs(L - 0.392) * 9.0); return lerp(B, B * 0.18, g);", [("L", cm, ""), ("B", base, "")], -450, 850)
+        tm = L.create_material_expression(m, unreal.MaterialExpressionTime, -650, 950)
+        GLOW.append(custom(m, "float g = saturate(1.0 - abs(L - 0.392) * 9.0); return float3(0.9, 0.12, 0.04) * g * (0.12 + 0.12 * sin(T * 0.7));", [("L", cm, ""), ("T", tm, "")], -450, 1000))
     yellow = col(m, 0.95, 0.72, 0.05, -300, 600)
     n = L.create_material_expression(m, unreal.MaterialExpressionLinearInterpolate, 0, 700)
     ok(L.connect_material_expressions(base, "", n, "A"), "lines A")
@@ -97,8 +104,9 @@ def custom(m, code, ins, x, y, out=unreal.CustomMaterialOutputType.CMOT_FLOAT3):
         ok(L.connect_material_expressions(src, so, c, nm), "custom " + nm)
     return c
 
-def finish(m, base, name, extra=None):
-    base = lines(m, base)
+def finish(m, base, name, extra=None, glyph=False):
+    base = lines(m, base, glyph)
+    if glyph: extra = GLOW[-1]
     ok(L.connect_material_property(base, "", unreal.MaterialProperty.MP_BASE_COLOR), "base")
     k = L.create_material_expression(m, unreal.MaterialExpressionConstant, -300, 500)
     k.set_editor_property("r", 0.08)
@@ -128,7 +136,7 @@ l2 = lerp(m, l1, ring, t, "", "", "B", -400, 300)
 # vysáté pruhy: v R vysátého políčka je odstín pruhu (0 = dlažba, 128 = bez pruhu)
 st = custom(m, "return lerp(1.0, 0.4 + 1.2 * R, saturate(R * 255.0));", [("R", t, "R")], -600, 160, unreal.CustomMaterialOutputType.CMOT_FLOAT1)
 l2 = bin_(m, unreal.MaterialExpressionMultiply, l2, st, -300, 300)
-finish(m, l2, "M_MoonBedrock")
+finish(m, l2, "M_MoonBedrock", glyph=True)   # vyrytý obrazec bytosti svítí slabě rudě
 
 # prach: maskovaný, barva = odstín z kanálu R
 m = new("M_MoonDust")
