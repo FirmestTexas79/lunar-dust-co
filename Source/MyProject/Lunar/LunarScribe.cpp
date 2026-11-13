@@ -52,6 +52,20 @@ ALunarScribe* ALunarScribe::Get(const UWorld* W)
 	return W && TActorIterator<ALunarScribe>(const_cast<UWorld*>(W)) ? *TActorIterator<ALunarScribe>(const_cast<UWorld*>(W)) : nullptr;
 }
 
+FVector ALunarScribe::UpAt(const FVector& P) const
+{
+	const ALunarPlanet* Pl = TActorIterator<ALunarPlanet>(GetWorld()) ? *TActorIterator<ALunarPlanet>(GetWorld()) : nullptr;
+	return Pl ? (P - Pl->Center()).GetSafeNormal() : FVector::UpVector;
+}
+
+FVector ALunarScribe::OnGround(const FVector& P, float Off) const
+{
+	const FVector U = UpAt(P);
+	FHitResult Hit; FCollisionQueryParams Q; Q.AddIgnoredActor(this);
+	if (const APlayerController* PC = GetWorld()->GetFirstPlayerController()) { if (PC->GetPawn()) { Q.AddIgnoredActor(PC->GetPawn()); } }
+	return (GetWorld()->LineTraceSingleByChannel(Hit, P + U * 600.f, P - U * 3000.f, ECC_Visibility, Q) ? Hit.ImpactPoint : P) + U * Off;
+}
+
 float ALunarScribe::Ground(const FVector& P) const
 {
 	FHitResult Hit; FCollisionQueryParams Q; Q.AddIgnoredActor(this);
@@ -142,7 +156,7 @@ void ALunarScribe::Tick(float Dt)
 		const ADayNightDirector* DNs = ScDirector(GetWorld());
 		if (DNs && DNs->IsNight() && FVector::Dist(Me->GetActorLocation(), ALunarAmbience::CraterCenter(GetWorld())) < 5000.f) { StartShrine(); }
 	}
-	if (bShrine) { Body->SetWorldRotation(FRotator(0.f, (Me->GetActorLocation() - Pos).Rotation().Yaw, 3.f * FMath::Sin(GetWorld()->GetTimeSeconds() * 0.8f))); return; }
+	if (bShrine) { Body->SetWorldRotation(FRotationMatrix::MakeFromZX(UpAt(Pos), Me->GetActorLocation() - Pos).Rotator()); return; }
 	TickScribe(Dt, Eco, Me);
 	TickKnock(Dt, Eco, Me);
 	TickHallu(Dt, Eco, Me);
@@ -309,10 +323,11 @@ void ALunarScribe::Snap(bool bFree)
 	auto InView = [&](const FVector& P, float MaxD) { const FVector V = P - L; const float Dd = V.Size(); return Dd < MaxD && FVector::DotProduct(V / FMath::Max(Dd, 1.f), F) > 0.86f; };
 	const ADayNightDirector* DN = ScDirector(GetWorld());
 	PhotoCap = FString::Printf(TEXT("den %d"), DN ? DN->GetDay() : 0);
-	if (bShrine && InView(Pos + FVector(0, 0, 180), 4500.f)) // v kráteru: na fotce není Písař, ale Tomáš, který píše jeho rukama
+	if (bShrine && InView(Pos + UpAt(Pos) * 180.f, 4500.f)) // v kráteru: na fotce není Písař, ale Tomáš, který píše jeho rukama
 	{
 		Cam->HideComponent(Body);
-		TomasEcho->SetWorldLocationAndRotation(Pos - FVector(0, 0, 30), FRotator(-28.f, (L - Pos).Rotation().Yaw, 0.f)); TomasEcho->SetVisibility(true);
+		const FVector U = UpAt(Pos);
+		TomasEcho->SetWorldLocationAndRotation(Pos - U * 30.f, FQuat(FRotationMatrix::MakeFromZX(U, L - Pos).Rotator()) * FQuat(FRotator(-28.f, 0.f, 0.f))); TomasEcho->SetVisibility(true);
 		PhotoCap = TEXT("TOMÁŠ K."); PhotoT = 7.f; EndState = 1; EndT = 0.f;
 		PC->SetIgnoreMoveInput(true);
 		Eco->SetLevel(TEXT("scribe_end"), 2);
@@ -367,16 +382,18 @@ void ALunarScribe::StartShrine()
 {
 	if (bActive) { Vanish(true); }
 	bShrine = true; bForced = true;
-	FVector C = ALunarAmbience::CraterCenter(GetWorld()); C.Z = Ground(C) + 35.f; Pos = C;
+	Pos = OnGround(ALunarAmbience::CraterCenter(GetWorld()), 35.f);
+	const FVector U = UpAt(Pos), T1 = FVector::CrossProduct(U, FVector::ForwardVector).GetSafeNormal(), T2 = FVector::CrossProduct(U, T1);
 	Body->SetWorldLocation(Pos); Body->SetVisibility(true); LunarAudio::SetOn(Hum, true);
 	for (int32 K = 0; K < 14; ++K) // kruh znaků kolem něj
 	{
 		const float A = K * 2.f * PI / 14.f;
-		FVector P = Pos + FVector(FMath::Cos(A), FMath::Sin(A), 0.f) * (260.f + 60.f * (K % 2)); P.Z = Ground(P) + 1.5f;
+		const FVector Dir = T1 * FMath::Cos(A) + T2 * FMath::Sin(A);
+		const FVector P = OnGround(Pos + Dir * (260.f + 60.f * (K % 2)), 1.5f);
 		UStaticMeshComponent* G = NewObject<UStaticMeshComponent>(this);
 		G->SetStaticMesh(ScMesh(*FString::Printf(TEXT("SM_Glyph_%d"), K % 4))); G->SetupAttachment(RootComponent); G->RegisterComponent();
 		G->SetCollisionEnabled(ECollisionEnabled::NoCollision); G->SetCastShadow(false);
-		G->SetWorldLocationAndRotation(P, FRotator(0.f, FMath::RadiansToDegrees(A), 0.f)); G->SetWorldScale3D(FVector(1.8f));
+		G->SetWorldLocationAndRotation(P, FRotationMatrix::MakeFromZX(U, Dir).Rotator()); G->SetWorldScale3D(FVector(1.8f));
 		LunarVisual::Tint(G, FLinearColor(0.15f, 0.5f, 1.f), 5.f);
 		Glyphs.Add(G); GlyphAge.Add(-100000.f); GlyphShot.Add(true);   // v kráteru nevyhasnou
 	}
@@ -572,7 +589,9 @@ static FAutoConsoleCommandWithWorldAndArgs GScribeEnd(TEXT("lunar.scribeend"), T
 			auto Shot = [&](const TCHAR* Nm) { if (bShot) { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Screenshots/end_%02d_%s.png"), N, Nm), true, false); } };
 			const FVector C = ALunarAmbience::CraterCenter(W);
 			if (N == 1) { Sc->bTestNoEnd = true; E->SetLevel(TEXT("glyphs"), 8); E->SetLevel(TEXT("scribe_end"), 1); E->SetLevel(TEXT("polaroid"), 1); E->SetLevel(TEXT("film"), 3); }
-			if (N == 2) { const FVector P = C + FVector(1000.f, 0.f, 300.f); Me->SetActorLocation(P, false, nullptr, ETeleportType::TeleportPhysics); PC->SetControlRotation(FRotator(-4.f, 180.f, 0.f)); Sc->StartShrine(); }
+			if (N == 2) { Sc->StartShrine(); const FVector U = Sc->UpAt(C), T1 = FVector::CrossProduct(U, FVector::ForwardVector).GetSafeNormal(); const FVector P = Sc->OnGround(C + T1 * 1000.f, 120.f);
+				Me->SetActorLocation(P, false, nullptr, ETeleportType::TeleportPhysics); PC->SetControlRotation((Sc->Pos + U * 150.f - P).Rotation()); }
+			if (N == 3) { const FVector Eye = Me->GetActorLocation(); PC->SetControlRotation((Sc->Pos + Sc->UpAt(Sc->Pos) * 150.f - Eye).Rotation()); }
 			if (N == 4) { Shot(TEXT("crater")); Sc->Snap(); }
 			if (N == 7) { Shot(TEXT("photo")); UE_LOG(LogTemp, Display, TEXT("Lunar: scribeend state=%d level=%d"), Sc->EndState, E->GetLevel(TEXT("scribe_end"))); }
 			if (N == 12) { Shot(TEXT("dossier")); UE_LOG(LogTemp, Display, TEXT("Lunar: scribeend state=%d"), Sc->EndState); }

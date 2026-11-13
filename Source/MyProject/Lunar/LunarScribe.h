@@ -43,6 +43,9 @@ public:
 	FVector BoardAt() const;
 	/** KONEC PÍSAŘ: po celé větě ze znaků stojí Písař v noci uprostřed Kráteru ticha. Vyfocený je na fotce Tomáš, který píše jeho rukama. */
 	void StartShrine();
+	/** Měsíc je koule: „nahoru“ v bodě a bod na zemi (Kráter ticha je daleko od pólu, tam neplatí Z). */
+	FVector UpAt(const FVector& P) const;
+	FVector OnGround(const FVector& P, float Off) const;
 	bool bShrine = false, bTestNoEnd = false;
 	int32 EndState = 0;   // 0 nic, 1 fotka Tomáše, 2 spis
 	float EndT = 0.f;
