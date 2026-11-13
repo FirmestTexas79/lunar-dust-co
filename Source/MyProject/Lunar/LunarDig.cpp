@@ -506,7 +506,9 @@ static FAutoConsoleCommandWithWorld GDigTest(TEXT("lunar.wrecktest"), TEXT("Dig 
 			if (!D || !Eco || !Me) { return; }
 			if (N == 1) { GEngine->Exec(W, TEXT("lunar.day")); }
 			if (N == 2) { D->TestAt(FVector(1300.f, 300.f, 200.f), FVector(0.f, 0.f, 150.f), false); }
-			if (N == 4) { Shot(TEXT("wreck_out")); }
+			if (N == 2) { W->GetTimerManager().SetTimerForNextTick([W]() { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Screenshots/dig_02_wreck_out.png"), true, false); }); }
+			if (N == 3) { D->TestAt(FVector(1500.f, 900.f, 1100.f), FVector(0.f, 0.f, 100.f), false); }   // shora
+			if (N == 4) { Shot(TEXT("wreck_top")); UE_LOG(LogTemp, Display, TEXT("Lunar: digtest me %s wreck %s dist %.0f"), *Me->GetActorLocation().ToString(), *D->WreckAt().ToString(), FVector::Dist(Me->GetActorLocation(), D->WreckAt())); }
 			if (N == 5) { D->TestAt(FVector(-1100.f, -900.f, 300.f), FVector(200.f, 0.f, 100.f), false); }
 			if (N == 7) { Shot(TEXT("wreck_side")); }
 			if (N == 8) { D->TestAt(FVector(330.f, 40.f, 150.f), FVector(-300.f, -80.f, 140.f), true); Me->bFlash = true; }
