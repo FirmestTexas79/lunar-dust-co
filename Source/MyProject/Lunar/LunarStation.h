@@ -47,6 +47,7 @@ public:
 	float AirP = 1.f;
 	int32 AirCycle = 0;
 	void AirE(bool bOuter, class ULunarEconomySubsystem* Eco);
+	void AirAuto(class ULunarEconomySubsystem* Eco);
 	/** Střed vitríny s houbami (před ní, svět). */
 	FVector ShelfAt() const { return GetActorTransform().TransformPosition(ShelfRel); }
 
@@ -85,6 +86,7 @@ public:
 	UPROPERTY() UStaticMeshComponent* DictLed = nullptr;
 	float DictT = 0.f;
 	UPROPERTY() class UPointLightComponent* AirLamp = nullptr;
+	UPROPERTY() UStaticMeshComponent* AirBtn = nullptr;   // velké tlačítko PŘETLAKOVAT v komoře
 	UPROPERTY() TArray<UStaticMeshComponent*> AirBulbs;
 	float OuterOpen = 0.f;
 	float LostOpenT = 0.f;

@@ -238,6 +238,13 @@ void ALunarStation::BuildHouse()
 		AirLamp->SetIntensityUnits(ELightUnits::Candelas); AirLamp->SetIntensity(12.f); AirLamp->SetAttenuationRadius(500.f); AirLamp->SetCastShadows(false); AirLamp->RegisterComponent();
 		for (const float X : { -90.f, 90.f }) { AirBulbs.Add(NoColM(Part(TEXT("Cube"), FVector(X, HallY + 328, 245), FVector(0.12f, 0.04f, 0.12f), FLinearColor(0.2f, 1.f, 0.3f), FRotator::ZeroRotator, 5.f))); }
 		Text(FVector(0, HallY + 340, 300), 13.f, FLinearColor(0.85f, 0.8f, 0.7f), TEXT("PŘECHODOVÁ KOMORA"));
+		// velké tlačítko PŘETLAKOVAT na boční stěně komory: jedním stiskem zavře oboje dveře, přetlakuje a otevře ty druhé
+		Part(TEXT("Cube"), FVector(132, HallY + 165, 135), FVector(0.06f, 0.75f, 0.9f), FLinearColor(0.9f, 0.62f, 0.05f));            // žlutá deska
+		for (int32 K = 0; K < 4; ++K) { NoCol(Part(TEXT("Cube"), FVector(128.5f, HallY + 165 - 28 + K * 19, 135), FVector(0.01f, 0.07f, 0.88f), ScDark, FRotator(0.f, 0.f, 30.f))); } // černé šrafy
+		NoCol(Part(TEXT("Cube"), FVector(128, HallY + 165, 135), FVector(0.02f, 0.5f, 0.5f), ScDark));
+		AirBtn = Part(TEXT("Cylinder"), FVector(118, HallY + 165, 135), FVector(0.36f, 0.36f, 0.2f), FLinearColor(0.9f, 0.05f, 0.03f), FRotator(0.f, 0.f, 90.f), 1.2f);
+		AirBtn->SetRelativeRotation(FRotator(90.f, 0.f, 0.f));
+		Text(FVector(120, HallY + 165, 200), 12.f, FLinearColor(1.f, 0.75f, 0.2f), TEXT("PŘETLAKOVAT  [E]"));
 	}
 	Part(TEXT("Cube"), FVector(0, 0, 2), FVector(2 * HallX / 100.f, 2 * HallY / 100.f, 0.04f), ScFloor);
 	Part(TEXT("Cube"), FVector(0, 0, 650), FVector(2 * HallX / 100.f + 0.2f, 2 * HallY / 100.f + 0.4f, 0.2f), ScWhite); // střecha haly
@@ -743,6 +750,17 @@ bool ALunarStation::DrawLost(ALunarHUD* H) const
 	return true;
 }
 
+void ALunarStation::AirAuto(ULunarEconomySubsystem* Eco)
+{
+	auto Msg = [&](const TCHAR* T) { if (Eco) { Eco->ShowMessage(FText::FromString(T), 3.f); } };
+	if (AirCycle != 0) { Msg(TEXT("Komora se právě přetlakovává...")); return; }
+	const bool bOut = AirP >= 0.5f;                                                  // natlakováno = jdeš ven
+	bDoorShut = true; bOuterShut = true; AirCycle = bOut ? -1 : 1;
+	if (AirBtn) { LunarAudio::PlayAt(this, TEXT("SFX_Clunk"), AirBtn->GetComponentLocation(), 0.9f, 1500.f); }
+	LunarAudio::PlayAt(this, TEXT("SFX_Static_Burst"), OuterDoor->GetComponentLocation(), 0.8f, 1800.f);
+	Msg(bOut ? TEXT("ODTLAKOVÁNÍ: obojí dveře zavřeny, za 4 s se otevřou vnější.") : TEXT("NATLAKOVÁNÍ: obojí dveře zavřeny, za 4 s se otevřou vnitřní."));
+}
+
 void ALunarStation::AirE(bool bOuter, ULunarEconomySubsystem* Eco)
 {
 	bool& bShut = bOuter ? bOuterShut : bDoorShut;
@@ -1118,6 +1136,7 @@ void ALunarStation::Build(int32 InKind)
 void ALunarStation::Use(ULunarEconomySubsystem* Eco, APlayerController* PC, UPrimitiveComponent* Hit, const FVector* HitAt)
 {
 	const bool bOuterAim = Kind == 3 && OuterDoor && HitAt && FVector::Dist(*HitAt, OuterDoor->GetComponentLocation()) < 240.0 && FVector::Dist(*HitAt, OuterDoor->GetComponentLocation()) < FVector::Dist(*HitAt, Door->GetComponentLocation());
+	if (Kind == 3 && AirBtn && (Hit == AirBtn || (HitAt && FVector::Dist(*HitAt, AirBtn->GetComponentLocation()) < 70.0))) { AirAuto(Eco); return; }
 	if (bOuterAim || (Kind == 3 && Door && HitAt && FVector::Dist(*HitAt, Door->GetComponentLocation()) < 260.0)) // přechodová komora: vždy jen jedny dveře otevřené
 	{
 		AirE(bOuterAim, Eco);

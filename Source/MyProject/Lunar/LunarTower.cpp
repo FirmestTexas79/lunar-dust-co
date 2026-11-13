@@ -61,7 +61,8 @@ ALunarTower::ALunarTower()
 	Spot->SetupAttachment(Head);
 	for (UStaticMeshComponent* C : { Beam, Lens }) { C->SetCollisionEnabled(ECollisionEnabled::NoCollision); C->SetCastShadow(false); C->SetVisibility(false); }
 	Spot->SetVisibility(false);
-	Spot->SetCastShadows(false);
+	Spot->SetCastShadows(true);                 // bez stínů svítil reflektor skrz stěny dovnitř základny
+	Spot->SetShadowResolutionScale(0.5f); Spot->MaxDrawDistance = 9000.f; Spot->MaxDistanceFadeRange = 1500.f;
 }
 
 USceneComponent* ALunarTower::GetHead() const { return Head; }
@@ -112,6 +113,7 @@ void ALunarTower::Setup(ETowerKind InKind, ALunarPlanet* Pl)
 		Spot->SetRelativeLocation(MuzzleLocal[K]);
 		Spot->SetIntensityUnits(ELightUnits::Candelas);
 		Spot->SetIntensity(9000.f);
+		Spot->SetCastShadows(true); Spot->SetShadowResolutionScale(0.5f);
 		Spot->SetAttenuationRadius(Len * 1.2f);
 		Spot->SetInnerConeAngle(LightHalfAngle * 0.6f);
 		Spot->SetOuterConeAngle(LightHalfAngle + 2.f);
