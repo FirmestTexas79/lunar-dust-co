@@ -92,6 +92,23 @@ void ALunarHUD::DrawHUD()
 	{
 		return;
 	}
+	// CRT: velká okna (obchody, inventář, pauza) dostanou na konci snímku scanlines, jantarový nádech a běžící obnovovací pruh
+	struct FCrtPass
+	{
+		ALunarHUD* H; double Tm; TArray<FVector4f> Rects;
+		~FCrtPass()
+		{
+			if (!H || !H->GetCv()) { return; }
+			const float Sc = H->GetCv()->SizeY / 720.f;
+			for (const FVector4f& R : Rects)
+			{
+				H->DrawRect(FLinearColor(1.f, 0.6f, 0.15f, 0.025f), R.X, R.Y, R.Z, R.W);
+				for (float Y = R.Y + 2.f; Y < R.Y + R.W - 2.f; Y += 3.f * Sc) { H->DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.14f), R.X + 3.f, Y, R.Z - 6.f, Sc); }
+				const float Band = R.Y + FMath::Fmod(static_cast<float>(Tm) * 90.f * Sc, R.W);   // obnovovací pruh
+				H->DrawRect(FLinearColor(1.f, 0.8f, 0.5f, 0.035f), R.X + 3.f, Band, R.Z - 6.f, 26.f * Sc);
+			}
+		}
+	} Crt{ this, GetWorld()->GetRealTimeSeconds(), {} };
 	if (const AMyProjectCharacter* RP = Cast<AMyProjectCharacter>(PC->GetPawn()); RP && RP->RobotPickT > 0.f) // podržení PMB na robotovi: kroužek kolem kurzoru
 	{
 		const float CX = Canvas->SizeX * 0.5f, CY = Canvas->SizeY * 0.5f, Rr = 26.f * Canvas->SizeY / 720.f;
@@ -147,10 +164,10 @@ void ALunarHUD::DrawHUD()
 	// paleta (stejná jako ikony v Tools/make_ui_icons.py): tmavé grafitové panely do modra, oranžová značky, zlatá pro kredity
 	// (barvy jsou lineární, plátno je převádí do sRGB: 0.03 vypadá jako tmavě šedá 47/255)
 	// HUD v2 (Tools/make_ui_crt.py): panely nesou barvu v textuře (Panel = bílý odstín), text v teplém fosforu, akcent jantar
-	const FLinearColor Panel(1.f, 1.f, 1.f, 0.96f), PanelFlat(0.02f, 0.022f, 0.018f, 0.94f), Row(0.05f, 0.05f, 0.04f), Light(0.93f, 0.88f, 0.74f),
+	const FLinearColor Panel(1.f, 1.f, 1.f, 0.96f), PanelFlat(0.02f, 0.022f, 0.018f, 0.94f), Row(0.04f, 0.033f, 0.02f, 0.62f), Light(0.93f, 0.88f, 0.74f),
 		Dim(0.48f, 0.45f, 0.38f), Orange(1.f, 0.55f, 0.1f), Blue(0.3f, 0.6f, 0.9f), Green(0.45f, 0.95f, 0.5f),
 		Dark(0.012f, 0.012f, 0.01f), Border(0.42f, 0.35f, 0.24f), Red(0.92f, 0.22f, 0.12f),
-		Header(0.035f, 0.042f, 0.06f), Chip(0.01f, 0.012f, 0.018f), Cyan(0.4f, 0.78f, 0.96f);
+		Header(0.07f, 0.045f, 0.015f), Chip(0.008f, 0.008f, 0.006f, 0.9f), Cyan(0.4f, 0.78f, 0.96f);
 
 	auto Rect = [&](const FLinearColor& C, float X, float Y, float W, float H) { DrawRect(C, X * S, Y * S, W * S, H * S); };
 	auto Text = [&](const FString& T, float X, float Y, const FLinearColor& C, float Scale) { DrawText(T, C, X * S, Y * S, Font, Scale * S); };
@@ -171,13 +188,14 @@ void ALunarHUD::DrawHUD()
 		}
 		return true;
 	};
-	auto Box = [&](const FLinearColor& C, float X, float Y, float W, float H, float R = 10.f) { if (!Nine(C == Panel ? TEXT("panel") : TEXT("tile"), C, X, Y, W, H, R)) { Rect(C, X, Y, W, H); } };   // CRT panel jen pro hlavní plochy, barevné čipy a tlačítka hladká dlaždice
+	auto Box = [&](const FLinearColor& C, float X, float Y, float W, float H, float R = 10.f) { if (!Nine(C == Panel ? TEXT("panel") : TEXT("tile"), C, X, Y, W, H, R)) { Rect(C, X, Y, W, H); } if (C == Panel && W >= 300.f && H >= 200.f) { Crt.Rects.Add(FVector4f(X * S, Y * S, W * S, H * S)); } };   // CRT panel jen pro hlavní plochy, barevné čipy a tlačítka hladká dlaždice
 	auto Frame = [&](const FLinearColor& C, float X, float Y, float W, float H, float R = 10.f)
 	{
 		if (!Nine(TEXT("frame"), C, X, Y, W, H, R)) { Rect(C, X, Y, W, 2); Rect(C, X, Y + H - 2, W, 2); Rect(C, X, Y, 2, H); Rect(C, X + W - 2, Y, 2, H); }
 	};
 	auto Shadow = [&](float X, float Y, float W, float H) { Nine(TEXT("shadow"), FLinearColor(0.f, 0.f, 0.f, 0.7f), X - 16, Y - 10, W + 32, H + 32, 32.f); };
-	auto Icon = [&](const TCHAR* Name, float X, float Y, float Sz, const FLinearColor& C = FLinearColor::White)
+	const FLinearColor Phos(1.f, 0.78f, 0.48f);   // ikony jako na jantarovém monitoru
+	auto Icon = [&](const TCHAR* Name, float X, float Y, float Sz, const FLinearColor& C = FLinearColor(1.f, 0.78f, 0.48f))
 	{
 		if (UTexture2D* T = UiTex(Name)) { DrawTexture(T, X * S, Y * S, Sz * S, Sz * S, 0.f, 0.f, 1.f, 1.f, C); }
 	};
@@ -185,18 +203,18 @@ void ALunarHUD::DrawHUD()
 	float MX = 0.f, MY = 0.f;
 	PC->GetMousePosition(MX, MY);
 	const bool bClick = (bPause || bInventory || Eco->IsShopOpen() || Eco->IsMenuOpen() || Eco->StationMenu != 0) && PC->WasInputKeyJustPressed(EKeys::LeftMouseButton);
-	auto Button = [&](float X, float Y, float W, float H, const FString& Label, bool bOn, const FLinearColor& Fill) -> bool
+	auto Button = [&](float X, float Y, float W, float H, const FString& Label, bool bOn, const FLinearColor& Fill) -> bool   // CRT tlačítko: černé sklo, rámeček v barvě, při najetí rozsvícené
 	{
 		const bool bHover = MX >= X * S && MX <= (X + W) * S && MY >= Y * S && MY <= (Y + H) * S;
-		if (bOn)
-		{
-			Box(FLinearColor(Fill.R * 0.55f, Fill.G * 0.55f, Fill.B * 0.55f), X, Y + 3, W, H, 9.f); // spodní hrana = tlačítko vystupuje
-			Box(bHover ? FLinearColor(FMath::Min(Fill.R * 1.15f, 1.f), FMath::Min(Fill.G * 1.15f, 1.f), FMath::Min(Fill.B * 1.15f, 1.f)) : Fill, X, Y, W, H, 9.f);
-		}
-		else { Box(Chip, X, Y, W, H, 9.f); Frame(Border, X, Y, W, H, 9.f); }
+		const FLinearColor Acc = bOn ? Fill : Dim;
+		Box(Chip, X, Y, W, H, 6.f);
+		if (bOn && bHover) { Box(FLinearColor(Acc.R, Acc.G, Acc.B, 0.9f), X + 2, Y + 2, W - 4, H - 4, 5.f); }
+		else if (bOn) { Rect(FLinearColor(Acc.R, Acc.G, Acc.B, 0.12f), X + 3, Y + 3, W - 6, H - 6); }
+		Frame(bOn ? Acc : Border, X, Y, W, H, 6.f);
 		float TW = 0.f, TH = 0.f;
-		GetTextSize(Label, TW, TH, Font, 0.7f * S);
-		DrawText(Label, bOn ? Dark : Dim, X * S + (W * S - TW) * 0.5f, Y * S + (H * S - TH) * 0.5f, Font, 0.7f * S);
+		const FString L = bOn && bHover ? TEXT("> ") + Label : Label;
+		GetTextSize(L, TW, TH, Font, 0.7f * S);
+		DrawText(L, bOn ? (bHover ? Dark : Acc) : Dim, X * S + (W * S - TW) * 0.5f, Y * S + (H * S - TH) * 0.5f, Font, 0.7f * S);
 		return bOn && bClick && bHover;
 	};
 
@@ -1292,7 +1310,7 @@ void ALunarHUD::DrawHUD()
 			const float TX = SX + 24 + (I % TileCols) * (TileW + 12.f), TY = 112 + (I / TileCols) * 196;
 			const bool bHit = StHit(TX, TY, TileW, 184);
 			if (bHit) { StSel = I; }
-			Box(StSel == I ? FLinearColor(0.085f, 0.05f, 0.025f) : Row, TX, TY, TileW, 184, 14.f);
+			Box(StSel == I ? FLinearColor(0.35f, 0.2f, 0.04f, 0.5f) : Row, TX, TY, TileW, 184, 14.f);
 			Frame(StSel == I ? Orange : Border, TX, TY, TileW, 184, 14.f);
 			Box(Chip, TX + TileW * 0.5f - 48, TY + 12, 96, 90, 12.f);
 			Icon(Ico, TX + TileW * 0.5f - 42, TY + 15, 84);
@@ -1304,7 +1322,7 @@ void ALunarHUD::DrawHUD()
 		auto ListRow = [&](int32 I, float RY, float RH, const TCHAR* Ico, const FString& Name, bool bActive)
 		{
 			if (StHit(SX + 24, RY, 620, RH)) { StSel = I; }
-			Box(StSel == I ? FLinearColor(0.085f, 0.05f, 0.025f) : Row, SX + 24, RY, 620, RH, 12.f);
+			Box(StSel == I ? FLinearColor(0.35f, 0.2f, 0.04f, 0.5f) : Row, SX + 24, RY, 620, RH, 12.f);
 			Frame(StSel == I ? Orange : Border, SX + 24, RY, 620, RH, 12.f);
 			Box(Chip, SX + 32, RY + 6, RH - 12, RH - 12, 9.f);
 			Icon(Ico, SX + 34, RY + 8, RH - 16, bActive ? FLinearColor::White : FLinearColor(1.f, 1.f, 1.f, 0.35f));
@@ -1313,7 +1331,12 @@ void ALunarHUD::DrawHUD()
 		// úroveň jako řada zaoblených dílků
 		auto Pips = [&](float X, float Y, int32 Lv, int32 Max)
 		{
-			for (int32 K = 0; K < Max; ++K) { Box(Lv > K ? Green : Chip, X + K * 26, Y, 20, 20, 5.f); if (Lv <= K) { Frame(Border, X + K * 26, Y, 20, 20, 5.f); } }
+			UTexture2D* Sg = UiTex(TEXT("bar_seg")); UTexture2D* Gl = UiTex(TEXT("bar_glass"));
+			for (int32 K = 0; K < Max; ++K)
+			{
+				if (Gl) { DrawTexture(Gl, (X + K * 26) * S, (Y + 3) * S, 22 * S, 14 * S, 0.f, 0.f, 1.f, 1.f, FLinearColor::White); }
+				if (Lv > K) { if (Sg) { DrawTexture(Sg, (X + K * 26) * S, (Y + 3) * S, 22 * S, 14 * S, 0.1f * K, 0.f, 0.12f, 1.f, Green); } else { Box(Green, X + K * 26, Y, 20, 20, 5.f); } }
+			}
 		};
 		const float DX = SX + 664;
 		// detail vpravo: velká ikona, název, popis; vrací Y pod popisem
@@ -1341,7 +1364,7 @@ void ALunarHUD::DrawHUD()
 		Rect(Header, SX, 80, 928, 20);
 		Rect(Orange, SX, 100, 928, 3);
 		Icon(bGarage ? TEXT("garage") : bBuildMenu ? TEXT("build") : bBuyMenu ? TEXT("tools") : TEXT("up_tool"), SX + 18, 40, 52);
-		Text(bGarage ? TEXT("GARÁŽ") : bBuildMenu ? TEXT("STAVĚT") : bBuyMenu ? TEXT("NÁSTROJE") : TEXT("VYLEPŠENÍ NÁSTROJŮ"), SX + 82, 42, Light, 0.95f);
+		Text(FString(TEXT("> ")) + (bGarage ? TEXT("GARÁŽ") : bBuildMenu ? TEXT("STAVĚT") : bBuyMenu ? TEXT("NÁSTROJE") : TEXT("VYLEPŠENÍ NÁSTROJŮ")) + (FMath::Fmod(GetWorld()->GetRealTimeSeconds(), 1.f) < 0.5f ? TEXT("_") : TEXT(" ")), SX + 82, 42, Orange, 0.95f);
 		Text(bGarage ? TEXT("vozidla a jejich vylepšení") : bBuildMenu ? TEXT("pásy, stroje a automatizace") : bBuyMenu ? TEXT("nákup a výběr nástrojů do slotů 1 a 2") : TEXT("větší kontejnery nástrojů"), SX + 84, 72, Dim, 0.5f);
 		{
 			const FString Cs = FString::Printf(TEXT("%.0f kr"), Eco->GetCredits());
