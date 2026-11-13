@@ -1,6 +1,7 @@
 #include "Lunar/LunarHUD.h"
 #include "Misc/FileHelper.h"
 #include "Lunar/LunarSupply.h"
+#include "Lunar/LunarVault.h"
 #include "Lunar/LunarGod.h"
 #include "Lunar/LunarSuit.h"
 #include "Lunar/LunarPower.h"
@@ -74,10 +75,10 @@ UTexture2D* ALunarHUD::UiTex(const TCHAR* Name)
 }
 
 // ponytail: achievementy = bitová maska v ini + jedno vyskakovací okno; seznam/obrazovka achievementů až bude potřeba
-namespace { double GAchT = -1.0; int32 GAchId = 0; const TCHAR* const GAchIcon[9] = { TEXT("ach_musk"), TEXT("ach_lenka"), TEXT("ach_queen"), TEXT("ach_void"), TEXT("ach_mycel"), TEXT("ach_tapes"), TEXT("ach_tapes"), TEXT("ach_scribe"), TEXT("ach_burial") };
-	const TCHAR* const GAchName[9] = { TEXT("Odlet s Elonem"), TEXT("Objevila jsi Lenku Blue"), TEXT("Královrah"), TEXT("Pohlcen"), TEXT("Rozpuštěn"), TEXT("Poslední píseň"), TEXT("Správce"), TEXT("Písař"), TEXT("Pohřeb") };
-	const TCHAR* const GAchText[9] = { TEXT("Dokonči hru: odleť s Elonem."), TEXT("Najdi tajný sklep pod základnou."), TEXT("Zabij pavoučí královnu na odvrácené straně Měsíce."), TEXT("Skrytý konec: něco tě potřetí dostihlo."), TEXT("Skrytý konec: ochutnal jsi, co rostlo mezi hvězdami."), TEXT("Najdi Lenčiny tři kazety a vyslechni ji do konce."), TEXT("Skrytý konec: převzal jsi směnu na rádiu."), TEXT("Skrytý konec: vyfotil jsi, kdo píše do prachu."), TEXT("Konec: posádka odpočívá v Kráteru ticha.") };
-	constexpr int32 GAchN = 9; }
+namespace { double GAchT = -1.0; int32 GAchId = 0; const TCHAR* const GAchIcon[10] = { TEXT("ach_musk"), TEXT("ach_lenka"), TEXT("ach_queen"), TEXT("ach_void"), TEXT("ach_mycel"), TEXT("ach_tapes"), TEXT("ach_tapes"), TEXT("ach_scribe"), TEXT("ach_burial"), TEXT("ach_elder") };
+	const TCHAR* const GAchName[10] = { TEXT("Odlet s Elonem"), TEXT("Objevila jsi Lenku Blue"), TEXT("Královrah"), TEXT("Pohlcen"), TEXT("Rozpuštěn"), TEXT("Poslední píseň"), TEXT("Správce"), TEXT("Písař"), TEXT("Pohřeb"), TEXT("Čtenář") };
+	const TCHAR* const GAchText[10] = { TEXT("Dokonči hru: odleť s Elonem."), TEXT("Najdi tajný sklep pod základnou."), TEXT("Zabij pavoučí královnu na odvrácené straně Měsíce."), TEXT("Skrytý konec: něco tě potřetí dostihlo."), TEXT("Skrytý konec: ochutnal jsi, co rostlo mezi hvězdami."), TEXT("Najdi Lenčiny tři kazety a vyslechni ji do konce."), TEXT("Skrytý konec: převzal jsi směnu na rádiu."), TEXT("Skrytý konec: vyfotil jsi, kdo píše do prachu."), TEXT("Konec: posádka odpočívá v Kráteru ticha."), TEXT("Otevři Kodex nekonečna pod Obrazcem a vyslechni Prastarého.") };
+	constexpr int32 GAchN = 10; }
 
 UFont* ALunarHUD::TermFont()
 {
@@ -596,6 +597,7 @@ void ALunarHUD::DrawHUD()
 	if (ALunarPower* Pw = ALunarPower::Get(GetWorld())) { Pw->Draw(this); }                      // proud a kyslík základny, [E] ENERGIE
 	if (ALunarSuit* Su = ALunarSuit::Get(GetWorld())) { Su->Draw(this); }                        // [E] SKAFANDR
 	if (ALunarContract* Ct = ALunarContract::Get(GetWorld())) { Ct->Draw(this); }                // denní zakázka
+	if (ALunarVault* Vt = ALunarVault::Get(GetWorld())) { Vt->Draw(this); }                       // trhlina, kostka, Kodex, Prastarý
 	if (ALunarSupply* Sp = ALunarSupply::Get(GetWorld())) { Sp->Draw(this); }                    // [E] bedna se zásobami
 	if (ALunarGod* Gd = ALunarGod::Get(GetWorld()); Gd && Gd->Draw(this)) { return; }            // režim tvůrce (F8)
 	if (ALunarDayOne* D1 = ALunarDayOne::Get(GetWorld()); D1 && D1->Draw(this)) { return; } // kapitola DEN 1 (titulky na konci)

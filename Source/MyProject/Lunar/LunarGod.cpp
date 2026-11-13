@@ -18,6 +18,7 @@
 #include "Lunar/LunarBellwether.h"
 #include "Lunar/LunarMycelium.h"
 #include "Lunar/LunarRadio.h"
+#include "Lunar/LunarVault.h"
 #include "Lunar/LunarTools.h"
 #include "Lunar/LunarEconomySubsystem.h"
 #include "MyProjectCharacter.h"
@@ -34,14 +35,16 @@
 namespace
 {
 	struct FGodBtn { int32 Col; const TCHAR* Label; };
-	// sloupce: 0 BŮH, 1 UDÁLOSTI, 2 MÍSTA, 3 KONCE
+	// sloupce: 0 BŮH, 1 UDÁLOSTI, 2 MÍSTA, 3 KONCE, 4 KOSTKA
 	const FGodBtn GodBtns[] = {
 		{ 0, TEXT("BŮH: zapnout / vypnout") }, { 0, TEXT("Den") }, { 0, TEXT("Noc") }, { 0, TEXT("+10 000 kr") }, { 0, TEXT("Vše vylepšit") }, { 0, TEXT("Doplnit proud a kyslík") }, { 0, TEXT("Magnet do ruky") },
 		{ 1, TEXT("Bytost za obzorem") }, { 1, TEXT("Průlet bytosti") }, { 1, TEXT("Písař") }, { 1, TEXT("Klepání na komoru") }, { 1, TEXT("Kroky za zády") }, { 1, TEXT("Svítilna zhasne") },
 		{ 1, TEXT("Výpadek proudu") }, { 1, TEXT("Zásobovací raketa") }, { 1, TEXT("Cizí raketa") }, { 1, TEXT("Prach v hale") }, { 1, TEXT("Lež na mapě a terminálu") }, { 1, TEXT("Signál jde za tebou") },
 		{ 2, TEXT("Základna") }, { 2, TEXT("Místnost ENERGIE") }, { 2, TEXT("Vrak 211") }, { 2, TEXT("Obrazec pod prachem") }, { 2, TEXT("Prach posádky (Petr)") }, { 2, TEXT("Kráter ticha") }, { 2, TEXT("Nová zakázka") }, { 2, TEXT("Zóna zakázky") },
 		{ 3, TEXT("Konec POHŘEB") }, { 3, TEXT("Konec PÍSAŘ") },
-		{ 3, TEXT("Konec BATSIGNAL (odlet)") }, { 3, TEXT("Konec POHLCEN (Bellwether)") }, { 3, TEXT("Konec MYCELIUM") }, { 3, TEXT("Konec SPRÁVCE (rádio)") }, { 3, TEXT("Měsíc uklizený") } };
+		{ 3, TEXT("Konec BATSIGNAL (odlet)") }, { 3, TEXT("Konec POHLCEN (Bellwether)") }, { 3, TEXT("Konec MYCELIUM") }, { 3, TEXT("Konec SPRÁVCE (rádio)") }, { 3, TEXT("Měsíc uklizený") },
+		{ 4, TEXT("Trhlina (vstup)") }, { 4, TEXT("Jeskyně dole") }, { 4, TEXT("Dát 3 krystaly") }, { 4, TEXT("Před dveře kostky") }, { 4, TEXT("Otevřít kostku") },
+		{ 4, TEXT("Ke Kodexu") }, { 4, TEXT("Prastarý promluví") }, { 4, TEXT("Kostku zavřít (reset)") } };
 	constexpr int32 GodN = UE_ARRAY_COUNT(GodBtns);
 	ALunarPlanet* GdPlanet(const UWorld* W) { return W && TActorIterator<ALunarPlanet>(const_cast<UWorld*>(W)) ? *TActorIterator<ALunarPlanet>(const_cast<UWorld*>(W)) : nullptr; }
 }
@@ -165,6 +168,14 @@ void ALunarGod::Run(int32 Id)
 	else if (L == TEXT("Zóna zakázky")) { if (const ALunarContract* Ct = ALunarContract::Get(W)) { TArray<FVector> P; Ct->MapPoints(P); if (P.Num()) { TeleportTo(P[0], 3000.0, 200.0, -6.f); } } }
 	else if (L == TEXT("Konec POHŘEB")) { GEngine->Exec(W, TEXT("lunar.dig urn")); if (ALunarDig* Dg = ALunarDig::Get(W)) { Dg->EndState = 1; Dg->EndT = 0.f; } }
 	else if (L == TEXT("Konec PÍSAŘ")) { GEngine->Exec(W, TEXT("lunar.scribeend")); }
+	else if (ALunarVault* Vt = ALunarVault::Get(W); Vt && GodBtns[Id].Col == 4)
+	{
+		if (L.StartsWith(TEXT("Trhlina"))) { Vt->GoHole(); } else if (L.StartsWith(TEXT("Jeskyně"))) { Vt->GoDown(); }
+		else if (L.StartsWith(TEXT("Dát"))) { Vt->GiveCrystals(); } else if (L.StartsWith(TEXT("Před"))) { Vt->GoDoor(); }
+		else if (L.StartsWith(TEXT("Otevřít"))) { Vt->GoDoor(); Vt->OpenNow(); } else if (L.StartsWith(TEXT("Ke Kodexu"))) { if (Vt->State < 2) { Vt->State = 2; Vt->OT = 20.f; } Vt->GoBook(); }
+		else if (L.StartsWith(TEXT("Prastarý"))) { Vt->GoBook(); Vt->StartBook(); } else { Vt->ResetAll(); }
+		Close();
+	}
 	else if (L.StartsWith(TEXT("Konec ")) || L == TEXT("Měsíc uklizený"))
 	{
 		SetGod(false); Close();
@@ -210,10 +221,10 @@ bool ALunarGod::Draw(ALunarHUD* H)
 	H->DrawRect(Amber, X0, Y0 + 58.f * S, W, 2.f * S);
 	H->DrawText(TEXT("> REŽIM TVŮRCE"), Amber, X0 + 20.f * S, Y0 + 12.f * S, F, 0.9f * S);
 	H->DrawText(bGod ? TEXT("BŮH: ZAPNUTO") : TEXT("BŮH: vypnuto"), bGod ? FLinearColor(0.4f, 1.f, 0.5f) : Dim, X0 + W - 220.f * S, Y0 + 20.f * S, F, 0.6f * S);
-	static const TCHAR* const Heads[4] = { TEXT("BŮH"), TEXT("UDÁLOSTI"), TEXT("MÍSTA"), TEXT("KONCE") };
-	int32 Row[4] = { 0, 0, 0, 0 };
-	const float CW = (W - 50.f * S) / 4.f;
-	for (int32 Cl = 0; Cl < 4; ++Cl) { H->DrawText(Heads[Cl], Light, X0 + 20.f * S + Cl * (CW + 3.f * S), Y0 + 72.f * S, F, 0.6f * S); }
+	static const TCHAR* const Heads[5] = { TEXT("BŮH"), TEXT("UDÁLOSTI"), TEXT("MÍSTA"), TEXT("KONCE"), TEXT("KOSTKA") };
+	int32 Row[5] = { 0, 0, 0, 0, 0 };
+	const float CW = (W - 50.f * S) / 5.f;
+	for (int32 Cl = 0; Cl < 5; ++Cl) { H->DrawText(Heads[Cl], Light, X0 + 20.f * S + Cl * (CW + 3.f * S), Y0 + 72.f * S, F, 0.6f * S); }
 	for (int32 I = 0; I < GodN; ++I)
 	{
 		const int32 Cl = GodBtns[I].Col;
