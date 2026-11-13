@@ -780,7 +780,7 @@ void ALunarHUD::DrawHUD()
 		{ // náplň: popraskaný prach na černém skle (dílek ukazatele na výšku), ryska na hladině
 			const float FX = TX + 10, FY = TY + 10, FW = TW - 20, FH = TH - 20, Hh = FH * InvFill;
 			if (UTexture2D* Gl = UiTex(TEXT("bar_glass"))) { DrawTexture(Gl, FX * S, FY * S, FW * S, FH * S, 0.f, 0.f, 1.f, 1.f, FLinearColor::White); }
-			if (UTexture2D* Sg = UiTex(TEXT("bar_seg")); Sg && Hh > 0.5f) { DrawTexture(Sg, FX * S, (FY + FH - Hh) * S, FW * S, Hh * S, 0.f, 0.f, 1.f, InvFill, InvFill >= 1.f ? Orange : FLinearColor(0.78f, 0.66f, 0.45f)); }
+			if (UTexture2D* Sg = UiTex(TEXT("bar_seg")); Sg && Hh > 0.5f) { DrawTexture(Sg, FX * S, (FY + FH - Hh) * S, FW * S, Hh * S, 0.1f, 0.f, 0.18f, InvFill, InvFill >= 1.f ? Orange : FLinearColor(0.78f, 0.66f, 0.45f)); }
 			else if (Hh > 0.5f) { Rect(InvFill >= 1.f ? Orange : FLinearColor(0.79f, 0.72f, 0.61f), FX, FY + FH - Hh, FW, Hh); }
 			if (InvFill > 0.02f && InvFill < 0.99f) { Rect(FLinearColor(0.95f, 0.93f, 0.88f, 0.9f), FX - 2, FY + FH - Hh - 1, FW + 4, 2); }
 		}
