@@ -22,6 +22,7 @@
 #include "UnrealClient.h"
 #include "Misc/Paths.h"
 #include "TimerManager.h"
+#include "Misc/ScopeExit.h"
 
 namespace
 {
@@ -42,6 +43,19 @@ namespace
 		{ TEXT("LENKA"), TEXT("LENKA BLUE, zpěvačka"), 4, { TEXT("Kapsle 7 má nejlepší akustiku na Měsíci. Večer koncert, kdo přijde, dostane kafe."),
 			TEXT("Někdo mi v noci odpovídá. Stejnou melodií, o půl tónu níž."), TEXT("Zrcátko ukazuje víc lidí, než je v kapsli."),
 			TEXT("Budu zpívat dál. Dokud zpívám, nepřijde.") } } };
+}
+
+namespace
+{
+	// plocha: složky a v nich ikony; Cmd = příkaz pro výpis (Submit), # = zvláštní pohled
+	struct FIcon { const TCHAR* Name; const TCHAR* Ico; const TCHAR* Cmd; };
+	const FIcon TmIcons[4][5] = {
+		{ { TEXT("Stav"), TEXT("hud_hp"), TEXT("STAV") }, { TEXT("Vchody"), TEXT("#door"), TEXT("DVERE") }, { TEXT("Zavřít vše"), TEXT("#lock"), TEXT("DVERE ZAVRIT") }, { TEXT("Kamery"), TEXT("hud_cam"), TEXT("KAMERY") }, { nullptr, nullptr, nullptr } },
+		{ { TEXT("Seznam"), TEXT("hud_mind"), TEXT("POSADKA") }, { TEXT("Tomáš"), TEXT("#doc"), TEXT("ZAZNAM TOMAS") }, { TEXT("Petr"), TEXT("#doc"), TEXT("ZAZNAM PETR") }, { TEXT("Mirek"), TEXT("#doc"), TEXT("ZAZNAM MIREK") }, { TEXT("Lenka"), TEXT("#doc"), TEXT("ZAZNAM LENKA") } },
+		{ { TEXT("Poznámky"), TEXT("#doc"), TEXT("ZAZNAM ZAMETAC") }, { TEXT("Nová poznámka"), TEXT("#pen"), TEXT("#NOTE") }, { TEXT("Protokoly"), TEXT("#doc"), TEXT("#PROTO") }, { nullptr, nullptr, nullptr }, { nullptr, nullptr, nullptr } },
+		{ { TEXT("Znaky"), TEXT("hud_mind"), TEXT("#GLYPH") }, { TEXT("Fotky"), TEXT("hud_cam"), TEXT("#PHOTOS") }, { TEXT("ZPRÁVA"), TEXT("#mail"), TEXT("#GHOST") }, { nullptr, nullptr, nullptr }, { nullptr, nullptr, nullptr } } };
+	const TCHAR* TmFolders[4] = { TEXT("STANICE"), TEXT("POSÁDKA"), TEXT("ZAMETAČ"), TEXT("???") };
+	int32 TmCount(int32 F) { int32 N = 0; while (N < 5 && TmIcons[F][N].Name) { ++N; } return N; }
 }
 
 ALunarTerminal::ALunarTerminal()
@@ -83,8 +97,8 @@ void ALunarTerminal::Open()
 {
 	ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>(); APlayerController* PC = GetWorld()->GetFirstPlayerController();
 	if (!Eco || !PC) { return; }
-	LunarStationUi::Open(Eco, PC, 9); PC->bShowMouseCursor = false;   // 9 = terminál: postava nebere klávesy
-	bOpen = true; OpenT = 0.f; Input.Reset(); Cmds = 0; CamT = 0.f;
+	LunarStationUi::Open(Eco, PC, 9);   // 9 = terminál: postava nebere klávesy, kurzor myši na plochu
+	bOpen = true; OpenT = 0.f; Input.Reset(); Cmds = 0; CamT = 0.f; Folder = -1; View = 0; Sel = 0; TransT = -1.f;
 	if (Lines.Num() == 0)
 	{
 		Say(TEXT("LUNAR DUST CO.  //  STANICE JIŽNÍ PÓL  //  TERMINÁL HALY  v2.12"));
@@ -102,7 +116,7 @@ void ALunarTerminal::Close()
 	bOpen = false; GhostT = -1.f;
 }
 
-void ALunarTerminal::GhostNow() { GhostT = 0.5f; GhostStep = 0; }
+void ALunarTerminal::GhostNow() { bMail = true; GhostAuto = 0.5f; }
 
 void ALunarTerminal::Submit(const FString& Raw)
 {
@@ -206,7 +220,6 @@ void ALunarTerminal::Submit(const FString& Raw)
 	else if (C == TEXT("ELON")) { Say(TEXT("Odvoz objednán. Čekací doba: neznámá.")); }
 	else { Say(TEXT("NEZNÁMÝ PŘÍKAZ. Zkus POMOC.")); }
 	// od 3. dne se po druhém příkazu občas připojí někdo další (v noci vždy, ve dne jednou za čas)
-	if (Cmds == 2 && GhostT < 0.f && DN && DN->GetDay() >= 3 && (DN->IsDark() || FMath::FRand() < 0.3f)) { GhostT = 2.5f; GhostStep = 0; }
 }
 
 void ALunarTerminal::Tick(float Dt)
@@ -261,7 +274,7 @@ void ALunarTerminal::Tick(float Dt)
 				if (!Lines.IsValidIndex(GhostLine)) { GhostT = -1.f; return; }
 				const int32 N = Lines[GhostLine].Len() - 5;
 				if (N < GhostMsg.Len()) { Lines[GhostLine] += GhostMsg.Mid(N, 1); GhostT = FMath::FRandRange(0.05f, 0.25f); LunarAudio::Play2D(this, TEXT("SFX_Clunk"), 0.05f, 3.f); }
-				else { GhostStep = 2; GhostT = 1.2f; GhostInput = Input; }
+				else { GhostStep = 3; GhostT = 1.5f; }
 			}
 			else if (GhostStep == 2) // tvůj řádek se sám přepíše
 			{
@@ -272,20 +285,85 @@ void ALunarTerminal::Tick(float Dt)
 			else { Input.Reset(); Lines.Add(TEXT("*** UŽIVATEL ??? SE ODPOJIL ***")); Lines.Add(TEXT("")); GhostT = -1.f; }
 		}
 	}
-	// klávesnice (bez diakritiky, příkazy ji nepotřebují; diakritika v ZAPIS se nepíše)
-	if (PC->WasInputKeyJustPressed(EKeys::Escape)) { Close(); return; }
-	if (GhostStep == 2 && GhostT >= 0.f) { return; }
-	static const FKey Keys[] = { EKeys::A, EKeys::B, EKeys::C, EKeys::D, EKeys::E, EKeys::F, EKeys::G, EKeys::H, EKeys::I, EKeys::J, EKeys::K, EKeys::L, EKeys::M, EKeys::N, EKeys::O, EKeys::P, EKeys::Q, EKeys::R, EKeys::S, EKeys::T, EKeys::U, EKeys::V, EKeys::W, EKeys::X, EKeys::Y, EKeys::Z,
-		EKeys::Zero, EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five, EKeys::Six, EKeys::Seven, EKeys::Eight, EKeys::Nine };
-	static const TCHAR Chars[] = TEXT("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789");
-	if (OpenT > 0.15f)
+	// plocha a složky: šipky / myš vyberou, Enter / klik otevře (dlouhý CRT pruh a vrčení), Backspace zpět, ESC zavřít
+	if (TransT >= 0.f) // přechod: po půl sekundě se ukáže obsah
 	{
-		for (int32 I = 0; I < UE_ARRAY_COUNT(Keys); ++I) { if (PC->WasInputKeyJustPressed(Keys[I]) && Input.Len() < 60) { Input.AppendChar(Chars[I]); LunarAudio::Play2D(this, TEXT("SFX_Clunk"), 0.06f, 3.2f); } }
-		if (PC->WasInputKeyJustPressed(EKeys::SpaceBar) && Input.Len() < 60) { Input.AppendChar(TEXT(' ')); }
-		if (PC->WasInputKeyJustPressed(EKeys::Period)) { Input.AppendChar(TEXT('.')); }
-		if (PC->WasInputKeyJustPressed(EKeys::BackSpace) && Input.Len()) { Input.LeftChopInline(1); }
-		if (PC->WasInputKeyJustPressed(EKeys::Enter) && !Input.IsEmpty() && !(GhostT >= 0.f && GhostStep >= 1)) { const FString C = Input; Input.Reset(); Submit(C); }
+		TransT += Dt;
+		if (TransT >= 0.5f) { TransT = -1.f; Enter(PendingIcon); }
+		return;
 	}
+	const bool bBack = PC->WasInputKeyJustPressed(EKeys::BackSpace) && View != 2, bEsc = PC->WasInputKeyJustPressed(EKeys::Escape);
+	if (bEsc || bBack)
+	{
+		if (View != 0) { View = 0; CamT = 0.f; Queue.Reset(); Typing.Reset(); Go(-2); }
+		else if (Folder >= 0) { Folder = -1; Sel = 0; Go(-2); }
+		else if (bEsc) { Close(); }
+		return;
+	}
+	if (View == 2) // nová poznámka: psaní
+	{
+		static const FKey Keys[] = { EKeys::A, EKeys::B, EKeys::C, EKeys::D, EKeys::E, EKeys::F, EKeys::G, EKeys::H, EKeys::I, EKeys::J, EKeys::K, EKeys::L, EKeys::M, EKeys::N, EKeys::O, EKeys::P, EKeys::Q, EKeys::R, EKeys::S, EKeys::T, EKeys::U, EKeys::V, EKeys::W, EKeys::X, EKeys::Y, EKeys::Z,
+			EKeys::Zero, EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five, EKeys::Six, EKeys::Seven, EKeys::Eight, EKeys::Nine };
+		static const TCHAR Chars[] = TEXT("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789");
+		for (int32 I = 0; I < UE_ARRAY_COUNT(Keys); ++I) { if (PC->WasInputKeyJustPressed(Keys[I]) && Input.Len() < 70) { Input.AppendChar(Chars[I]); LunarAudio::Play2D(this, TEXT("SFX_Clunk"), 0.06f, 3.2f); } }
+		if (PC->WasInputKeyJustPressed(EKeys::SpaceBar) && Input.Len() < 70) { Input.AppendChar(TEXT(' ')); }
+		if (PC->WasInputKeyJustPressed(EKeys::BackSpace) && Input.Len()) { Input.LeftChopInline(1); }
+		if (PC->WasInputKeyJustPressed(EKeys::Enter) && !Input.IsEmpty()) { Lines.Reset(); Submit(TEXT("ZAPIS ") + Input); Input.Reset(); View = 1; }
+		return;
+	}
+	if (View != 0) { return; }
+	const int32 N = Folder < 0 ? Desk() : TmCount(Folder);
+	if (PC->WasInputKeyJustPressed(EKeys::Right) || PC->WasInputKeyJustPressed(EKeys::D)) { Sel = (Sel + 1) % N; }
+	if (PC->WasInputKeyJustPressed(EKeys::Left) || PC->WasInputKeyJustPressed(EKeys::A)) { Sel = (Sel + N - 1) % N; }
+	if (PC->WasInputKeyJustPressed(EKeys::Down) || PC->WasInputKeyJustPressed(EKeys::S)) { Sel = FMath::Min(N - 1, Sel + 4); }
+	if (PC->WasInputKeyJustPressed(EKeys::Up) || PC->WasInputKeyJustPressed(EKeys::W)) { Sel = FMath::Max(0, Sel - 4); }
+	if (Hover >= 0 && Hover < N) { Sel = Hover; }
+	if (PC->WasInputKeyJustPressed(EKeys::Enter) || (Hover >= 0 && Hover < N && PC->WasInputKeyJustPressed(EKeys::LeftMouseButton))) { Go(Sel); }
+	if (bMail && Folder < 0 && GhostAuto > 0.f && (GhostAuto -= Dt) <= 0.f) { Folder = 3; Go(2); }   // zpráva se otevře sama
+}
+
+int32 ALunarTerminal::Desk() const
+{
+	const ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>();
+	return (bMail || (Eco && (Eco->GetLevel(TEXT("glyphs")) > 0 || Eco->GetLevel(TEXT("ghost_term")) > 0))) ? 4 : 3;   // složka ??? až po prvních znacích nebo zprávě
+}
+
+void ALunarTerminal::Go(int32 Icon) // spustí přechod (pruh přes obrazovku, vrčení); -2 = jen efekt (zpět)
+{
+	PendingIcon = Icon; TransT = 0.f;
+	LunarAudio::Play2D(this, TEXT("SFX_Static_Burst"), 0.3f, 0.55f);
+	LunarAudio::Play2D(this, TEXT("SFX_Clunk"), 0.15f, 0.7f);
+}
+
+void ALunarTerminal::Enter(int32 Icon)
+{
+	if (Icon < 0) { return; }
+	if (Folder < 0) { Folder = Icon; Sel = 0; return; }
+	const FIcon& I = TmIcons[Folder][FMath::Clamp(Icon, 0, 4)];
+	if (!I.Cmd) { return; }
+	ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>();
+	const FString C(I.Cmd);
+	ViewTitle = FString(TmFolders[Folder]) + TEXT(" / ") + I.Name;
+	Lines.Reset(); Queue.Reset(); Typing.Reset(); View = 1;
+	if (C == TEXT("#NOTE")) { View = 2; Input.Reset(); return; }
+	if (C == TEXT("#PHOTOS")) { View = 3; return; }
+	if (C == TEXT("#GHOST")) { bMail = false; GhostT = 0.3f; GhostStep = 0; return; }
+	if (C == TEXT("#PROTO"))
+	{
+		if (Archive.Num() == 0) { Say(TEXT("Zatím žádný protokol. První se vytiskne ráno po první noci.")); }
+		for (const FString& L : Archive) { Say(L); }
+	}
+	else if (C == TEXT("#GLYPH") && Eco)
+	{
+		const int32 G = Eco->GetLevel(TEXT("glyphs"));
+		static const TCHAR* W[8] = { TEXT("TOMÁŠ"), TEXT("NEBYL"), TEXT("PRVNÍ."), TEXT("ZVON"), TEXT("ZVONÍ"), TEXT("PRO"), TEXT("KAŽDÉHO"), TEXT("ZAMETAČE.") };
+		FString S2; for (int32 K = 0; K < 8; ++K) { S2 += K < G ? W[K] : TEXT("____"); S2 += TEXT(" "); }
+		Say(FString::Printf(TEXT("PŘEPIS ZNAKŮ Z PRACHU  %d / 8"), G)); Say(TEXT("")); Say(S2);
+		Say(TEXT("")); Say(G < 8 ? TEXT("Každá fotka nových znaků přečte jedno slovo.") : TEXT("Věta je celá. Kráter ticha. V noci."));
+	}
+	else { Submit(C); }
+	ADayNightDirector* DN = TmDN(GetWorld());
+	if (Cmds == 2 && GhostT < 0.f && !bMail && DN && DN->GetDay() >= 3 && (DN->IsDark() || FMath::FRand() < 0.3f)) { bMail = true; GhostAuto = 12.f; LunarAudio::Play2D(this, TEXT("SFX_Static_Burst"), 0.4f, 0.8f); }   // na ploše bliká ZPRÁVA (1)
 }
 
 void ALunarTerminal::TickNight(float Dt, ULunarEconomySubsystem* Eco, AMyProjectCharacter* Me)
@@ -309,6 +387,7 @@ void ALunarTerminal::TickNight(float Dt, ULunarEconomySubsystem* Eco, AMyProject
 	if (!bNight && bWasNight) // svítání: řádky do protokolu směny
 	{
 		ReportLines.Reset(); ReportDay = DN->GetDay();
+		ON_SCOPE_EXIT { Archive.Add(FString::Printf(TEXT("=== PROTOKOL SMĚNY // NOC %d ==="), FMath::Max(1, ReportDay - 1))); for (const TPair<FString, bool>& L : ReportLines) { Archive.Add((L.Value ? TEXT("! ") : TEXT("  ")) + L.Key); } Archive.Add(TEXT("")); };
 		auto Add = [&](const FString& L, bool bBad) { ReportLines.Add(TPair<FString, bool>(L, bBad)); };
 		Add(FString::Printf(TEXT("Doručeno prachu     %.1f kg"), Eco->GetDeliveredDust() - Dust0), false);
 		Add(FString::Printf(TEXT("Neutěsněno          %d min"), FMath::RoundToInt(DoorOpenS / 60.f)), DoorOpenS > 60.f);
@@ -342,9 +421,9 @@ bool ALunarTerminal::Draw(ALunarHUD* H)
 	if (!C || !GEngine) { return false; }
 	UFont* F = ALunarHUD::TermFont();
 	const float S = C->SizeY / 720.f, SX = C->SizeX, SY = C->SizeY;
+	APlayerController* PC = GetWorld()->GetFirstPlayerController();
 	if (!bOpen)
 	{
-		APlayerController* PC = GetWorld()->GetFirstPlayerController();
 		const APawn* Me = PC ? PC->GetPawn() : nullptr;
 		ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>();
 		if (Me && Eco && Eco->StationMenu == 0 && bBuilt && FVector::Dist2D(Me->GetActorLocation(), Front) < 170.f) { H->DrawText(TEXT("[E] Terminál"), TAmber, SX * 0.5f - 60.f * S, SY * 0.62f, F, 0.7f * S); }
@@ -356,44 +435,120 @@ bool ALunarTerminal::Draw(ALunarHUD* H)
 	const float X0 = 70.f * S, Y0 = 50.f * S + (SY - 100.f * S) * 0.5f * (1.f - Kh), W = SX - 140.f * S, Hh = (SY - 100.f * S) * Kh;
 	H->DrawRect(FLinearColor(0.06f, 0.035f, 0.01f, 1.f), X0, Y0, W, Hh);
 	if (On < 1.f) { H->DrawRect(FLinearColor(1.f, 0.8f, 0.5f, 1.f - On), X0, Y0, W, Hh); return true; }
-	const float Ls = 0.62f * S, LineH = 24.f * S;
-	H->DrawText(TEXT("LUNAR DUST CO. // TERMINÁL HALY // UŽIVATEL: ZAMETAČ"), TAmber * Fl, X0 + 24.f * S, Y0 + 14.f * S, F, 0.7f * S);
+	auto Txt = [&](const FString& T, float X, float Y, const FLinearColor& Col, float Sc) { H->DrawText(T, FLinearColor(0.f, 0.f, 0.f, 0.6f), X + 1.5f * S, Y + 1.5f * S, F, Sc * S); H->DrawText(T, Col * Fl, X, Y, F, Sc * S); };
+	const FString Path = Folder < 0 ? FString(TEXT("PLOCHA")) : View == 0 ? FString(TmFolders[Folder]) : ViewTitle;
+	Txt(TEXT("LUNAR DUST CO. // TERMINÁL HALY // ") + Path, X0 + 24.f * S, Y0 + 14.f * S, TAmber, 0.7f);
 	H->DrawRect(TDim, X0 + 24.f * S, Y0 + 44.f * S, W - 48.f * S, 2.f * S);
-	TArray<FString> Show = Lines; if (Queue.Num()) { Show.Add(Typing); }
-	const bool bCam = CamT > 0.f; ALunarStation* St = TmHouse(GetWorld());
-	const int32 MaxL = FMath::Max(4, static_cast<int32>((Hh - 120.f * S - (bCam ? 230.f * S : 0.f)) / LineH));
-	const int32 From = FMath::Max(0, Show.Num() - MaxL);
-	float Y = Y0 + 56.f * S;
-	for (int32 I = From; I < Show.Num(); ++I)
+	float MX = 0.f, MY = 0.f; if (PC) { PC->GetMousePosition(MX, MY); }
+	Hover = -1;
+	auto Glyph = [&](const TCHAR* Ico, float X, float Y, float Sz, const FLinearColor& Col) // ikona: křídová (hud_*) nebo kreslená složka / dokument / zámek / dveře / obálka
 	{
-		const FString& L = Show[I];
-		const bool bGhost = L.StartsWith(TEXT("***")) || L.StartsWith(TEXT("???")), bMine = L.StartsWith(TEXT("> "));
-		const FLinearColor Col = bGhost ? TRed : bMine ? TAmber : TPhos;
-		const float Jit = bGhost ? FMath::FRandRange(-1.5f, 1.5f) * S : 0.f;
-		H->DrawText(L, FLinearColor(0.f, 0.f, 0.f, 0.6f), X0 + 26.f * S + Jit + 1.5f * S, Y + 1.5f * S, F, Ls);
-		H->DrawText(L, Col * Fl, X0 + 26.f * S + Jit, Y, F, Ls);
-		Y += LineH;
-	}
-	if (bCam && St) // dva živé obrazy z kamer nad vchody
-	{
-		for (int32 K = 0; K < FMath::Min(2, St->Cams.Num()); ++K)
+		const FString I(Ico);
+		if (I == TEXT("#folder"))
 		{
-			if (UTextureRenderTarget2D* RT = St->Cams[K] ? Cast<UTextureRenderTarget2D>(St->Cams[K]->TextureTarget) : nullptr)
+			H->DrawRect(Col, X + Sz * 0.08f, Y + Sz * 0.18f, Sz * 0.36f, Sz * 0.1f);
+			H->DrawRect(Col, X + Sz * 0.08f, Y + Sz * 0.26f, Sz * 0.84f, Sz * 0.58f);
+			H->DrawRect(FLinearColor(0.06f, 0.035f, 0.01f), X + Sz * 0.13f, Y + Sz * 0.34f, Sz * 0.74f, Sz * 0.44f);
+			H->DrawRect(Col * 0.6f, X + Sz * 0.13f, Y + Sz * 0.34f, Sz * 0.74f, Sz * 0.06f);
+		}
+		else if (I == TEXT("#doc") || I == TEXT("#pen") || I == TEXT("#mail"))
+		{
+			H->DrawRect(Col, X + Sz * 0.2f, Y + Sz * 0.1f, Sz * 0.6f, Sz * 0.8f);
+			H->DrawRect(FLinearColor(0.06f, 0.035f, 0.01f), X + Sz * 0.24f, Y + Sz * 0.15f, Sz * 0.52f, Sz * 0.7f);
+			for (int32 K = 0; K < 4; ++K) { H->DrawRect(Col * 0.8f, X + Sz * 0.3f, Y + Sz * (0.25f + K * 0.14f), Sz * (K == 3 ? 0.25f : 0.4f), Sz * 0.04f); }
+			if (I == TEXT("#pen")) { for (int32 K = 0; K < 6; ++K) { H->DrawRect(Col, X + Sz * (0.55f + K * 0.05f), Y + Sz * (0.75f - K * 0.08f), Sz * 0.07f, Sz * 0.07f); } }
+			if (I == TEXT("#mail")) { H->DrawRect(TRed, X + Sz * 0.62f, Y + Sz * 0.02f, Sz * 0.26f, Sz * 0.26f); }
+		}
+		else if (I == TEXT("#lock") || I == TEXT("#door"))
+		{
+			H->DrawRect(Col, X + Sz * 0.25f, Y + Sz * 0.1f, Sz * 0.5f, Sz * 0.8f);
+			H->DrawRect(FLinearColor(0.06f, 0.035f, 0.01f), X + Sz * 0.3f, Y + Sz * 0.16f, Sz * 0.4f, Sz * 0.68f);
+			H->DrawRect(Col, X + Sz * (I == TEXT("#lock") ? 0.42f : 0.58f), Y + Sz * 0.48f, Sz * 0.08f, Sz * 0.08f);
+			if (I == TEXT("#lock")) { for (int32 K = 0; K < 3; ++K) { H->DrawRect(Col, X + Sz * 0.3f, Y + Sz * (0.25f + K * 0.2f), Sz * 0.4f, Sz * 0.03f); } }
+		}
+		else if (UTexture2D* T = H->UiTex(Ico)) { H->DrawTexture(T, X + Sz * 0.1f, Y + Sz * 0.1f, Sz * 0.8f, Sz * 0.8f, 0.f, 0.f, 1.f, 1.f, Col); }
+	};
+	if (View == 0) // plocha nebo složka: mřížka ikon 4 × 2
+	{
+		const int32 N = Folder < 0 ? Desk() : TmCount(Folder);
+		const float Sz = 96.f * S, GX = X0 + 60.f * S, GY = Y0 + 80.f * S, CW = (W - 120.f * S) / 4.f;
+		for (int32 I = 0; I < N; ++I)
+		{
+			const float IX = GX + (I % 4) * CW + (CW - Sz) * 0.5f, IY = GY + (I / 4) * 190.f * S;
+			const bool bOver = MX >= IX - 20.f * S && MX <= IX + Sz + 20.f * S && MY >= IY && MY <= IY + Sz + 50.f * S;
+			if (bOver) { Hover = I; }
+			const bool bSel = Sel == I;
+			const bool bMailIcon = Folder < 0 ? (I == 3 && bMail) : (Folder == 3 && I == 2);
+			if (Folder == 3 && I == 2 && !bMail) { continue; }
+			if (bSel) { H->DrawRect(FLinearColor(1.f, 0.62f, 0.16f, 0.16f), IX - 20.f * S, IY - 8.f * S, Sz + 40.f * S, Sz + 58.f * S); }
+			const FLinearColor Col = bMailIcon && FMath::Fmod(OpenT, 0.8f) < 0.4f ? TRed : bSel ? TAmber : TAmber * 0.7f;
+			Glyph(Folder < 0 ? TEXT("#folder") : (TmIcons[Folder][I].Ico ? TmIcons[Folder][I].Ico : TEXT("#doc")), IX, IY, Sz, Col);
+			const FString L = Folder < 0 ? (I == 3 && bMail ? FString(TEXT("??? (1)")) : FString(TmFolders[I])) : FString(TmIcons[Folder][I].Name);
+			float TW = 0.f, TH = 0.f; H->GetTextSize(L, TW, TH, F, 0.62f * S);
+			if (bSel) { H->DrawRect(TAmber, IX + (Sz - TW) * 0.5f - 6.f * S, IY + Sz + 6.f * S, TW + 12.f * S, 28.f * S); }
+			H->DrawText(L, bSel ? FLinearColor(0.02f, 0.015f, 0.01f) : TPhos * Fl, IX + (Sz - TW) * 0.5f, IY + Sz + 8.f * S, F, 0.62f * S);
+		}
+		Txt(Folder < 0 ? TEXT("šipky / myš vybrat    Enter / klik otevřít    ESC zavřít") : TEXT("Enter / klik otevřít    Backspace zpět    ESC zpět"), X0 + 26.f * S, Y0 + Hh - 40.f * S, TDim, 0.5f);
+	}
+	else if (View == 3) // fotky z nástěnky
+	{
+		const ALunarScribe* Sc = ALunarScribe::Get(GetWorld());
+		int32 Shown = 0;
+		for (int32 I = 0; I < 6; ++I)
+		{
+			UTexture* T = Sc ? Sc->BoardTex(I) : nullptr;
+			if (!T) { continue; }
+			const float PX = X0 + 40.f * S + (Shown % 3) * 250.f * S, PY = Y0 + 70.f * S + (Shown / 3) * 250.f * S;
+			H->DrawRect(TPhos, PX - 6.f * S, PY - 6.f * S, 232.f * S, 252.f * S);
+			H->DrawTexture(T, PX, PY, 220.f * S, 220.f * S, 0.f, 0.f, 1.f, 1.f, FLinearColor(1.f, 0.85f, 0.6f));
+			++Shown;
+		}
+		if (!Shown) { Txt(TEXT("Žádné fotky. Polaroid prodává automat, fotky visí na nástěnce."), X0 + 30.f * S, Y0 + 80.f * S, TPhos, 0.62f); }
+		Txt(TEXT("Backspace zpět"), X0 + 26.f * S, Y0 + Hh - 40.f * S, TDim, 0.5f);
+	}
+	else // výpis (1) nebo nová poznámka (2)
+	{
+		const float Ls = 0.62f * S, LineH = 24.f * S;
+		TArray<FString> Show = Lines; if (Queue.Num()) { Show.Add(Typing); }
+		const bool bCam = CamT > 0.f; ALunarStation* St = TmHouse(GetWorld());
+		const int32 MaxL = FMath::Max(4, static_cast<int32>((Hh - 120.f * S - (bCam ? 230.f * S : 0.f)) / LineH));
+		float Y = Y0 + 56.f * S;
+		for (int32 I = FMath::Max(0, Show.Num() - MaxL); I < Show.Num(); ++I)
+		{
+			const FString& L = Show[I];
+			const bool bGhost = L.StartsWith(TEXT("***")) || L.StartsWith(TEXT("???")), bMine = L.StartsWith(TEXT("> ")), bBad = L.StartsWith(TEXT("! "));
+			const float Jit = bGhost ? FMath::FRandRange(-1.5f, 1.5f) * S : 0.f;
+			Txt(L, X0 + 26.f * S + Jit, Y, bGhost || bBad ? TRed : bMine ? TAmber : TPhos, 0.62f);
+			Y += LineH;
+		}
+		if (bCam && St)
+		{
+			for (int32 K = 0; K < FMath::Min(2, St->Cams.Num()); ++K)
 			{
-				const float CX = X0 + 26.f * S + K * 380.f * S, CY = Y + 6.f * S;
-				St->Cams[K]->CaptureScene();
-				H->DrawRect(TDim, CX - 3.f * S, CY - 3.f * S, 366.f * S, 214.f * S);
-				H->DrawTexture(RT, CX, CY, 360.f * S, 208.f * S, 0.f, 0.f, 1.f, 1.f, FLinearColor(1.f, 0.85f, 0.6f));
-				H->DrawText(K == 0 ? TEXT("KAM 1 / VCHOD") : TEXT("KAM 2 / SERVIS"), TAmber, CX + 8.f * S, CY + 6.f * S, F, 0.55f * S);
+				if (UTextureRenderTarget2D* RT = St->Cams[K] ? Cast<UTextureRenderTarget2D>(St->Cams[K]->TextureTarget) : nullptr)
+				{
+					const float CX = X0 + 26.f * S + K * 380.f * S, CY = Y + 6.f * S;
+					St->Cams[K]->CaptureScene();
+					H->DrawRect(TDim, CX - 3.f * S, CY - 3.f * S, 366.f * S, 214.f * S);
+					H->DrawTexture(RT, CX, CY, 360.f * S, 208.f * S, 0.f, 0.f, 1.f, 1.f, FLinearColor(1.f, 0.85f, 0.6f));
+					H->DrawText(K == 0 ? TEXT("KAM 1 / VCHOD") : TEXT("KAM 2 / SERVIS"), TAmber, CX + 8.f * S, CY + 6.f * S, F, 0.55f * S);
+				}
 			}
 		}
+		if (View == 2) { Txt(TEXT("NOVÁ POZNÁMKA (Enter uložit, ESC zrušit):"), X0 + 26.f * S, Y0 + Hh - 80.f * S, TDim, 0.55f); Txt(TEXT("> ") + Input + (FMath::Fmod(OpenT, 1.f) < 0.5f ? TEXT("_") : TEXT("")), X0 + 26.f * S, Y0 + Hh - 46.f * S, TAmber, 0.7f); }
+		else { Txt(TEXT("Backspace zpět"), X0 + 26.f * S, Y0 + Hh - 40.f * S, TDim, 0.5f); }
 	}
-	const FString Prompt = TEXT("> ") + Input + (FMath::Fmod(OpenT, 1.f) < 0.5f ? TEXT("_") : TEXT(""));
-	H->DrawText(Prompt, TAmber * Fl, X0 + 26.f * S, Y0 + Hh - 46.f * S, F, 0.7f * S);
-	H->DrawText(TEXT("ESC zavřít"), TDim, X0 + W - 130.f * S, Y0 + Hh - 40.f * S, F, 0.5f * S);
 	for (float Yy = Y0; Yy < Y0 + Hh; Yy += 3.f * S) { H->DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.22f), X0, Yy, W, S); }   // scanlines
 	const float Band = Y0 + FMath::Fmod(OpenT * 120.f * S, Hh);
 	H->DrawRect(FLinearColor(1.f, 0.75f, 0.35f, 0.04f), X0, Band, W, 40.f * S);
+	if (TransT >= 0.f) // přechod do složky: dlouhý světlý pruh přes obrazovku, obraz problikne
+	{
+		const float K = TransT / 0.5f, By = Y0 + Hh * K;
+		H->DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.55f + 0.35f * FMath::FRand()), X0, Y0, W, Hh);
+		H->DrawRect(FLinearColor(1.f, 0.85f, 0.55f, 0.85f), X0, By - 30.f * S, W, 60.f * S);
+		H->DrawRect(FLinearColor(1.f, 0.75f, 0.35f, 0.25f), X0, By - 90.f * S, W, 180.f * S);
+		for (int32 Q = 0; Q < 10; ++Q) { H->DrawRect(FLinearColor(1.f, 0.8f, 0.5f, FMath::FRandRange(0.05f, 0.3f)), X0, Y0 + FMath::FRandRange(0.f, Hh), W, FMath::FRandRange(1.f, 4.f) * S); }
+	}
 	for (int32 K = 0; K < 8; ++K) { const float E = (4.f + K * 7.f) * S; H->DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.07f), X0, Y0, E, Hh); H->DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.07f), X0 + W - E, Y0, E, Hh); }   // zaoblené okraje obrazovky
 	return true;
 }
@@ -414,10 +569,10 @@ static FAutoConsoleCommandWithWorldAndArgs GTermTest(TEXT("lunar.termtest"), TEX
 			if (N == 2 && St) { const FTransform T = FTransform(FRotator(0.f, 90.f, 0.f), FVector(-170.f, LunarBase::HallY - 520.f, 0.f)) * St->GetActorTransform(); const float Yw = (T.TransformPosition(FVector(0, 0, 100)) - Me->GetActorLocation()).Rotation().Yaw; PC->SetControlRotation(FRotator(-12.f, Yw, 0.f)); Me->SetActorRotation(FRotator(0.f, Yw, 0.f)); }
 			if (N == 3) { Shot(TEXT("desk")); UE_LOG(LogTemp, Display, TEXT("Lunar: termtest me=%s yaw=%.0f"), *Me->GetActorLocation().ToCompactString(), PC->GetControlRotation().Yaw); }
 			if (N == 4) { Tm->Open(); }
-			if (N == 5) { Tm->Submit(TEXT("POMOC")); }
-			if (N == 6) { Tm->Submit(TEXT("ZAZNAM TOMAS")); Tm->Submit(TEXT("DVERE")); }
-			if (N == 7) { Shot(TEXT("text")); Tm->Submit(TEXT("KAMERY")); }
-			if (N == 8) { Shot(TEXT("cams")); Tm->Submit(TEXT("POSADKA")); Tm->GhostNow(); }
+			if (N == 5) { Shot(TEXT("desktop")); Tm->TestOpen(0, -1); }
+			if (N == 6) { Shot(TEXT("folder")); Tm->TestOpen(1, 1); }
+			if (N == 7) { Shot(TEXT("text")); Tm->TestOpen(0, 3); }
+			if (N == 8) { Shot(TEXT("cams")); Tm->TestOpen(-1, -1); Tm->GhostNow(); }
 			if (N == 13) { Shot(TEXT("ghost")); }
 			if (N == 14) { Tm->Close(); }
 			if (N == 15) { if (!GIsEditor) { FPlatformMisc::RequestExit(false); } }

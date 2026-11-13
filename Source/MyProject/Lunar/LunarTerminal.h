@@ -32,6 +32,8 @@ public:
 	int32 ReportDay = 0;
 	/** Test: připojí se UŽIVATEL ??? hned. */
 	void GhostNow();
+	/** Test: otevře složku (a v ní ikonu); -1 = zpět na plochu. */
+	void TestOpen(int32 F, int32 Icon) { View = 0; Folder = -1; Sel = 0; if (F >= 0) { Enter(F); } if (Icon >= 0) { Enter(Icon); } }
 private:
 	UPROPERTY() TArray<UStaticMeshComponent*> Parts;
 	UPROPERTY() UStaticMeshComponent* Screen = nullptr;
@@ -41,7 +43,14 @@ private:
 	FString Typing, Input;
 	float TypeAcc = 0.f, OpenT = 0.f, GhostT = -1.f, GhostTypeT = 0.f, CamT = 0.f;
 	int32 Cmds = 0, GhostStep = 0, GhostLine = -1;
-	FString GhostMsg, GhostInput;
+	FString GhostMsg, GhostInput, ViewTitle;
+	int32 Folder = -1, View = 0, Sel = 0, Hover = -1, PendingIcon = -1;   // View: 0 plocha/složka, 1 výpis, 2 nová poznámka, 3 fotky
+	float TransT = -1.f, GhostAuto = 0.f;
+	bool bMail = false;
+	TArray<FString> Archive;   // protokoly směn (tato hra)
+	int32 Desk() const;
+	void Go(int32 Icon);
+	void Enter(int32 Icon);
 	bool bBuilt = false;
 	// návod a noc
 	float TutT = 0.f; int32 TutStep = -1;

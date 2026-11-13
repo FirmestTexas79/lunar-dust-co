@@ -236,6 +236,14 @@ void ALunarScribe::BuildBoard()
 	}
 }
 
+UTexture* ALunarScribe::BoardTex(int32 I) const
+{
+	if (!Pins.IsValidIndex(I) || !Pins[I]->IsVisible()) { return nullptr; }
+	UTexture* T = nullptr;
+	if (const UMaterialInstanceDynamic* M = Cast<UMaterialInstanceDynamic>(Pins[I]->GetMaterial(0))) { M->GetTextureParameterValue(FHashedMaterialParameterInfo(TEXT("Tex")), T); }
+	return T;
+}
+
 FVector ALunarScribe::BoardAt() const { return Pins.Num() > 1 ? Pins[1]->GetComponentLocation() : FVector::ZeroVector; }
 
 void ALunarScribe::LogGhost()

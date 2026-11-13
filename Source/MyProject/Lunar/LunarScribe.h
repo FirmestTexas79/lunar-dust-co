@@ -41,6 +41,8 @@ public:
 	/** Nástěnka v hale (6 posledních fotek): v noci na jedné fotce přibude Písař. */
 	void Haunt(int32 Slot);
 	FVector BoardAt() const;
+	/** Fotka I z nástěnky (pro terminál), nullptr = prázdné místo. */
+	class UTexture* BoardTex(int32 I) const;
 	/** KONEC PÍSAŘ: po celé větě ze znaků stojí Písař v noci uprostřed Kráteru ticha. Vyfocený je na fotce Tomáš, který píše jeho rukama. */
 	void StartShrine();
 	/** Jak moc se rozpadá HUD (0-1): Písař blízko, klepání, kráter. */
