@@ -11,6 +11,7 @@
 #include "Lunar/DayNightDirector.h"
 #include "Lunar/LunarEconomySubsystem.h"
 #include "MyProjectCharacter.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Engine/StaticMesh.h"
@@ -35,6 +36,14 @@ namespace
 		TEXT("Kámen se znaky: „212 - 211 - 210 - ...“") };
 	const FVector DigWreckDir = ALunarDig::WreckDir();   // ~330 m od základny po povrchu
 	ADayNightDirector* DgDirector(UWorld* W) { return W && TActorIterator<ADayNightDirector>(W) ? *TActorIterator<ADayNightDirector>(W) : nullptr; }
+}
+
+// Test: pohled hráče daným světovým směrem. Na kouli má postava vlastní gravitaci, rotace ovladače je vůči ní (jinak by na odvrácené straně koukal do nebe).
+static void DgLook(APlayerController* PC, APawn* Me, const FVector& WorldDir)
+{
+	const ACharacter* Ch = Cast<ACharacter>(Me);
+	const FQuat Q = WorldDir.GetSafeNormal().ToOrientationQuat();
+	PC->SetControlRotation(Ch && Ch->GetCharacterMovement() ? (Ch->GetCharacterMovement()->GetWorldToGravityTransform() * Q).Rotator() : Q.Rotator());
 }
 
 ALunarDig::ALunarDig()
@@ -472,7 +481,7 @@ void ALunarDig::TestTeleport(int32 What)
 	const FVector At = What == 0 ? WreckTf.TransformPosition(FVector(900.f, 0.f, 0.f)) : What == 1 ? AshPos[0] : Finds.Num() ? Finds[0].Pos : WreckPos;
 	const FVector Up = (At - Pl->Center()).GetSafeNormal();
 	Me->SetActorLocation(Pl->SurfacePoint(Up) + Up * 200.f + (What == 0 ? FVector::ZeroVector : FVector::CrossProduct(Up, FVector::ForwardVector).GetSafeNormal() * 250.f));
-	PC->SetControlRotation(FRotationMatrix::MakeFromXZ(At - Me->GetActorLocation(), Up).Rotator());
+	DgLook(PC, Me, At - Me->GetActorLocation());
 }
 
 void ALunarDig::TestAt(const FVector& Local, const FVector& LookLocal, bool bClear)
@@ -487,7 +496,7 @@ void ALunarDig::TestAt(const FVector& Local, const FVector& LookLocal, bool bCle
 	}
 	const FVector At = WreckTf.TransformPosition(Local), Look = WreckTf.TransformPosition(LookLocal);
 	Me->SetActorLocation(At, false, nullptr, ETeleportType::TeleportPhysics);
-	PC->SetControlRotation((Look - (At + WreckTf.GetRotation().GetUpVector() * 60.f)).Rotation());
+	DgLook(PC, Me, Look - (At + WreckTf.GetRotation().GetUpVector() * 60.f));
 }
 
 // lunar.wrecktest: vrak zvenku, uvnitř, magnet s detektorem, vysáté pruhy, konec POHŘEB (screenshoty Saved/Screenshots/dig_*.png)
@@ -531,7 +540,7 @@ static FAutoConsoleCommandWithWorld GDigTest(TEXT("lunar.wrecktest"), TEXT("Dig 
 						for (int32 S = 0; S < 20; ++S) { Pl->VacuumStroke(FMath::Lerp(From, To, S / 20.0), FMath::Lerp(From, To, (S + 1) / 20.0), T1, 60.0, 10.0, 100.0, Got, Carry); }
 					}
 					Me->SetActorLocation(C + T1 * 450.f - T2 * 450.f + Up * 250.f, false, nullptr, ETeleportType::TeleportPhysics);
-					PC->SetControlRotation((C + T1 * 450.f - (C + T1 * 450.f - T2 * 450.f + Up * 400.f)).Rotation());
+					DgLook(PC, Me, C + T1 * 450.f - (C + T1 * 450.f - T2 * 450.f + Up * 400.f));
 					UE_LOG(LogTemp, Display, TEXT("Lunar: digtest stripes kind at ash %d"), Pl->KindAt(D->AshAt(0)));
 				}
 			}
