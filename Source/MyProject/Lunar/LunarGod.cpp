@@ -14,6 +14,10 @@
 #include "Lunar/LunarSupply.h"
 #include "Lunar/LunarHomeDust.h"
 #include "Lunar/LunarAmbience.h"
+#include "Lunar/LunarFinale.h"
+#include "Lunar/LunarBellwether.h"
+#include "Lunar/LunarMycelium.h"
+#include "Lunar/LunarRadio.h"
 #include "Lunar/LunarTools.h"
 #include "Lunar/LunarEconomySubsystem.h"
 #include "MyProjectCharacter.h"
@@ -36,7 +40,8 @@ namespace
 		{ 1, TEXT("Bytost za obzorem") }, { 1, TEXT("Průlet bytosti") }, { 1, TEXT("Písař") }, { 1, TEXT("Klepání na komoru") }, { 1, TEXT("Kroky za zády") }, { 1, TEXT("Svítilna zhasne") },
 		{ 1, TEXT("Výpadek proudu") }, { 1, TEXT("Zásobovací raketa") }, { 1, TEXT("Cizí raketa") }, { 1, TEXT("Prach v hale") }, { 1, TEXT("Lež na mapě a terminálu") }, { 1, TEXT("Signál jde za tebou") },
 		{ 2, TEXT("Základna") }, { 2, TEXT("Místnost ENERGIE") }, { 2, TEXT("Vrak 211") }, { 2, TEXT("Obrazec pod prachem") }, { 2, TEXT("Prach posádky (Petr)") }, { 2, TEXT("Kráter ticha") }, { 2, TEXT("Nová zakázka") }, { 2, TEXT("Zóna zakázky") },
-		{ 3, TEXT("Konec POHŘEB") }, { 3, TEXT("Konec PÍSAŘ") } };
+		{ 3, TEXT("Konec POHŘEB") }, { 3, TEXT("Konec PÍSAŘ") },
+		{ 3, TEXT("Konec BATSIGNAL (odlet)") }, { 3, TEXT("Konec POHLCEN (Bellwether)") }, { 3, TEXT("Konec MYCELIUM") }, { 3, TEXT("Konec SPRÁVCE (rádio)") }, { 3, TEXT("Měsíc uklizený") } };
 	constexpr int32 GodN = UE_ARRAY_COUNT(GodBtns);
 	ALunarPlanet* GdPlanet(const UWorld* W) { return W && TActorIterator<ALunarPlanet>(const_cast<UWorld*>(W)) ? *TActorIterator<ALunarPlanet>(const_cast<UWorld*>(W)) : nullptr; }
 }
@@ -160,6 +165,15 @@ void ALunarGod::Run(int32 Id)
 	else if (L == TEXT("Zóna zakázky")) { if (const ALunarContract* Ct = ALunarContract::Get(W)) { TArray<FVector> P; Ct->MapPoints(P); if (P.Num()) { TeleportTo(P[0], 3000.0, 200.0, -6.f); } } }
 	else if (L == TEXT("Konec POHŘEB")) { GEngine->Exec(W, TEXT("lunar.dig urn")); if (ALunarDig* Dg = ALunarDig::Get(W)) { Dg->EndState = 1; Dg->EndT = 0.f; } }
 	else if (L == TEXT("Konec PÍSAŘ")) { GEngine->Exec(W, TEXT("lunar.scribeend")); }
+	else if (L.StartsWith(TEXT("Konec ")) || L == TEXT("Měsíc uklizený"))
+	{
+		SetGod(false); Close();
+		if (L.Contains(TEXT("BATSIGNAL"))) { if (ALunarFinale* F = ALunarFinale::Get(W)) { F->bTestNoReset = false; F->TestPress(); } }
+		else if (L.Contains(TEXT("POHLCEN"))) { if (ALunarBellwether* B = ALunarBellwether::Get(W)) { B->bTestNoEnd = false; B->PreviewDevour(); } }
+		else if (L.Contains(TEXT("MYCELIUM"))) { if (ALunarMycelium* M = ALunarMycelium::Get(W)) { M->bTestNoEnd = false; M->Begin(); } }
+		else if (L.Contains(TEXT("SPRÁVCE"))) { if (ALunarRadio* R = ALunarRadio::Get(W)) { R->bTestEnd = false; R->StartEnd(); } }
+		else { Eco->bShowEnd = true; LunarAudio::Play2D(this, TEXT("SFX_MoonClean")); }
+	}
 }
 
 void ALunarGod::Tick(float Dt)
