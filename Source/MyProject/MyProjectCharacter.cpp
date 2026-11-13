@@ -322,7 +322,7 @@ void AMyProjectCharacter::TickVitals(float Dt)
 			const double Lost = Eco->GetCredits() * 0.2;
 			Eco->TakeDust(Eco->GetInventory()); Eco->AddCredits(-Lost);
 			HP = 50.f; HPPending = 0.f; WebDots.Empty(); WebT = 0.f; Stamina = 100.f; O2 = 100.f;
-			Eco->ShowMessage(FText::FromString(FString::Printf(TEXT("ZAMETAČ %d převzal směnu. Ten předchozí zůstal venku: jeho prach leží tam, kde padl. Z účtu zmizelo %.0f kr."), ALunarFear::Sweeper(GetWorld()), Lost)), 7.f);
+			Eco->ShowMessage(FText::FromString(FString::Printf(TEXT("ZAMETAČ %d převzal směnu. Předchozí zůstal venku.  -%.0f kr"), ALunarFear::Sweeper(GetWorld()), Lost)), 7.f);
 		}
 		if (DeathT > 4.f) { DeathT = -1.f; if (APlayerController* P = Cast<APlayerController>(GetController())) { P->SetIgnoreMoveInput(false); P->SetIgnoreLookInput(false); } }
 		return;
