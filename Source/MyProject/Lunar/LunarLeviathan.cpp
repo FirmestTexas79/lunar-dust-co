@@ -66,13 +66,101 @@ void ALunarLeviathan::StartFly(bool bAhead)
 	FVector Away = bAhead ? Me->GetActorForwardVector() : FMath::VRand();
 	Away = (Away - U * FVector::DotProduct(Away, U)).GetSafeNormal();
 	const FVector S = FVector::CrossProduct(U, Away);
-	const FVector Mid = P + U * 65000.f + Away * 200000.f;   // 2 km daleko, nízko nad obzorem (asi 18°), ať ho hráč vidí, aniž by zvedal hlavu
-	From = Mid - S * 380000.f; To = Mid + S * 380000.f; Up = U; Face = -Away;
-	Mode = 1; T = 0.f; Len = 55.f;
-	SetActorScale3D(FVector(20.f));   // asi 1,4 km vysoká
-	Show(true);
+	// oblouk přes oblohu: začne nízko nad obzorem, přepluje vysoko nad hlavou (asi 900 m) a zmizí za obzorem na druhé straně
+	const FVector Mid = P + U * 90000.f + Away * 45000.f;
+	From = Mid - S * 420000.f - U * 60000.f + Away * 120000.f; To = Mid + S * 420000.f - U * 60000.f - Away * 60000.f;
+	Ctrl = Mid + U * 40000.f; Up = U; Side = S; Face = -Away;
+	Mode = 1; T = 0.f; Len = 80.f;   // pomalu: 80 s
+	SetActorScale3D(FVector(1.f));
+	Show(false); ShowFlyer(true); TickFlyer();
 	LunarAudio::Play2D(this, TEXT("SFX_Leviathan"), 0.55f, 0.85f);
 	UE_LOG(LogTemp, Display, TEXT("Lunar: leviathan fly"));
+}
+
+FVector ALunarLeviathan::PathAt(float A) const
+{
+	const float B = 1.f - A;
+	return From * B * B + Ctrl * 2.f * A * B + To * A * A;   // kvadratická Bézierova křivka
+}
+
+void ALunarLeviathan::ShowFlyer(bool bOn)
+{
+	if (!FHead && bOn)
+	{
+		auto Mk = [&](const TCHAR* N) -> UStaticMeshComponent*
+		{
+			UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(this);
+			C->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/Art/Meshes/SM_%s.SM_%s"), N, N)));
+			C->SetupAttachment(RootComponent); C->SetUsingAbsoluteLocation(true); C->SetUsingAbsoluteRotation(true); C->SetUsingAbsoluteScale(true);
+			C->SetCollisionEnabled(ECollisionEnabled::NoCollision); C->SetCastShadow(false); C->bNeverDistanceCull = true; C->SetBoundsScale(6.f);
+			C->RegisterComponent(); return C;
+		};
+		FHead = Mk(TEXT("Leviathan_Head")); FJaw = Mk(TEXT("Leviathan_Jaw")); FTail = Mk(TEXT("Leviathan_Tail"));
+		for (int32 I = 0; I < 14; ++I) { FSegs.Add(Mk(TEXT("Leviathan_Seg"))); }
+		for (int32 I = 0; I < 4; ++I) { FFins.Add(Mk(TEXT("Leviathan_Fin"))); }
+		for (int32 I = 0; I < 6; ++I)
+		{
+			UStaticMeshComponent* E = Mk(TEXT("Leviathan_Seg")); E->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere")));
+			LunarVisual::Tint(E, FLinearColor(1.f, 0.85f, 0.2f), 25.f); FEyes.Add(E);
+		}
+	}
+	if (!FHead) { return; }
+	for (UStaticMeshComponent* C : { FHead, FJaw, FTail }) { C->SetVisibility(bOn); }
+	for (UStaticMeshComponent* C : FSegs) { C->SetVisibility(bOn); }
+	for (UStaticMeshComponent* C : FFins) { C->SetVisibility(bOn); }
+	for (UStaticMeshComponent* C : FEyes) { C->SetVisibility(bOn); }
+}
+
+// Páteř sleduje oblouk; vlna běží od hlavy k ocasu (svisle jako velryba, trochu do boku), ploutve pomalu mávají ve vlně,
+// tělo se v zatáčce naklání, čelist se občas pootevře. Všechno pomalé - stovky metrů těla se nedají hnout rychle.
+void ALunarLeviathan::TickFlyer()
+{
+	if (!FHead) { return; }
+	const float S = FScale, SegL = 600.f * S, PathLen = FMath::Max(1.f, float(FVector::Dist(From, Ctrl) + FVector::Dist(Ctrl, To)));
+	const float AHead = FMath::Lerp(-0.08f, 1.25f, T / Len);
+	const int32 N = FSegs.Num();
+	TArray<FVector> Pts; Pts.SetNum(N + 2);
+	float Acc = 0.f;
+	for (int32 I = 0; I < N + 2; ++I)   // 0 = hlava, 1..N články, N+1 ocas
+	{
+		const float Taper = 1.f - 0.5f * FMath::Clamp(float(I - 1) / N, 0.f, 1.f);
+		const float A = AHead - Acc / PathLen;
+		const float Wave = FMath::Sin(0.55f * I - 0.9f * T), Wave2 = FMath::Sin(0.4f * I - 0.6f * T + 1.f);
+		Pts[I] = PathAt(A) + Up * (220.f * S * Wave * (0.3f + 0.7f * FMath::Clamp(I / 4.f, 0.f, 1.f))) + Side * (90.f * S * Wave2);
+		Acc += SegL * (I == 0 ? 1.f : Taper);
+	}
+	const FVector Fwd0 = (PathAt(AHead + 0.01f) - PathAt(AHead)).GetSafeNormal();
+	const float Bank = 12.f * FMath::Sin(T * 0.25f);
+	auto Orient = [&](const FVector& Dir) { return FQuat(Dir, FMath::DegreesToRadians(Bank)) * FRotationMatrix::MakeFromXZ(Dir, Up).ToQuat(); };
+	// hlava: dívá se mírně dolů (k Měsíci), pomalu kývá
+	const FVector HD = (Pts[0] - Pts[1]).GetSafeNormal();
+	const FQuat HQ = Orient(HD) * FQuat(FVector::RightVector, FMath::DegreesToRadians(8.f + 6.f * FMath::Sin(T * 0.5f)));
+	FHead->SetWorldLocationAndRotation(Pts[0], HQ); FHead->SetWorldScale3D(FVector(S * 1.3f));
+	const float JawOpen = FMath::Max(0.f, FMath::Sin(T * 0.22f)) * 22.f;
+	FJaw->SetWorldLocationAndRotation(Pts[0] + HQ.RotateVector(FVector(0.f, 0.f, -160.f)) * S, HQ * FQuat(FVector::RightVector, FMath::DegreesToRadians(JawOpen))); FJaw->SetWorldScale3D(FVector(S * 1.3f));
+	static const FVector EyeL[6] = { FVector(650.f, 210.f, 40.f), FVector(520.f, 210.f, 15.f), FVector(390.f, 210.f, -10.f), FVector(650.f, -210.f, 40.f), FVector(520.f, -210.f, 15.f), FVector(390.f, -210.f, -10.f) };
+	for (int32 K = 0; K < 6; ++K) { FEyes[K]->SetWorldLocation(Pts[0] + HQ.RotateVector(EyeL[K] * 1.3f) * S); FEyes[K]->SetWorldScale3D(FVector(0.55f * S * (K % 3 == 0 ? 1.4f : 1.f))); }
+	for (int32 I = 0; I < N; ++I)
+	{
+		const float Taper = 1.f - 0.5f * float(I) / N;
+		const FVector D = (Pts[I] - Pts[I + 1]).GetSafeNormal();   // článek I+1 míří k předchozímu
+		FSegs[I]->SetWorldLocationAndRotation(Pts[I + 1], Orient(D)); FSegs[I]->SetWorldScale3D(FVector(S * Taper));
+	}
+	const FVector TD = (Pts[N - 1] - Pts[N]).GetSafeNormal();
+	FTail->SetWorldLocationAndRotation(Pts[N], Orient(TD) * FQuat(FVector::RightVector, FMath::DegreesToRadians(18.f * FMath::Sin(0.55f * N - 0.9f * T)))); FTail->SetWorldScale3D(FVector(S * 0.5f));
+	static const int32 FinSeg[2] = { 2, 5 };
+	for (int32 K = 0; K < 4; ++K)
+	{
+		const int32 Sg = FinSeg[K / 2]; const float Sd = K % 2 ? -1.f : 1.f, Sz = (K / 2 == 0 ? 1.f : 0.7f) * (1.f - 0.5f * float(Sg) / N);
+		const FQuat SQ = FSegs[Sg]->GetComponentQuat();
+		const float Flap = 28.f * FMath::Sin(0.7f * T - 0.8f * Sg) + 6.f;   // pomalý mohutný mávnutí
+		const FQuat Q = SQ * FQuat(FVector::ForwardVector, FMath::DegreesToRadians(Sd * Flap));
+		FFins[K]->SetWorldLocationAndRotation(FSegs[Sg]->GetComponentLocation() + SQ.RotateVector(FVector(300.f, Sd * 260.f, 40.f)) * S * Sz, Q);
+		FFins[K]->SetWorldScale3D(FVector(S * Sz, Sd * S * Sz, S * Sz));
+	}
+	(void)Fwd0;
+	const float Dt = GetWorld()->GetDeltaSeconds();
+	for (const float Ts : { 26.f, 44.f }) { if (T >= Ts && T - Dt < Ts) { LunarAudio::Play2D(this, TEXT("SFX_Leviathan"), 0.7f, 0.5f); } }   // hluboký zpěv, když je nad hlavou
 }
 
 void ALunarLeviathan::StartPeek(bool bAtBase)
@@ -85,7 +173,7 @@ void ALunarLeviathan::StartPeek(bool bAtBase)
 	From = P + F * 90000.f - U * 32000.f;   // 900 m před tebou, oko 320 m pod obzorem (schované za Měsícem)
 	To = P + F * 90000.f + U * 3000.f;
 	Up = U; Face = -F;
-	Mode = 2; T = 0.f; Len = 24.f;
+	Mode = 2; T = 0.f; Len = 24.f; ShowFlyer(false);
 	SetActorScale3D(FVector(18.f));   // lebka přes 100 m, svatozář přes půl oblohy
 	Show(true);
 	LunarAudio::Play2D(this, TEXT("SFX_Leviathan"), 0.9f, 0.7f);
@@ -124,7 +212,7 @@ void ALunarLeviathan::Tick(float Dt)
 	T += Dt;
 	const float A = FMath::Clamp(T / Len, 0.f, 1.f);
 	FVector Loc;
-	if (Mode == 1) { Loc = FMath::Lerp(From, To, A) + Up * 15000.f * FMath::Sin(T * 0.3f); }
+	if (Mode == 1) { TickFlyer(); if (T >= Len) { Mode = 0; ShowFlyer(false); } return; }
 	else // vynoří se (8 s), zírá (8 s), zapadne (8 s)
 	{
 		const float H = T < 8.f ? FMath::SmoothStep(0.f, 1.f, T / 8.f) : T < 16.f ? 1.f : 1.f - FMath::SmoothStep(0.f, 1.f, (T - 16.f) / 8.f);
@@ -176,8 +264,10 @@ static FAutoConsoleCommandWithWorld GLevTest(TEXT("lunar.leviathantest"), TEXT("
 				}
 			}
 			if (N == 14) { Shot(TEXT("glyph")); }
-			if (N == 20) { LookUp(14.f); L->StartFly(true); L->T = 24.f; }
-			if (N == 22) { Shot(TEXT("fly")); }
-			if (N == 23) { if (!GIsEditor) { FPlatformMisc::RequestExit(false); } }
+			if (N == 20) { LookUp(35.f); L->StartFly(true); L->T = 28.f; }
+			if (N == 22) { Shot(TEXT("fly_a")); }
+			if (N == 25) { Shot(TEXT("fly_b")); }
+			if (N == 28) { Shot(TEXT("fly_c")); }
+			if (N == 29) { if (!GIsEditor) { FPlatformMisc::RequestExit(false); } }
 		}), 1.5f, true, 4.f);
 	}));

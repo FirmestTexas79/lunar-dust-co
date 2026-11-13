@@ -74,6 +74,57 @@ if PREV:
     l = bpy.data.objects.new("s", bpy.data.lights.new("s", 'SUN')); l.data.energy = 3; l.rotation_euler = (rad(60), 0, rad(30)); sc.collection.objects.link(l)
     sc.world = bpy.data.worlds.new("w"); sc.world.use_nodes = True; sc.world.node_tree.nodes["Background"].inputs[0].default_value = (0.04, 0.05, 0.08, 1)
     sc.render.resolution_x, sc.render.resolution_y = 540, 960; sc.cycles.samples = 16; sc.render.filepath = PREV; bpy.ops.render.render(write_still=True); print("PREVIEW_OK")
-else:
+elif not os.environ.get("LEV_FLY"):
     reset(); creature(); bake_export("Leviathan", 512)
     reset(); halo(); bake_export("Leviathan_Halo", 64)
+
+# ---------------- LETÍCÍ LEVIATAN (lunar.sky fly): článkované tělo, které se ve hře vlní ----------------
+# SM_Leviathan_Head  hlava ~9 m: protáhlá lebka s hřebenem, otvory pro oči (oči svítí ve hře), vousy z chapadel; origin = krk, tvář k +X
+# SM_Leviathan_Jaw   spodní čelist (origin = kloub, ve hře se pomalu otvírá)
+# SM_Leviathan_Seg   článek těla 6 m (origin = zadní kloub, k +X): žebrovaný sud, hřbetní desky, visící chapadla, světélkující skvrny
+# SM_Leviathan_Fin   blána ploutve 16 m (origin = kloub u těla, roztažená k +Y, dozadu -X), ve hře mává
+# SM_Leviathan_Tail  ocas 12 m s roztřepenou ploutví a vlákny (origin = kloub, dozadu -X)
+def lev_head():
+    rbox((4.0, 0, 0), (9.0, 3.6, 3.2), "dark", 0.4, 3, 0.8)
+    rbox((7.8, 0, -0.6), (3.0, 2.2, 1.6), "dark", 0.4, 2)
+    for k in range(7): seg((1.0 + k * 1.1, 0, 1.5), (0.6 + k * 1.1, 0, 2.6 + 0.5 * math.sin(k)), 0.35, 0.05, "grey")   # hřeben
+    for s in (-1, 1):
+        for k in range(3): rbox((6.5 - k * 1.3, s * 1.6, 0.4 - k * 0.2), (0.7, 0.3, 0.6), "black" if "black" in CELL else "dark", 0.3, 1)   # oční jamky
+        chain([(8.0, s * 0.8, -1.2), (9.5, s * 1.6, -3.5), (10.0, s * 2.4, -6.5), (9.0, s * 2.8, -9.0)], 0.25, 0.03, "grey")    # vousy
+        chain([(2.0, s * 1.6, 1.0), (0.0, s * 3.5, 2.5), (-2.5, s * 4.5, 2.0)], 0.4, 0.05, "grey")                             # zahnuté rohy
+def lev_jaw():
+    rbox((3.5, 0, -0.6), (7.5, 2.8, 1.2), "dark", 0.4, 2, 0.7)
+    for k in range(12):
+        for s in (-1, 1): seg((1.5 + k * 0.55, s * 1.1, -0.1), (1.6 + k * 0.55, s * 1.0, 0.7), 0.12, 0.0, "white")   # zuby
+def lev_seg():
+    cyl((3.0, 0, 0), 3.0, 7.6, "dark", 12, (0, math.pi / 2, 0))                                         # přesah 0,8 m: tělo bez mezer
+    for k in range(3): cyl((1.0 + k * 2.0, 0, 0), 3.15, 0.4, "grey", 12, (0, math.pi / 2, 0))           # žebra
+    for k in range(2): seg((1.5 + k * 3, 0, 2.8), (0.2 + k * 3, 0, 5.2), 0.8, 0.05, "grey")             # hřbetní desky
+    ph = random.uniform(0, 6.28)                                                                        # jedno chapadlo zahnuté dozadu
+    chain([(3.0, 0.5, -2.8), (1.0, 0.8 * math.sin(ph), -5.0), (-2.5, 0.4, -6.5), (-7.0, 0.1, -7.0)], 0.35, 0.03, "dark", 5)
+    for k in range(12):                                                                                 # světélkující skvrny
+        a = random.uniform(-2.4, 2.4); ico((random.uniform(0.2, 5.8), 2.95 * math.sin(a), 2.95 * math.cos(a)), (0.3, 0.3, 0.3), "white", 1)
+def lev_fin():
+    import bmesh as _bm
+    bm = _bm.new(); rows = []
+    for i in range(7):
+        t = i / 6; row = []
+        for j in range(5):
+            u = j / 4
+            row.append(bm.verts.new((-u * (14.0 - 6 * t) - t * 7.0, t * 26.0, 1.0 * math.sin(u * 3.1) - (random.uniform(0, 3.5) if j == 4 else 0))))
+        rows.append(row)
+    for r0, r1 in zip(rows, rows[1:]):
+        for j in range(4): bm.faces.new((r0[j], r0[j + 1], r1[j + 1], r1[j]))
+    me = bpy.data.meshes.new("fin"); bm.to_mesh(me); o = bpy.data.objects.new("fin", me); bpy.context.scene.collection.objects.link(o)
+    o.modifiers.new("s", 'SOLIDIFY').thickness = 0.25; bpy.context.view_layer.objects.active = o; o.select_set(True); bpy.ops.object.modifier_apply(modifier="s")
+    paint(o, "dark")
+    for i in range(1, 7): t = i / 6; seg((-t * 7.0 + 0.5, t * 26.0, 0.3), (-(14.0 - 6 * t) - t * 7.0 + 1.5, t * 26.0, 0.2), 0.22, 0.05, "grey")   # kostice
+def lev_tail():
+    chain([(0, 0, 0), (-4, 0, 0.3), (-8, 0, 0), (-12, 0, -0.3)], 2.2, 0.6, "dark", 8)
+    for s in (-1, 1):
+        chain([(-11, 0, 0), (-14, s * 3, 0.5), (-18, s * 7, 0.0), (-21, s * 9, -0.5)], 0.6, 0.05, "dark", 5)
+        for k in range(4): chain([(-12 - k, s * (1 + k), 0), (-17 - k * 2, s * (2 + k * 1.5), -1.5), (-24 - k * 2, s * (2 + k), -3)], 0.15, 0.02, "grey", 4)
+
+if os.environ.get("LEV_FLY"):
+    for nm, fn, res in (("Leviathan_Head", lev_head, 256), ("Leviathan_Jaw", lev_jaw, 128), ("Leviathan_Seg", lev_seg, 256), ("Leviathan_Fin", lev_fin, 128), ("Leviathan_Tail", lev_tail, 128)):
+        reset(); fn(); bake_export(nm, res)

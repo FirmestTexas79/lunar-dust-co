@@ -984,7 +984,7 @@ void ALunarHUD::DrawHUD()
 	// Controls (right side)
 	{
 		struct FKeyHint { const TCHAR* Key; const TCHAR* Label; };
-		static const FKeyHint Hints[] = { { TEXT("LMB"), TEXT("Vysav\u00e1n\u00ed") }, { TEXT("E"), TEXT("Stanice") }, { TEXT("Tab"), TEXT("St\u00e1vat") }, { TEXT("X"), TEXT("Tanker") }, { TEXT("M"), TEXT("Mapa") }, { TEXT("V"), TEXT("Otřít hledí") } };
+		static const FKeyHint Hints[] = { { TEXT("LMB"), TEXT("Vysav\u00e1n\u00ed") }, { TEXT("E"), TEXT("Stanice") }, { TEXT("Tab"), TEXT("St\u00e1vat") }, { TEXT("X"), TEXT("Tanker") }, { TEXT("M"), TEXT("Mapa") }, { TEXT("V"), TEXT("Otřít hledí") }, { TEXT("C"), TEXT("Fotoaparát") } };
 		float Y = 190.f;
 		Box(Panel, W - 196, 180, 164, static_cast<float>(UE_ARRAY_COUNT(Hints)) * 38.f + 14.f, 12.f);
 		for (const FKeyHint& H : Hints)
