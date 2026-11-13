@@ -111,9 +111,10 @@ void ALunarTerminal::Submit(const FString& Raw)
 	AMyProjectCharacter* Me = PC ? Cast<AMyProjectCharacter>(PC->GetPawn()) : nullptr;
 	if (!Eco) { return; }
 	Lines.Add(TEXT("> ") + Raw);
-	FString C = Raw.TrimStartAndEnd().ToUpper(), Arg;
-	C.Split(TEXT(" "), &C, &Arg); if (C.IsEmpty()) { C = Raw.TrimStartAndEnd().ToUpper(); }
-	if (!Raw.Contains(TEXT(" "))) { Arg.Reset(); }
+	const FString Full = Raw.TrimStartAndEnd().ToUpper();
+	FString C, Arg;
+	if (!Full.Split(TEXT(" "), &C, &Arg)) { C = Full; }
+	Arg.TrimStartAndEndInline();
 	++Cmds; CamT = 0.f;
 	const int32 Lost = Eco->GetLevel(TEXT("lost"));
 	if (C == TEXT("POMOC") || C == TEXT("HELP") || C == TEXT("?"))
