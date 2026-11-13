@@ -776,10 +776,15 @@ void ALunarHUD::DrawHUD()
 	{
 		const float TX = 40.f, TY = 470.f, TW = 70.f, TH = 190.f;
 		Box(Border, TX + 16, TY - 12, TW - 32, 16, 5.f);           // hrdlo
-		Box(Border, TX, TY, TW, TH, 16.f);                         // tělo nádrže
-		Box(Chip, TX + 5, TY + 5, TW - 10, TH - 10, 12.f);
-		Rect(InvFill >= 1.f ? Orange : FLinearColor(0.79f, 0.72f, 0.61f), TX + 9, TY + 9 + (TH - 18) * (1.f - InvFill), TW - 18, (TH - 18) * InvFill);
-		for (int32 I = 1; I < 5; ++I) { Rect(Border, TX + TW - 20, TY + TH * I / 5.f, 12, 2); }
+		Shadow(TX, TY, TW, TH); Box(Panel, TX, TY, TW, TH, 16.f);  // tělo nádrže (CRT panel)
+		{ // náplň: popraskaný prach na černém skle (dílek ukazatele na výšku), ryska na hladině
+			const float FX = TX + 10, FY = TY + 10, FW = TW - 20, FH = TH - 20, Hh = FH * InvFill;
+			if (UTexture2D* Gl = UiTex(TEXT("bar_glass"))) { DrawTexture(Gl, FX * S, FY * S, FW * S, FH * S, 0.f, 0.f, 1.f, 1.f, FLinearColor::White); }
+			if (UTexture2D* Sg = UiTex(TEXT("bar_seg")); Sg && Hh > 0.5f) { DrawTexture(Sg, FX * S, (FY + FH - Hh) * S, FW * S, Hh * S, 0.f, 0.f, 1.f, InvFill, InvFill >= 1.f ? Orange : FLinearColor(0.78f, 0.66f, 0.45f)); }
+			else if (Hh > 0.5f) { Rect(InvFill >= 1.f ? Orange : FLinearColor(0.79f, 0.72f, 0.61f), FX, FY + FH - Hh, FW, Hh); }
+			if (InvFill > 0.02f && InvFill < 0.99f) { Rect(FLinearColor(0.95f, 0.93f, 0.88f, 0.9f), FX - 2, FY + FH - Hh - 1, FW + 4, 2); }
+		}
+		for (int32 I = 1; I < 5; ++I) { Rect(FLinearColor(0.93f, 0.88f, 0.74f, 0.55f), TX + TW - 18, TY + TH * I / 5.f, 10, 2); }
 		Icon(TEXT("dust"), TX + TW + 10, TY + TH - 104, 40);
 		Text(FString::Printf(TEXT("%.2f / %.0f kg"), Eco->GetInventory(), InvCap), TX + TW + 12, TY + TH - 26, InvFill >= 1.f ? Orange : Light, 0.8f);
 		Text(Eco->bDriving ? (InvFill >= 1.f ? TEXT("Z\u00c1SOBN\u00cdK PLN\u00dd - ke kontejneru") : TEXT("Z\u00c1SOBN\u00cdK VOZIDLA")) : InvFill >= 1.f ? TEXT("PLN\u00c1 - vysyp ve stanici") : TEXT("PRACH"), TX + TW + 12, TY + TH - 48, InvFill >= 1.f ? Orange : Dim, 0.55f);
