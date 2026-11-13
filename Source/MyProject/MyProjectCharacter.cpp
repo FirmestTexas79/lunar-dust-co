@@ -628,7 +628,7 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 			const double Vu = FVector::DotProduct(V, Up);
 			if (Vu > 450.0) { V -= Up * (Vu - 450.0); }
 		}
-		if (APlayerController* Pc = Cast<APlayerController>(GetController()); Pc && Pc->WasInputKeyJustPressed(EKeys::M) && Eco->StationMenu != 9)
+		if (APlayerController* Pc = Cast<APlayerController>(GetController()); Pc && Pc->WasInputKeyJustPressed(EKeys::M) && !(GetWorld()->GetSubsystem<ULunarEconomySubsystem>() && GetWorld()->GetSubsystem<ULunarEconomySubsystem>()->StationMenu == 9))
 		{
 			MapView = (MapView + 1) % 3;
 			if (MapView == 0) { ArmR->SetVisibility(!bDrive); ArmL->SetVisibility(!bDrive); ApplyTool(); FirstPersonCameraComponent->SetRelativeLocation(bDrive ? DriveCam() : FVector(0.f, 0.f, 64.f)); }
