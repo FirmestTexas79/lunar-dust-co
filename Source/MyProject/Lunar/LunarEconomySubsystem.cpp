@@ -1,4 +1,6 @@
 #include "Lunar/LunarEconomySubsystem.h"
+#include "HAL/FileManager.h"
+#include "Misc/ConfigCacheIni.h"
 #include "Lunar/LunarTower.h"
 #include "Lunar/LunarNest.h"
 #include "Lunar/LunarEconomySettings.h"
@@ -32,6 +34,7 @@
 #include "Lunar/LunarDayOne.h"
 #include "Lunar/LunarScribe.h"
 #include "Lunar/LunarTerminal.h"
+#include "Lunar/LunarDread.h"
 #include "Lunar/LunarAmbience.h"
 #include "Lunar/LunarVehicle.h"
 #include "MyProjectCharacter.h"
@@ -728,7 +731,8 @@ void ULunarEconomySubsystem::Tick(float DeltaTime)
 					if (ALunarVending* Vd = GetWorld()->SpawnActor<ALunarVending>(FVector::ZeroVector, FRotator::ZeroRotator)) { Vd->Init(Pl); } // automat v hale
 					if (ALunarDayOne* D1 = GetWorld()->SpawnActor<ALunarDayOne>(FVector::ZeroVector, FRotator::ZeroRotator)) { D1->Init(Pl); } // kapitola DEN 1 (čeká na menu)
 					GetWorld()->SpawnActor<ALunarScribe>(FVector::ZeroVector, FRotator::ZeroRotator); // Písař, polaroid, klepání, halucinace
-					GetWorld()->SpawnActor<ALunarTerminal>(FVector::ZeroVector, FRotator::ZeroRotator); // terminál v hale, návod první noci, noční statistika
+					GetWorld()->SpawnActor<ALunarTerminal>(FVector::ZeroVector, FRotator::ZeroRotator);
+					GetWorld()->SpawnActor<ALunarDread>(FVector::ZeroVector, FRotator::ZeroRotator); // režie hororu // terminál v hale, návod první noci, noční statistika
 					if (ALunarIntro* In = GetWorld()->SpawnActor<ALunarIntro>(FVector::ZeroVector, FRotator::ZeroRotator)) { In->Init(Pl); } // úvod nové hry
 				}
 				bTeleported = true;
@@ -837,6 +841,8 @@ void ULunarEconomySubsystem::PlaySlot(int32 InSlot)
 void ULunarEconomySubsystem::DeleteSlot(int32 InSlot)
 {
 	UGameplayStatics::DeleteGameInSlot(SlotName(InSlot), 0);
+	GConfig->RemoveKey(TEXT("Lunar"), *FString::Printf(TEXT("TermNotes%d"), InSlot), GGameUserSettingsIni);   // poznámky terminálu a fotky nástěnky patří k pozici
+	IFileManager::Get().DeleteDirectory(*(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Photos/slot%d"), InSlot)), false, true);
 	RefreshSlots();
 }
 

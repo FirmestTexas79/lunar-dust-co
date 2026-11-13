@@ -16,6 +16,7 @@
 #include "Lunar/LunarVending.h"
 #include "Lunar/LunarAmbience.h"
 #include "Lunar/LunarHUD.h"
+#include "Lunar/LunarDread.h"
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
 #include "Lunar/DayNightDirector.h"
@@ -1236,7 +1237,7 @@ void ALunarStation::Tick(float Dt)
 	{
 		const ADayNightDirector* DN = TActorIterator<ADayNightDirector>(GetWorld()) ? *TActorIterator<ADayNightDirector>(GetWorld()) : nullptr;
 		const bool bDark = DN && DN->IsDark();
-		if (bDark && !bWasDark && DN->GetDay() >= 3 && !Eco->bEmergency && FMath::FRand() < 0.35f)
+		if (bDark && !bOutNight && DN->GetDay() >= 3 && !Eco->bEmergency && FMath::FRand() < Dt / 40.f && ALunarDread::Ask(GetWorld(), EDread::Major, TEXT("výpadek proudu")))   // režie hororu: jen na vrcholu napětí, jednou za noc
 		{
 			Eco->bEmergency = true; Eco->SetLevel(TEXT("outage_seen"), 1);   // stejný stav jako nouzová páka: světla rudnou, stroje stojí
 			LunarAudio::Play2D(this, TEXT("SFX_PowerDown"), 0.9f, 0.8f);
@@ -1251,7 +1252,7 @@ void ALunarStation::Tick(float Dt)
 			Eco->ShowMessage(FText::FromString(M), 7.f);
 			bBackNight = false; bOutNight = false;
 		}
-		if (bDark && bDoorShut && (CreepCool -= Dt) < 0.f && FMath::FRand() < Dt * 0.01f) // přední dveře se samy pootevřou
+		if (bDark && bDoorShut && (CreepCool -= Dt) < 0.f && FMath::FRand() < Dt * 0.03f && ALunarDread::Ask(GetWorld(), EDread::Minor, TEXT("dveře se pootevřely"))) // přední dveře se samy pootevřou
 		{
 			CreepT = 3.5f; CreepCool = 150.f;
 			if (Door) { LunarAudio::PlayAt(this, TEXT("SFX_Amb_Creak"), Door->GetComponentLocation(), 0.8f, 2500.f); }
@@ -1286,9 +1287,9 @@ void ALunarStation::Tick(float Dt)
 				}
 			}
 		}
-		if (bDark && Statics.Num() == 2 && Glitch[0] <= 0.f && Glitch[1] <= 0.f && FMath::FRand() < Dt * 0.012f) { Glitch[FMath::RandRange(0, 1)] = 3.f; }
+		if (bDark && Statics.Num() == 2 && Glitch[0] <= 0.f && Glitch[1] <= 0.f && FMath::FRand() < Dt * 0.03f && ALunarDread::Ask(GetWorld(), EDread::Minor, TEXT("výpadek kamery"))) { Glitch[FMath::RandRange(0, 1)] = 3.f; }
 		bWasDark = bDark;
-		if (bDark && BackDoor && FMath::FRand() < Dt * 0.006f) // něco obchází základnu a zkouší to zezadu
+		if (bDark && BackDoor && FMath::FRand() < Dt * 0.02f && ALunarDread::Ask(GetWorld(), EDread::Minor, TEXT("škrábání vzadu"))) // něco obchází základnu a zkouší to zezadu
 		{
 			LunarAudio::PlayAt(this, FMath::RandBool() ? TEXT("SFX_Chitin") : TEXT("SFX_Amb_Knock"), BackDoor->GetComponentLocation(), 0.8f, 2600.f);
 			if (GetWorld()->GetTimeSeconds() - BackMsgT > 90.0) { BackMsgT = GetWorld()->GetTimeSeconds(); Eco->ShowMessage(FText::FromString(bBackShut ? TEXT("Něco škrábe na zadní dveře.") : TEXT("Zadní dveře jsou otevřené. A něco je za nimi.")), 4.f, TEXT("blip_ghost")); }
@@ -1316,7 +1317,8 @@ void ALunarStation::Tick(float Dt)
 		{
 			SilT -= Dt;
 			TArray<const FRun*> Wr; for (const FRun& R : Runs) { if (R.Wins.Num()) { Wr.Add(&R); } }
-			if (SilT <= 0.f && Wr.Num())
+			if (SilT <= 0.f && Wr.Num() && !ALunarDread::Ask(GetWorld(), EDread::Minor, TEXT("silueta za oknem"))) { SilT = 8.f; }   // režie nedovolila: zkusí to za chvíli
+			else if (SilT <= 0.f && Wr.Num())
 			{
 				const FRun& R = *Wr[FMath::RandRange(0, Wr.Num() - 1)];
 				const FVector2D D = (R.B - R.A).GetSafeNormal(), C = R.A + D * R.Wins[0] - R.In * 320.f;

@@ -151,7 +151,7 @@ void ALunarTerminal::Submit(const FString& Raw)
 		const FString A = Arg.ToUpper().Replace(TEXT("Á"), TEXT("A")).Replace(TEXT("Š"), TEXT("S")).Replace(TEXT("Č"), TEXT("C"));
 		if (A.StartsWith(TEXT("ZAMET")))
 		{
-			FString N; GConfig->GetString(TEXT("Lunar"), TEXT("TermNotes"), N, GGameUserSettingsIni);
+			FString N; GConfig->GetString(TEXT("Lunar"), *FString::Printf(TEXT("TermNotes%d"), Eco->GetSlot()), N, GGameUserSettingsIni);
 			TArray<FString> Ns; N.ParseIntoArray(Ns, TEXT("|"));
 			if (Ns.Num() == 0) { Say(TEXT("Žádné poznámky. ZAPIS <text> přidá.")); }
 			for (const FString& S : Ns) { Say(TEXT("  · ") + S); }
@@ -192,9 +192,9 @@ void ALunarTerminal::Submit(const FString& Raw)
 		if (Arg.IsEmpty()) { Say(TEXT("ZAPIS <text>")); }
 		else
 		{
-			FString N; GConfig->GetString(TEXT("Lunar"), TEXT("TermNotes"), N, GGameUserSettingsIni);
+			FString N; GConfig->GetString(TEXT("Lunar"), *FString::Printf(TEXT("TermNotes%d"), Eco->GetSlot()), N, GGameUserSettingsIni);
 			N += (N.IsEmpty() ? TEXT("") : TEXT("|")) + FString::Printf(TEXT("den %d: %s"), DN ? DN->GetDay() : 0, *Arg.Replace(TEXT("|"), TEXT("/")));
-			GConfig->SetString(TEXT("Lunar"), TEXT("TermNotes"), *N, GGameUserSettingsIni); GConfig->Flush(false, GGameUserSettingsIni);
+			GConfig->SetString(TEXT("Lunar"), *FString::Printf(TEXT("TermNotes%d"), Eco->GetSlot()), *N, GGameUserSettingsIni); GConfig->Flush(false, GGameUserSettingsIni);
 			Say(TEXT("ZAPSÁNO."));
 		}
 	}

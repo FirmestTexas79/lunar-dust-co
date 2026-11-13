@@ -17,6 +17,7 @@
 #include "Lunar/LunarDayOne.h"
 #include "Lunar/LunarScribe.h"
 #include "Lunar/LunarTerminal.h"
+#include "Lunar/LunarDread.h"
 #include "Lunar/EnemyUnit.h"
 #include "Lunar/LunarVehicle.h"
 #include "Lunar/LunarBasement.h"
@@ -631,6 +632,7 @@ void ALunarHUD::DrawHUD()
 		if (VMe->HP < 30.f && VMe->DeathT < 0.f) { const float A = 0.18f + 0.12f * FMath::Sin(T * 5.f); DrawRect(FLinearColor(0.5f, 0.f, 0.f, A * (1.f - VMe->HP / 30.f)), 0, 0, Canvas->SizeX, Canvas->SizeY); } // tepající rudá
 		if (VMe->DeathT >= 0.f) { DrawRect(FLinearColor(0.f, 0.f, 0.f, FMath::Clamp(FMath::Min(VMe->DeathT / 0.8f, (4.f - VMe->DeathT) / 1.2f), 0.f, 1.f)), 0, 0, Canvas->SizeX, Canvas->SizeY); }
 	}
+	if (ALunarDread* Dr = ALunarDread::Get(GetWorld())) { Dr->Draw(this); }   // ladicí panel režie (lunar.dread)
 	if (Gl > 0.02f) // trhání obrazu: vodorovné pruhy, občas celý řádek posunutý
 	{
 		for (int32 K = 0; K < FMath::CeilToInt(Gl * 8.f); ++K)

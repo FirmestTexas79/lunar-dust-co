@@ -6,6 +6,7 @@
 #include "Lunar/LunarVisual.h"
 #include "Lunar/LunarTypes.h"
 #include "Lunar/LunarDayOne.h"
+#include "Lunar/LunarDread.h"
 #include "Lunar/LunarAmbience.h"
 #include "Lunar/LunarBellwether.h"
 #include "Kismet/GameplayStatics.h"
@@ -19,6 +20,10 @@
 #include "Components/AudioComponent.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "Kismet/KismetRenderingLibrary.h"
+#include "ImageUtils.h"
+#include "HAL/FileManager.h"
+#include "Misc/FileHelper.h"
+#include "Serialization/BufferArchive.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "TextureResource.h"
 #include "Engine/StaticMesh.h"
@@ -128,6 +133,14 @@ void ALunarScribe::Tick(float Dt)
 		Hum = LunarAudio::MakeLoop(Body, TEXT("SFX_Amb_Whisper"), 0.9f, 1600.f);
 	}
 	if (CaptureIn > 0) { --CaptureIn; Cam->PostProcessSettings.AutoExposureBias = GScribeBias; Cam->CaptureScene(); }   // několik snímků za sebou: expozice záznamu se ustálí, blesk svítí
+	else if (SavePending >= 0 && Shots.IsValidIndex(SavePending)) // fotka nástěnky do pozice uložení (Saved/Photos/slotN/shot_K.png)
+	{
+		FBufferArchive Ar;
+		if (FImageUtils::ExportRenderTarget2DAsPNG(Shots[SavePending], Ar)) { FFileHelper::SaveArrayToFile(Ar, *PhotoPath(SavePending)); }
+		if (Pins.IsValidIndex(SavePending)) { if (UMaterialInstanceDynamic* M = Cast<UMaterialInstanceDynamic>(Pins[SavePending]->GetMaterial(0))) { M->SetTextureParameterValue(TEXT("Tex"), Shots[SavePending]); } }
+		if (ULunarEconomySubsystem* E = GetWorld()->GetSubsystem<ULunarEconomySubsystem>()) { E->SetLevel(TEXT("shot_n"), ShotN); }
+		SavePending = -1;
+	}
 	if (FlashT > 0.f && (FlashT -= Dt) <= 0.f) { Flash->SetVisibility(false); }
 	PhotoT -= Dt; SnapCool -= Dt;
 	if (Pins.Num() == 0) { BuildBoard(); }
@@ -186,6 +199,12 @@ void ALunarScribe::Tick(float Dt)
 	}
 }
 
+FString ALunarScribe::PhotoPath(int32 I) const
+{
+	const ULunarEconomySubsystem* E = GetWorld()->GetSubsystem<ULunarEconomySubsystem>();
+	return FPaths::ProjectSavedDir() / FString::Printf(TEXT("Photos/slot%d/shot_%d.png"), E ? E->GetSlot() : 0, I);
+}
+
 void ALunarScribe::BuildBoard()
 {
 	ALunarStation* St = ScHouse(GetWorld());
@@ -210,6 +229,10 @@ void ALunarScribe::BuildBoard()
 		UStaticMeshComponent* Pic = Make(Plane, P, FVector(0.38f, 0.38f, 1.f), FRotator(0.f, 180.f, 90.f + Tilt));
 		UMaterialInstanceDynamic* M = UMaterialInstanceDynamic::Create(PM, Pic); M->SetTextureParameterValue(TEXT("Tex"), Shots[I]); Pic->SetMaterial(0, M);
 		Pic->SetVisibility(false); Pins.Add(Pic);
+		if (UTexture2D* Tx = FPaths::FileExists(PhotoPath(I)) ? FImageUtils::ImportFileAsTexture2D(PhotoPath(I)) : nullptr) // uložená fotka této pozice
+		{
+			Loaded.Add(Tx); M->SetTextureParameterValue(TEXT("Tex"), Tx); Pic->SetVisibility(true); Frames.Last()->SetVisibility(true);
+		}
 	}
 }
 
@@ -251,7 +274,7 @@ void ALunarScribe::RevealGhost()
 
 void ALunarScribe::Haunt(int32 Slot)
 {
-	if (!Body || !Shots.IsValidIndex(Slot)) { return; }
+	if (!Body || !Shots.IsValidIndex(Slot) || ShotPose[Slot].Equals(FTransform::Identity)) { return; }   // načtená fotka nemá uložené místo pořízení
 	const FTransform& P = ShotPose[Slot];
 	FVector At = P.GetLocation() + P.GetRotation().Vector() * 450.f; At.Z = Ground(At) + 35.f;
 	Body->SetWorldLocationAndRotation(At, FRotator(0.f, (P.GetLocation() - At).Rotation().Yaw, 0.f)); Body->SetVisibility(true);
@@ -266,7 +289,7 @@ void ALunarScribe::TickScribe(float Dt, ULunarEconomySubsystem* Eco, APawn* Me)
 	bWasNight = bNight;
 	if (bNight) { NightT += Dt; }
 	const int32 Day = DN ? DN->GetDay() : 0;
-	if (!bActive && bNight && Day >= 3 && ScribeDay != Day && NightT > SpawnAt && !ALunarDayOne::IsActive(GetWorld())) { ScribeDay = Day; Appear(Me->GetActorLocation()); }
+	if (!bActive && bNight && Day >= 3 && ScribeDay != Day && NightT > 40.f && !ALunarDayOne::IsActive(GetWorld()) && FMath::FRand() < Dt / 20.f && ALunarDread::Ask(GetWorld(), EDread::Major, TEXT("Písař"))) { ScribeDay = Day; Appear(Me->GetActorLocation()); }
 	if (!bActive) { return; }
 	if (((!DN || !DN->IsDark()) && !bForced) || (Life += Dt) > 300.f) { Vanish(true); return; }
 	FVector To = Me->GetActorLocation() - Pos; To.Z = 0.f;
@@ -313,7 +336,9 @@ void ALunarScribe::Snap(bool bFree)
 	}
 	SnapCool = 1.6f;
 	FVector L; FRotator R; PC->GetPlayerViewPoint(L, R);
+	if (ShotN == 0) { ShotN = Eco->GetLevel(TEXT("shot_n")); }   // pokračuje v číslování z uložené pozice
 	const int32 Slot = ShotN++ % 6;
+	SavePending = Slot;
 	Photo = Shots[Slot]; Cam->TextureTarget = Photo; ShotPose[Slot] = FTransform(R, L); if (Pins.IsValidIndex(Slot)) { Pins[Slot]->SetVisibility(true); Frames[Slot]->SetVisibility(true); }
 	Cam->SetWorldLocationAndRotation(L, R);
 	if (APawn* P = PC->GetPawn()) { Cam->HiddenActors.AddUnique(P); }   // jinak je v záběru vnitřek vlastní hlavy
@@ -463,7 +488,7 @@ void ALunarScribe::TickKnock(float Dt, ULunarEconomySubsystem* Eco, APawn* Me)
 	const int32 Day = DN->GetDay();
 	if (KnockT < 0.f) // od 3. noci jednou za noc, když jsi v základně a komora je zavřená
 	{
-		if (DN->IsNight() && Day >= 3 && KnockDay != Day && NightT > 70.f && St->bOuterShut && Pl->IsInBase(Me->GetActorLocation()) && FMath::FRand() < Dt / 90.f) { KnockDay = Day; StartKnock(); }
+		if (DN->IsNight() && Day >= 3 && KnockDay != Day && NightT > 70.f && St->bOuterShut && Pl->IsInBase(Me->GetActorLocation()) && FMath::FRand() < Dt / 25.f && ALunarDread::Ask(GetWorld(), EDread::Major, TEXT("klepání na komoru"))) { KnockDay = Day; StartKnock(); }
 		return;
 	}
 	const float Was = KnockT; KnockT += Dt;

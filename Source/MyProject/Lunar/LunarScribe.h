@@ -67,6 +67,9 @@ private:
 	UPROPERTY() TArray<UTextureRenderTarget2D*> Shots;      // 6 fotek, visí na nástěnce
 	UPROPERTY() TArray<UStaticMeshComponent*> Pins;
 	UPROPERTY() TArray<UStaticMeshComponent*> Frames;
+	UPROPERTY() TArray<class UTexture2D*> Loaded;          // fotky nástěnky načtené z pozice uložení
+	int32 SavePending = -1;
+	FString PhotoPath(int32 I) const;
 	UPROPERTY() UTextureRenderTarget2D* Ghost = nullptr;      // nevyvolaná poslední fotka
 	TArray<FTransform> ShotPose;
 	int32 ShotN = 0, HauntDay = -1, HauntSlot = -1, GhostDay = -1, HauntFrames = 0;
