@@ -148,14 +148,23 @@ void ALunarPlanet::BuildDust()
 			const double Pd = D.Z > 0.9 ? LunarBase::PadDist(D.X / D.Z * Radius, D.Y / D.Z * Radius) : 1e9; // plošina je rovina z = R
 			FColor& P = Pix[F][J * N + I];
 			const float Nz = FMath::PerlinNoise3D(D * 60.f + Off) * 0.5f + 0.5f;                      // 0..1, hrubé skvrny
-			P.R = static_cast<uint8>(FMath::Clamp(185.f + 45.f * Nz, 0.f, 255.f)); // jen hladké skvrny, žádné čtvercové zrnění
-			P.G = Pd < 0.0 ? 255 : 0;                    // dlažba pod základnou
+			P.R = Pd < 0.0 ? 0 : static_cast<uint8>(FMath::Clamp(185.f + 45.f * Nz, 0.f, 255.f)); // jen hladké skvrny, žádné čtvercové zrnění (na dlažbě 0 = bez pruhů)
+			P.G = Pd < 0.0 ? 255 : 0;                    // dlažba pod základnou; na prachu druh prachu (viz níže)
 			P.B = Pd > -70.0 && Pd < 25.0 ? 255 : 0;     // oranžový okraj šestiúhelníku
 			P.A = Pd < 0.0 ? 0 : 255;                    // na šestiúhelníku není prach
 			// sektor = nejbližší semínko
 			int32 Best = 0; double BestDot = -2.0;
 			for (const uint16 K : Cand[(F * G + J * G / N) * G + I * G / N]) { const double Dt = FVector::DotProduct(D, SectorSeeds[K]); if (Dt > BestDot) { BestDot = Dt; Best = K; } }
 			SecId[F][J * N + I] = static_cast<uint16>(Best);
+			if (P.A > 0) // druh prachu: železné žíly ve 12 % sektorů (a jedna cvičná kousek od základny), svítící skvrny v 5 % vzdálených sektorů
+			{
+				const uint32 H = (static_cast<uint32>(Best) * 2654435761u) ^ static_cast<uint32>(Seed);
+				const double Ang = FMath::Acos(FMath::Clamp(D.Z, -1.0, 1.0)), Az = FMath::Atan2(D.Y, D.X);
+				const float Vein = FMath::Abs(FMath::PerlinNoise3D(D * 25.f + Off * 1.7f));
+				const bool bTeach = Ang > 66.0 * 100.0 / Radius && Ang < 80.0 * 100.0 / Radius && Az > 0.15 && Az < 0.45; // 66-80 m od pólu, jedním směrem
+				if ((H % 100u < 12u || bTeach) && Vein < (bTeach ? 0.09f : 0.06f)) { P.G = KIron; }
+				else if (H % 100u >= 50u && H % 100u < 55u && Ang > 0.6 && FMath::PerlinNoise3D(D * 80.f + Off * 2.3f) > 0.32f) { P.G = KGlow; }
+			}
 			if (P.A > 0) { FPlatformAtomics::InterlockedIncrement(&Cnt[Best]); }
 		}
 	});
@@ -346,7 +355,8 @@ void ALunarPlanet::Tick(float Dt)
 void ALunarPlanet::ClearCell(int32 F, int32 I, int32 J)
 {
 	Pix[F][J * N + I].A = 0;
-	Pix[F][J * N + I].R = 0;
+	Pix[F][J * N + I].R = StripeR; // vysáté políčko: odstín pruhu (128 = bez pruhu)
+	Pix[F][J * N + I].G = 0;       // podloží bez dlažby
 	--Remaining;
 	const int32 Sec = SecId[F][J * N + I];
 	--SectorRemain[Sec];
@@ -409,6 +419,8 @@ bool ALunarPlanet::VacuumStroke(const FVector& From, const FVector& Point, const
 {
 	Got = 0.0;
 	if (N <= 0 || Remaining <= 0 || MaxKg <= 0.0) { return false; }
+	LastIron = LastGlow = LastAsh = 0.0; LastBlocked = 0;
+	const int32 Mode = StrokeMode; StrokeMode = 0;
 	bLastWebbed = ALunarNest::IsWebbed(GetWorld(), Point);
 	if (bLastWebbed) { return false; } // pod pavučinou hnízda se nevysává
 	// obdélníkový otisk Width x Depth (cm), Width podél ViewRight; políčka se berou celá (celá vrstva po výšce)
@@ -421,6 +433,13 @@ bool ALunarPlanet::VacuumStroke(const FVector& From, const FVector& Point, const
 	const int32 Sub = FMath::Clamp(FMath::CeilToInt(FVector::Dist(From, Point) / FMath::Max(Cell * 0.5, FMath::Min(Width, Depth) * 0.5)), 1, 64);
 	double Budget = MaxKg / KgPerCell + InOutCarry;
 	bool bDust = false;
+	// pruhy jako posekaný trávník: směr tahu (nebo pohledu) ve stálé tečné bázi, 4 směry po 45°, a jemné hřebínky napříč záběrem
+	FVector East = FVector::CrossProduct(FVector::UpVector, Nrm); if (East.IsNearlyZero()) { East = FVector::ForwardVector; } East.Normalize();
+	const FVector North = FVector::CrossProduct(Nrm, East);
+	const FVector Mv = (Point - From).SizeSquared() > 400.0 ? (Point - From) : T2;
+	const double Ang = FMath::Fmod(FMath::Atan2(FVector::DotProduct(Mv, North), FVector::DotProduct(Mv, East)) + UE_DOUBLE_PI * 2.0, UE_DOUBLE_PI);
+	static const uint8 StripeOf[4] = { 176, 84, 150, 104 };
+	const uint8 Stripe = StripeOf[FMath::RoundToInt(Ang / (UE_DOUBLE_PI * 0.25)) % 4];
 	for (int32 K = 1; K <= Sub; ++K)
 	{
 		const FVector C = FMath::Lerp(From, Point, static_cast<double>(K) / Sub) - Center();
@@ -431,15 +450,83 @@ bool ALunarPlanet::VacuumStroke(const FVector& From, const FVector& Point, const
 				const FVector P = C + T1 * A + T2 * B;
 				int32 F, I, J;
 				if (!DirToCell(P.GetSafeNormal(), F, I, J) || Pix[F][J * N + I].A == 0) { continue; }
+				const uint8 Kind = Pix[F][J * N + I].G;
+				if (Mode == 1 && Kind != KIron) { continue; }                          // magnet bere jen železo
+				if (Mode != 1 && Kind == KIron) { LastBlocked = 1; continue; }         // železo kartáč ucpe
+				if (Mode != 2 && Kind == KAsh) { LastBlocked = 3; continue; }          // prach posádky jen kartáčkem
 				bDust = true;
 				if (Budget < 1.0) { continue; }
+				StripeR = static_cast<uint8>(FMath::Clamp(Stripe + ((FMath::FloorToInt(A / 6.0) & 1) ? 8 : -8), 0, 255));
 				ClearCell(F, I, J);
+				StripeR = 128;
 				Budget -= 1.0; Got += KgPerCell;
+				if (Kind == KIron) { LastIron += KgPerCell; } else if (Kind == KGlow) { LastGlow += KgPerCell; } else if (Kind == KAsh) { LastAsh += KgPerCell; LastAshAt = P + Center(); }
 			}
 		}
 	}
 	InOutCarry = bDust ? FMath::Min(Budget, 1.0) : 0.0;
 	return bDust;
+}
+
+int32 ALunarPlanet::KindAt(const FVector& WorldPos) const
+{
+	int32 F, I, J;
+	if (N <= 0 || !DirToCell((WorldPos - Center()).GetSafeNormal(), F, I, J) || Pix[F][J * N + I].A == 0) { return -1; }
+	return Pix[F][J * N + I].G;
+}
+
+// projde políčka v kruhu kolem bodu (krok 0,4 políčka, stejně jako vysávání; políčko se může vrátit víckrát, Visit si to hlídá)
+template <typename TFn> static void PlForDisc(const ALunarPlanet* Pl, const FVector& WorldPos, double RadiusCm, double Cell, TFn&& Visit)
+{
+	const FVector Nrm = (WorldPos - Pl->Center()).GetSafeNormal();
+	FVector T1 = FVector::CrossProduct(Nrm, FVector::UpVector); if (T1.IsNearlyZero()) { T1 = FVector::ForwardVector; } T1.Normalize();
+	const FVector T2 = FVector::CrossProduct(Nrm, T1), C = WorldPos - Pl->Center();
+	for (double A = -RadiusCm; A <= RadiusCm; A += Cell * 0.4) { for (double B = -RadiusCm; B <= RadiusCm; B += Cell * 0.4) { if (A * A + B * B <= RadiusCm * RadiusCm) { Visit((C + T1 * A + T2 * B).GetSafeNormal()); } } }
+}
+
+int32 ALunarPlanet::PaintKind(const FVector& WorldPos, double RadiusCm, uint8 Kind)
+{
+	if (N <= 0) { return 0; }
+	int32 Cnt = 0;
+	PlForDisc(this, WorldPos, RadiusCm, Radius * UE_DOUBLE_PI * 0.5 / N, [&](const FVector& D)
+	{
+		int32 F, I, J;
+		if (!DirToCell(D, F, I, J)) { return; }
+		FColor& P = Pix[F][J * N + I];
+		if (P.A == 0 || P.G == Kind) { return; }
+		P.G = Kind; ++Cnt;
+		FIntRect& R = Dirty[F];
+		R.Min.X = FMath::Min(R.Min.X, I); R.Min.Y = FMath::Min(R.Min.Y, J); R.Max.X = FMath::Max(R.Max.X, I); R.Max.Y = FMath::Max(R.Max.Y, J);
+	});
+	return Cnt;
+}
+
+int32 ALunarPlanet::CountKind(const FVector& WorldPos, double RadiusCm, uint8 Kind) const
+{
+	if (N <= 0) { return 0; }
+	TSet<int32> Seen;
+	PlForDisc(this, WorldPos, RadiusCm, Radius * UE_DOUBLE_PI * 0.5 / N, [&](const FVector& D)
+	{
+		int32 F, I, J;
+		if (DirToCell(D, F, I, J) && Pix[F][J * N + I].A > 0 && Pix[F][J * N + I].G == Kind) { Seen.Add((F * N + J) * N + I); }
+	});
+	return Seen.Num();
+}
+
+bool ALunarPlanet::NearestKind(const FVector& WorldPos, double Max, uint8 Kind, FVector& Out) const
+{
+	if (N <= 0) { return false; }
+	double Best = Max * Max; bool bAny = false;
+	const double Cell = Radius * UE_DOUBLE_PI * 0.5 / N;
+	PlForDisc(this, WorldPos, Max, Cell * 2.5, [&](const FVector& D) // řidší krok: stačí najít směr
+	{
+		int32 F, I, J;
+		if (!DirToCell(D, F, I, J) || Pix[F][J * N + I].A == 0 || Pix[F][J * N + I].G != Kind) { return; }
+		const FVector P = SurfacePoint(D) + D * DustThickness;
+		const double Ds = FVector::DistSquared(P, WorldPos);
+		if (Ds < Best) { Best = Ds; Out = P; bAny = true; }
+	});
+	return bAny;
 }
 
 int32 ALunarPlanet::SectorReward(int32 Sector) const

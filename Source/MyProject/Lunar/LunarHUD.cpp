@@ -18,6 +18,7 @@
 #include "Lunar/LunarScribe.h"
 #include "Lunar/LunarTerminal.h"
 #include "Lunar/LunarDread.h"
+#include "Lunar/LunarDig.h"
 #include "Lunar/EnemyUnit.h"
 #include "Lunar/LunarVehicle.h"
 #include "Lunar/LunarBasement.h"
@@ -66,10 +67,10 @@ UTexture2D* ALunarHUD::UiTex(const TCHAR* Name)
 }
 
 // ponytail: achievementy = bitová maska v ini + jedno vyskakovací okno; seznam/obrazovka achievementů až bude potřeba
-namespace { double GAchT = -1.0; int32 GAchId = 0; const TCHAR* const GAchIcon[8] = { TEXT("ach_musk"), TEXT("ach_lenka"), TEXT("ach_queen"), TEXT("ach_void"), TEXT("ach_mycel"), TEXT("ach_tapes"), TEXT("ach_tapes"), TEXT("ach_scribe") };
-	const TCHAR* const GAchName[8] = { TEXT("Odlet s Elonem"), TEXT("Objevila jsi Lenku Blue"), TEXT("Královrah"), TEXT("Pohlcen"), TEXT("Rozpuštěn"), TEXT("Poslední píseň"), TEXT("Správce"), TEXT("Písař") };
-	const TCHAR* const GAchText[8] = { TEXT("Dokonči hru: odleť s Elonem."), TEXT("Najdi tajný sklep pod základnou."), TEXT("Zabij pavoučí královnu na odvrácené straně Měsíce."), TEXT("Skrytý konec: něco tě potřetí dostihlo."), TEXT("Skrytý konec: ochutnal jsi, co rostlo mezi hvězdami."), TEXT("Najdi Lenčiny tři kazety a vyslechni ji do konce."), TEXT("Skrytý konec: převzal jsi směnu na rádiu."), TEXT("Skrytý konec: vyfotil jsi, kdo píše do prachu.") };
-	constexpr int32 GAchN = 8; }
+namespace { double GAchT = -1.0; int32 GAchId = 0; const TCHAR* const GAchIcon[9] = { TEXT("ach_musk"), TEXT("ach_lenka"), TEXT("ach_queen"), TEXT("ach_void"), TEXT("ach_mycel"), TEXT("ach_tapes"), TEXT("ach_tapes"), TEXT("ach_scribe"), TEXT("ach_burial") };
+	const TCHAR* const GAchName[9] = { TEXT("Odlet s Elonem"), TEXT("Objevila jsi Lenku Blue"), TEXT("Královrah"), TEXT("Pohlcen"), TEXT("Rozpuštěn"), TEXT("Poslední píseň"), TEXT("Správce"), TEXT("Písař"), TEXT("Pohřeb") };
+	const TCHAR* const GAchText[9] = { TEXT("Dokonči hru: odleť s Elonem."), TEXT("Najdi tajný sklep pod základnou."), TEXT("Zabij pavoučí královnu na odvrácené straně Měsíce."), TEXT("Skrytý konec: něco tě potřetí dostihlo."), TEXT("Skrytý konec: ochutnal jsi, co rostlo mezi hvězdami."), TEXT("Najdi Lenčiny tři kazety a vyslechni ji do konce."), TEXT("Skrytý konec: převzal jsi směnu na rádiu."), TEXT("Skrytý konec: vyfotil jsi, kdo píše do prachu."), TEXT("Konec: posádka odpočívá v Kráteru ticha.") };
+	constexpr int32 GAchN = 9; }
 
 UFont* ALunarHUD::TermFont()
 {
@@ -147,7 +148,7 @@ void ALunarHUD::DrawHUD()
 	if (bAchList)
 	{
 		int32 Mask = 0; GConfig->GetInt(TEXT("Lunar"), TEXT("Ach"), Mask, GGameUserSettingsIni);
-		const float S = Canvas->SizeY / 720.f, W = 520.f * S, RowH = 92.f * S, Hh = 100.f * S + RowH * GAchN, X = (Canvas->SizeX - W) * 0.5f, Y = (Canvas->SizeY - Hh) * 0.5f;
+		const float S = Canvas->SizeY / 720.f, W = 520.f * S, RowH = FMath::Min(92.f, 600.f / GAchN) * S, Hh = 100.f * S + RowH * GAchN, X = (Canvas->SizeX - W) * 0.5f, Y = (Canvas->SizeY - Hh) * 0.5f;
 		UFont* F = ALunarHUD::TermFont();
 		int32 Got = 0; for (int32 K = 0; K < GAchN; ++K) { Got += (Mask & (1 << K)) ? 1 : 0; }
 		DrawRect(FLinearColor(0.02f, 0.02f, 0.03f, 0.96f), X - 4.f * S, Y - 4.f * S, W + 8.f * S, Hh + 8.f * S);
@@ -162,9 +163,9 @@ void ALunarHUD::DrawHUD()
 			const bool bOwn = (Mask & (1 << I)) != 0;
 			const float RY = Y + 100.f * S + RowH * I;
 			DrawRect(bOwn ? FLinearColor(0.16f, 0.32f, 0.16f) : FLinearColor(0.1f, 0.1f, 0.11f), X + 10.f * S, RY, W - 20.f * S, RowH - 8.f * S);
-			if (UTexture2D* T = UiTex(GAchIcon[I])) { DrawTexture(T, X + 18.f * S, RY + 5.f * S, 74.f * S, 74.f * S, 0.f, 0.f, 1.f, 1.f, bOwn ? FLinearColor(1, 1, 1) : FLinearColor(0.25f, 0.25f, 0.25f)); }
+			if (UTexture2D* T = UiTex(GAchIcon[I])) { DrawTexture(T, X + 18.f * S, RY + 5.f * S, RowH - 18.f * S, RowH - 18.f * S, 0.f, 0.f, 1.f, 1.f, bOwn ? FLinearColor(1, 1, 1) : FLinearColor(0.25f, 0.25f, 0.25f)); }
 			DrawText(GAchName[I], bOwn ? FLinearColor(0.75f, 0.95f, 0.6f) : FLinearColor(0.55f, 0.55f, 0.55f), X + 128.f * S, RY + 14.f * S, F, 0.7f * S);
-			DrawText(GAchText[I], bOwn ? FLinearColor(1, 1, 1) : FLinearColor(0.5f, 0.5f, 0.5f), X + 128.f * S, RY + 52.f * S, F, 0.5f * S);
+			DrawText(GAchText[I], bOwn ? FLinearColor(1, 1, 1) : FLinearColor(0.5f, 0.5f, 0.5f), X + 128.f * S, RY + RowH * 0.5f, F, 0.5f * S);
 		}
 		return; // zbytek HUDu (značky ve světě) nesmí prosvítat
 	}
@@ -467,7 +468,7 @@ void ALunarHUD::DrawHUD()
 				// konce a tajemství vlevo dole: zamčené karty s otazníkem, po najetí myší nápověda (hráč ví, že je co hledat)
 				int32 Mask = 0; GConfig->GetInt(TEXT("Lunar"), TEXT("Ach"), Mask, GGameUserSettingsIni);
 				struct FCard { int32 Ach; const TCHAR* Hint; };
-				static const FCard Ends[5] = { { 0, TEXT("Ukliď celý Měsíc a zavolej si odvoz.") }, { 3, TEXT("Něco zvoní v dálce. Nech ho přijít třikrát.") }, { 4, TEXT("Některé vzorky by se neměly jíst. Hlavně ne v noci.") }, { 6, TEXT("Rádio ti po týdnu řekne pravdu. Pak se tě na něco zeptá.") }, { 7, TEXT("Přečti, co píše do prachu. Pak ho vyfoť tam, kde je ticho.") } };
+				static const FCard Ends[6] = { { 0, TEXT("Ukliď celý Měsíc a zavolej si odvoz.") }, { 3, TEXT("Něco zvoní v dálce. Nech ho přijít třikrát.") }, { 4, TEXT("Některé vzorky by se neměly jíst. Hlavně ne v noci.") }, { 6, TEXT("Rádio ti po týdnu řekne pravdu. Pak se tě na něco zeptá.") }, { 7, TEXT("Přečti, co píše do prachu. Pak ho vyfoť tam, kde je ticho.") }, { 8, TEXT("Najdi, co z nich zbylo. Kartáčkem, ne vysavačem.") } };
 				static const FCard Secr[3] = { { 1, TEXT("Tlačítko ve skříňce jede jen dolů.") }, { 2, TEXT("Na odvrácené straně je trůn.") }, { 5, TEXT("Tři kazety. Jedna svítí modře.") } };
 				const FString* HintOut = nullptr; FString HintStr;
 				auto CardRow = [&](const TCHAR* Title, const FCard* Cs, float Y, int32 Cn)
@@ -494,7 +495,7 @@ void ALunarHUD::DrawHUD()
 					CloseMenus();
 					return;
 				}
-				CardRow(TEXT("KONCE"), Ends, 720.f - 300.f, 5);
+				CardRow(TEXT("KONCE"), Ends, 720.f - 300.f, 6);
 				CardRow(TEXT("TAJEMSTVÍ"), Secr, 720.f - 190.f, 3);
 				if (HintOut) { Rect(FLinearColor(0.f, 0.f, 0.f, 0.7f * Fade), 48.f, 720.f - 80.f, 520.f, 34.f); Text(*HintOut, 60.f, 720.f - 76.f, FLinearColor(0.92f, 0.88f, 0.8f, Fade), 0.7f); }
 				Scanlines(0.12f);   // celé menu jako obrazovka terminálu
@@ -552,6 +553,7 @@ void ALunarHUD::DrawHUD()
 	if (ALunarIntro* In = ALunarIntro::Get(GetWorld()); In && In->Draw(this)) { return; } // úvod nové hry (nápověda se kreslí přes HUD)
 	if (ALunarTerminal* Tm = ALunarTerminal::Get(GetWorld()); Tm && Tm->Draw(this)) { return; } // terminál v hale přes celou obrazovku
 	if (ALunarScribe* Sc = ALunarScribe::Get(GetWorld()); Sc && Sc->Draw(this)) { return; } // polaroid, konec PÍSAŘ
+	if (ALunarDig* Dg = ALunarDig::Get(GetWorld()); Dg && Dg->Draw(this)) { return; }       // detektor, výzvy u vraku, konec POHŘEB
 	if (ALunarDayOne* D1 = ALunarDayOne::Get(GetWorld()); D1 && D1->Draw(this)) { return; } // kapitola DEN 1 (titulky na konci)
 	if (ALunarRadio* Rd = ALunarRadio::Get(GetWorld()); Rd && Rd->Draw(this)) { return; }
 	for (const ALunarStation* St : TActorRange<ALunarStation>(GetWorld())) { if (St->Kind == 3 && St->DrawLost(this)) { return; } } // ztráty a nálezy // rádio: titulky hovoru, záznamy
@@ -1095,7 +1097,7 @@ void ALunarHUD::DrawHUD()
 				const int32 T = Eco->Slots[I];
 				const bool bOn = T >= 0 && Eco->ActiveTool == T && HMe && HMe->GetTool() == 0 && Hand == 0;
 				const float SlX = HX0 + I * 208, SlY = 626;
-				static const TCHAR* const SlotIco[LunarTools::Count] = { TEXT("tool_0"), TEXT("tool_1"), TEXT("tool_2"), TEXT("tool_3"), TEXT("tool_4"), TEXT("tool_5") };
+				static const TCHAR* const SlotIco[LunarTools::Count] = { TEXT("tool_0"), TEXT("tool_1"), TEXT("tool_2"), TEXT("tool_3"), TEXT("tool_4"), TEXT("tool_5"), TEXT("tool_6") };
 				Box(bOn ? Orange : Panel, SlX, SlY, 200, 56, 12.f);
 				if (!bOn) { Frame(Border, SlX, SlY, 200, 56, 12.f); }
 				Box(Chip, SlX + 7, SlY + 7, 42, 42, 9.f);
@@ -1163,7 +1165,7 @@ void ALunarHUD::DrawHUD()
 		// ÚKLID
 		const float LX = PX + 24, RX = PX + 412, CW = 364;
 		Text(TEXT("ÚKLID"), LX, PY + 62, Dim, 0.55f);
-		static const TCHAR* const ToolIco[LunarTools::Count] = { TEXT("tool_0"), TEXT("tool_1"), TEXT("tool_2"), TEXT("tool_3"), TEXT("tool_4"), TEXT("tool_5") };
+		static const TCHAR* const ToolIco[LunarTools::Count] = { TEXT("tool_0"), TEXT("tool_1"), TEXT("tool_2"), TEXT("tool_3"), TEXT("tool_4"), TEXT("tool_5"), TEXT("tool_6") };
 		for (int32 I = 0; I < 2; ++I)
 		{
 			const int32 T = Eco->Slots[I];
@@ -1398,8 +1400,8 @@ void ALunarHUD::DrawHUD()
 			Text(L, X + 36, Y + 6, Green, 0.6f);
 		};
 		// dlaždice s ikonou (nákup nástrojů, stavění)
-		const int32 TileCols = bBuildMenu ? 4 : 3;           // menu Stavět má 8 dlaždic (4 x 2)
-		const float TileW = bBuildMenu ? 148.f : 196.f;
+		const int32 TileCols = bBuildMenu || bBuyMenu ? 4 : 3;  // Stavět 8 dlaždic, Nástroje 7 (4 x 2)
+		const float TileW = bBuildMenu || bBuyMenu ? 148.f : 196.f;
 		auto Tile = [&](int32 I, const TCHAR* Ico, const FString& Name) -> bool
 		{
 			const float TX = SX + 24 + (I % TileCols) * (TileW + 12.f), TY = 112 + (I / TileCols) * 196;
@@ -1473,7 +1475,7 @@ void ALunarHUD::DrawHUD()
 			LunarStationUi::Close(Eco, PC);
 			return;
 		}
-		const int32 Cols = bBuildMenu ? 4 : bBuyMenu ? 3 : 1;
+		const int32 Cols = bBuildMenu || bBuyMenu ? 4 : 1;
 		if (PC->WasInputKeyJustPressed(EKeys::Right) || PC->WasInputKeyJustPressed(EKeys::D)) { StSel += 1; }
 		if (PC->WasInputKeyJustPressed(EKeys::Left) || PC->WasInputKeyJustPressed(EKeys::A)) { StSel -= 1; }
 		if (PC->WasInputKeyJustPressed(EKeys::Down) || PC->WasInputKeyJustPressed(EKeys::S)) { StSel += Cols; }
@@ -1481,7 +1483,7 @@ void ALunarHUD::DrawHUD()
 		StSel = FMath::Clamp(StSel, 0, bBuildMenu ? 7 : bGarage ? LunarVehicles::Count + LunarVehicles::Ups - 1 : bBuyMenu ? LunarTools::Count - 1 : LunarTools::Count + 1); // v menu vylepšení: poslední řádky celková kapacita a dosah robotů
 		const bool bEnter = PC->WasInputKeyJustPressed(EKeys::Enter);
 		auto Footer = [&](const TCHAR* Hint) { Text(Hint, SX + 24, 646, Dim, 0.5f); };
-		static const TCHAR* const ToolIco[LunarTools::Count] = { TEXT("tool_0"), TEXT("tool_1"), TEXT("tool_2"), TEXT("tool_3"), TEXT("tool_4"), TEXT("tool_5") };
+		static const TCHAR* const ToolIco[LunarTools::Count] = { TEXT("tool_0"), TEXT("tool_1"), TEXT("tool_2"), TEXT("tool_3"), TEXT("tool_4"), TEXT("tool_5"), TEXT("tool_6") };
 
 		if (bBuildMenu) // pás, lis, kontejner, robot; kliknutí na dlaždici rovnou staví
 		{
@@ -1601,10 +1603,10 @@ void ALunarHUD::DrawHUD()
 			{
 				const FLunarToolDef& D = LunarTools::Defs[I];
 				Tile(I, ToolIco[I], D.Name);
-				const float TX = SX + 24 + (I % 3) * 208, TY = 112 + (I / 3) * 196;
-				if (Eco->Slots[0] == I || Eco->Slots[1] == I) { Badge(TX + 12, TY + 140, 172, FString::Printf(TEXT("SLOT %d"), Eco->Slots[0] == I ? 1 : 2)); }
-				else if (Eco->ToolOwned[I]) { Box(Chip, TX + 12, TY + 140, 172, 32, 8.f); Text(TEXT("ve stanici"), TX + 52, TY + 146, Dim, 0.6f); }
-				else { Price(TX + 12, TY + 140, 172, D.Price, Eco->GetCredits() >= D.Price); }
+				const float TX = SX + 24 + (I % TileCols) * (TileW + 12.f), TY = 112 + (I / TileCols) * 196, CW = TileW - 24.f;
+				if (Eco->Slots[0] == I || Eco->Slots[1] == I) { Badge(TX + 12, TY + 140, CW, FString::Printf(TEXT("SLOT %d"), Eco->Slots[0] == I ? 1 : 2)); }
+				else if (Eco->ToolOwned[I]) { Box(Chip, TX + 12, TY + 140, CW, 32, 8.f); Text(TEXT("ve stanici"), TX + 22, TY + 146, Dim, 0.6f); }
+				else { Price(TX + 12, TY + 140, CW, D.Price, Eco->GetCredits() >= D.Price); }
 			}
 			const FLunarToolDef& D = LunarTools::Defs[StSel];
 			float Y = FMath::Max(Detail(ToolIco[StSel], D.Name, D.Desc) + 8.f, 380.f);
@@ -1634,11 +1636,11 @@ void ALunarHUD::DrawHUD()
 		{
 			for (int32 I = 0; I <= LunarTools::Count + 1; ++I)
 			{
-				const float RY = 112 + I * 66.f;
+				const float RY = 112 + I * 58.f;   // 7 nástrojů + kapacita + roboti
 				if (I == LunarTools::Count + 1)
 				{
 					const bool bMaxR = Eco->RobotReachLevel >= LunarRobot::ReachMax;
-					ListRow(I, RY, 60, TEXT("build_robot"), TEXT("Dosah robotů"), true);
+					ListRow(I, RY, 54, TEXT("build_robot"), TEXT("Dosah robotů"), true);
 					Text(FString::Printf(TEXT("úroveň %d / %d"), Eco->RobotReachLevel, LunarRobot::ReachMax), SX + 330, RY + 19, Dim, 0.6f);
 					if (bMaxR) { Badge(SX + 490, RY + 14, 140, TEXT("MAX")); } else { Price(SX + 490, RY + 14, 140, LunarRobot::ReachCost(Eco->RobotReachLevel), Eco->GetCredits() >= LunarRobot::ReachCost(Eco->RobotReachLevel)); }
 					continue;
@@ -1646,13 +1648,13 @@ void ALunarHUD::DrawHUD()
 				if (I == LunarTools::Count)
 				{
 					const bool bMaxC = Eco->CapLevel >= LunarTools::CapMax;
-					ListRow(I, RY, 60, TEXT("up_capacity"), TEXT("Celková kapacita"), true);
+					ListRow(I, RY, 54, TEXT("up_capacity"), TEXT("Celková kapacita"), true);
 					Text(FString::Printf(TEXT("úroveň %d / %d"), Eco->CapLevel, LunarTools::CapMax), SX + 330, RY + 22, Dim, 0.6f);
 					if (bMaxC) { Badge(SX + 490, RY + 17, 140, TEXT("MAX")); } else { Price(SX + 490, RY + 17, 140, LunarTools::CapCost(Eco->CapLevel), Eco->GetCredits() >= LunarTools::CapCost(Eco->CapLevel)); }
 					continue;
 				}
 				const bool bOwn = Eco->ToolOwned[I];
-				ListRow(I, RY, 60, ToolIco[I], LunarTools::Defs[I].Name, bOwn);
+				ListRow(I, RY, 54, ToolIco[I], LunarTools::Defs[I].Name, bOwn);
 				Pips(SX + 330, RY + 23, Eco->ToolLevel[I], LunarTools::MaxLevel);
 				if (!bOwn) { Icon(TEXT("lock"), SX + 590, RY + 17, 32); }
 				else if (Eco->ToolLevel[I] >= LunarTools::MaxLevel) { Badge(SX + 490, RY + 17, 140, TEXT("MAX")); }

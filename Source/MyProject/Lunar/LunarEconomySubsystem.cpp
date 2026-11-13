@@ -35,6 +35,7 @@
 #include "Lunar/LunarScribe.h"
 #include "Lunar/LunarTerminal.h"
 #include "Lunar/LunarDread.h"
+#include "Lunar/LunarDig.h"
 #include "Lunar/LunarAmbience.h"
 #include "Lunar/LunarVehicle.h"
 #include "MyProjectCharacter.h"
@@ -503,14 +504,15 @@ double ULunarEconomySubsystem::Pour()
 	for (int32 I = 0; I < LunarTools::Count; ++I) { if (I != ActiveTool || bDriving) { Sum += ToolKg[I]; ToolKg[I] = 0.0; } } // ve vozidle je prach aktivního nástroje v ToolKg
 	Inventory = 0.0;
 	MachineKg += Sum;
+	MachineBonus += FMath::Min(IronKg, Sum) * 15.0 + FMath::Min(GlowKg, Sum) * 30.0; IronKg = GlowKg = 0.0; // železo +15 kr/kg, svítící prach +30 kr/kg
 	if (Sum >= 0.01) { LunarAudio::Play2D(GetWorld(), TEXT("SFX_Pour_Container")); } // vysypání do přijímače základny
 	return Sum;
 }
 
 double ULunarEconomySubsystem::SellMachine()
 {
-	const double Kg = MachineKg, Pay = Kg * LunarTools::KrPerKg;
-	MachineKg = 0.0;
+	const double Kg = MachineKg, Pay = Kg * LunarTools::KrPerKg + MachineBonus;
+	MachineKg = 0.0; MachineBonus = 0.0;
 	Credits += Pay;
 	RecordIncome(Pay);
 	DeliveredDust += Kg;
@@ -733,6 +735,7 @@ void ULunarEconomySubsystem::Tick(float DeltaTime)
 					GetWorld()->SpawnActor<ALunarScribe>(FVector::ZeroVector, FRotator::ZeroRotator); // Písař, polaroid, klepání, halucinace
 					GetWorld()->SpawnActor<ALunarTerminal>(FVector::ZeroVector, FRotator::ZeroRotator);
 					GetWorld()->SpawnActor<ALunarDread>(FVector::ZeroVector, FRotator::ZeroRotator); // režie hororu // terminál v hale, návod první noci, noční statistika
+					GetWorld()->SpawnActor<ALunarDig>(FVector::ZeroVector, FRotator::ZeroRotator);   // detektor, prach posádky, vrak
 					if (ALunarIntro* In = GetWorld()->SpawnActor<ALunarIntro>(FVector::ZeroVector, FRotator::ZeroRotator)) { In->Init(Pl); } // úvod nové hry
 				}
 				bTeleported = true;
@@ -873,7 +876,7 @@ void ULunarEconomySubsystem::LoadFromSlot()
 	RobotReachLevel = FMath::Clamp(Save->RobotReachLevel, 0, LunarRobot::ReachMax);
 	RobotStock = FMath::Max(0, Save->RobotStock);
 	FinaleStage = Save->FinaleStage;
-	if (Save->ToolLevel.Num() == LunarTools::Count) { for (int32 I = 0; I < LunarTools::Count; ++I) { ToolLevel[I] = Save->ToolLevel[I]; ToolOwned[I] = Save->ToolOwned[I] != 0; ToolKg[I] = Save->ToolKg[I]; } ActiveTool = FMath::Clamp(Save->ActiveTool, 0, LunarTools::Count - 1); MachineKg = Save->MachineKg; }
+	if (Save->ToolLevel.Num() > 0 && Save->ToolLevel.Num() <= LunarTools::Count && Save->ToolOwned.Num() == Save->ToolLevel.Num() && Save->ToolKg.Num() == Save->ToolLevel.Num()) { for (int32 I = 0; I < Save->ToolLevel.Num(); ++I) { ToolLevel[I] = Save->ToolLevel[I]; ToolOwned[I] = Save->ToolOwned[I] != 0; ToolKg[I] = Save->ToolKg[I]; } ActiveTool = FMath::Clamp(Save->ActiveTool, 0, LunarTools::Count - 1); MachineKg = Save->MachineKg; }
 	PendBeltPos = Save->BeltPos; PendBeltDir = Save->BeltDir; PendBeltCurve = Save->BeltCurve; PendBeltStore = Save->BeltStore;
 	PendDust = Save->Dust; PendRobotHome = Save->RobotHome; PendRobotTheta = Save->RobotTheta;
 	PendTowers = Save->Towers; bTowersPending = true; Chitin = FMath::Max(0, Save->Chitin);

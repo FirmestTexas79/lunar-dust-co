@@ -75,14 +75,16 @@ public:
 	// --- Nástroje a stanice na planetě ---
 	bool bPlanetTools = false;                       // nástroje místo starého batohu (zapne se při startu na planetě)
 	int32 ActiveTool = 0;                            // kontejner ve hře (Inventory) patří tomuto nástroji
-	bool ToolOwned[LunarTools::Count] = { true, false, false, false, false, false };
-	int32 ToolLevel[LunarTools::Count] = { 0, 0, 0, 0, 0, 0 };
-	double ToolKg[LunarTools::Count] = { 0, 0, 0, 0, 0, 0 }; // prach v neaktivních nástrojích
+	bool ToolOwned[LunarTools::Count] = { true, false, false, false, false, false, false };
+	int32 ToolLevel[LunarTools::Count] = { 0, 0, 0, 0, 0, 0, 0 };
+	double ToolKg[LunarTools::Count] = { 0, 0, 0, 0, 0, 0, 0 }; // prach v neaktivních nástrojích
 	int32 StationMenu = 0;                           // 0 nic, 1 nákup, 2 vylepšení, 3 stavět (kreslí HUD)
 	int32 BuildItem = 0;                             // 0 nestavím, 1 = pás v ruce (z menu Stavět)
 	int32 BuildCount = 0; double BuildCost = 0.0; bool bBuildOk = true; FString BuildNote; // náhled stavění pro HUD
 	TArray<FVector> PendBeltPos, PendBeltDir; TArray<int32> PendBeltCurve; // uložené pásy čekající na vytvoření světa
 	double MachineKg = 0.0;                          // prach vysypaný do přijímače
+	double IronKg = 0.0, GlowKg = 0.0;               // z toho u sebe: železný (magnet) a svítící prach (příplatek při vysypání)
+	double MachineBonus = 0.0;                       // příplatek v přijímači (kr), vyplatí se s prodejem
 	int32 CapLevel = 0;                              // celkový upgrade kapacity (všechny nástroje)
 	double CapMult() const { return FMath::Pow(1.25, CapLevel); }
 	double ToolCapacity(int32 I) const { return LunarTools::Capacity(I, ToolLevel[I]) * CapMult(); }

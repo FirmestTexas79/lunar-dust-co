@@ -91,6 +91,20 @@ public:
 	bool VacuumStroke(const FVector& From, const FVector& To, const FVector& Right, double Width, double Depth, double MaxKg, double& Got, double& InOutCarry);
 	/** Poslední vysávání narazilo na pavučinu hnízda (prach je zapředený). */
 	bool bLastWebbed = false;
+	/** DRUHY PRACHU (kanál G políčka s prachem): 0 regolit, 85 železný (jen MAGNET), 170 svítící, 230 prach posádky (jen kartáček). */
+	enum : uint8 { KRegolith = 0, KIron = 85, KGlow = 170, KAsh = 230 };   // 255 = dlažba (podloží)
+	/** Co bere další vysávání: 0 běžný nástroj, 1 MAGNET (jen železo), 2 kartáček (i prach posádky). Nastaví volající před VacuumAtView. */
+	int32 StrokeMode = 0;
+	/** Výsledek posledního vysávání: kolik kg bylo železa / svítícího / prachu posádky (je v Got) a co zůstalo ležet (1 železo, 3 posádka). */
+	double LastIron = 0.0, LastGlow = 0.0, LastAsh = 0.0; int32 LastBlocked = 0; FVector LastAshAt = FVector::ZeroVector;
+	/** Druh prachu v bodě (KRegolith..KAsh), -1 = prach tam není. */
+	int32 KindAt(const FVector& WorldPos) const;
+	/** Obarví prach v kruhu (cm) na druh Kind; vrací počet políček. Prach posádky a vrak si tak kreslí ALunarDig. */
+	int32 PaintKind(const FVector& WorldPos, double RadiusCm, uint8 Kind);
+	/** Kolik políček druhu Kind s prachem zbývá v kruhu. */
+	int32 CountKind(const FVector& WorldPos, double RadiusCm, uint8 Kind) const;
+	/** Nejbližší bod se železným prachem do Max cm (pro magnet), false = nic. */
+	bool NearestKind(const FVector& WorldPos, double Max, uint8 Kind, FVector& Out) const;
 	/** Bod na povrchu (pod prachem) ve směru Dir od středu. */
 	FVector SurfacePoint(const FVector& Dir) const { const FVector D = Dir.GetSafeNormal(); return Center() + D * SurfaceRadius(D); }
 
@@ -125,6 +139,7 @@ private:
 	TArray<uint8> SectorDone;
 	int32 DoneCount = 0, LiveSectors = 0;
 	bool bQuiet = false;          // dokončení sektoru bez odměny (načtení hry)
+	uint8 StripeR = 128;          // odstín vysátého políčka (pruhy jako posekaný trávník), nastaví VacuumStroke
 	TArray<int32> JustDone;       // sektory dokončené v tomto snímku (odměna a efekt v Tick)
 	double Carry = 0.0;           // zlomek políčka, který se nedal odebrat
 	FVector LastSweep = FVector::ZeroVector; uint64 LastSweepFrame = 0; // bod otisku z minulého snímku (souvislá stopa)

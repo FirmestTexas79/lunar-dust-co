@@ -53,7 +53,7 @@ namespace
 		{ { TEXT("Stav"), TEXT("hud_hp"), TEXT("STAV") }, { TEXT("Vchody"), TEXT("#door"), TEXT("DVERE") }, { TEXT("Zavřít vše"), TEXT("#lock"), TEXT("DVERE ZAVRIT") }, { TEXT("Kamery"), TEXT("hud_cam"), TEXT("KAMERY") }, { nullptr, nullptr, nullptr } },
 		{ { TEXT("Seznam"), TEXT("hud_mind"), TEXT("POSADKA") }, { TEXT("Tomáš"), TEXT("#doc"), TEXT("ZAZNAM TOMAS") }, { TEXT("Petr"), TEXT("#doc"), TEXT("ZAZNAM PETR") }, { TEXT("Mirek"), TEXT("#doc"), TEXT("ZAZNAM MIREK") }, { TEXT("Lenka"), TEXT("#doc"), TEXT("ZAZNAM LENKA") } },
 		{ { TEXT("Poznámky"), TEXT("#doc"), TEXT("ZAZNAM ZAMETAC") }, { TEXT("Nová poznámka"), TEXT("#pen"), TEXT("#NOTE") }, { TEXT("Protokoly"), TEXT("#doc"), TEXT("#PROTO") }, { nullptr, nullptr, nullptr }, { nullptr, nullptr, nullptr } },
-		{ { TEXT("Znaky"), TEXT("hud_mind"), TEXT("#GLYPH") }, { TEXT("Fotky"), TEXT("hud_cam"), TEXT("#PHOTOS") }, { TEXT("ZPRÁVA"), TEXT("#mail"), TEXT("#GHOST") }, { nullptr, nullptr, nullptr }, { nullptr, nullptr, nullptr } } };
+		{ { TEXT("Znaky"), TEXT("hud_mind"), TEXT("#GLYPH") }, { TEXT("Fotky"), TEXT("hud_cam"), TEXT("#PHOTOS") }, { TEXT("ZPRÁVA"), TEXT("#mail"), TEXT("#GHOST") }, { TEXT("ZAMETAČ 211"), TEXT("#doc"), TEXT("#Z211") }, { nullptr, nullptr, nullptr } } };
 	const TCHAR* TmFolders[4] = { TEXT("STANICE"), TEXT("POSÁDKA"), TEXT("ZAMETAČ"), TEXT("???") };
 	int32 TmCount(int32 F) { int32 N = 0; while (N < 5 && TmIcons[F][N].Name) { ++N; } return N; }
 }
@@ -325,7 +325,7 @@ void ALunarTerminal::Tick(float Dt)
 int32 ALunarTerminal::Desk() const
 {
 	const ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>();
-	return (bMail || (Eco && (Eco->GetLevel(TEXT("glyphs")) > 0 || Eco->GetLevel(TEXT("ghost_term")) > 0))) ? 4 : 3;   // složka ??? až po prvních znacích nebo zprávě
+	return (bMail || (Eco && (Eco->GetLevel(TEXT("glyphs")) > 0 || Eco->GetLevel(TEXT("ghost_term")) > 0 || Eco->GetLevel(TEXT("zam211")) > 0))) ? 4 : 3;   // složka ??? až po prvních znacích nebo zprávě
 }
 
 void ALunarTerminal::Go(int32 Icon) // spustí přechod (pruh přes obrazovku, vrčení); -2 = jen efekt (zpět)
@@ -352,6 +352,22 @@ void ALunarTerminal::Enter(int32 Icon)
 	{
 		if (Archive.Num() == 0) { Say(TEXT("Zatím žádný protokol. První se vytiskne ráno po první noci.")); }
 		for (const FString& L : Archive) { Say(L); }
+	}
+	else if (C == TEXT("#Z211") && Eco)   // datový modul z vraku: poslední zápis předchozího zametače = tvůj poslední zápis
+	{
+		if (Eco->GetLevel(TEXT("zam211")) <= 0) { Say(TEXT("NENÍ PŘIPOJENO ŽÁDNÉ ZAŘÍZENÍ.")); return; }
+		FString N; GConfig->GetString(TEXT("Lunar"), *FString::Printf(TEXT("TermNotes%d"), Eco->GetSlot()), N, GGameUserSettingsIni);
+		TArray<FString> Ns; N.ParseIntoArray(Ns, TEXT("|"));
+		FString Last = Ns.Num() ? Ns.Last() : FString(TEXT("den 1: Dneska nic. Jen prach a ticho. Zítra zametu dál."));
+		int32 Colon = 0; if (Last.FindChar(TEXT(':'), Colon)) { Last = Last.Mid(Colon + 1).TrimStart(); }
+		Say(TEXT("MODUL ZAMETAČ 211  /  SMĚNA 211  /  POŠKOZENÝ SEKTOR 0x3F"));
+		Say(TEXT("ZÁSOBNÍK: 0,0 kg    KYSLÍK: 0 %    BATERIE: 0 %"));
+		Say(TEXT("POSLEDNÍ POZNÁMKY ZAMETAČE:"));
+		Say(TEXT("  · den 196: Ve stěně je vyškrábané 212. Já jsem 211. Kdo bude 212?"));
+		Say(TEXT("  · den 203: Detektor pípá i v základně. Nic tam není. Neotáčím se."));
+		Say(TEXT("  · den 211: ") + Last);
+		Say(TEXT(""));
+		Say(TEXT("! STEJNÁ SLOVA. STEJNÝ RUKOPIS. JINÝ DEN."));
 	}
 	else if (C == TEXT("#GLYPH") && Eco)
 	{
@@ -480,6 +496,7 @@ bool ALunarTerminal::Draw(ALunarHUD* H)
 			const bool bSel = Sel == I;
 			const bool bMailIcon = Folder < 0 ? (I == 3 && bMail) : (Folder == 3 && I == 2);
 			if (Folder == 3 && I == 2 && !bMail) { continue; }
+			if (Folder == 3 && I == 3 && !(GetWorld()->GetSubsystem<ULunarEconomySubsystem>() && GetWorld()->GetSubsystem<ULunarEconomySubsystem>()->GetLevel(TEXT("zam211")) > 0)) { continue; }   // modul z vraku
 			if (bSel) { H->DrawRect(FLinearColor(1.f, 0.62f, 0.16f, 0.16f), IX - 20.f * S, IY - 8.f * S, Sz + 40.f * S, Sz + 58.f * S); }
 			const FLinearColor Col = bMailIcon && FMath::Fmod(OpenT, 0.8f) < 0.4f ? TRed : bSel ? TAmber : TAmber * 0.7f;
 			Glyph(Folder < 0 ? TEXT("#folder") : (TmIcons[Folder][I].Ico ? TmIcons[Folder][I].Ico : TEXT("#doc")), IX, IY, Sz, Col);

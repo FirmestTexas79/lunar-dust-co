@@ -84,7 +84,20 @@ def lines(m, base):
     ok(L.connect_material_expressions(line, "", n, "Alpha"), "lines alpha")
     return n
 
-def finish(m, base, name):
+def custom(m, code, ins, x, y, out=unreal.CustomMaterialOutputType.CMOT_FLOAT3):
+    # HLSL uzel; ins = [(jméno vstupu, uzel, výstup uzlu)]
+    c = L.create_material_expression(m, unreal.MaterialExpressionCustom, x, y)
+    c.set_editor_property("code", code)
+    c.set_editor_property("output_type", out)
+    arr = []
+    for nm, _, _ in ins:
+        ci = unreal.CustomInput(); ci.set_editor_property("input_name", nm); arr.append(ci)
+    c.set_editor_property("inputs", arr)
+    for nm, src, so in ins:
+        ok(L.connect_material_expressions(src, so, c, nm), "custom " + nm)
+    return c
+
+def finish(m, base, name, extra=None):
     base = lines(m, base)
     ok(L.connect_material_property(base, "", unreal.MaterialProperty.MP_BASE_COLOR), "base")
     k = L.create_material_expression(m, unreal.MaterialExpressionConstant, -300, 500)
@@ -92,6 +105,8 @@ def finish(m, base, name):
     em = L.create_material_expression(m, unreal.MaterialExpressionMultiply, -150, 400)
     ok(L.connect_material_expressions(base, "", em, "A"), "emissive A")
     ok(L.connect_material_expressions(k, "", em, "B"), "emissive B")
+    if extra is not None:  # svítící prach: pulz navíc
+        em = bin_(m, unreal.MaterialExpressionAdd, em, extra, -50, 450)
     ok(L.connect_material_property(em, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR), "emissive")  # slabé ambient, ať stín není úplně černý
     r = L.create_material_expression(m, unreal.MaterialExpressionConstant, -300, 650)
     r.set_editor_property("r", 1.0)
@@ -106,8 +121,13 @@ t = mask(m)
 rego = col(m, 0.20, 0.20, 0.23, -900, 300)
 pad = col(m, 0.30, 0.36, 0.44, -900, 420)
 ring = col(m, 0.95, 0.45, 0.05, -900, 540)
-l1 = lerp(m, rego, pad, t, "", "", "G", -600, 300)
+# dlažba jen kde G = 255 (menší G jsou druhy prachu nad podložím, přes bilineární filtr by prosvítaly)
+pw = custom(m, "return saturate((G - 0.95) * 20.0);", [("G", t, "G")], -800, 380, unreal.CustomMaterialOutputType.CMOT_FLOAT1)
+l1 = lerp(m, rego, pad, pw, "", "", "", -600, 300)
 l2 = lerp(m, l1, ring, t, "", "", "B", -400, 300)
+# vysáté pruhy: v R vysátého políčka je odstín pruhu (0 = dlažba, 128 = bez pruhu)
+st = custom(m, "return lerp(1.0, 0.55 + 0.9 * R, saturate(R * 255.0));", [("R", t, "R")], -600, 160, unreal.CustomMaterialOutputType.CMOT_FLOAT1)
+l2 = bin_(m, unreal.MaterialExpressionMultiply, l2, st, -300, 300)
 finish(m, l2, "M_MoonBedrock")
 
 # prach: maskovaný, barva = odstín z kanálu R
@@ -115,12 +135,19 @@ m = new("M_MoonDust")
 m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_MASKED)
 m.set_editor_property("opacity_mask_clip_value", 0.5)
 t = mask(m)
-dust = col(m, 0.80, 0.78, 0.74, -900, 300)
-mul = L.create_material_expression(m, unreal.MaterialExpressionMultiply, -500, 100)
-ok(L.connect_material_expressions(dust, "", mul, "A"), "dust A")
-ok(L.connect_material_expressions(t, "R", mul, "B"), "dust B")
+# druh prachu v G: 0 regolit, 85 železný (rez), 170 svítící (tyrkys), 230 prach posádky (bělavý, do modra)
+mul = custom(m, """float g = M.g;
+float wi = saturate(1.0 - abs(g - 0.333) * 8.0), wg = saturate(1.0 - abs(g - 0.667) * 8.0), wa = saturate(1.0 - abs(g - 0.902) * 8.0);
+float3 c = float3(0.80, 0.78, 0.74) * M.r;
+c = lerp(c, float3(0.46, 0.24, 0.12) * (0.55 + 0.6 * M.r), wi);
+c = lerp(c, float3(0.30, 0.72, 0.68) * M.r, wg);
+c = lerp(c, float3(0.86, 0.89, 0.96) * (0.45 + 0.6 * M.r), wa);
+return c;""", [("M", t, "")], -500, 100)
+tm = L.create_material_expression(m, unreal.MaterialExpressionTime, -800, 600)
+glow = custom(m, """float wg = saturate(1.0 - abs(M.g - 0.667) * 8.0);
+return float3(0.15, 1.0, 0.85) * wg * (0.35 + 0.35 * sin(T * 1.7 + M.r * 12.0));""", [("M", t, ""), ("T", tm, "")], -500, 600)
 ok(L.connect_material_property(t, "A", unreal.MaterialProperty.MP_OPACITY_MASK), "opacity mask")
-finish(m, mul, "M_MoonDust")
+finish(m, mul, "M_MoonDust", glow)
 
 # jednobarevný materiál pro modely z primitiv (stanice, základna, nástroje): Color + Glow (svícení oken a světel), slabé ambient
 m = new("M_LunarSolid")

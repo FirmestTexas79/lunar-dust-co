@@ -72,6 +72,7 @@ void ALunarDread::Tick(float Dt)
 		if (ALunarStation::BaseDoorOpen(GetWorld())) { Rate *= 1.4f; }
 		if (Me->O2 < 30.f) { Rate *= 1.3f; }
 		if (!Me->bFlash) { Rate *= 1.15f; }                          // ve tmě bez baterky
+		if (Eco->GlowKg > 0.01) { Rate *= 1.25f; }                   // svítící prach v nádrži: je tě vidět
 	}
 	if (Majors >= MajorCap && Tension >= 0.74f) { Rate = 0.f; }      // velké věci došly: drží se těsně pod vrcholem, jen drobnosti
 	Tension = FMath::Min(1.f, Tension + Rate * Dt);

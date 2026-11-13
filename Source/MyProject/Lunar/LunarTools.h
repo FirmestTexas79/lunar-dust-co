@@ -17,7 +17,7 @@ struct FLunarToolDef
 
 namespace LunarTools
 {
-	constexpr int32 Count = 6, MaxLevel = 3;
+	constexpr int32 Count = 7, MaxLevel = 3, Magnet = 6; // 6 = MAGNET: bere jen železný prach, jede ze společné baterie se svítilnou
 	constexpr double KrPerKg = 10.0; // výkupní cena prachu
 	inline const FLunarToolDef Defs[Count] = {
 		{ TEXT("Kartáček"),      TEXT("Ruční kartáček na drobnou práci. Úzký a pomalý, ale začíná každý."),          15.f,   8.f, 250.f,   5.0,     0,    70 },
@@ -26,6 +26,7 @@ namespace LunarTools
 		{ TEXT("Koště"),         TEXT("Klasické koště. Dobrý poměr šířky a velikosti kontejneru."),                  80.f,  14.f, 300.f,  45.0,   650,   650 },
 		{ TEXT("Široké koště"),  TEXT("Skoro metr a půl široké koště na rovné plochy. Dělá široké cesty."),         140.f,  16.f, 350.f,  90.0,  3000,  1600 },
 		{ TEXT("Vysavač"),       TEXT("Průmyslový vysavač. Největší záběr i zásobník, nejdražší vybavení."),        240.f,  20.f, 450.f, 160.0,  6000,  3000 },
+		{ TEXT("Magnet"),        TEXT("Elektromagnet na železný prach (rezavé žíly), který jiné nástroje neseberou. V ruce je zároveň detektor kovu: pípá u zakopaných věcí. Bere baterii svítilny."), 200.f,  200.f, 400.f,  20.0,  1500,   800 },
 	};
 	inline double Capacity(int32 Tool, int32 Level) { return Defs[Tool].BaseKg * FMath::Pow(1.4, Level); }   // 1x, 1,4x, 2x, 2,7x
 	inline float Width(int32 Tool, int32 Level) { return Defs[Tool].Width * (1.f + 0.25f * Level); }        // 1x ... 1,75x

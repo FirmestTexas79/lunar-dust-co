@@ -56,6 +56,7 @@
 #include "Engine/World.h"
 #include "HAL/IConsoleManager.h"
 #include "TimerManager.h"
+#include "Lunar/LunarDig.h"
 
 // E na tanker na pásu: sebere ho do batohu (nebo do vozidla); vrátí kg
 static double PickTanker(ULunarEconomySubsystem* Eco, const FVector& Aim)
@@ -825,6 +826,14 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 		FVector SuckPoint = FVector::ZeroVector;
 		bool bSuck = false;
 		const bool bHeld = bFree && !bBuild && !bCarry && Tool == 0 && (!Eco->bPlanetTools || (Hand == 0 && HandT < 0.f)) && PC->IsInputKeyDown(EKeys::LeftMouseButton);
+		// MAGNET (nástroj 6): v ruce je to detektor, LMB táhne železný prach, nálezy a plech ve vraku; bere baterii svítilny
+		const bool bMagnet = Eco->bPlanetTools && Eco->ActiveTool == LunarTools::Magnet && Tool == 0 && MapView == 0 && !bDrive && Hand == 0;
+		bool bMagPull = false;
+		if (bMagnet && bHeld && Battery > 0.f) { Battery = FMath::Max(0.f, Battery - 1.6f * DeltaSeconds); }
+		if (ALunarDig* Dg = bMagnet ? ALunarDig::Get(GetWorld()) : nullptr)
+		{
+			bMagPull = Dg->MagnetUse(FirstPersonCameraComponent->GetComponentLocation(), FirstPersonCameraComponent->GetForwardVector(), bHeld && Battery > 0.f, DeltaSeconds);
+		}
 			Eco->SetVacuuming(bHeld);
 			if (!bHeld && !bDrive) { VacRate = 0.f; }
 			Eco->SetVacFlow(VacRate);
@@ -891,7 +900,17 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 				VacRate = bOn ? FMath::FInterpTo(VacRate, static_cast<float>(Got / FMath::Max(DeltaSeconds, 0.001f)), DeltaSeconds, 5.f) : 0.f;
 				Eco->SetVacFlow(VacRate);
 			}
-		if (bHeld)
+		if (bHeld && bMagnet && Battery <= 0.f) { LockedMsg(TEXT("Baterie je vybitá: magnet ani svítilna nejedou. Dobiješ ji v základně.")); }
+		double DriftGot = 0.0;
+		if (bHeld && !bMagnet && Eco->bPlanetTools && Eco->GetInventoryCapacity() > Eco->GetInventory())   // závěj ve vchodu vraku
+		{
+			if (ALunarDig* Dg = ALunarDig::Get(GetWorld()))
+			{
+				DriftGot = Dg->SuckDrift(FirstPersonCameraComponent->GetComponentLocation(), FirstPersonCameraComponent->GetForwardVector(), LunarTools::Defs[Eco->ActiveTool].Reach, Eco->GetInventoryCapacity() - Eco->GetInventory(), DeltaSeconds, SuckPoint);
+				if (DriftGot > 0.0) { Eco->AddDust(DriftGot); bSuck = true; }
+			}
+		}
+		if (bHeld && !bMagPull && DriftGot <= 0.0 && !(bMagnet && Battery <= 0.f))
 		{
 			FVector ViewLoc; FRotator ViewRot;
 			PC->GetPlayerViewPoint(ViewLoc, ViewRot);
@@ -903,8 +922,19 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 				double Got = 0.0;
 				const FVector Loc = FirstPersonCameraComponent->GetComponentLocation(), Dr = FirstPersonCameraComponent->GetForwardVector();
 				const FVector Right = FirstPersonCameraComponent->GetRightVector().RotateAngleAxis(SweepYaw, (GetActorLocation() - Pl->Center()).GetSafeNormal()); // natočení rámečku (R)
-				if (Room > 0.0 && Pl->VacuumAtView(Loc, Dr, Right, LunarTools::Width(Eco->ActiveTool, Eco->ToolLevel[Eco->ActiveTool]), TD.Depth, TD.Reach, Room, Got, SuckPoint)) { bSuck = true; Sucked += Got; Eco->AddDust(Got * (ALunarAmbience::InSilence(GetWorld(), GetActorLocation()) ? 3.0 : 1.0)); } // kráter ticha: trojnásobek
+				Pl->StrokeMode = bMagnet ? 1 : Eco->ActiveTool == 0 ? 2 : 0;   // magnet jen železo, kartáček i prach posádky
+				const float Wd = LunarTools::Width(Eco->ActiveTool, Eco->ToolLevel[Eco->ActiveTool]) * (bMagnet && Eco->GetLevel(TEXT("mag_bp")) > 0 ? 1.5f : 1.f);
+				if (Room > 0.0 && Pl->VacuumAtView(Loc, Dr, Right, Wd, TD.Depth, TD.Reach, Room, Got, SuckPoint))
+				{
+					bSuck = true;
+					if (Pl->LastAsh > 0.0) { Got -= Pl->LastAsh; if (ALunarDig* Dg = ALunarDig::Get(GetWorld())) { Dg->OnAsh(Pl->LastAshAt, Pl->LastAsh); } } // prach posádky jde do urny, ne do nádrže
+					Eco->IronKg += Pl->LastIron; Eco->GlowKg += Pl->LastGlow;
+					Sucked += Got; Eco->AddDust(Got * (ALunarAmbience::InSilence(GetWorld(), GetActorLocation()) ? 3.0 : 1.0)); // kráter ticha: trojnásobek
+				}
 				else if (Pl->bLastWebbed) { LockedMsg(TEXT("Prach je zapředený pavučinou hnízda. Znič jeho Úl (pravé tlačítko) a pavučina zmizí.")); }
+				else if (Pl->LastBlocked == 1) { LockedMsg(TEXT("Rezavý železný prach se lepí na štětiny a ucpává sání. Na ten je MAGNET (stanice NÁSTROJE).")); }
+				else if (Pl->LastBlocked == 3) { LockedMsg(Eco->ActiveTool == 5 ? TEXT("Vysavač se sám vypnul. „Tohle nevezmu.“ Tenhle prach patří kartáčku.") : TEXT("Tenhle bělavý prach je jemný jako popel. Vezmi ho kartáčkem (nástroj 1).")); }
+				else if (bMagnet && Room > 0.0) { FVector Iron; if (!Pl->NearestKind(GetActorLocation(), 400.0, ALunarPlanet::KIron, Iron)) { LockedMsg(TEXT("Magnet nic nedrží: tady není železný prach. Rezavé žíly hledej dál od základny.")); } }
 				break;
 			}
 			for (ALunarPlanet* Pl : TActorRange<ALunarPlanet>(GetWorld())) { if (!bSuck && Pl->IsOnPad(GetActorLocation())) { LockedMsg(TEXT("Na plo\u0161e z\u00e1kladny prach nen\u00ed. Vys\u00e1vej za oran\u017eov\u00fdm okrajem.")); } break; }
@@ -960,16 +990,30 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 			const bool bBrush = Tool == 0 && Eco->bPlanetTools && Eco->ActiveTool < 5 && MapView == 0 && !bDrive && Hand == 0;
 				UpdateBrush(bBrush, Eco->ActiveTool, bSuck, DeltaSeconds);
 				if (bDrive) { ArmR->SetVisibility(false); ArmL->SetVisibility(false); }
-				if (Tool == 0 && Eco->bPlanetTools) { VacuumMesh->SetVisibility(!bBrush && MapView == 0 && !bDrive && Hand == 0); VacuumMesh->SetRelativeScale3D(FVector(1.f)); } // vysavač = nástroj 6
+				if (Tool == 0 && Eco->bPlanetTools) { VacuumMesh->SetVisibility(!bBrush && !bMagnet && MapView == 0 && !bDrive && Hand == 0); VacuumMesh->SetRelativeScale3D(FVector(1.f)); } // vysavač = nástroj 6
+				if (!MagnetMesh && bMagnet) // magnet v ruce (Tools/make_dig_blender.py), připnutý ke kameře jako vysavač
+				{
+					MagnetMesh = NewObject<UStaticMeshComponent>(this);
+					MagnetMesh->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Art/Meshes/SM_Tool_Magnet.SM_Tool_Magnet")));
+					MagnetMesh->SetupAttachment(FirstPersonCameraComponent);
+					MagnetMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision); MagnetMesh->SetCastShadow(false); MagnetMesh->SetOnlyOwnerSee(true);
+					MagnetMesh->RegisterComponent();
+				}
+				if (MagnetMesh)
+				{
+					MagnetMesh->SetVisibility(bMagnet);
+					const float Sh = bSuck || bMagPull ? 1.f : 0.f;
+					MagnetMesh->SetRelativeLocationAndRotation(FVector(32.f, 24.f, -26.f) - FVector(0.f, 0.f, 40.f * ToolDrop()) + FMath::VRand() * 0.5f * Sh, FRotator(-12.f + 4.f * Sh, -6.f, 0.f));
+				}
 		}
 		if (Tool == 0) { VacuumMesh->SetRelativeLocation(FVector(48.f, 22.f, -9.f) - FVector(0.f, 0.f, 40.f * ToolDrop()) + (bSuck ? FVector(3.f, 0.f, 0.f) + FMath::VRand() * 0.8f : FVector::ZeroVector)); }
 
 		// Dust motes: ~12 per second from random piles to the nozzle (the Blender nozzle tip is at about -48 cm on local Y).
 		FxSpawn = bSuck ? FxSpawn + 12.f * DeltaSeconds : 0.f;
 		{ // každý nástroj má vlastní smyčku (kartáček tenký a vysoký ... vysavač hluboký), vozidlo kartáče + ventilátor
-			static const TCHAR* ToolLoops[] = { TEXT("SFX_Tool0_Loop"), TEXT("SFX_Tool1_Loop"), TEXT("SFX_Tool2_Loop"), TEXT("SFX_Tool3_Loop"), TEXT("SFX_Tool4_Loop"), TEXT("SFX_Tool5_Loop") };
-			LunarAudio::SetLoopSound(VacuumSound, bDrive ? TEXT("SFX_Veh_Suction_Loop") : Eco->bPlanetTools ? ToolLoops[FMath::Clamp(Eco->ActiveTool, 0, 5)] : ToolLoops[5]);
-			LunarAudio::SetOn(VacuumSound, bSuck || bDriveSuck);
+			static const TCHAR* ToolLoops[] = { TEXT("SFX_Tool0_Loop"), TEXT("SFX_Tool1_Loop"), TEXT("SFX_Tool2_Loop"), TEXT("SFX_Tool3_Loop"), TEXT("SFX_Tool4_Loop"), TEXT("SFX_Tool5_Loop"), TEXT("SFX_Magnet_Loop") };
+			LunarAudio::SetLoopSound(VacuumSound, bDrive ? TEXT("SFX_Veh_Suction_Loop") : Eco->bPlanetTools ? ToolLoops[FMath::Clamp(Eco->ActiveTool, 0, 6)] : ToolLoops[5]);
+			LunarAudio::SetOn(VacuumSound, bSuck || bDriveSuck || bMagPull || (bMagnet && bHeld && Battery > 0.f));
 		}
 		if (bDrive && EngineSound) // motor: výška a hlasitost podle rychlosti; couvání pípá
 		{
