@@ -110,7 +110,7 @@ void ALunarTerminal::Submit(const FString& Raw)
 	APlayerController* PC = GetWorld()->GetFirstPlayerController();
 	AMyProjectCharacter* Me = PC ? Cast<AMyProjectCharacter>(PC->GetPawn()) : nullptr;
 	if (!Eco) { return; }
-	Lines.Add(TEXT("> ") + Raw);
+	Say(TEXT("> ") + Raw);   // přes frontu, ať je pořadí s výpisem předchozího příkazu správně
 	const FString Full = Raw.TrimStartAndEnd().ToUpper();
 	FString C, Arg;
 	if (!Full.Split(TEXT(" "), &C, &Arg)) { C = Full; }
@@ -408,12 +408,14 @@ static FAutoConsoleCommandWithWorldAndArgs GTermTest(TEXT("lunar.termtest"), TEX
 			auto Shot = [&](const TCHAR* Nm) { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Screenshots/term_%02d_%s.png"), N, Nm), true, false); };
 			ALunarStation* St = TmHouse(W);
 			if (N == 1 && St) { const FTransform T = FTransform(FRotator(0.f, 90.f, 0.f), FVector(-170.f, LunarBase::HallY - 520.f, 0.f)) * St->GetActorTransform(); const FVector P = T.TransformPosition(FVector(0, -260, 120)); Me->SetActorLocation(P); PC->SetControlRotation(FRotator(-12.f, (T.TransformPosition(FVector(0, 0, 100)) - P).Rotation().Yaw, 0.f)); }
-			if (N == 2) { Shot(TEXT("desk")); Tm->Open(); }
-			if (N == 3) { Tm->Submit(TEXT("POMOC")); }
-			if (N == 4) { Tm->Submit(TEXT("ZAZNAM TOMAS")); Tm->Submit(TEXT("DVERE")); }
+			if (N == 2) { Shot(TEXT("desk")); }
+			if (N == 3) { Tm->Open(); }
+			if (N == 4) { Tm->Submit(TEXT("POMOC")); }
+			if (N == 5) { Tm->Submit(TEXT("ZAZNAM TOMAS")); Tm->Submit(TEXT("DVERE")); }
 			if (N == 6) { Shot(TEXT("text")); Tm->Submit(TEXT("KAMERY")); }
 			if (N == 7) { Shot(TEXT("cams")); Tm->Submit(TEXT("POSADKA")); Tm->GhostNow(); }
-			if (N == 12) { Shot(TEXT("ghost")); Tm->Close(); }
-			if (N == 13) { if (!GIsEditor) { FPlatformMisc::RequestExit(false); } }
+			if (N == 13) { Shot(TEXT("ghost")); }
+			if (N == 14) { Tm->Close(); }
+			if (N == 15) { if (!GIsEditor) { FPlatformMisc::RequestExit(false); } }
 		}), 1.5f, true, 4.f);
 	}));

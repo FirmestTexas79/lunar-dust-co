@@ -48,6 +48,12 @@ private:
 	bool bWasNight = false, bScribeSeen = false, bKnock = false, bOutage = false;
 	double Dust0 = 0.0; int32 Film0 = 0, Opened0 = 0; float DoorOpenS = 0.f, MinHP = 100.f;
 	void Build();
-	void Say(const FString& L) { Queue.Add(L); }
+	void Say(const FString& L)   // dlouhé řádky zalomit po slovech (~96 znaků)
+	{
+		if (L.Len() <= 96) { Queue.Add(L); return; }
+		TArray<FString> Ws; L.ParseIntoArray(Ws, TEXT(" ")); FString Ln;
+		for (const FString& W : Ws) { if (Ln.Len() + W.Len() > 95) { Queue.Add(Ln); Ln = TEXT("  "); } Ln += W + TEXT(" "); }
+		Queue.Add(Ln);
+	}
 	void TickNight(float Dt, class ULunarEconomySubsystem* Eco, class AMyProjectCharacter* Me);
 };
