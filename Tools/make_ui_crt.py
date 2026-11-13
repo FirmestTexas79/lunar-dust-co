@@ -109,4 +109,11 @@ chalk("hud_pill", lambda d, S: [d.rounded_rectangle([8 * S, 22 * S, 56 * S, 42 *
 chalk("hud_cam", lambda d, S: [d.rounded_rectangle([6 * S, 18 * S, 58 * S, 52 * S], 5 * S, outline=255, width=5 * S), d.ellipse([22 * S, 24 * S, 42 * S, 44 * S], outline=255, width=4 * S),
                                d.rectangle([12 * S, 12 * S, 24 * S, 18 * S], fill=255)])
 chalk("hud_ammo", lambda d, S: [d.rounded_rectangle([x * S, 18 * S, (x + 10) * S, 56 * S], 4 * S, fill=255) for x in (12, 27, 42)] + [d.pieslice([x * S, 8 * S, (x + 10) * S, 28 * S], 180, 360, fill=255) for x in (12, 27, 42)])
+# --- fosforové verze barevných ikon (<jméno>_m.png): šedé, HUD je tóne jantarem jako starý monitor
+from PIL import ImageOps, ImageEnhance
+for f in sorted(os.listdir(OUT)):
+    if not f.endswith(".png") or f.endswith("_m.png") or not f.startswith(("tool_", "build", "up_", "veh_", "wpn_", "garage", "tools", "dust", "zone", "check", "lock", "base", "sell", "chitin")): continue
+    im = Image.open(os.path.join(OUT, f)).convert("RGBA"); a = im.getchannel("A")
+    g = ImageEnhance.Contrast(ImageOps.grayscale(im.convert("RGB"))).enhance(1.4).point(lambda v: min(255, int(60 + v * 0.85)))
+    Image.merge("RGBA", (g, g, g, a)).save(os.path.join(OUT, f[:-4] + "_m.png"))
 print("UI_OK")

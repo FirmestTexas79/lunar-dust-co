@@ -197,7 +197,9 @@ void ALunarHUD::DrawHUD()
 	const FLinearColor Phos(1.f, 0.78f, 0.48f);   // ikony jako na jantarovém monitoru
 	auto Icon = [&](const TCHAR* Name, float X, float Y, float Sz, const FLinearColor& C = FLinearColor(1.f, 0.78f, 0.48f))
 	{
-		if (UTexture2D* T = UiTex(Name)) { DrawTexture(T, X * S, Y * S, Sz * S, Sz * S, 0.f, 0.f, 1.f, 1.f, C); }
+		UTexture2D* T = UiTex(*(FString(Name) + TEXT("_m")));   // fosforová (šedá) verze z make_ui_crt.py, jinak barevná
+		if (!T) { T = UiTex(Name); }
+		if (T) { DrawTexture(T, X * S, Y * S, Sz * S, Sz * S, 0.f, 0.f, 1.f, 1.f, C); }
 	};
 
 	float MX = 0.f, MY = 0.f;
@@ -1695,7 +1697,7 @@ void ALunarHUD::DrawHUD()
 	for (int32 i = 0; i < 5; ++i)
 	{
 		const float TY = 140.f + i * 52.f;
-		Rect(Tab == i ? Blue : Row, X0 + 16, TY, 140, 44);
+		Box(Tab == i ? FLinearColor(Orange.R, Orange.G, Orange.B, 0.9f) : Chip, X0 + 16, TY, 140, 44, 6.f); Frame(Tab == i ? Orange : Border, X0 + 16, TY, 140, 44, 6.f);
 		Text(Tabs[i], X0 + 28, TY + 12, Tab == i ? Dark : Light, 0.6f);
 		if (Hit(X0 + 16, TY, 140, 44)) { Tab = i; }
 	}
@@ -1724,7 +1726,7 @@ void ALunarHUD::DrawHUD()
 			else
 			{
 				Text(FString::Printf(TEXT("+%.0f kredit\u016f/s kapacita"), Z->Capacity), ZX + 16, ZY + 62, Dim, 0.6f);
-				if (Button(ZX + 16, ZY + 104, 318, 48, FString::Printf(TEXT("[%d] Odemknout %.0f"), ZI, Z->UnlockCost), Eco->GetCredits() >= Z->UnlockCost, Blue))
+				if (Button(ZX + 16, ZY + 104, 318, 48, FString::Printf(TEXT("[%d] Odemknout %.0f"), ZI, Z->UnlockCost), Eco->GetCredits() >= Z->UnlockCost, Orange))
 				{
 					Z->TryUnlock();
 				}
@@ -1765,10 +1767,9 @@ void ALunarHUD::DrawHUD()
 		const bool bOpen = Eco->IsAvailable(U.Id), bMax = Eco->IsMaxed(U.Id);
 		const double Cost = Eco->GetNextCost(U.Id);
 		const bool bAfford = Eco->GetCredits() >= Cost;
-		const FLinearColor Edge = bMax ? Green : !bOpen ? Border : bAfford ? Blue : Red;
-		if (Selected == U.Id) { Rect(Light, BX - 3, NY - 3, 226, 76); }
-		Rect(Edge, BX, NY, 220, 70);
-		Rect(Row, BX + 2, NY + 2, 216, 66);
+		const FLinearColor Edge = bMax ? Green : !bOpen ? Border : bAfford ? Orange : Red;
+		if (Selected == U.Id) { Rect(FLinearColor(Orange.R, Orange.G, Orange.B, 0.18f), BX - 4, NY - 4, 228, 78); }
+		Box(Chip, BX, NY, 220, 70, 6.f); Frame(Selected == U.Id ? Orange : Edge, BX, NY, 220, 70, 6.f);
 		Text(U.DisplayName, BX + 12, NY + 6, bOpen ? Light : Dim, 0.7f);
 		FString LvlText;
 		if (U.MaxLevel == 1) { LvlText = Lvl > 0 ? TEXT("odem\u010deno") : TEXT("jednor\u00e1zov\u00e9"); }
