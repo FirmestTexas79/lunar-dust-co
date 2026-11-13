@@ -467,16 +467,20 @@ static FAutoConsoleCommandWithWorld GVaultTest(TEXT("lunar.vaulttest"), TEXT("Va
 			case 10: Shot(TEXT("shaft")); break;
 			case 11: case 13: case 15:
 			{
-				static const TCHAR* const Grp[3][7] = { { TEXT("StaticMeshActor"), TEXT(""), TEXT(""), TEXT(""), TEXT(""), TEXT(""), TEXT("") },
-					{ TEXT("LunarStation"), TEXT("LunarHideSpot"), TEXT("BP_Nest_C"), TEXT("DustZone"), TEXT("QuestGiver"), TEXT("LunarVending"), TEXT("LunarVehicle") },
-					{ TEXT("LunarRadio"), TEXT("LunarMycelium"), TEXT("LunarDayOne"), TEXT("LunarAmbience"), TEXT("LunarTerrain"), TEXT("LunarSky"), TEXT("") } };
-				const int32 G = (N - 11) / 2;
-				for (TActorIterator<AActor> It(W); It; ++It) { const FString Cn = It->GetClass()->GetName(); for (const TCHAR* Gn : Grp[G]) { if (*Gn && Cn == Gn) { It->SetActorHiddenInGame(true); } } }
+				APawn* Pw = W->GetFirstPlayerController()->GetPawn();
+				static const TCHAR* const Grp[3] = { TEXT("Vacuum"), TEXT("Arm"), TEXT("") };
+				TArray<UPrimitiveComponent*> Cs; if (Pw) { Pw->GetComponents<UPrimitiveComponent>(Cs); }
+				for (UPrimitiveComponent* C : Cs)
+				{
+					if (N == 11) { UE_LOG(LogTemp, Display, TEXT("Lunar: vaultcomp %s %s vis=%d r=%.0f"), *C->GetName(), *C->GetClass()->GetName(), C->IsVisible(), C->Bounds.SphereRadius); }
+					const FString Nm = C->GetName(); const TCHAR* G = Grp[(N - 11) / 2];
+					if (*G ? Nm.Contains(G) : !Nm.Contains(TEXT("Capsule"))) { C->SetHiddenInGame(true); }
+				}
 				break;
 			}
-			case 12: Shot(TEXT("hide_sma")); break;
-			case 14: Shot(TEXT("hide_world")); break;
-			case 16: Shot(TEXT("hide_misc")); break;
+			case 12: Shot(TEXT("hide_vac")); break;
+			case 14: Shot(TEXT("hide_arm")); break;
+			case 16: Shot(TEXT("hide_all")); break;
 			case 17: GEngine->Exec(W, TEXT("ShowFlag.Translucency 1")); V->PlaceLocal(FVector(-941.f, -284.f, -516.f), VCryst[0], false, 15.f); break;
 			case 18: Shot(TEXT("crystal")); break;
 			case 19: V->PlaceLocal(FVector(-1100.f, -360.f, -1750.f), FVector(-1500.f, 0.f, -2000.f), false, 0.f); break;
