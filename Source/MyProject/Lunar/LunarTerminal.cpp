@@ -76,6 +76,7 @@ void ALunarTerminal::Build() // stůl s CRT monitorem a klávesnicí vedle nást
 	Part(FVector(0, -24, 77.5f), FVector(0.48f, 0.17f, 0.025f), Beige * 0.7f, 0.f, false);          // klávesnice
 	Part(FVector(-34, -6, 80), FVector(0.06f, 0.06f, 0.1f), FLinearColor(0.1f, 1.f, 0.2f), 4.f, false);   // kontrolka
 	Front = T.TransformPosition(FVector(0, -90, 0));
+	UE_LOG(LogTemp, Display, TEXT("Lunar: terminal built front=%s"), *Front.ToCompactString());
 }
 
 void ALunarTerminal::Open()
@@ -411,7 +412,7 @@ static FAutoConsoleCommandWithWorldAndArgs GTermTest(TEXT("lunar.termtest"), TEX
 			ALunarStation* St = TmHouse(W);
 			if (N == 1 && St) { const FTransform T = FTransform(FRotator(0.f, 90.f, 0.f), FVector(-170.f, LunarBase::HallY - 520.f, 0.f)) * St->GetActorTransform(); const FVector P = T.TransformPosition(FVector(0, -260, 120)); Me->SetActorLocation(P); }
 			if (N == 2 && St) { const FTransform T = FTransform(FRotator(0.f, 90.f, 0.f), FVector(-170.f, LunarBase::HallY - 520.f, 0.f)) * St->GetActorTransform(); PC->SetControlRotation(FRotator(-12.f, (T.TransformPosition(FVector(0, 0, 100)) - Me->GetActorLocation()).Rotation().Yaw, 0.f)); }
-			if (N == 3) { Shot(TEXT("desk")); }
+			if (N == 3) { Shot(TEXT("desk")); UE_LOG(LogTemp, Display, TEXT("Lunar: termtest me=%s yaw=%.0f"), *Me->GetActorLocation().ToCompactString(), PC->GetControlRotation().Yaw); }
 			if (N == 4) { Tm->Open(); }
 			if (N == 5) { Tm->Submit(TEXT("POMOC")); }
 			if (N == 6) { Tm->Submit(TEXT("ZAZNAM TOMAS")); Tm->Submit(TEXT("DVERE")); }
