@@ -19,6 +19,8 @@
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
 #include "Engine/Engine.h"
+#include "UnrealClient.h"
+#include "TimerManager.h"
 
 namespace
 {
@@ -454,6 +456,71 @@ void ALunarDig::TestTeleport(int32 What)
 	Me->SetActorLocation(Pl->SurfacePoint(Up) + Up * 200.f + (What == 0 ? FVector::ZeroVector : FVector::CrossProduct(Up, FVector::ForwardVector).GetSafeNormal() * 250.f));
 	PC->SetControlRotation(FRotationMatrix::MakeFromXZ(At - Me->GetActorLocation(), Up).Rotator());
 }
+
+void ALunarDig::TestAt(const FVector& Local, const FVector& LookLocal, bool bClear)
+{
+	APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	APawn* Me = PC ? PC->GetPawn() : nullptr;
+	if (!Me || !bInit) { return; }
+	if (bClear)
+	{
+		if (Drift) { Drift->DestroyComponent(); Drift = nullptr; DriftKg = 0.0; }
+		if (Plate && PlateT < 0.f) { PlateT = 0.f; Plate->SetCollisionEnabled(ECollisionEnabled::NoCollision); }
+	}
+	const FVector At = WreckTf.TransformPosition(Local), Look = WreckTf.TransformPosition(LookLocal);
+	Me->SetActorLocation(At, false, nullptr, ETeleportType::TeleportPhysics);
+	PC->SetControlRotation((Look - (At + WreckTf.GetRotation().GetUpVector() * 60.f)).Rotation());
+}
+
+// lunar.digtest: vrak zvenku, uvnitř, magnet s detektorem, vysáté pruhy, konec POHŘEB (screenshoty Saved/Screenshots/dig_*.png)
+static FAutoConsoleCommandWithWorld GDigTest(TEXT("lunar.digtest"), TEXT("Dig / wreck / magnet test"),
+	FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* W)
+	{
+		static FTimerHandle H1; static int32 N = 0; N = 0;
+		W->GetTimerManager().SetTimer(H1, FTimerDelegate::CreateLambda([W]()
+		{
+			++N;
+			ALunarDig* D = ALunarDig::Get(W);
+			ULunarEconomySubsystem* Eco = W->GetSubsystem<ULunarEconomySubsystem>();
+			APlayerController* PC = W->GetFirstPlayerController();
+			AMyProjectCharacter* Me = PC ? Cast<AMyProjectCharacter>(PC->GetPawn()) : nullptr;
+			auto Shot = [&](const TCHAR* Nm) { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Screenshots/dig_%02d_%s.png"), N, Nm), true, false); };
+			if (!D || !Eco || !Me) { return; }
+			if (N == 1) { GEngine->Exec(W, TEXT("lunar.day")); }
+			if (N == 2) { D->TestAt(FVector(1300.f, 300.f, 200.f), FVector(0.f, 0.f, 150.f), false); }
+			if (N == 4) { Shot(TEXT("wreck_out")); }
+			if (N == 5) { D->TestAt(FVector(-1100.f, -900.f, 300.f), FVector(200.f, 0.f, 100.f), false); }
+			if (N == 7) { Shot(TEXT("wreck_side")); }
+			if (N == 8) { D->TestAt(FVector(330.f, 40.f, 150.f), FVector(-300.f, -80.f, 140.f), true); Me->bFlash = true; }
+			if (N == 11) { Shot(TEXT("wreck_in")); }
+			if (N == 12) { Eco->ToolOwned[LunarTools::Magnet] = true; Eco->AssignSlot(0, LunarTools::Magnet); Eco->SelectSlot(0); D->TestTeleport(2); }
+			if (N == 14) { Shot(TEXT("magnet")); UE_LOG(LogTemp, Display, TEXT("Lunar: digtest magnet signal %.2f battery %.0f"), D->Signal, Me->Battery); }
+			if (N == 15) // pruhy: pár tahů střídavě tam a zpět vedle Petrova prachu, pohled dolů
+			{
+				ALunarPlanet* Pl = TActorIterator<ALunarPlanet>(W) ? *TActorIterator<ALunarPlanet>(W) : nullptr;
+				if (Pl)
+				{
+					const FVector C = D->AshAt(0) + FVector(0.f, 0.f, 0.f), Up = (C - Pl->Center()).GetSafeNormal();
+					const FVector T1 = FVector::CrossProduct(Up, FVector::ForwardVector).GetSafeNormal(), T2 = FVector::CrossProduct(Up, T1);
+					double Got = 0.0, Carry = 0.0;
+					for (int32 K = 0; K < 6; ++K)
+					{
+						const FVector A = C + T1 * (300.f + K * 60.f) - T2 * 300.f, B = C + T1 * (300.f + K * 60.f) + T2 * 300.f;
+						const FVector From = K % 2 ? B : A, To = K % 2 ? A : B;
+						for (int32 S = 0; S < 20; ++S) { Pl->VacuumStroke(FMath::Lerp(From, To, S / 20.0), FMath::Lerp(From, To, (S + 1) / 20.0), T1, 60.0, 10.0, 100.0, Got, Carry); }
+					}
+					Me->SetActorLocation(C + T1 * 450.f - T2 * 600.f + Up * 250.f, false, nullptr, ETeleportType::TeleportPhysics);
+					PC->SetControlRotation((C + T1 * 450.f - (C + T1 * 450.f - T2 * 600.f + Up * 250.f)).Rotation());
+					UE_LOG(LogTemp, Display, TEXT("Lunar: digtest stripes kind at ash %d"), Pl->KindAt(D->AshAt(0)));
+				}
+			}
+			if (N == 17) { Shot(TEXT("stripes")); }
+			if (N == 18) { GEngine->Exec(W, TEXT("lunar.dig urn")); GEngine->Exec(W, TEXT("lunar.dig end")); }
+			if (N == 22) { Shot(TEXT("burial")); }
+			if (N == 27) { Shot(TEXT("dossier")); }
+			if (N == 28) { UE_LOG(LogTemp, Display, TEXT("Lunar: digtest done urn %d end %d"), D->UrnCount(), D->EndState); if (!GIsEditor) { FPlatformMisc::RequestExit(false); } }
+		}), 1.5f, true, 4.f);
+	}));
 
 // lunar.dig wreck|ash|find|urn - teleport k vraku / k Petrovu prachu / k nálezu; urn = plná urna (test konce POHŘEB)
 static FAutoConsoleCommandWithWorldAndArgs GDigCmd(TEXT("lunar.dig"), TEXT("lunar.dig wreck|ash|find|urn|end"),

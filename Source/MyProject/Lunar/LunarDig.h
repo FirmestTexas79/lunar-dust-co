@@ -40,6 +40,9 @@ public:
 	float Signal = 0.f;
 	int32 EndState = 0; float EndT = 0.f; bool bTestNoEnd = false;
 	void TestTeleport(int32 What);
+	/** Test: hráč do bodu ve vraku (místní cm), pohled na jiný bod; bClear = pryč závěj, plech odtáhnout. */
+	void TestAt(const FVector& Local, const FVector& LookLocal, bool bClear);
+	FVector AshAt(int32 I) const { return AshPos[FMath::Clamp(I, 0, 3)]; }
 private:
 	struct FFind { FVector Pos; uint8 Kind = 0; };   // 0 věc posádky, 1 kámen se znaky, 2 šrot, 3 plán magnetu
 	TArray<FFind> Finds;
