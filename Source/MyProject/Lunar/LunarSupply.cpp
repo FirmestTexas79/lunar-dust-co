@@ -41,7 +41,7 @@ void ALunarSupply::Make()
 	Rocket = Mk(TEXT("/Game/Art/Meshes/SM_Supply_Rocket.SM_Supply_Rocket"), true);
 	Crate = Mk(TEXT("/Game/Art/Meshes/SM_Supply_Crate.SM_Supply_Crate"), true);
 	Lid = Mk(TEXT("/Game/Art/Meshes/SM_Supply_Lid.SM_Supply_Lid"), false);
-	Flame = Mk(TEXT("/Engine/BasicShapes/Cone.Cone"), false); Flame->SetupAttachment(Rocket);
+	Flame = Mk(TEXT("/Engine/BasicShapes/Cone.Cone"), false); Flame->AttachToComponent(Rocket, FAttachmentTransformRules::KeepRelativeTransform);
 	LunarVisual::Tint(Flame, FLinearColor(1.f, 0.6f, 0.15f), 30.f);
 	Beam = Mk(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"), false); Beam->bNeverDistanceCull = true; Beam->SetCastShadow(false);
 	LunarVisual::Tint(Beam, FLinearColor(1.f, 0.55f, 0.1f), 10.f);
