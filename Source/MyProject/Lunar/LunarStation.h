@@ -92,7 +92,6 @@ public:
 	UPROPERTY() TArray<UStaticMeshComponent*> LostMeshes;   // věci na víku krabice
 	UPROPERTY() TArray<class USceneCaptureComponent2D*> Cams;   // kamery nad vchody -> monitory v hale
 private:
-	int32 PodTally = -1;
 	UPROPERTY() USceneComponent* Sil = nullptr;   // silueta pavouka za oknem
 	FVector2D SilA = FVector2D::ZeroVector, SilB = FVector2D::ZeroVector;
 	float SilT = 40.f, SilRun = -1.f;
@@ -110,7 +109,8 @@ private:
 	UPROPERTY() UStaticMeshComponent* Ghost = nullptr;          // postava vidět jen v zrcadle
 	UPROPERTY() USceneComponent* Prints = nullptr;              // stopy od zadních dveří
 	UPROPERTY() TArray<UStaticMeshComponent*> Statics;          // šum na monitorech
-	TArray<int32> PodNotes; TArray<FString> PodNoteText;
+	UPROPERTY() TArray<class UTextRenderComponent*> PodNoteTx; TArray<FString> PodNoteText;
+	UPROPERTY() class UTextRenderComponent* PodTallyTx = nullptr;
 	float MirrorT = 0.f, GhostT = -1.f, InPodT = 0.f, CreepT = 0.f, CreepCool = 60.f, PAT = 120.f;
 	float Glitch[2] = { 0.f, 0.f };
 	bool bBackNight = false, bOutNight = false;

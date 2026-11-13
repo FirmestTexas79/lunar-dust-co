@@ -664,15 +664,21 @@ void ALunarStation::BuildPod()
 	L->SetupAttachment(RootComponent); L->SetRelativeLocation(Mid + Up * 90.f);
 	L->SetIntensityUnits(ELightUnits::Candelas); L->SetIntensity(9.f); L->SetAttenuationRadius(600.f); L->SetLightColor(FLinearColor(1.f, 0.7f, 0.45f)); L->SetCastShadows(true);
 	L->RegisterComponent();
-	PodTally = Text(Fl + Ax * 160.f - Side * 130.f + Up * 110.f, 11.f, FLinearColor(0.75f, 0.72f, 0.65f), TEXT("|")); // čárky za přežité dny (Tick)
+	auto WallTx = [&](const FVector& Loc, const FVector& Facing, float Cm, const FColor& Col, const TCHAR* Str) -> UTextRenderComponent*
+	{   // vyškrábané do stěny (svět, ne HUD): čte se zevnitř kapsle, leží na panelu
+		UTextRenderComponent* Tx = NewObject<UTextRenderComponent>(this); Tx->SetupAttachment(RootComponent);
+		Tx->SetRelativeLocationAndRotation(Loc, Facing.Rotation()); Tx->SetText(FText::FromString(Str)); Tx->SetTextRenderColor(Col);
+		Tx->SetHorizontalAlignment(EHTA_Center); Tx->SetVerticalAlignment(EVRTA_TextCenter); Tx->SetWorldSize(Cm);
+		Tx->SetCollisionEnabled(ECollisionEnabled::NoCollision); Tx->SetCastShadow(false); Tx->RegisterComponent(); return Tx;
+	};
+	PodTallyTx = WallTx(Fl + Ax * 160.f - Side * 134.2f + Up * 110.f, Side, 9.f, FColor(150, 145, 130), TEXT("|")); // čárky za přežité dny (Tick)
 	{ // Tomášovy čmáranice na zdi naproti kavalci: každou noc jedna přibude (Tick)
 		static const TCHAR* Notes[8] = { TEXT("nevěř zvonu"), TEXT("Lenka zpívá jen v noci"), TEXT("dveře na noc ZAVŘÍT. obě."), TEXT("správa = já?"), TEXT("prach si pamatuje kroky"),
 			TEXT("212 dní. 213?"), TEXT("v zrcadle někdo stojí. nedívej se dlouho"), TEXT("až to budeš číst, už tu budeš sám") };
-		for (int32 K = 0; K < 8; ++K) { PodNotes.Add(Text(Fl - Side * 128.f + Ax * (-170.f + (K % 4) * 95.f) + Up * (165.f - (K / 4) * 45.f + (K % 2) * 8.f), 7.f, FLinearColor(0.75f, 0.7f, 0.6f), TEXT(""))); PodNoteText.Add(Notes[K]); }
+		for (int32 K = 0; K < 8; ++K) { PodNoteTx.Add(WallTx(Fl - Side * 134.2f + Ax * (-170.f + (K % 4) * 95.f) + Up * (165.f - (K / 4) * 45.f + (K % 2) * 8.f), Side, 5.5f, FColor(140, 132, 115), TEXT(""))); PodNoteText.Add(Notes[K]); }
 	}
 	{ // zrcátko nad kavalcem: obraz z kamery (render target), jednou v noci za tebou někdo stojí (vidět jen v zrcadle)
 		const FVector MirP = Fl + Ax * 30.f + Side * 132.f + Up * 135.f;
-		NoCol(Part(TEXT("Cube"), MirP + Side * 2.f, FVector(0.52f, 0.03f, 0.66f), ScDark, FRotator(0, YawD, 0)));
 		UTextureRenderTarget2D* RT = NewObject<UTextureRenderTarget2D>(this); RT->InitAutoFormat(112, 140); RT->UpdateResourceImmediate(true);
 		MirrorCap = NewObject<USceneCaptureComponent2D>(this);
 		MirrorCap->SetupAttachment(RootComponent); MirrorCap->SetRelativeLocationAndRotation(MirP - Side * 6.f, (-Side).Rotation());
@@ -693,7 +699,7 @@ void ALunarStation::BuildPod()
 		Song = LunarAudio::MakeLoop(Spk, TEXT("VO_LenkaSong_Loop"), 0.55f, 1900.f);
 		NoCol(Part(TEXT("Cube"), Mid + Up * 60.f - Side * 128.f + Ax * 120.f, FVector(0.2f, 0.06f, 0.3f), ScDark, FRotator(0, YawO, 0)));   // vytržený reproduktor
 	}
-	Text(Fl + Ax * 30.f + Side * 130.f + Up * 120.f, 9.f, FLinearColor(0.8f, 0.75f, 0.6f), TEXT("T. K. - 212 dní. Kdo si přečte tohle, ať nevěří rádiu."));
+	WallTx(Fl + Ax * 30.f + Side * 134.2f + Up * 108.f, -Side, 5.f, FColor(150, 140, 120), TEXT("T. K. - 212 dní. Kdo si přečte tohle, ať nevěří rádiu."));
 }
 
 static int32 PodToday(const UWorld* W) { const ADayNightDirector* DN = W && TActorIterator<ADayNightDirector>(const_cast<UWorld*>(W)) ? *TActorIterator<ADayNightDirector>(const_cast<UWorld*>(W)) : nullptr; return DN ? DN->GetDay() : 0; }
@@ -1356,14 +1362,14 @@ void ALunarStation::Tick(float Dt)
 			Eco->ShowMessage(FText::FromString(TEXT("Schody u zadní zdi dílny vedou nahoru do obytné kapsle 7.")), 5.f);
 		}
 	}
-	if (PodCrate && Labels.IsValidIndex(PodTally)) // čárky ve skupinách po pěti; v noci občas kroky v kapsli, když tam nejsi
+	if (PodCrate && PodTallyTx) // čárky ve skupinách po pěti; v noci občas kroky v kapsli, když tam nejsi
 	{
 		const int32 Days = FMath::Clamp(PodToday(GetWorld()), 1, 60);
 		FString T; for (int32 I = 1; I <= Days; ++I) { T += (I % 5 == 0) ? TEXT("/ ") : TEXT("|"); }
-		Labels[PodTally].S = T;
+		PodTallyTx->SetText(FText::FromString(T));
 		const ADayNightDirector* DN = TActorIterator<ADayNightDirector>(GetWorld()) ? *TActorIterator<ADayNightDirector>(GetWorld()) : nullptr;
 		const APawn* Pw = GetWorld()->GetFirstPlayerController() ? GetWorld()->GetFirstPlayerController()->GetPawn() : nullptr;
-		for (int32 I = 0; I < PodNotes.Num(); ++I) { if (Labels.IsValidIndex(PodNotes[I])) { Labels[PodNotes[I]].S = I < Days - 1 ? PodNoteText[I] : FString(); } }
+		for (int32 I = 0; I < PodNoteTx.Num(); ++I) { PodNoteTx[I]->SetText(FText::FromString(I < Days - 1 ? PodNoteText[I] : FString())); }
 		if (MirrorCap && Pw && FVector::Dist(Pw->GetActorLocation(), PodCrate->GetComponentLocation()) < 420.f) // v kapsli: zrcadlo žije
 		{
 			if ((MirrorT -= Dt) < 0.f) { MirrorT = 0.08f; MirrorCap->CaptureScene(); }

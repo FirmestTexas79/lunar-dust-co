@@ -628,7 +628,7 @@ void ALunarHUD::DrawHUD()
 			const ALunarPlanet* VPl = TActorIterator<ALunarPlanet>(GetWorld()) ? *TActorIterator<ALunarPlanet>(GetWorld()) : nullptr;
 			const bool bOut = Eco->bPlanetTools && !Eco->bDriving && VPl && !VPl->IsInBase(VMe->GetActorLocation()) && !ALunarDayOne::IsActive(GetWorld());
 			const bool bSuck = bOut && VMe->GetTool() == 0 && PC->IsInputKeyDown(EKeys::LeftMouseButton) && Eco->StationMenu == 0;
-			VDust = FMath::Clamp(VDust + Dv * (bSuck ? 0.03f : bOut ? 0.003f : -0.08f) * (bOut ? LunarSuit::VisorMul(GetWorld()) : 1.f), 0.f, 1.f);   // antistatické hledí
+			VDust = FMath::Clamp(VDust + Dv * (bSuck ? 0.012f : bOut ? 0.0012f : -0.08f) * (bOut ? LunarSuit::VisorMul(GetWorld()) : 1.f), 0.f, 1.f);   // antistatické hledí
 			const float O2v = VMe->O2 + VMe->O2Lie;
 			VFog = FMath::FInterpTo(VFog, bOut && O2v < 35.f ? (35.f - O2v) / 35.f * (0.7f + 0.3f * FMath::Sin(T * 1.6f)) : 0.f, Dv, 1.5f);
 			if (PC->WasInputKeyJustPressed(EKeys::V) && Eco->StationMenu == 0 && WipeT < 0.f && VDust > 0.03f) { WipeT = 0.f; LunarAudio::Play2D(this, TEXT("SFX_Step_Dust_1"), 0.5f, 1.6f); }
@@ -984,7 +984,7 @@ void ALunarHUD::DrawHUD()
 	// Controls (right side)
 	{
 		struct FKeyHint { const TCHAR* Key; const TCHAR* Label; };
-		static const FKeyHint Hints[] = { { TEXT("LMB"), TEXT("Vysav\u00e1n\u00ed") }, { TEXT("E"), TEXT("Stanice") }, { TEXT("Tab"), TEXT("St\u00e1vat") }, { TEXT("X"), TEXT("Tanker") }, { TEXT("M"), TEXT("Mapa") } };
+		static const FKeyHint Hints[] = { { TEXT("LMB"), TEXT("Vysav\u00e1n\u00ed") }, { TEXT("E"), TEXT("Stanice") }, { TEXT("Tab"), TEXT("St\u00e1vat") }, { TEXT("X"), TEXT("Tanker") }, { TEXT("M"), TEXT("Mapa") }, { TEXT("V"), TEXT("Otřít hledí") } };
 		float Y = 190.f;
 		Box(Panel, W - 196, 180, 164, static_cast<float>(UE_ARRAY_COUNT(Hints)) * 38.f + 14.f, 12.f);
 		for (const FKeyHint& H : Hints)
@@ -1007,13 +1007,13 @@ void ALunarHUD::DrawHUD()
 		// úzký pruh pod kompasem (dřív velký panel, za kterým mizela hlášení): DEN / čas / základna / nepřátelé v jednom řádku
 		const bool bDusk = DN->GetPhase() == ENightPhase::Twilight;
 		const FLinearColor PhC = bNight ? Red : bDusk ? FLinearColor(1.f, 0.45f, 0.25f) : Orange;
-		const FString Ph = FString::Printf(TEXT("%s %d"), bNight ? TEXT("NOC") : bDusk ? TEXT("SOUMRAK") : TEXT("DEN"), DN->GetDay());
+		const FString PhS = FString::Printf(TEXT("%s %d"), bNight ? TEXT("NOC") : bDusk ? TEXT("SOUMRAK") : TEXT("DEN"), DN->GetDay());
 		const FString Tm = FString::Printf(TEXT("%d:%02d"), Sec / 60, Sec % 60);
 		const FString Ex = bNight ? FString::Printf(TEXT("pavouci %d"), DN->GetEnemiesAlive()) : bDusk ? FString(TEXT("brzy vylezou!")) : FString();
 		const float SW = 360.f + (Ex.IsEmpty() ? 0.f : 120.f), DX = MidX - SW * 0.5f, DY = 70.f;
 		Box(Panel, DX, DY, SW, 30, 8.f);
 		Rect(PhC, DX + 8, DY + 27, SW - 16, 2);
-		Text(Ph, DX + 12, DY + 4, PhC, 0.6f);
+		Text(PhS, DX + 12, DY + 4, PhC, 0.6f);
 		Text(Tm, DX + 128, DY + 5, Light, 0.55f);
 		Text(TEXT("ZÁKLADNA"), DX + 192, DY + 7, Dim, 0.45f);
 		Rect(Border, DX + 262, DY + 11, 86, 8);
