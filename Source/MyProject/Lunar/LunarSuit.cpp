@@ -57,7 +57,7 @@ void ALunarSuit::Build()
 	const ALunarPlanet* Pl = TActorIterator<ALunarPlanet>(GetWorld()) ? *TActorIterator<ALunarPlanet>(GetWorld()) : nullptr;
 	if (!Pl || Pl->GetCells() <= 0) { return; }
 	bBuilt = true;
-	Tf = FTransform(FRotator(0.f, -90.f, 0.f), Pl->PoleTop() + FVector(LunarBase::HexX - 150.0, 760.0, 0.0));
+	Tf = FTransform(FRotator(0.f, 180.f, 0.f), Pl->PoleTop() + FVector(LunarBase::HexX + LunarBase::HexAp - 60.0, -110.0, 0.0));   // u vnější zdi vedle VYLEPŠENÍ
 	UStaticMeshComponent* L = Part(TEXT("/Game/Art/Meshes/SM_Suit_Locker.SM_Suit_Locker"), FVector::ZeroVector);
 	L->SetCollisionProfileName(TEXT("BlockAll"));
 	Part(TEXT("/Game/Art/Meshes/SM_Suit_Body.SM_Suit_Body"), FVector(0.f, 0.f, 6.f));

@@ -5,6 +5,9 @@
 #   SM_Shop_ArmA     robotické rameno: spodní díl (otáčí se v ramenním kloubu, origin = kloub, nahoru +Z 0,6 m)
 #   SM_Shop_ArmB     předloktí s klepetem (origin = loketní kloub, dopředu +X 0,5 m)
 #   SM_Shop_Lamp     visící lampa se stínítkem (origin = závěs, dolů -Z 0,9 m)
+#   SM_Receiver      PŘIJÍMAČ PRACHU (nahrazuje SM_Deposit, stejné kotvy): rezavá mřížová plošina, válcová násypka s průzorem
+#                    (vidět prach uvnitř), sání s ohnutou mříží a zuby z plechu, žlab, manometr, ventilové kolo, výstražná cedule,
+#                    trubka ke stropu (6,4 m), škrábance a otisky rukou kolem sání
 import os, math, random
 _src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "make_crew_blender.py"), encoding="utf-8").read().split("PREV = os.environ")[0]
 exec(compile(_src, "crew_helpers", "exec"))
@@ -14,6 +17,7 @@ NEW = {"rust": ((0.11, 0.07), (0.32, 0.16, 0.07)), "blood": ((0.13, 0.07), (0.22
        "green": ((0.17, 0.07), (0.12, 0.17, 0.14)), "steel": ((0.19, 0.07), (0.25, 0.26, 0.27))}
 for k, (uv, c) in NEW.items(): CELL[k] = uv; COLS[k] = c
 R = random.Random(7)
+Y90 = (0, rad(90), 0)
 
 def stripes(x, y0, y1, z, h):
     n = int((y1 - y0) / 0.16)
@@ -99,6 +103,42 @@ def lamp():
     cone((0, 0, -0.82), 0.04, 0.2, 0.16, "green", 10)
     ico((0, 0, -0.9), (0.05, 0.05, 0.06), "white", 1)
 
+def receiver():
+    jag(box((0, 0, 0.08), (2.6, 2.3, 0.16), "rust"), 0.01, 21)                     # plošina
+    for k in range(12): box((-1.2 + k * 0.22, 0, 0.165), (0.03, 2.2, 0.01), "dark")   # mřížka
+    for y in (-1.16, 1.16): stripes_y(y)
+    for k in range(10): box((1.31, -1.08 + k * 0.24, 0.17), (0.04, 0.12, 0.03), "orange" if k % 2 else "dark")
+    TX, TR = -0.45, 0.7
+    cyl((TX, 0, 1.3), TR, 2.1, "steel", 20)                                         # násypka (válec)
+    for k in range(9): box((TX + TR * math.cos(rad(-60 + k * 15)), TR * math.sin(rad(-60 + k * 15)), R.uniform(0.5, 1.6)), (0.01, 0.06, R.uniform(0.3, 0.7)), "rust", (0, 0, rad(-60 + k * 15)))   # rezavé stružky
+    for z in (0.45, 1.3, 2.15): cyl((TX, 0, z), TR + 0.03, 0.08, "rust", 20)
+    for z in (0.45, 1.3, 2.15):
+        for k in range(16): a = k / 16 * 2 * math.pi; cyl((TX + math.cos(a) * (TR + 0.05), math.sin(a) * (TR + 0.05), z), 0.018, 0.02, "dark", 6, (0, rad(90), a))
+    a = rad(45); px, py = TX + TR * math.cos(a), TR * math.sin(a)
+    box((px, py, 1.6), (0.06, 0.26, 0.9), "dark", (0, 0, a)); box((px + 0.03 * math.cos(a), py + 0.03 * math.sin(a), 1.35), (0.02, 0.18, 0.4), "sand", (0, 0, a))   # průzor s prachem
+    a = rad(-45); cyl((TX + (TR + 0.03) * math.cos(a), (TR + 0.03) * math.sin(a), 1.95), 0.14, 0.05, "white", 16, (0, rad(90), a))   # manometr
+    box((TX + (TR + 0.06) * math.cos(a), (TR + 0.06) * math.sin(a), 1.98), (0.01, 0.02, 0.11), "blood", (rad(35), 0, a))
+    cone((TX, 0, 2.55), TR, 0.3, 0.5, "steel", 20)                                  # víko
+    cyl((TX, 0, 4.6), 0.3, 3.6, "steel", 16)                                        # trubka ke stropu
+    for z in (3.0, 4.0, 5.3, 6.2): cyl((TX, 0, z), 0.34, 0.1, "rust", 16)
+    pipe((-0.2, -0.45, 2.3), (-0.2, -0.45, 6.4), 0.06, "dark"); pipe((-0.7, 0.45, 2.3), (-0.7, 0.45, 6.4), 0.05, "rust")
+    MX = 0.3
+    cyl((MX, 0, 1.15), 0.62, 0.14, "dark", 24, Y90)                                 # sání: tma
+    bpy.ops.mesh.primitive_torus_add(major_radius=0.72, minor_radius=0.13, major_segments=24, minor_segments=8, location=(MX + 0.08, 0, 1.15), rotation=Y90); paint(bpy.context.object, "orange")
+    for k in range(7): box((MX + 0.1, 0, 0.79 + 0.12 * k), (0.02, 1.1 - abs(k - 3) * 0.17, 0.035), "steel", (rad(R.uniform(-9, 9)), 0, 0))   # ohnutá mříž
+    for k in range(10):                                                             # zuby z plechu dovnitř
+        a = k / 10 * 2 * math.pi; cone((MX + 0.06, math.cos(a) * 0.5, 1.15 + math.sin(a) * 0.5), 0.05, 0.0, 0.22, "steel", 4, (math.atan2(math.cos(a), -math.sin(a)), 0, 0))
+    for k in range(6): a = R.uniform(0, 2 * math.pi); box((MX + 0.2, math.cos(a) * 0.75, 1.15 + math.sin(a) * 0.75), (0.004, 0.05, 0.14), "blood", (a, 0, 0))   # otisky na prstenci
+    box((0.62, 0, 0.42), (0.6, 1.2, 0.08), "orange", (0, rad(-14), 0)); box((0.92, 0, 0.32), (0.06, 1.2, 0.18), "rust")   # žlab
+    bpy.ops.mesh.primitive_torus_add(major_radius=0.18, minor_radius=0.025, location=(0.0, 0.78, 0.7), rotation=(0, 0, 0)); paint(bpy.context.object, "blood")   # ventilové kolo
+    pipe((0.0, 0.78, 0.7), (0.0, 0.78, 0.2), 0.03, "dark")
+    box((0.15, -0.85, 0.75), (0.01, 0.3, 0.26), "orange"); box((0.16, -0.85, 0.75), (0.01, 0.05, 0.16), "dark")   # výstražná cedule
+    box((TX, 0, 2.86), (0.2, 0.2, 0.12), "dark"); ico((TX, 0, 2.97), (0.08, 0.08, 0.08), "blood", 1)   # výstražná lampa (svítí hra)
+
+def stripes_y(y):
+    for k in range(16): box((-1.2 + k * 0.16, y, 0.17), (0.08, 0.04, 0.03), "orange" if k % 2 else "dark")
+
 if __name__ == "__main__":
-    for nm, fn, res in (("Shop_Tools", tools, 512), ("Shop_Upgrade", upgrade, 512), ("Shop_ArmA", arm_a, 64), ("Shop_ArmB", arm_b, 64), ("Shop_Lamp", lamp, 64)):
+    for nm, fn, res in (("Shop_Tools", tools, 512), ("Shop_Upgrade", upgrade, 512), ("Shop_ArmA", arm_a, 64), ("Shop_ArmB", arm_b, 64), ("Shop_Lamp", lamp, 64), ("Receiver", receiver, 512)):
+        if os.environ.get("SHOP_ONLY") and nm not in os.environ["SHOP_ONLY"].split(","): continue
         reset(); fn(); bake_export(nm, res)

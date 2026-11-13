@@ -86,7 +86,7 @@ void ALunarPower::Build()
 	MeltLight->SetLightColor(FLinearColor(1.f, 0.45f, 0.1f)); MeltLight->SetAttenuationRadius(500.f); MeltLight->SetCastShadows(false); MeltLight->SetIntensity(0.f); MeltLight->RegisterComponent();
 	Screen = Glow(Con, TEXT("/Engine/BasicShapes/Cube.Cube"), FVector(8.f, 0.f, 130.f), FVector(0.01f, 0.54f, 0.38f));
 	MScreen = PwGlowMat(this, Screen, FLinearColor(0.2f, 0.9f, 1.f));
-	ReactorMesh = Part(TEXT("/Game/Art/Meshes/SM_Pw_Reactor.SM_Pw_Reactor"), FVector(520.f, 520.f, 0.f), -90.f);
+	ReactorMesh = Part(TEXT("/Game/Art/Meshes/SM_Pw_Reactor.SM_Pw_Reactor"), FVector(480.f, 830.f, 0.f), -120.f);   // u pravé šikmé zdi, ne uprostřed
 	Core = Glow(ReactorMesh, TEXT("/Engine/BasicShapes/Cube.Cube"), FVector(58.f, 0.f, 130.f), FVector(0.03f, 0.3f, 1.1f));
 	MCore = PwGlowMat(this, Core, FLinearColor(0.15f, 1.f, 0.85f));
 	CoreLight = NewObject<UPointLightComponent>(this); CoreLight->SetupAttachment(Core); CoreLight->SetRelativeLocation(FVector(1500.f, 0.f, 0.f));
@@ -121,8 +121,8 @@ void ALunarPower::Refresh(ULunarEconomySubsystem* Eco)
 	if (Tank != BuiltTank)
 	{
 		for (UStaticMeshComponent* C : TankRacks) { C->DestroyComponent(); } TankRacks.Reset();
-		static const FVector Pos[3] = { FVector(720.f, -620.f, 0.f), FVector(900.f, -280.f, 0.f), FVector(900.f, 30.f, 0.f) };
-		static const float Yaw[3] = { 90.f, 180.f, 180.f };
+		static const FVector Pos[3] = { FVector(-870.f, 660.f, 0.f), FVector(-725.f, 745.f, 0.f), FVector(-150.f, 1075.f, 0.f) };   // u levé šikmé zdi (TECHNIKA: všechno u stěn)
+		static const float Yaw[3] = { -60.f, -60.f, -60.f };
 		for (int32 K = 0; K <= Tank; ++K) { TankRacks.Add(Part(TEXT("/Game/Art/Meshes/SM_Pw_O2Tank.SM_Pw_O2Tank"), Pos[K], Yaw[K])); }
 		O2Gauge = NewObject<UStaticMeshComponent>(this);
 		O2Gauge->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"))); O2Gauge->SetupAttachment(TankRacks[0]);

@@ -82,8 +82,8 @@ void ALunarVending::Init(ALunarPlanet* InPlanet)
 	// sekce A / NÁKUP (levý šestiúhelník): u přední šikmé zdi kousek od rohu, mimo okno a sloupy, čelem do místnosti
 	{
 		using namespace LunarBase;
-		const FVector2D A(-HexX, HexR), B(-HexX + HexAp, HexR * 0.5), D = (B - A).GetSafeNormal(), In = (FVector2D(-HexX, 0) - (A + B) * 0.5).GetSafeNormal();
-		const FVector2D P = A + D * 210.0 + In * 62.0;
+		const FVector2D A(HexX - HexAp, HexR * 0.5), B(HexX, HexR), D = (B - A).GetSafeNormal(), In = (FVector2D(HexX, 0) - (A + B) * 0.5).GetSafeNormal();
+		const FVector2D P = A + D * 1000.0 + In * 62.0;   // VÝBAVA (pravý šestiúhelník): kousek za NÁSTROJI u stejné zdi
 		SetActorLocationAndRotation(InPlanet->PoleTop() + FVector(P, 2.0), FRotator(0.f, FMath::RadiansToDegrees(FMath::Atan2(In.Y, In.X)), 0.f));
 	}
 	auto Prim = [&](USceneComponent* Parent, const TCHAR* Mesh, const FVector& At, const FVector& Sz, const FLinearColor& Col, float GlowAmt, const FRotator& R = FRotator::ZeroRotator)

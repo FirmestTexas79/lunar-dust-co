@@ -92,7 +92,8 @@ public:
 	UPROPERTY() UStaticMeshComponent* ShopArmB = nullptr;
 	UPROPERTY() UStaticMeshComponent* ShopLamp = nullptr;
 	UPROPERTY() class UPointLightComponent* ShopLight = nullptr;
-	float ShopT = 3.f;   // velké tlačítko PŘETLAKOVAT v komoře
+	float ShopT = 3.f, GlobeT = 0.f;
+	UPROPERTY() TArray<UStaticMeshComponent*> GlobeDots;   // body na holomapě   // velké tlačítko PŘETLAKOVAT v komoře
 	UPROPERTY() TArray<UStaticMeshComponent*> AirBulbs;
 	float OuterOpen = 0.f;
 	float LostOpenT = 0.f;

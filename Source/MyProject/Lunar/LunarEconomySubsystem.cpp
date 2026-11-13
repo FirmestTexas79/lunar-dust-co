@@ -75,6 +75,12 @@ void ULunarEconomySubsystem::OnWorldBeginPlay(UWorld& InWorld)
 {
 	Super::OnWorldBeginPlay(InWorld);
 	if (IConsoleVariable* V = IConsoleManager::Get().FindConsoleVariable(TEXT("r.Shadow.Virtual.AllowScreenOverflowMessages"))) { V->Set(0); } // žlutá hláška o přetečení VSM
+	// výkon: bez Lumenu (GI, odrazy) a bez virtuálních stínů - PS1 styl vypadá stejně a hra běží několikrát rychleji (hlavně na noteboocích)
+	for (const TCHAR* C : { TEXT("r.DynamicGlobalIlluminationMethod 0"), TEXT("r.ReflectionMethod 2"), TEXT("r.Shadow.Virtual.Enable 0"), TEXT("r.Lumen.DiffuseIndirect.Allow 0"), TEXT("r.Lumen.Reflections.Allow 0") })
+	{
+		FString Name, Val; FString(C).Split(TEXT(" "), &Name, &Val);
+		if (IConsoleVariable* V = IConsoleManager::Get().FindConsoleVariable(*Name)) { V->Set(*Val, ECVF_SetByGameSetting); }
+	}
 	bMenu = InWorld.IsGameWorld() && FApp::CanEverRender() && !FParse::Param(FCommandLine::Get(), TEXT("nomenu"));
 	bSkipSave = InWorld.IsGameWorld() && !bMenu; // test runs (-nomenu, no rendering) read slot 1 but never write it
 	if (InWorld.IsGameWorld() && bMenu && PendingSlot() > 0) { Slot = PendingSlot(); PendingSlot() = 0; bMenu = false; } // Načíst hru z pauzy: rovnou do zvolené pozice
@@ -732,8 +738,8 @@ void ULunarEconomySubsystem::Tick(float DeltaTime)
 				{
 					// budova základny uprostřed plošiny (hráč začíná v hale): vlevo NÁSTROJE, vpravo VYLEPŠENÍ, vzadu PŘIJÍMAČ se vstupem pásu venku
 					if (ALunarStation* H = GetWorld()->SpawnActor<ALunarStation>(Pl->PoleTop(), FRotator::ZeroRotator)) { H->Build(3); }
-					const FVector Spots[3] = { FVector(-LunarBase::HexX - 150.0, 0, 0), FVector(LunarBase::HexX + 150.0, 0, 0), LunarBase::Receiver };
-					const double Yaws[3] = { 0, 180, 90 };
+					const FVector Spots[3] = { FVector(1360.0, 831.0, 0), FVector(LunarBase::HexX + LunarBase::HexAp - 80.0, 250.0, 0), LunarBase::Receiver };   // VÝBAVA: oba obchody u zdí pravého šestiúhelníku
+					const double Yaws[3] = { -60, 180, 90 };
 					for (int32 K = 0; K < 3; ++K)
 					{
 						if (ALunarStation* St = GetWorld()->SpawnActor<ALunarStation>(Pl->PoleTop() + Spots[K], FRotator(0, Yaws[K], 0))) { St->Build(K); }
