@@ -1502,7 +1502,7 @@ void ALunarStation::Tick(float Dt)
 			{
 				UStaticMeshComponent* M = GlobeDots[I]; const bool bOn = I < Dots.Num(); M->SetVisibility(bOn);
 				if (!bOn) { continue; }
-				M->SetRelativeLocation(Dots[I].D * 93.f); M->SetRelativeScale3D(FVector(Dots[I].S));
+				M->SetRelativeLocation(Dots[I].D * 97.f); M->SetRelativeScale3D(FVector(Dots[I].S * 2.2f));
 				if (UMaterialInstanceDynamic* Md = Cast<UMaterialInstanceDynamic>(M->GetMaterial(0))) { Md->SetVectorParameterValue(TEXT("Color"), Dots[I].C); }
 			}
 		}
@@ -1636,10 +1636,9 @@ static FAutoConsoleCommandWithWorld GFixTest(TEXT("lunar.fixtest"), TEXT("Shots 
 			};
 			switch (N)
 			{
-			case 3: GEngine->Exec(W, TEXT("lunar.layoutdump")); break;
-			case 4: At(3, FVector(-700, -300, 160), FVector(-2400, 300, 120), 10.f); break;
+			case 4: At(0, FVector(380, 0, 110), FVector(0, 0, 150), 6.f); break;
 			case 6: Shot(TEXT("technika")); break;
-			case 7: At(3, FVector(1100, -400, 160), FVector(2600, 400, 120), 10.f); break;
+			case 7: At(3, FVector(1900, 100, 160), FVector(2878, 50, 140), 6.f); break;
 			case 9: Shot(TEXT("vybava")); break;
 			case 10: At(3, FVector(1500, -900, 160), FVector(1300, 900, 140), 5.f); break;
 			case 12: Shot(TEXT("vybava2")); break;

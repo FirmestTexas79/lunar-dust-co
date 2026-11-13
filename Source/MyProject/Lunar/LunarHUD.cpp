@@ -592,12 +592,12 @@ void ALunarHUD::DrawHUD()
 	if (ALunarIntro* In = ALunarIntro::Get(GetWorld()); In && In->Draw(this)) { return; } // úvod nové hry (nápověda se kreslí přes HUD)
 	if (ALunarTerminal* Tm = ALunarTerminal::Get(GetWorld()); Tm && Tm->Draw(this)) { return; } // terminál v hale přes celou obrazovku
 	if (ALunarScribe* Sc = ALunarScribe::Get(GetWorld()); Sc && Sc->Draw(this)) { return; } // polaroid, konec PÍSAŘ
+	if (ALunarVault* Vt = ALunarVault::Get(GetWorld()); Vt && Vt->Draw(this)) { return; }   // při Kodexu a Prastarém zbytek HUD zmizí                       // trhlina, kostka, Kodex, Prastarý
 	if (ALunarDig* Dg = ALunarDig::Get(GetWorld()); Dg && Dg->Draw(this)) { return; }       // detektor, výzvy u vraku, konec POHŘEB
 	if (ALunarFear* Fr = ALunarFear::Get(GetWorld())) { Fr->Draw(this); }                       // nabíjecí sloupky
 	if (ALunarPower* Pw = ALunarPower::Get(GetWorld())) { Pw->Draw(this); }                      // proud a kyslík základny, [E] ENERGIE
 	if (ALunarSuit* Su = ALunarSuit::Get(GetWorld())) { Su->Draw(this); }                        // [E] SKAFANDR
 	if (ALunarContract* Ct = ALunarContract::Get(GetWorld())) { Ct->Draw(this); }                // denní zakázka
-	if (ALunarVault* Vt = ALunarVault::Get(GetWorld()); Vt && Vt->Draw(this)) { return; }   // při Kodexu a Prastarém zbytek HUD zmizí                       // trhlina, kostka, Kodex, Prastarý
 	if (ALunarSupply* Sp = ALunarSupply::Get(GetWorld())) { Sp->Draw(this); }                    // [E] bedna se zásobami
 	if (ALunarGod* Gd = ALunarGod::Get(GetWorld()); Gd && Gd->Draw(this)) { return; }            // režim tvůrce (F8)
 	if (ALunarDayOne* D1 = ALunarDayOne::Get(GetWorld()); D1 && D1->Draw(this)) { return; } // kapitola DEN 1 (titulky na konci)
