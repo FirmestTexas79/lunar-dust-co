@@ -437,9 +437,9 @@ bool ALunarPlanet::VacuumStroke(const FVector& From, const FVector& Point, const
 	FVector East = FVector::CrossProduct(FVector::UpVector, Nrm); if (East.IsNearlyZero()) { East = FVector::ForwardVector; } East.Normalize();
 	const FVector North = FVector::CrossProduct(Nrm, East);
 	const FVector Mv = (Point - From).SizeSquared() > 400.0 ? (Point - From) : T2;
-	const double Ang = FMath::Fmod(FMath::Atan2(FVector::DotProduct(Mv, North), FVector::DotProduct(Mv, East)) + UE_DOUBLE_PI * 2.0, UE_DOUBLE_PI);
-	static const uint8 StripeOf[4] = { 176, 84, 150, 104 };
-	const uint8 Stripe = StripeOf[FMath::RoundToInt(Ang / (UE_DOUBLE_PI * 0.25)) % 4];
+	const double Ang = FMath::Fmod(FMath::Atan2(FVector::DotProduct(Mv, North), FVector::DotProduct(Mv, East)) + UE_DOUBLE_PI * 2.0, UE_DOUBLE_PI * 2.0);
+	static const uint8 StripeOf[4] = { 180, 112, 76, 148 };   // tam a zpět = světlý a tmavý pruh (jako sekačka)
+	const uint8 Stripe = StripeOf[FMath::RoundToInt(Ang / (UE_DOUBLE_PI * 0.5)) % 4];
 	for (int32 K = 1; K <= Sub; ++K)
 	{
 		const FVector C = FMath::Lerp(From, Point, static_cast<double>(K) / Sub) - Center();

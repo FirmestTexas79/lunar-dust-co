@@ -126,7 +126,7 @@ pw = custom(m, "return saturate((G - 0.95) * 20.0);", [("G", t, "G")], -800, 380
 l1 = lerp(m, rego, pad, pw, "", "", "", -600, 300)
 l2 = lerp(m, l1, ring, t, "", "", "B", -400, 300)
 # vysáté pruhy: v R vysátého políčka je odstín pruhu (0 = dlažba, 128 = bez pruhu)
-st = custom(m, "return lerp(1.0, 0.55 + 0.9 * R, saturate(R * 255.0));", [("R", t, "R")], -600, 160, unreal.CustomMaterialOutputType.CMOT_FLOAT1)
+st = custom(m, "return lerp(1.0, 0.4 + 1.2 * R, saturate(R * 255.0));", [("R", t, "R")], -600, 160, unreal.CustomMaterialOutputType.CMOT_FLOAT1)
 l2 = bin_(m, unreal.MaterialExpressionMultiply, l2, st, -300, 300)
 finish(m, l2, "M_MoonBedrock")
 

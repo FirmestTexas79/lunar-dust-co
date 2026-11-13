@@ -64,6 +64,7 @@ private:
 	UPROPERTY() UStaticMeshComponent* Urn = nullptr;
 	UPROPERTY() UPointLightComponent* Alarm = nullptr;
 	UPROPERTY() UPointLightComponent* Spark = nullptr;
+	UPROPERTY() UPointLightComponent* Flood = nullptr;
 	UPROPERTY() UPointLightComponent* GlowL = nullptr;
 	UPROPERTY() TArray<UStaticMeshComponent*> Motes;
 	double DriftKg = 30.0;

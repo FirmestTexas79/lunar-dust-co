@@ -144,6 +144,10 @@ void ALunarDig::BuildWreck()
 	Spark = NewObject<UPointLightComponent>(this); Spark->SetupAttachment(RootComponent);
 	Spark->SetWorldLocation(WreckTf.TransformPosition(FVector(-120.f, 110.f, 250.f))); Spark->SetLightColor(FLinearColor(0.6f, 0.8f, 1.f));
 	Spark->SetAttenuationRadius(400.f); Spark->SetCastShadows(false); Spark->SetIntensity(0.f); Spark->RegisterComponent();
+	Flood = NewObject<UPointLightComponent>(this); Flood->SetupAttachment(RootComponent);   // nouzový reflektor u vchodu: na odvrácené straně je tma, vrak je vidět zdálky
+	Flood->SetWorldLocation(WreckTf.TransformPosition(FVector(760.f, 260.f, 280.f))); Flood->SetLightColor(FLinearColor(1.f, 0.85f, 0.6f));
+	Flood->SetAttenuationRadius(2600.f); Flood->SetIntensity(9000.f); Flood->SetCastShadows(true); Flood->RegisterComponent();
+	Part(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"), FVector(760.f, 260.f, 130.f), FRotator(0.f, 0.f, 6.f), FVector(0.06f, 0.06f, 1.4f), false);   // stojan reflektoru
 	ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>();
 	if (Eco && Eco->GetLevel(TEXT("wreck_drift")) > 0) { Drift->DestroyComponent(); Drift = nullptr; DriftKg = 0.0; }
 	if (Eco && Eco->GetLevel(TEXT("wreck_plate")) > 0) { Plate->SetWorldTransform(FTransform(FRotator(-82.f, 0.f, 0.f), FVector(190.f, 0.f, 70.f)) * WreckTf); Plate->SetCollisionEnabled(ECollisionEnabled::NoCollision); PlateT = 99.f; }
@@ -336,6 +340,7 @@ void ALunarDig::Tick(float Dt)
 		}
 	}
 	// vrak: alarm, jiskry, plech, datový modul, kyslík
+	if (Flood) { Flood->SetIntensity(FMath::FRand() < 0.004f ? 300.f : 9000.f); }   // reflektor občas škytne
 	if (Alarm) { Alarm->SetIntensity(FMath::Fmod(GetWorld()->GetTimeSeconds(), 1.6f) < 0.25f ? 2500.f : 0.f); }
 	if (Spark)
 	{
@@ -517,8 +522,8 @@ static FAutoConsoleCommandWithWorld GDigTest(TEXT("lunar.wrecktest"), TEXT("Dig 
 						const FVector From = K % 2 ? B : A, To = K % 2 ? A : B;
 						for (int32 S = 0; S < 20; ++S) { Pl->VacuumStroke(FMath::Lerp(From, To, S / 20.0), FMath::Lerp(From, To, (S + 1) / 20.0), T1, 60.0, 10.0, 100.0, Got, Carry); }
 					}
-					Me->SetActorLocation(C + T1 * 450.f - T2 * 600.f + Up * 250.f, false, nullptr, ETeleportType::TeleportPhysics);
-					PC->SetControlRotation((C + T1 * 450.f - (C + T1 * 450.f - T2 * 600.f + Up * 250.f)).Rotation());
+					Me->SetActorLocation(C + T1 * 450.f - T2 * 450.f + Up * 250.f, false, nullptr, ETeleportType::TeleportPhysics);
+					PC->SetControlRotation((C + T1 * 450.f - (C + T1 * 450.f - T2 * 450.f + Up * 400.f)).Rotation());
 					UE_LOG(LogTemp, Display, TEXT("Lunar: digtest stripes kind at ash %d"), Pl->KindAt(D->AshAt(0)));
 				}
 			}
