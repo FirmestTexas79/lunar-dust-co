@@ -269,3 +269,22 @@ static FAutoConsoleCommandWithWorld GGodTest(TEXT("lunar.godtest"), TEXT("Creati
 			if (N == 26) { if (!GIsEditor) { FPlatformMisc::RequestExit(false); } }
 		}), 1.5f, true, 4.f);
 	}));
+
+// lunar.perftest: noc v základně, každou sekundu FPS a počet pavouků do logu, dvakrát stat dumpframe (žrouti CPU)
+static FAutoConsoleCommandWithWorld GPerfTest(TEXT("lunar.perftest"), TEXT("FPS log during a night attack"),
+	FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* W)
+	{
+		static FTimerHandle H1; static int32 N = 0; static double Acc = 0.0; static int32 Fr = 0; N = 0;
+		static FDelegateHandle TickH;
+		TickH = FWorldDelegates::OnWorldPostActorTick.AddLambda([](UWorld*, ELevelTick, float Dt) { Acc += Dt; ++Fr; });
+		W->GetTimerManager().SetTimer(H1, FTimerDelegate::CreateLambda([W]()
+		{
+			++N;
+			if (N == 3) { GEngine->Exec(W, TEXT("lunar.night")); }
+			int32 En = 0; for (TActorIterator<AActor> It(W); It; ++It) { En += It->GetClass()->GetName().Contains(TEXT("EnemyUnit")) ? 1 : 0; }
+			UE_LOG(LogTemp, Display, TEXT("Lunar: perf t=%d fps=%.1f enemies=%d"), N, Fr > 0 ? Fr / FMath::Max(Acc, 0.001) : 0.0, En);
+			Acc = 0.0; Fr = 0;
+			if (N == 30 || N == 50) { GEngine->Exec(W, TEXT("stat dumpframe -ms=0.4")); }
+			if (N == 60) { FWorldDelegates::OnWorldPostActorTick.Remove(TickH); W->GetTimerManager().ClearTimer(H1); GEngine->Exec(W, TEXT("quit")); }
+		}), 1.f, true);
+	}));
