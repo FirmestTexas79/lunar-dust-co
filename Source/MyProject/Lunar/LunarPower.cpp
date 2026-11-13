@@ -202,9 +202,9 @@ void ALunarPower::Tick(float Dt)
 	bBurning = Eco->GetLevel(TEXT("pw_reactor")) > 0 && Eco->ReactorKg > 0.0005 && Eco->Energy < Cap - 0.05;
 	GenReactor = bBurning ? LunarPower::ReactorBurn * LunarPower::ReactorKWhPerKg * 60.0 : 0.0;
 	// spotřeba
-	LoadBase = Eco->bPowerOut ? LunarPower::EmergencyLoad : LunarPower::BaseLoad;
+	LoadBase = Eco->bPowerOut ? LunarPower::EmergencyLoad : LunarPower::BaseLoad * (DN->IsDark() ? 1.8 : 1.0);   // v noci svítí všechna světla
 	LoadRobots = Eco->bEmergency ? 0.0 : LunarPower::RobotLoad * ALunarRobots::Owned(GetWorld(), 0);
-	bRefining = !Eco->bEmergency && Eco->RefineKg + Eco->RefineIronKg > 0.0005 && Eco->BaseO2 < O2Cap - 0.005;
+	bRefining = !Eco->bEmergency && Eco->Energy > 2.0 && Eco->RefineKg + Eco->RefineIronKg > 0.0005 && Eco->BaseO2 < O2Cap - 0.005;   // rezerva 2 kWh: rafinérie základnu nevybije
 	const double Rate = LunarPower::RefRate[FMath::Clamp(Eco->GetLevel(TEXT("pw_ref")), 0, 2)];
 	LoadRefinery = bRefining ? Rate * LunarPower::RefKWhPerKg * 60.0 : 0.0;
 	Gen = GenRTG + GenSolar + GenReactor; Load = LoadBase + LoadRobots + LoadRefinery;
@@ -230,7 +230,7 @@ void ALunarPower::Tick(float Dt)
 			LunarAudio::Play2D(this, TEXT("SFX_PowerDown"), 0.9f, 0.8f);
 			Eco->ShowMessage(FText::FromString(TEXT("BATERIE ZÁKLADNY JSOU PRÁZDNÉ. Nouzové napájení: stroje a rafinérie stojí, svítilna se nenabíjí.")), 7.f);
 		}
-		else if (Eco->bPowerOut && Eco->Energy >= 1.5)
+		else if (Eco->bPowerOut && Eco->Energy >= 3.0)
 		{
 			Eco->bPowerOut = false; Eco->bEmergency = false;
 			LunarAudio::Play2D(this, TEXT("SFX_PowerUp"), 0.8f);

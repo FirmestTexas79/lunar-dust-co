@@ -2,7 +2,8 @@
 //   Dvě zásoby: ELEKTŘINA v bateriích (kWh) a KYSLÍK v nádržích (kg). 1 minuta hry = 1 hodina (výkon v kW, energie v kWh).
 //   ZDROJE:  RTG 1,2 kW stále | SOLÁRNÍ PANELY 0,5 kW každý jen ve dne (od 4. dne, nejvýš 6) | REAKTOR spaluje svítící prach
 //            (1 kg = 4 kWh, 12 kW, palivo v reaktoru nevyhasíná - kdo ho donese před úsvitem, má zásobu).
-//   SPOTŘEBA: základna 0,5 kW (světla, filtry, terminál), roboti 0,15 kW každý, rafinérie 2 kW, když jede, nabíjení svítilny.
+//   SPOTŘEBA: základna 0,5 kW (v noci 0,9 kW), roboti 0,15 kW každý (víc robotů v noci vybije baterie), rafinérie 2 kW
+//     (jen nad rezervou 2 kWh), nabíjení svítilny. Výpadek končí, až se baterie nabijí na 3 kWh.
 //   KYSLÍK: RAFINÉRIE taví prach a elektrolýzou z něj dělá kyslík (regolit 10 %, železný prach 25 % hmotnosti), 0,1-0,35 kg/s.
 //     Láhev skafandru se v základně plní ze zásob (1 kg na plnou láhev, větší láhev víc). Otevřený vchod = únik 0,04 kg/s.
 //   PRACH: přijímač posílá nastavený podíl (0-100 %) vysypaného prachu do rafinérie místo prodeje; svítící prach jde do reaktoru.
