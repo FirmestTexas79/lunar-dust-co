@@ -164,8 +164,9 @@ void ALunarScribe::BuildBoard()
 		C->SetCollisionEnabled(ECollisionEnabled::NoCollision); C->SetCastShadow(false);
 		C->SetWorldTransform(FTransform(R, L, Sc) * T); return C; };
 	const FVector B(0.f, 0.f, 175.f);   // korková deska na dvou nohách, čelem k -Y (v hale k +X)
-	for (const float X : { -80.f, 80.f }) { LunarVisual::Tint(Make(Cube, FVector(X, 5.f, 88.f), FVector(0.05f, 0.05f, 1.76f), FRotator::ZeroRotator), FLinearColor(0.15f, 0.15f, 0.17f)); }
-	LunarVisual::Tint(Make(Cube, B, FVector(1.9f, 0.04f, 1.15f), FRotator::ZeroRotator), FLinearColor(0.32f, 0.2f, 0.1f));
+	for (const float X : { -80.f, 80.f }) { UStaticMeshComponent* Leg = Make(Cube, FVector(X, 5.f, 88.f), FVector(0.05f, 0.05f, 1.76f), FRotator::ZeroRotator); LunarVisual::Tint(Leg, FLinearColor(0.15f, 0.15f, 0.17f)); Leg->SetCollisionProfileName(TEXT("BlockAll")); }
+	UStaticMeshComponent* Cork = Make(Cube, B, FVector(1.9f, 0.04f, 1.15f), FRotator::ZeroRotator);
+	LunarVisual::Tint(Cork, FLinearColor(0.32f, 0.2f, 0.1f)); Cork->SetCollisionProfileName(TEXT("BlockAll"));   // nedá se projít
 	for (int32 I = 0; I < 6; ++I)
 	{
 		const FVector P = B + FVector(-58.f + (I % 3) * 58.f, -4.f, 26.f - (I / 3) * 56.f);
@@ -445,7 +446,7 @@ static FAutoConsoleCommandWithWorldAndArgs GScribeTest(TEXT("lunar.scribetest"),
 			APlayerController* PC = W->GetFirstPlayerController(); AMyProjectCharacter* Me = PC ? Cast<AMyProjectCharacter>(PC->GetPawn()) : nullptr;
 			if (!Sc || !St || !E || !Me) { if (!GIsEditor) { FPlatformMisc::RequestExit(false); } return; }
 			auto Shot = [&](const TCHAR* Nm) { if (bShot) { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Screenshots/scr_%02d_%s.png"), N, Nm), true, false); } };
-			const FVector Hall = St->GetActorTransform().TransformPosition(FVector(0, LunarBase::HallY - 300, 120));
+			const FVector Hall = St->GetActorTransform().TransformPosition(FVector(150, LunarBase::HallY - 300, 120));
 			if (N == 1) { E->SetLevel(TEXT("ghost_photo"), 0); E->SetLevel(TEXT("polaroid"), 1); E->SetLevel(TEXT("film"), 5); Me->SetActorLocation(Hall); PC->SetControlRotation(FRotator(-5.f, St->GetActorRotation().Yaw, 0.f)); }
 			if (N == 2) { Sc->Appear(Me->GetActorLocation() + FRotator(0.f, PC->GetControlRotation().Yaw, 0.f).Vector() * 900.f, 0.f); Sc->bForced = true; UE_LOG(LogTemp, Display, TEXT("Lunar: scribetest active=%d"), Sc->bActive); }
 			if (N == 3) { Shot(TEXT("noeye")); Sc->Snap(); }
