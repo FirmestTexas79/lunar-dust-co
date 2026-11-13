@@ -48,6 +48,7 @@
 #include "Misc/Paths.h"
 #include "HAL/IConsoleManager.h"
 #include "UnrealClient.h"
+#include "TimerManager.h"
 #include "Containers/Ticker.h"
 
 UTexture2D* ALunarHUD::UiTex(const TCHAR* Name)
@@ -1810,4 +1811,28 @@ static FAutoConsoleCommandWithWorld GMenuShot(TEXT("lunar.menushot"), TEXT("Scre
 			if (Tm > 10.f) { if (!GIsEditor) { FPlatformMisc::RequestExit(false); } return false; }
 			return true;
 		}));
+	}));
+
+// lunar.uishot: snímky všech oken (stanice 1-4, inventář, obchod, pauza) pro ladění vzhledu
+static FAutoConsoleCommandWithWorld GUiShot(TEXT("lunar.uishot"), TEXT("Screenshots of station menus, inventory, shop, pause"),
+	FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* W)
+	{
+		static FTimerHandle H1; static int32 N = 0; N = 0;
+		W->GetTimerManager().SetTimer(H1, FTimerDelegate::CreateLambda([W]()
+		{
+			++N;
+			ULunarEconomySubsystem* E = W->GetSubsystem<ULunarEconomySubsystem>(); APlayerController* PC = W->GetFirstPlayerController();
+			ALunarHUD* H = PC ? Cast<ALunarHUD>(PC->GetHUD()) : nullptr;
+			if (!E || !H) { if (!GIsEditor) { FPlatformMisc::RequestExit(false); } return; }
+			auto Shot = [&](const TCHAR* Nm) { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Screenshots/ui_%02d_%s.png"), N, Nm), true, false); };
+			if (N == 1) { LunarStationUi::Open(E, PC, 1); }
+			if (N == 2) { Shot(TEXT("st1")); LunarStationUi::Open(E, PC, 2); }
+			if (N == 3) { Shot(TEXT("st2")); LunarStationUi::Open(E, PC, 3); }
+			if (N == 4) { Shot(TEXT("st3")); LunarStationUi::Open(E, PC, 4); }
+			if (N == 5) { Shot(TEXT("st4")); LunarStationUi::Close(E, PC); H->bInventory = true; }
+			if (N == 6) { Shot(TEXT("inv")); H->bInventory = false; E->SetShopOpen(true); }
+			if (N == 7) { Shot(TEXT("shop")); E->SetShopOpen(false); H->bPause = true; }
+			if (N == 8) { Shot(TEXT("pause")); H->bPause = false; }
+			if (N == 9) { if (!GIsEditor) { FPlatformMisc::RequestExit(false); } }
+		}), 1.2f, true, 4.f);
 	}));
