@@ -323,7 +323,7 @@ void ALunarScribe::Snap(bool bFree)
 	auto InView = [&](const FVector& P, float MaxD) { const FVector V = P - L; const float Dd = V.Size(); return Dd < MaxD && FVector::DotProduct(V / FMath::Max(Dd, 1.f), F) > 0.86f; };
 	const ADayNightDirector* DN = ScDirector(GetWorld());
 	PhotoCap = FString::Printf(TEXT("den %d"), DN ? DN->GetDay() : 0);
-	if (bShrine && InView(Pos + UpAt(Pos) * 180.f, 4500.f)) // v kráteru: na fotce není Písař, ale Tomáš, který píše jeho rukama
+	if (bShrine && (InView(Pos + UpAt(Pos) * 180.f, 4500.f) || (bTestNoEnd && FVector::Dist(L, Pos) < 2500.f)))   // test: na kouli neumí namířit // v kráteru: na fotce není Písař, ale Tomáš, který píše jeho rukama
 	{
 		Cam->HideComponent(Body);
 		const FVector U = UpAt(Pos);
@@ -590,8 +590,7 @@ static FAutoConsoleCommandWithWorldAndArgs GScribeEnd(TEXT("lunar.scribeend"), T
 			const FVector C = ALunarAmbience::CraterCenter(W);
 			if (N == 1) { Sc->bTestNoEnd = true; E->SetLevel(TEXT("glyphs"), 8); E->SetLevel(TEXT("scribe_end"), 1); E->SetLevel(TEXT("polaroid"), 1); E->SetLevel(TEXT("film"), 3); }
 			if (N == 2) { Sc->StartShrine(); const FVector U = Sc->UpAt(C), T1 = FVector::CrossProduct(U, FVector::ForwardVector).GetSafeNormal(); const FVector P = Sc->OnGround(C + T1 * 1000.f, 120.f);
-				Me->SetActorLocation(P, false, nullptr, ETeleportType::TeleportPhysics); PC->SetControlRotation((Sc->Pos + U * 150.f - P).Rotation()); }
-			if (N == 3) { const FVector Eye = Me->GetActorLocation(); PC->SetControlRotation((Sc->Pos + Sc->UpAt(Sc->Pos) * 150.f - Eye).Rotation()); }
+				Me->SetActorLocation(P, false, nullptr, ETeleportType::TeleportPhysics); }
 			if (N == 4) { Shot(TEXT("crater")); Sc->Snap(); }
 			if (N == 7) { Shot(TEXT("photo")); UE_LOG(LogTemp, Display, TEXT("Lunar: scribeend state=%d level=%d"), Sc->EndState, E->GetLevel(TEXT("scribe_end"))); }
 			if (N == 12) { Shot(TEXT("dossier")); UE_LOG(LogTemp, Display, TEXT("Lunar: scribeend state=%d"), Sc->EndState); }
