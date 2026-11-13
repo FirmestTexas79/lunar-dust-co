@@ -1,5 +1,6 @@
 #include "Lunar/LunarSettings.h"
 #include "Lunar/LunarAudio.h"
+#include "Containers/Ticker.h"
 #include "Misc/ConfigCacheIni.h"
 #include "GameFramework/GameUserSettings.h"
 #include "Engine/Engine.h"
@@ -34,6 +35,8 @@ namespace LunarSettings
 		GConfig->GetFloat(S, TEXT("Sfx"), V.Sfx, Ini); V.Sfx = FMath::Clamp(V.Sfx, 0.f, 1.f);
 		GConfig->GetBool(S, TEXT("RetroOn"), V.bRetro, Ini);
 		GConfig->GetInt(S, TEXT("Retro"), V.Retro, Ini); V.Retro = FMath::Clamp(V.Retro, 0, 2);
+		GConfig->GetFloat(S, TEXT("Ui"), V.Ui, Ini); V.Ui = FMath::Clamp(V.Ui, 0.8f, 1.3f);
+		GConfig->GetFloat(S, TEXT("Bright"), V.Bright, Ini); V.Bright = FMath::Clamp(V.Bright, -1.5f, 1.5f);
 	}
 
 	void Save()
@@ -50,7 +53,15 @@ namespace LunarSettings
 		GConfig->SetFloat(S, TEXT("Sfx"), V.Sfx, Ini);
 		GConfig->SetBool(S, TEXT("RetroOn"), V.bRetro, Ini);
 		GConfig->SetInt(S, TEXT("Retro"), V.Retro, Ini);
+		GConfig->SetFloat(S, TEXT("Ui"), V.Ui, Ini);
+		GConfig->SetFloat(S, TEXT("Bright"), V.Bright, Ini);
 		GConfig->Flush(false, Ini);
+	}
+
+	void ApplyNextFrame(UWorld* World)
+	{
+		TWeakObjectPtr<UWorld> W(World);
+		FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([W](float) { Apply(W.Get()); return false; }));
 	}
 
 	void Apply(UWorld* World)
@@ -59,7 +70,7 @@ namespace LunarSettings
 		LunarAudio::SetVolumes(V.Music, V.Sfx, V.bAmbient ? V.Sfx : 0.f);
 		if (GEngine && !GIsEditor) // v editoru (PIE) okno patří editoru: rozlišení se použije až ve spuštěné hře
 		{
-			if (UGameUserSettings* G = GEngine->GetGameUserSettings())
+			if (UGameUserSettings* G = GEngine->GetGameUserSettings(); G && (G->GetScreenResolution() != Resolutions()[V.Res] || G->GetFullscreenMode() != (V.bFullscreen ? EWindowMode::WindowedFullscreen : EWindowMode::Windowed)))   // jen při změně (ApplySettings mění okno)
 			{
 				G->SetScreenResolution(Resolutions()[V.Res]);
 				G->SetFullscreenMode(V.bFullscreen ? EWindowMode::WindowedFullscreen : EWindowMode::Windowed);
@@ -73,6 +84,7 @@ namespace LunarSettings
 				if (UCameraComponent* C = P->FindComponentByClass<UCameraComponent>())
 				{
 					C->SetFieldOfView(V.Fov);
+					C->PostProcessSettings.bOverride_AutoExposureBias = true; C->PostProcessSettings.AutoExposureBias = V.Bright;   // jas
 					C->PostProcessSettings.WeightedBlendables.Array.Reset();             // retro filtr: jediný blendable na kameře hráče
 					static UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_RetroPP.M_RetroPP"));
 					static UMaterialParameterCollection* Mpc = LoadObject<UMaterialParameterCollection>(nullptr, TEXT("/Game/Materials/MPC_Lunar.MPC_Lunar"));

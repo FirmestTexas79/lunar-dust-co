@@ -84,6 +84,7 @@ UFont* ALunarHUD::TermFont()
 		Nf->CompositeFont.DefaultTypeface.Fonts.Add(FTypefaceEntry(TEXT("Regular"), File, EFontHinting::None, EFontLoadingPolicy::LazyLoad));
 		F.Reset(Nf);
 	}
+	F->LegacyFontSize = FMath::RoundToInt(30.f * LunarSettings::Get().Ui);   // velikost písma z nastavení
 	return F.Get();
 }
 
@@ -270,7 +271,7 @@ void ALunarHUD::DrawHUD()
 		UGameplayStatics::SetGamePaused(GetWorld(), false);
 		PC->bShowMouseCursor = false;
 		PC->SetInputMode(FInputModeGameOnly());
-		LunarSettings::Apply(GetWorld());
+		LunarSettings::ApplyNextFrame(GetWorld());
 	};
 	// Nastavení (hlavní menu i pauza); vrací true, když se kliklo na ZPĚT
 	auto SettingsPage = [&](float X0, float Y0) -> bool
@@ -281,51 +282,52 @@ void ALunarHUD::DrawHUD()
 		if (GFrameCounter - LastFrame > 1) { bArmed = false; }
 		LastFrame = GFrameCounter;
 		if (!bDown) { bArmed = true; }
-		Shadow(X0, Y0, 600, 600);
-		Box(Panel, X0, Y0, 600, 600, 18.f);
-		Rect(Orange, X0 + 20, Y0, 560, 4);
-		Text(TEXT("NASTAVENÍ"), X0 + 24, Y0 + 18, Light, 1.1f);
-		auto Label = [&](int32 I, const TCHAR* L) { Text(L, X0 + 28, Y0 + 80 + I * 52, Dim, 0.7f); return Y0 + 74 + I * 52; };
-		auto Slider = [&](float Y, float& Val, float Lo, float Hi, const FString& Shown)
+		Shadow(X0, Y0 - 30, 600, 650);
+		Box(Panel, X0, Y0 - 30, 600, 650, 18.f);
+		Text(FString(TEXT("> NASTAVENÍ")) + (FMath::Fmod(GetWorld()->GetRealTimeSeconds(), 1.f) < 0.5f ? TEXT("_") : TEXT(" ")), X0 + 24, Y0 - 14, Orange, 1.0f);
+		Rect(FLinearColor(0.55f, 0.42f, 0.2f), X0 + 24, Y0 + 26, 552, 2);
+		auto Label = [&](int32 I, const TCHAR* L) { Text(L, X0 + 28, Y0 + 46 + I * 46, Light, 0.62f); return Y0 + 40 + I * 46; };
+		auto Slider = [&](float Y, float& Val, float Lo, float Hi, const FString& Shown)   // CRT: řada dílků jako ukazatel úrovně
 		{
 			const float BX = X0 + 250, BW = 230;
-			Rect(Border, BX, Y + 14, BW, 6);
 			const float K = (Val - Lo) / (Hi - Lo);
-			Rect(Orange, BX, Y + 14, BW * K, 6);
-			Rect(Light, BX + BW * K - 5, Y + 6, 10, 22);
-			Text(Shown, BX + BW + 14, Y + 6, Light, 0.65f);
+			for (int32 Q = 0; Q < 20; ++Q) { const bool bOn = (Q + 0.5f) / 20.f <= K; Rect(bOn ? Orange : FLinearColor(0.12f, 0.09f, 0.05f), BX + Q * 11.5f, Y + 8, 9, 20); }
+			Text(Shown, BX + BW + 14, Y + 6, Light, 0.6f);
 			if (bArmed && bDown && MX >= (BX - 8) * S && MX <= (BX + BW + 8) * S && MY >= (Y - 2) * S && MY <= (Y + 34) * S)
 			{
 				const float NV = FMath::Lerp(Lo, Hi, FMath::Clamp((MX / S - BX) / BW, 0.f, 1.f));
 				if (!FMath::IsNearlyEqual(NV, Val, 0.001f)) { Val = NV; bChanged = true; }
 			}
 		};
-		auto Toggle = [&](float Y, bool& B, const TCHAR* On, const TCHAR* Off) { if (Button(X0 + 250, Y, 180, 36, B ? On : Off, true, B ? Orange : Dim)) { B = !B; bChanged = true; } };
+		auto Toggle = [&](float Y, bool& B, const TCHAR* On, const TCHAR* Off) { if (Button(X0 + 250, Y, 206, 36, B ? On : Off, true, B ? Orange : Dim)) { B = !B; bChanged = true; } };
 		{
 			const float Y = Label(0, TEXT("Rozlišení"));
 			const FIntPoint R = LunarSettings::Resolutions()[V.Res];
 			if (Button(X0 + 250, Y, 36, 36, TEXT("<"), true, Dim)) { V.Res = (V.Res + LunarSettings::Resolutions().Num() - 1) % LunarSettings::Resolutions().Num(); bChanged = true; }
-			Text(FString::Printf(TEXT("%d × %d"), R.X, R.Y), X0 + 300, Y + 6, Light, 0.65f);
+			const FString Rs = FString::Printf(TEXT("%d × %d"), R.X, R.Y);
+			Text(Rs, X0 + 286 + (134 - MTextW(Rs, 0.6f)) * 0.5f, Y + 6, Light, 0.6f);
 			if (Button(X0 + 420, Y, 36, 36, TEXT(">"), true, Dim)) { V.Res = (V.Res + 1) % LunarSettings::Resolutions().Num(); bChanged = true; }
 		}
 		Toggle(Label(1, TEXT("Režim okna")), V.bFullscreen, TEXT("CELÁ OBRAZOVKA"), TEXT("OKNO"));
 		Slider(Label(2, TEXT("Zorné pole (FOV)")), V.Fov, 60.f, 120.f, FString::Printf(TEXT("%.0f°"), V.Fov));
 		Slider(Label(3, TEXT("Citlivost myši")), V.Sens, 0.2f, 3.f, FString::Printf(TEXT("%.1f×"), V.Sens));
-		Toggle(Label(4, TEXT("Ambientní zvuky")), V.bAmbient, TEXT("ZAPNUTO"), TEXT("VYPNUTO"));
-		Slider(Label(5, TEXT("Hudba")), V.Music, 0.f, 1.f, FString::Printf(TEXT("%.0f %%"), V.Music * 100.f));
-		Slider(Label(6, TEXT("Zvukové efekty")), V.Sfx, 0.f, 1.f, FString::Printf(TEXT("%.0f %%"), V.Sfx * 100.f));
-		Toggle(Label(7, TEXT("Retro filtr")), V.bRetro, TEXT("ZAPNUTO"), TEXT("VYPNUTO"));
+		Slider(Label(4, TEXT("Jas")), V.Bright, -1.5f, 1.5f, FString::Printf(TEXT("%+.1f"), V.Bright));
+		Slider(Label(5, TEXT("Velikost písma")), V.Ui, 0.8f, 1.3f, FString::Printf(TEXT("%.0f %%"), V.Ui * 100.f));
+		Toggle(Label(6, TEXT("Ambientní zvuky")), V.bAmbient, TEXT("ZAPNUTO"), TEXT("VYPNUTO"));
+		Slider(Label(7, TEXT("Hudba")), V.Music, 0.f, 1.f, FString::Printf(TEXT("%.0f %%"), V.Music * 100.f));
+		Slider(Label(8, TEXT("Zvukové efekty")), V.Sfx, 0.f, 1.f, FString::Printf(TEXT("%.0f %%"), V.Sfx * 100.f));
+		Toggle(Label(9, TEXT("Retro filtr")), V.bRetro, TEXT("ZAPNUTO"), TEXT("VYPNUTO"));
 		{
 			static const TCHAR* const Styles[3] = { TEXT("VHS"), TEXT("PSX"), TEXT("ČERNOBÍLÝ") };
-			const float Y = Label(8, TEXT("Styl filtru"));
+			const float Y = Label(10, TEXT("Styl filtru"));
 			if (Button(X0 + 250, Y, 36, 36, TEXT("<"), true, Dim)) { V.Retro = (V.Retro + 2) % 3; bChanged = true; }
 			const FString St = Styles[V.Retro];
-			Text(St, X0 + 286 + (134 - MTextW(St, 0.65f)) * 0.5f, Y + 6, V.bRetro ? Light : Dim, 0.65f);
+			Text(St, X0 + 286 + (134 - MTextW(St, 0.6f)) * 0.5f, Y + 6, V.bRetro ? Light : Dim, 0.6f);
 			if (Button(X0 + 420, Y, 36, 36, TEXT(">"), true, Dim)) { V.Retro = (V.Retro + 1) % 3; bChanged = true; }
 		}
-		if (GIsEditor) { Text(TEXT("rozlišení a režim okna platí až ve spuštěné hře, ne v editoru"), X0 + 28, Y0 + 568, Dim, 0.45f); }
-		if (bChanged) { LunarSettings::Save(); LunarSettings::Apply(GetWorld()); }
-		return Button(X0 + 440, Y0 + 546, 136, 40, TEXT("ZPĚT"), true, Orange);
+		if (GIsEditor) { Text(TEXT("rozlišení a režim okna platí až ve spuštěné hře"), X0 + 28, Y0 + 568, Dim, 0.45f); }
+		if (bChanged) { LunarSettings::Save(); LunarSettings::ApplyNextFrame(GetWorld()); }   // ne uprostřed kreslení: změna okna shazovala hru
+		return Button(X0 + 440, Y0 + 566, 136, 40, TEXT("ZPĚT"), true, Orange);
 	};
 	// tři pozice uložení; Load = jen načítání (pauza), jinak hlavní menu (nová hra, mazání)
 	auto SlotsPage = [&](float X0, float Y0, bool bLoad) -> int32 // vrací zvolenou pozici, -1 = zpět, 0 = nic
@@ -542,7 +544,7 @@ void ALunarHUD::DrawHUD()
 		Scanlines(0.22f);
 		return;
 	}
-	if (!bFovApplied && PC->GetPawn()) { bFovApplied = true; LunarSettings::Apply(GetWorld()); }
+	if (!bFovApplied && PC->GetPawn()) { bFovApplied = true; LunarSettings::ApplyNextFrame(GetWorld()); }
 
 	// Bellwether: rušení, výpadky, dotyk; skrytý konec zakryje vše (před pauzou, ať ho ESC nepřebije)
 	if (ALunarBellwether* Bw = ALunarBellwether::Get(GetWorld()); Bw && Bw->Draw(this)) { return; }
@@ -1948,7 +1950,10 @@ static FAutoConsoleCommandWithWorld GUiShot(TEXT("lunar.uishot"), TEXT("Screensh
 			if (N == 5) { Shot(TEXT("st4")); LunarStationUi::Close(E, PC); H->bInventory = true; }
 			if (N == 6) { Shot(TEXT("inv")); H->bInventory = false; E->SetShopOpen(true); }
 			if (N == 7) { Shot(TEXT("shop")); E->SetShopOpen(false); H->bPause = true; }
-			if (N == 8) { Shot(TEXT("pause")); H->bPause = false; }
-			if (N == 9) { if (!GIsEditor) { FPlatformMisc::RequestExit(false); } }
+			if (N == 8) { Shot(TEXT("pause")); H->PausePage = 2; }
+			if (N == 9) { Shot(TEXT("settings")); LunarSettings::Get().Res = 0; LunarSettings::ApplyNextFrame(W); }
+			if (N == 10) { LunarSettings::Get().Res = 2; LunarSettings::ApplyNextFrame(W); UE_LOG(LogTemp, Display, TEXT("Lunar: uishot resolution change ok")); }
+			if (N == 11) { H->PausePage = 0; H->bPause = false; }
+			if (N == 12) { if (!GIsEditor) { FPlatformMisc::RequestExit(false); } }
 		}), 1.2f, true, 4.f);
 	}));

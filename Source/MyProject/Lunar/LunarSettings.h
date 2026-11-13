@@ -17,6 +17,8 @@ namespace LunarSettings
 		float Sfx = 1.f;        // 0..1
 		bool bRetro = true;     // retro filtr obrazu (M_RetroPP)
 		int32 Retro = 0;        // 0 VHS, 1 PSX, 2 černobílý
+		float Ui = 1.f;         // velikost písma (0.8-1.3)
+		float Bright = 0.f;     // jas (expozice, -1.5..+1.5)
 	};
 	FValues& Get();
 	const TArray<FIntPoint>& Resolutions();
@@ -24,4 +26,6 @@ namespace LunarSettings
 	void Save();
 	/** Použije hodnoty: okno, FOV kamery hráče (World může být null), hlasitosti. */
 	void Apply(UWorld* World);
+	/** Totéž o snímek později: změna rozlišení uprostřed kreslení HUD shazovala hru. */
+	void ApplyNextFrame(UWorld* World);
 }
