@@ -44,6 +44,7 @@ private:
 	double EndStart = 0.0;
 	void React();
 	bool DrawEnd(ALunarHUD* H);
+	double ClosedAt = -10.0;
 	float RingT = -1.f, SubT = 0.f, T = 0.f, DayT = 0.f;
 	FString Sub;
 	struct FRec { FString Name, Title, Text; int32 Day; };

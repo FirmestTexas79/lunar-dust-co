@@ -1398,7 +1398,7 @@ void ALunarStation::Tick(float Dt)
 		if (bLostOpen)
 		{
 			LostOpenT += Dt;
-			if (LPC && LostOpenT > 0.3f && (LPC->WasInputKeyJustPressed(EKeys::E) || LPC->WasInputKeyJustPressed(EKeys::Escape))) { bLostOpen = false; LPC->SetIgnoreMoveInput(false); }
+			if (LPC && LostOpenT > 0.3f && (LPC->WasInputKeyJustPressed(EKeys::E) || LPC->WasInputKeyJustPressed(EKeys::BackSpace) || LPC->WasInputKeyJustPressed(EKeys::Escape))) { bLostOpen = false; LPC->SetIgnoreMoveInput(false); }
 		}
 	}
 	if (FlickLight && !bPrologue) // vadná zářivka v hale: většinou svítí, občas zakoktá sérií záblesků

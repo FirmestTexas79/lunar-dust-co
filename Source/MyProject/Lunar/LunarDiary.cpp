@@ -87,10 +87,10 @@ void ALunarDiary::Tick(float Dt)
 	Super::Tick(Dt);
 	APlayerController* PC = GetWorld()->GetFirstPlayerController();
 	if (PC && PC->WasInputKeyJustPressed(EKeys::J)) { bOpen = !bOpen; Scroll = 0.f; NewestId = -1; LunarAudio::Play2D(this, TEXT("SFX_Clunk"), 0.3f, 1.8f); }
-	if (bOpen && PC && (PC->WasInputKeyJustPressed(EKeys::Escape))) { bOpen = false; }
+	if (bOpen && PC && (PC->WasInputKeyJustPressed(EKeys::Escape) || PC->WasInputKeyJustPressed(EKeys::BackSpace))) { bOpen = false; }
 	if (bOpen && PC) { Scroll += (PC->WasInputKeyJustPressed(EKeys::MouseScrollDown) ? 1.f : 0.f) - (PC->WasInputKeyJustPressed(EKeys::MouseScrollUp) ? 1.f : 0.f); Scroll = FMath::Max(0.f, Scroll); }
 	if (!bNotesPlaced && GetWorld()->GetTimeSeconds() > 2.5f) { PlaceNotes(); }
-	if (Reading >= 0) { ReadT += Dt; if (ReadT > 0.4f && PC && (PC->WasInputKeyJustPressed(EKeys::E) || PC->WasInputKeyJustPressed(EKeys::Escape) || PC->WasInputKeyJustPressed(EKeys::LeftMouseButton))) { Reading = -1; } }
+	if (Reading >= 0) { ReadT += Dt; if (ReadT > 0.4f && PC && (PC->WasInputKeyJustPressed(EKeys::E) || PC->WasInputKeyJustPressed(EKeys::BackSpace) || PC->WasInputKeyJustPressed(EKeys::Escape) || PC->WasInputKeyJustPressed(EKeys::LeftMouseButton))) { Reading = -1; } }
 	PollT -= Dt;
 	if (const ALunarIntro* In = ALunarIntro::Get(GetWorld()); In && In->InFilm()) { return; } // během úvodu nic nehlásit
 	ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>();

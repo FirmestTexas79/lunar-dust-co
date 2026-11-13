@@ -221,7 +221,7 @@ void ALunarRadio::Tick(float Dt)
 			if (Eco->GetLevel(RdCalls_N) >= 7 && PC->WasInputKeyJustPressed(EKeys::P)) { StartEnd(); return; } // převzít směnu
 			if (PC->WasInputKeyJustPressed(EKeys::Enter) || PC->WasInputKeyJustPressed(EKeys::SpaceBar)) { PlayRec(Rs[Sel]); if (Rs[Sel].Day == 0) { Eco->SetLevel(FName(TEXT("radio_tapes")), 1); } }
 		}
-		if (PC && (PC->WasInputKeyJustPressed(EKeys::Escape) || (PC->WasInputKeyJustPressed(EKeys::E) && T > 0.3f))) { bOpen = false; if (Voice) { Voice->FadeOut(0.4f, 0.f); } SubT = 0.f; PC->SetIgnoreMoveInput(false); }
+		if (PC && (PC->WasInputKeyJustPressed(EKeys::Escape) || PC->WasInputKeyJustPressed(EKeys::BackSpace) || (PC->WasInputKeyJustPressed(EKeys::E) && T > 0.3f))) { bOpen = false; ClosedAt = GetWorld()->GetTimeSeconds(); if (Voice) { Voice->FadeOut(0.4f, 0.f); } SubT = 0.f; PC->SetIgnoreMoveInput(false); }
 	}
 }
 
@@ -235,7 +235,7 @@ bool ALunarRadio::Prompt(const FVector& P, FVector& At, FString& Label) const
 bool ALunarRadio::Use(const FVector& P)
 {
 	FVector A; FString L;
-	if (!Prompt(P, A, L)) { return false; }
+	if (bOpen || GetWorld()->GetTimeSeconds() - ClosedAt < 0.4 || !Prompt(P, A, L)) { return false; }   // stejné E, které zavřelo, nesmí hned znovu otevřít
 	bOpen = true; T = 0.f; Sel = 0;
 	if (APlayerController* PC = GetWorld()->GetFirstPlayerController()) { PC->SetIgnoreMoveInput(true); }
 	LunarAudio::Play2D(this, TEXT("SFX_Clunk"), 0.3f, 2.f);

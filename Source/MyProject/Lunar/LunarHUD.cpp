@@ -363,7 +363,7 @@ void ALunarHUD::DrawHUD()
 				if (ArmedDelete == I + 1) { Eco->DeleteSlot(I + 1); ArmedDelete = 0; } else { ArmedDelete = I + 1; }
 			}
 		}
-		if (Button(X0 + 400, Y0 + 392, 136, 40, TEXT("ZPĚT"), true, Dim) || PC->WasInputKeyJustPressed(EKeys::Escape)) { return -1; }
+		if (Button(X0 + 400, Y0 + 392, 136, 40, TEXT("ZPĚT"), true, Dim) || PC->WasInputKeyJustPressed(EKeys::Escape) || PC->WasInputKeyJustPressed(EKeys::BackSpace)) { return -1; }
 		return Picked;
 	};
 
@@ -551,7 +551,7 @@ void ALunarHUD::DrawHUD()
 			else if (MenuPage == 2)
 			{
 				DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.6f), 0, 0, Canvas->SizeX, Canvas->SizeY);
-				if (SettingsPage((VW - 600.f) * 0.5f, 60.f) || PC->WasInputKeyJustPressed(EKeys::Escape)) { MenuPage = 0; }
+				if (SettingsPage((VW - 600.f) * 0.5f, 60.f) || PC->WasInputKeyJustPressed(EKeys::Escape) || PC->WasInputKeyJustPressed(EKeys::BackSpace)) { MenuPage = 0; }
 			}
 			else // titulky: pomalu jedou nahoru přes ztmavený titulní obrázek
 			{
@@ -578,7 +578,7 @@ void ALunarHUD::DrawHUD()
 					Y += 40.f;
 				}
 				if (Y < 0.f) { MenuT0 = Now - TOptions; }                                                   // dojelo: znovu od začátku
-				if (Button(VW - 176.f, 660.f, 136, 40, TEXT("ZPĚT"), true, Orange) || PC->WasInputKeyJustPressed(EKeys::Escape)) { MenuPage = 0; }
+				if (Button(VW - 176.f, 660.f, 136, 40, TEXT("ZPĚT"), true, Orange) || PC->WasInputKeyJustPressed(EKeys::Escape) || PC->WasInputKeyJustPressed(EKeys::BackSpace)) { MenuPage = 0; }
 			}
 		}
 		Scanlines(0.22f);
@@ -717,7 +717,7 @@ void ALunarHUD::DrawHUD()
 		break;
 	}
 	// pauza: ESC (v editoru ESC ukončí hru, tam funguje P)
-	if (PC->WasInputKeyJustPressed(EKeys::Escape) || PC->WasInputKeyJustPressed(EKeys::P))
+	if (PC->WasInputKeyJustPressed(EKeys::Escape) || PC->WasInputKeyJustPressed(EKeys::P) || (bPause && PC->WasInputKeyJustPressed(EKeys::BackSpace)))
 	{
 		if (!bPause && !Eco->IsShopOpen() && Eco->StationMenu == 0)
 		{
@@ -1004,18 +1004,21 @@ void ALunarHUD::DrawHUD()
 		const bool bNight = DN->IsNight();
 		const int32 Sec = FMath::CeilToInt(DN->GetTimeLeft());
 		const float HP = DN->GetMaxBaseHealth() > 0.f ? FMath::Clamp(DN->GetBaseHealth() / DN->GetMaxBaseHealth(), 0.f, 1.f) : 0.f;
-		const float DX = MidX - 120.f, DY = 76.f;
-		Box(Panel, DX, DY, 240, 100, 12.f);
+		// úzký pruh pod kompasem (dřív velký panel, za kterým mizela hlášení): DEN / čas / základna / nepřátelé v jednom řádku
 		const bool bDusk = DN->GetPhase() == ENightPhase::Twilight;
 		const FLinearColor PhC = bNight ? Red : bDusk ? FLinearColor(1.f, 0.45f, 0.25f) : Orange;
-		Rect(PhC, DX + 14, DY, 212, 4);
-		Text(FString::Printf(TEXT("%s %d"), bNight ? TEXT("NOC") : bDusk ? TEXT("SOUMRAK") : TEXT("DEN"), DN->GetDay()), DX + 16, DY + 10, PhC, 0.8f);
-		Text(FString::Printf(TEXT("%d:%02d"), Sec / 60, Sec % 60), DX + 156, DY + 12, Light, 0.7f);
-		Text(FString::Printf(TEXT("Z\u00c1KLADNA %.0f / %.0f"), DN->GetBaseHealth(), DN->GetMaxBaseHealth()), DX + 16, DY + 42, Dim, 0.55f);
-		Rect(Border, DX + 16, DY + 66, 208, 8);
-		Rect(HP > 0.5f ? Green : Red, DX + 16, DY + 66, 208 * HP, 8);
-		if (bNight) { Text(FString::Printf(TEXT("nep\u0159\u00e1tel\u00e9: %d"), DN->GetEnemiesAlive()), DX + 16, DY + 80, Light, 0.5f); }
-		if (bDusk) { Text(TEXT("pavouci brzy vylezou!"), DX + 16, DY + 80, FLinearColor(1.f, 0.45f, 0.25f), 0.5f); }
+		const FString Ph = FString::Printf(TEXT("%s %d"), bNight ? TEXT("NOC") : bDusk ? TEXT("SOUMRAK") : TEXT("DEN"), DN->GetDay());
+		const FString Tm = FString::Printf(TEXT("%d:%02d"), Sec / 60, Sec % 60);
+		const FString Ex = bNight ? FString::Printf(TEXT("pavouci %d"), DN->GetEnemiesAlive()) : bDusk ? FString(TEXT("brzy vylezou!")) : FString();
+		const float SW = 360.f + (Ex.IsEmpty() ? 0.f : 120.f), DX = MidX - SW * 0.5f, DY = 70.f;
+		Box(Panel, DX, DY, SW, 30, 8.f);
+		Rect(PhC, DX + 8, DY + 27, SW - 16, 2);
+		Text(Ph, DX + 12, DY + 4, PhC, 0.6f);
+		Text(Tm, DX + 128, DY + 5, Light, 0.55f);
+		Text(TEXT("ZÁKLADNA"), DX + 192, DY + 7, Dim, 0.45f);
+		Rect(Border, DX + 262, DY + 11, 86, 8);
+		Rect(HP > 0.5f ? Green : Red, DX + 262, DY + 11, 86 * HP, 8);
+		if (!Ex.IsEmpty()) { Text(Ex, DX + 362, DY + 6, bNight ? Light : FLinearColor(1.f, 0.45f, 0.25f), 0.5f); }
 		if (DN->ReportLeft > 0.f && Eco->StationMenu == 0) // ranní protokol směny: CRT výpis, řádky se tisknou postupně (účtenka noci + co viděl počítač stanice)
 		{
 			const FNightReport& R = DN->GetReport();
@@ -1221,7 +1224,7 @@ void ALunarHUD::DrawHUD()
 	}
 
 	// Inventory (I): tools, resources, buyable items and automation at a glance.
-	if (!Eco->IsMenuOpen() && !Eco->IsShopOpen() && Eco->StationMenu == 0 && (PC->WasInputKeyJustPressed(EKeys::I) || (bInventory && PC->WasInputKeyJustPressed(EKeys::Escape))))
+	if (!Eco->IsMenuOpen() && !Eco->IsShopOpen() && Eco->StationMenu == 0 && (PC->WasInputKeyJustPressed(EKeys::I) || (bInventory && (PC->WasInputKeyJustPressed(EKeys::Escape) || PC->WasInputKeyJustPressed(EKeys::BackSpace)))))
 	{
 		bInventory = !bInventory;
 		if (Eco->bPlanetTools) // myš na tlačítka, pohled stojí
