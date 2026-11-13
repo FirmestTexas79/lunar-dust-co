@@ -1,4 +1,5 @@
 #include "Lunar/EnemyUnit.h"
+#include "Lunar/LunarSuit.h"
 #include "Lunar/DayNightDirector.h"
 #include "Lunar/DustZone.h"
 #include "Lunar/LunarEconomySubsystem.h"
@@ -375,7 +376,7 @@ bool AEnemyUnit::TickHunt(float Dt, const FVector& Pos, bool& bHold)
 	const bool bInside = Pl->IsInBase(Me), bOpen = ALunarStation::BaseDoorOpen(GetWorld());
 	const bool bSafe = bInside && !bOpen;
 	const bool bLit = Ch->bFlash || (Pl->IsOnPad(Me) && !bInside);                       // baterka / osvětlená plošina: vidí tě zdaleka
-	const double Sight = bSafe ? 0.0 : (bLit ? 2600.0 : bInside ? 1300.0 : 850.0) * (Ch->bSprint ? 1.6 : 1.0);
+	const double Sight = bSafe ? 0.0 : (bLit ? 2600.0 : bInside ? 1300.0 : 850.0) * (Ch->bSprint ? 1.6 : 1.0) * LunarSuit::HearMul(GetWorld());   // tlumiče skafandru
 	if (!bHunt && D < Sight)
 	{
 		bHunt = true; HuntLost = 0.f; Path.Reset();

@@ -7,7 +7,9 @@ L = unreal.MaterialEditingLibrary
 COMPLEX = ("Wreck_Module", "Wreck_Ring", "Wreck_Debris", "Wreck_Plate", "Wreck_Drift")
 import sys
 ONLY = os.environ.get("LUNAR_ONLY")
-for N in ("Tool_Magnet", "Wreck_Module", "Wreck_Ring", "Wreck_Debris", "Wreck_Plate", "Wreck_Drift", "DataModule", "Urn", "Dig_Box", "Leviathan", "Leviathan_Halo"):
+for N in ("Tool_Magnet", "Wreck_Module", "Wreck_Ring", "Wreck_Debris", "Wreck_Plate", "Wreck_Drift", "DataModule", "Urn", "Dig_Box", "Leviathan", "Leviathan_Halo",
+          "Pw_RTG", "Pw_Battery", "Pw_Refinery", "Pw_Reactor", "Pw_O2Tank", "Pw_Console", "Pw_Solar",
+          "Suit_Locker", "Suit_Body", "SuitUp_Tank", "SuitUp_Battery", "SuitUp_Boots", "SuitUp_Visor", "SuitUp_Damp", "SuitUp_Armor"):
     if ONLY and N not in ONLY.split(","): continue
     t = unreal.AssetImportTask()
     t.filename = os.path.join(ART, "T_" + N + ".png"); t.destination_path = "/Game/Art/Textures"; t.destination_name = "T_" + N

@@ -1,4 +1,5 @@
 #include "Lunar/LunarNest.h"
+#include "Lunar/LunarSuit.h"
 #include "Lunar/EnemyUnit.h"
 #include "Lunar/LunarPlanet.h"
 #include "Lunar/LunarTower.h"
@@ -305,7 +306,7 @@ float ALunarNest::AggroRadius() const
 {
 	int32 Totems = 0;
 	for (const FPart& P : PartsArr) { Totems += P.Kind == ENestPart::Totem && P.HP > 0.f ? 1 : 0; }
-	return LunarNests::WebRadius[Tier] + 900.f + 900.f * Totems; // každý totem vidí o 9 m dál
+	return (LunarNests::WebRadius[Tier] + 900.f + 900.f * Totems) * LunarSuit::HearMul(GetWorld()); // každý totem vidí o 9 m dál; tlumiče skafandru
 }
 
 FString ALunarNest::TitleText() const

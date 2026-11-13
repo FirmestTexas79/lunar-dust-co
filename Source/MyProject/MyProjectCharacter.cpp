@@ -2,6 +2,8 @@
 
 #include "MyProjectCharacter.h"
 #include "Lunar/LunarFear.h"
+#include "Lunar/LunarPower.h"
+#include "Lunar/LunarSuit.h"
 #include "Lunar/LunarVending.h"
 #include "Lunar/LunarAmbience.h"
 #include "Lunar/LunarHideSpot.h"
@@ -289,12 +291,14 @@ void AMyProjectCharacter::UpdateBrush(bool bShow, int32 ToolIdx, bool bScrub, fl
 void AMyProjectCharacter::Hurt(float Amount)
 {
 	if (DeathT >= 0.f || Amount <= 0.f) { return; }
+	Amount *= LunarSuit::HurtMul(GetWorld());   // pancíř skafandru
 	HPPending += Amount; NoHurtT = 0.f; HurtT = FMath::Max(HurtT, 0.4f);
 }
 
 void AMyProjectCharacter::WebHit(float Amount, float Secs, float Slow)
 {
 	if (DeathT >= 0.f) { return; }
+	Amount *= LunarSuit::HurtMul(GetWorld());
 	WebDots.Add({ Amount, Amount / FMath::Max(Secs, 0.5f) }); NoHurtT = 0.f;
 	Webbed(Slow);
 	LunarAudio::Play2D(this, TEXT("SFX_Web"), 1.f, 0.8f);
@@ -351,7 +355,13 @@ void AMyProjectCharacter::TickVitals(float Dt)
 	{
 		const bool bBase = Planet->IsInBase(GetActorLocation());
 		const bool bSealed = bBase && !ALunarStation::BaseDoorOpen(GetWorld());
-		if (bSealed) { O2 = FMath::Min(100.f, O2 + 9.f * Dt); }                                   // přetlak: plní se postupně
+		if (bSealed && O2 < 100.f) // přetlak: láhev se plní postupně ze zásob kyslíku základny (rafinérie v ENERGII)
+		{
+			const double PerPct = LunarPower::KgPerBottle * (1.0 + 0.5 * Eco->GetLevel(TEXT("o2tank"))) / 100.0;
+			const float Add = FMath::Min3(100.f - O2, 9.f * Dt, static_cast<float>(Eco->BaseO2 / PerPct));
+			O2 += Add; Eco->BaseO2 = FMath::Max(0.0, Eco->BaseO2 - Add * PerPct);
+			if (Add <= 0.f && O2 < 99.f && FMath::Fmod(GetWorld()->GetTimeSeconds(), 15.0) < Dt) { Eco->ShowMessage(FText::FromString(TEXT("Zásoba kyslíku základny je prázdná. Rafinérie v místnosti ENERGIE ho vyrábí z prachu.")), 4.f); }
+		}
 		else if (bDrive) { }                                                                       // vozítko má vlastní okruh
 		else if (!bBase) { O2 = FMath::Max(0.f, O2 - (100.f / 360.f) * Dt * (bSprint ? 1.6f : 1.f) / (1.f + 0.5f * Eco->GetLevel(TEXT("o2tank")))); } // venku: asi 6 minut, větší láhev +50 % za úroveň
 		const float Was = O2Warn; O2Warn = O2;
@@ -365,7 +375,12 @@ void AMyProjectCharacter::TickVitals(float Dt)
 		const int32 BatLvl = Eco ? Eco->GetLevel(TEXT("battery")) : 0;                // lepší baterka: déle vydrží a svítí dál
 		if (bFlash) { Battery = FMath::Max(0.f, Battery - 1.1f * Dt / (1.f + 0.6f * BatLvl)); }
 		if (Flash && BatLvl > 0) { Flash->SetAttenuationRadius(FMath::Max(Flash->AttenuationRadius, 2600.f * (1.f + 0.25f * BatLvl))); }
-		if (bBase) { Battery = FMath::Min(100.f, Battery + 7.f * Dt); }
+		if (Flash) { Flash->SetOuterConeAngle(24.f * LunarSuit::ConeMul(GetWorld())); Flash->SetInnerConeAngle(12.f * LunarSuit::ConeMul(GetWorld())); }   // hledí: širší kužel
+		if (bBase && Eco && !Eco->bPowerOut && Eco->Energy > 0.0 && Battery < 100.f) // nabíjení svítilny bere proud z baterií základny
+		{
+			const float Add = FMath::Min(100.f - Battery, 7.f * Dt);
+			Battery += Add; Eco->Energy = FMath::Max(0.0, Eco->Energy - Add * LunarPower::KWhPerBatteryPct);
+		}
 		if (bFlash && Battery <= 0.f)
 		{
 			bFlash = false; if (Flash) { Flash->SetVisibility(false); }
@@ -382,7 +397,7 @@ void AMyProjectCharacter::TickVitals(float Dt)
 			Flash = NewObject<USpotLightComponent>(this);
 			Flash->SetupAttachment(FirstPersonCameraComponent); Flash->SetRelativeLocation(FVector(10, 12, -8));
 			Flash->SetIntensityUnits(ELightUnits::Candelas); Flash->SetIntensity(900.f); Flash->SetAttenuationRadius(2600.f);
-			Flash->SetInnerConeAngle(12.f); Flash->SetOuterConeAngle(24.f); Flash->SetLightColor(FLinearColor(1.f, 0.93f, 0.8f)); Flash->SetCastShadows(true);
+			Flash->SetInnerConeAngle(12.f * LunarSuit::ConeMul(GetWorld())); Flash->SetOuterConeAngle(24.f * LunarSuit::ConeMul(GetWorld())); Flash->SetLightColor(FLinearColor(1.f, 0.93f, 0.8f)); Flash->SetCastShadows(true);
 			Flash->RegisterComponent();
 		}
 		Flash->SetVisibility(bFlash);
@@ -392,7 +407,7 @@ void AMyProjectCharacter::TickVitals(float Dt)
 	if (Stamina <= 0.f) { bExhausted = true; }
 	if (bExhausted && Stamina >= 30.f) { bExhausted = false; }
 	bSprint = bWant && !bExhausted && WebT <= 0.f;
-	if (bSprint) { Stamina = FMath::Max(0.f, Stamina - 22.f * Dt); StamCool = 1.f; }
+	if (bSprint) { Stamina = FMath::Max(0.f, Stamina - 22.f * Dt * LunarSuit::StaminaMul(GetWorld())); StamCool = 1.f; }   // magnetické boty
 	else if ((StamCool -= Dt) <= 0.f) { Stamina = FMath::Min(100.f, Stamina + 30.f * Dt * (CoffeeT > 0.f ? 2.f : 1.f)); }
 }
 
@@ -1087,7 +1102,7 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 		if (!bDrive && Planet.IsValid()) // pavučina na hráči i zapředená zem zpomalují
 		{
 			if (WalkBase <= 0.f) { WalkBase = GetCharacterMovement()->MaxWalkSpeed; }
-			GetCharacterMovement()->MaxWalkSpeed = WalkBase * (WebT > 0.f ? 0.35f : 1.f) * (ALunarNest::IsWebbed(GetWorld(), GetActorLocation()) ? 0.7f : 1.f) * ALunarMycelium::WalkMul(GetWorld()) * (bSprint ? 1.6f : 1.f) * (PillT > 0.f ? 0.75f : 1.f);
+			GetCharacterMovement()->MaxWalkSpeed = WalkBase * (WebT > 0.f ? 0.35f : 1.f) * (ALunarNest::IsWebbed(GetWorld(), GetActorLocation()) ? 0.7f : 1.f) * ALunarMycelium::WalkMul(GetWorld()) * (bSprint ? 1.6f : 1.f) * (PillT > 0.f ? 0.75f : 1.f) * LunarSuit::WalkMul(GetWorld());
 		}
 		FireCooldown -= DeltaSeconds;
 		TickCombat(PC, Eco, DeltaSeconds, bFree && !bBuild && !bAimRobot);

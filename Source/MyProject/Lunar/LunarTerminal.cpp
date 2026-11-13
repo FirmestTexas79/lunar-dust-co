@@ -1,5 +1,7 @@
 #include "Lunar/LunarTerminal.h"
 #include "Lunar/LunarFear.h"
+#include "Lunar/LunarContract.h"
+#include "Lunar/LunarPower.h"
 #include "Lunar/LunarStation.h"
 #include "Lunar/LunarPlanet.h"
 #include "Lunar/LunarHUD.h"
@@ -51,7 +53,7 @@ namespace
 	// plocha: složky a v nich ikony; Cmd = příkaz pro výpis (Submit), # = zvláštní pohled
 	struct FIcon { const TCHAR* Name; const TCHAR* Ico; const TCHAR* Cmd; };
 	const FIcon TmIcons[4][5] = {
-		{ { TEXT("Stav"), TEXT("hud_hp"), TEXT("STAV") }, { TEXT("Vchody"), TEXT("#door"), TEXT("DVERE") }, { TEXT("Zavřít vše"), TEXT("#lock"), TEXT("DVERE ZAVRIT") }, { TEXT("Kamery"), TEXT("hud_cam"), TEXT("KAMERY") }, { nullptr, nullptr, nullptr } },
+		{ { TEXT("Stav"), TEXT("hud_hp"), TEXT("STAV") }, { TEXT("Vchody"), TEXT("#door"), TEXT("DVERE") }, { TEXT("Zavřít vše"), TEXT("#lock"), TEXT("DVERE ZAVRIT") }, { TEXT("Kamery"), TEXT("hud_cam"), TEXT("KAMERY") }, { TEXT("Zakázka"), TEXT("#doc"), TEXT("#CONTRACT") } },
 		{ { TEXT("Seznam"), TEXT("hud_mind"), TEXT("POSADKA") }, { TEXT("Tomáš"), TEXT("#doc"), TEXT("ZAZNAM TOMAS") }, { TEXT("Petr"), TEXT("#doc"), TEXT("ZAZNAM PETR") }, { TEXT("Mirek"), TEXT("#doc"), TEXT("ZAZNAM MIREK") }, { TEXT("Lenka"), TEXT("#doc"), TEXT("ZAZNAM LENKA") } },
 		{ { TEXT("Poznámky"), TEXT("#doc"), TEXT("ZAZNAM ZAMETAC") }, { TEXT("Nová poznámka"), TEXT("#pen"), TEXT("#NOTE") }, { TEXT("Protokoly"), TEXT("#doc"), TEXT("#PROTO") }, { nullptr, nullptr, nullptr }, { nullptr, nullptr, nullptr } },
 		{ { TEXT("Znaky"), TEXT("hud_mind"), TEXT("#GLYPH") }, { TEXT("Fotky"), TEXT("hud_cam"), TEXT("#PHOTOS") }, { TEXT("ZPRÁVA"), TEXT("#mail"), TEXT("#GHOST") }, { TEXT("ZAMETAČ 211"), TEXT("#doc"), TEXT("#Z211") }, { nullptr, nullptr, nullptr } } };
@@ -149,6 +151,7 @@ void ALunarTerminal::Submit(const FString& Raw)
 		Say(FString::Printf(TEXT("DORUČENO PRACHU  %.1f kg"), Eco->GetDeliveredDust()));
 		if (Me) { Say(FString::Printf(TEXT("ZAMETAČ  životy %d  kyslík %d %%  baterka %d %%"), FMath::CeilToInt(Me->HP), FMath::RoundToInt(Me->O2), FMath::RoundToInt(Me->Battery))); }
 		Say(FString::Printf(TEXT("NAPÁJENÍ  %s"), Eco->bEmergency ? TEXT("NOUZOVÉ (páka v dílně)") : TEXT("v pořádku")));
+		Say(FString::Printf(TEXT("ELEKTŘINA  %.1f / %.0f kWh   KYSLÍK  %.1f / %.0f kg"), Eco->Energy, LunarPower::EnergyCap(Eco), Eco->BaseO2, LunarPower::O2Cap(Eco)));
 		{ const ALunarFear* Fr = ALunarFear::Get(GetWorld()); Say(Fr && Fr->LieTerm > 0.f ? TEXT("! OSOB V ZÁKLADNĚ  2   (hala, tvůj terminál)") : TEXT("OSOB V ZÁKLADNĚ  1")); }
 		if (Eco->GetLevel(TEXT("bell_contacts")) > 0) { Say(FString::Printf(TEXT("PSYCHICKÝ STAV  %d / 3  !!"), FMath::Max(0, 3 - Eco->GetLevel(TEXT("bell_contacts"))))); }
 	}
@@ -360,6 +363,11 @@ void ALunarTerminal::Enter(int32 Icon)
 	{
 		if (Archive.Num() == 0) { Say(TEXT("Zatím žádný protokol. První se vytiskne ráno po první noci.")); }
 		for (const FString& L : Archive) { Say(L); }
+	}
+	else if (C == TEXT("#CONTRACT"))   // denní zakázka od firmy
+	{
+		if (const ALunarContract* Ct = ALunarContract::Get(GetWorld())) { for (const FString& L : Ct->Lines()) { Say(L); } }
+		else { Say(TEXT("SPOJENÍ S FIRMOU NEDOSTUPNÉ.")); }
 	}
 	else if (C == TEXT("#Z211") && Eco)   // datový modul z vraku: poslední zápis předchozího zametače = tvůj poslední zápis
 	{

@@ -103,6 +103,8 @@ public:
 	int32 PaintKind(const FVector& WorldPos, double RadiusCm, uint8 Kind);
 	/** Kolik políček druhu Kind s prachem zbývá v kruhu. */
 	int32 CountKind(const FVector& WorldPos, double RadiusCm, uint8 Kind) const;
+	/** Směr středu sektoru od středu Měsíce. */
+	FVector SectorDir(int32 S) const { return SectorSeeds.IsValidIndex(S) ? SectorSeeds[S] : FVector::UpVector; }
 	/** Střed vyrytého obrazce bytosti (směr od středu Měsíce, asi 140 m od základny). */
 	static FVector GlyphCenter() { return FVector(FMath::Sin(0.95) * FMath::Cos(1.8), FMath::Sin(0.95) * FMath::Sin(1.8), FMath::Cos(0.95)); }
 	/** Je bod (metry v tečné rovině, Y k pólu) na čáře obrazce? */

@@ -1,5 +1,8 @@
 #include "Lunar/LunarEconomySubsystem.h"
 #include "Lunar/LunarFear.h"
+#include "Lunar/LunarPower.h"
+#include "Lunar/LunarContract.h"
+#include "Lunar/LunarSuit.h"
 #include "Lunar/LunarLeviathan.h"
 #include "HAL/FileManager.h"
 #include "Misc/ConfigCacheIni.h"
@@ -500,15 +503,23 @@ bool ULunarEconomySubsystem::UpgradeTool(int32 I)
 	return true;
 }
 
-double ULunarEconomySubsystem::Pour()
+double ULunarEconomySubsystem::Pour(double Share)
 {
 	double Sum = Inventory;
 	for (int32 I = 0; I < LunarTools::Count; ++I) { if (I != ActiveTool || bDriving) { Sum += ToolKg[I]; ToolKg[I] = 0.0; } } // ve vozidle je prach aktivního nástroje v ToolKg
 	Inventory = 0.0;
+	const double Total = Sum;
+	double Iron = FMath::Min(IronKg, Sum), Glow = FMath::Min(GlowKg, Sum - Iron); IronKg = GlowKg = 0.0;
+	PouredIronDay += Iron;
+	// ENERGETIKA: svítící prach do reaktoru (když ho máš), nastavený podíl zbytku do rafinérie na kyslík, zbytek k prodeji
+	if (GetLevel(TEXT("pw_reactor")) > 0 && GetLevel(TEXT("pw_noglow")) == 0) { ReactorKg += Glow; Sum -= Glow; Glow = 0.0; }
+	const double F = FMath::Clamp(Share >= 0.0 ? Share : LunarPower::SplitPct[FMath::Clamp(GetLevel(TEXT("pw_split")), 0, 4)] / 100.0, 0.0, 1.0);
+	RefineIronKg += Iron * F; RefineKg += (Sum - Iron) * F;
+	Iron *= 1.0 - F; Sum *= 1.0 - F; Glow = FMath::Min(Glow, Sum);
 	MachineKg += Sum;
-	MachineBonus += FMath::Min(IronKg, Sum) * 15.0 + FMath::Min(GlowKg, Sum) * 30.0; IronKg = GlowKg = 0.0; // železo +15 kr/kg, svítící prach +30 kr/kg
-	if (Sum >= 0.01) { LunarAudio::Play2D(GetWorld(), TEXT("SFX_Pour_Container")); } // vysypání do přijímače základny
-	return Sum;
+	MachineBonus += Iron * 15.0 + Glow * 30.0; // železo +15 kr/kg, svítící prach +30 kr/kg
+	if (Total >= 0.01) { LunarAudio::Play2D(GetWorld(), TEXT("SFX_Pour_Container")); } // vysypání do přijímače základny
+	return Total;
 }
 
 double ULunarEconomySubsystem::SellMachine()
@@ -740,6 +751,9 @@ void ULunarEconomySubsystem::Tick(float DeltaTime)
 					GetWorld()->SpawnActor<ALunarDig>(FVector::ZeroVector, FRotator::ZeroRotator);   // detektor, prach posádky, vrak
 					GetWorld()->SpawnActor<ALunarFear>(FVector::ZeroVector, FRotator::ZeroRotator);  // tep, ticho, světlo, lži, prach padlých
 					GetWorld()->SpawnActor<ALunarLeviathan>(FVector::ZeroVector, FRotator::ZeroRotator);   // bytost z oblohy
+					GetWorld()->SpawnActor<ALunarContract>(FVector::ZeroVector, FRotator::ZeroRotator);    // denní zakázka
+					GetWorld()->SpawnActor<ALunarPower>(FVector::ZeroVector, FRotator::ZeroRotator);       // energetika: rafinérie, reaktor, baterie, kyslík
+					GetWorld()->SpawnActor<ALunarSuit>(FVector::ZeroVector, FRotator::ZeroRotator);        // skříň se skafandrem a jeho vylepšení
 					if (ALunarIntro* In = GetWorld()->SpawnActor<ALunarIntro>(FVector::ZeroVector, FRotator::ZeroRotator)) { In->Init(Pl); } // úvod nové hry
 				}
 				bTeleported = true;

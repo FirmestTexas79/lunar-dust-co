@@ -85,6 +85,10 @@ public:
 	double MachineKg = 0.0;                          // prach vysypaný do přijímače
 	double IronKg = 0.0, GlowKg = 0.0;               // z toho u sebe: železný (magnet) a svítící prach (příplatek při vysypání)
 	double MachineBonus = 0.0;                       // příplatek v přijímači (kr), vyplatí se s prodejem
+	double PouredIronDay = 0.0;                      // železo vysypané dnes (denní zakázka)
+	// ENERGETIKA (ALunarPower): elektřina v bateriích základny (kWh), zásoba kyslíku (kg), co čeká v rafinérii a v reaktoru
+	double Energy = 15.0, BaseO2 = 6.0, RefineKg = 0.0, RefineIronKg = 0.0, ReactorKg = 0.0;
+	bool bPowerOut = false;                          // baterie základny prázdné (nouzové napájení)
 	int32 CapLevel = 0;                              // celkový upgrade kapacity (všechny nástroje)
 	double CapMult() const { return FMath::Pow(1.25, CapLevel); }
 	double ToolCapacity(int32 I) const { return LunarTools::Capacity(I, ToolLevel[I]) * CapMult(); }
@@ -128,7 +132,7 @@ public:
 	void SelectTool(int32 I);
 	bool BuyTool(int32 I);
 	bool UpgradeTool(int32 I);
-	double Pour();        // všechen prach z nástrojů do přijímače
+	double Pour(double Share = -1.0);   // všechen prach z nástrojů do přijímače; Share = podíl do rafinérie (-1 = nastavení ENERGIE)
 	double SellMachine(); // přijímač vysaje prach a připíše kredity
 
 	/** Sells the whole inventory (1 dust = 1 credit). Returns the amount sold. */
