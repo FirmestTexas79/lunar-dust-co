@@ -123,10 +123,11 @@ void ALunarVault::Build(ALunarPlanet* Pl)
 	Book = Mk(Chamber, TEXT("Vault_Book"), false); Book->SetRelativeLocationAndRotation(VBook, FRotator(0.f, 0.f, 0.f));
 	Cover = Mk(Book, TEXT("Vault_BookCover"), false); Cover->SetRelativeLocation(FVector(0.f, 17.f, 2.4f));
 	RiftRoot = NewObject<USceneComponent>(this); RiftRoot->SetupAttachment(Chamber); RiftRoot->SetRelativeLocation(VRift); RiftRoot->RegisterComponent();
-	Rift = Mk(RiftRoot, TEXT("Vault_Rift"), false); Rift->SetRelativeScale3D(FVector(0.85f));
-	static const FVector EyeAt[7] = { FVector(42.f, 0.f, 30.f), FVector(34.f, 42.f, 118.f), FVector(32.f, -40.f, 92.f), FVector(30.f, -30.f, -88.f), FVector(32.f, 44.f, -40.f), FVector(26.f, 18.f, 188.f), FVector(28.f, -8.f, -160.f) };
-	static const float EyeS[7] = { 0.36f, 0.16f, 0.13f, 0.15f, 0.12f, 0.1f, 0.11f };
-	for (int32 I = 0; I < 7; ++I)
+	Rift = Mk(RiftRoot, TEXT("Vault_Rift"), false); Rift->SetRelativeScale3D(FVector(1.05f));
+	static const FVector EyeAt[11] = { FVector(42.f, 0.f, 30.f), FVector(34.f, 42.f, 118.f), FVector(32.f, -40.f, 92.f), FVector(30.f, -30.f, -88.f), FVector(32.f, 44.f, -40.f), FVector(26.f, 18.f, 188.f), FVector(28.f, -8.f, -160.f),
+		FVector(10.f, 150.f, 170.f), FVector(5.f, -165.f, 60.f), FVector(15.f, 135.f, -150.f), FVector(0.f, -120.f, 240.f) };
+	static const float EyeS[11] = { 0.36f, 0.16f, 0.13f, 0.15f, 0.12f, 0.1f, 0.11f, 0.2f, 0.17f, 0.14f, 0.12f };
+	for (int32 I = 0; I < 11; ++I)
 	{
 		UStaticMeshComponent* Sk = Mk(RiftRoot, TEXT("Vault_Socket"), false); Sk->SetRelativeLocation(EyeAt[I] - FVector(6.f, 0.f, 0.f));
 		UStaticMeshComponent* E = Mk(RiftRoot, TEXT("Vault_Eye"), false); E->SetRelativeLocation(EyeAt[I]); E->SetRelativeScale3D(FVector(EyeS[I]));
@@ -140,7 +141,7 @@ void ALunarVault::Build(ALunarPlanet* Pl)
 		for (int32 J = 0; J < 6; ++J)
 		{
 			UStaticMeshComponent* S = Mk(Parent, TEXT("Vault_TentSeg"), false);
-			if (J == 0) { S->SetRelativeLocationAndRotation(FVector(8.f, FMath::Cos(A) * 58.f, FMath::Sin(A) * 150.f), FRotationMatrix::MakeFromZ(Dir).Rotator()); S->SetRelativeScale3D(FVector(0.7f)); }
+			if (J == 0) { S->SetRelativeLocationAndRotation(FVector(8.f, FMath::Cos(A) * 70.f, FMath::Sin(A) * 185.f), FRotationMatrix::MakeFromZ(Dir).Rotator()); S->SetRelativeScale3D(FVector(0.85f)); }
 			else { S->SetRelativeLocation(FVector(0.f, 0.f, 98.f)); S->SetRelativeScale3D(FVector(0.8f)); }
 			Segs.Add(S); Parent = S;
 		}
@@ -254,7 +255,7 @@ void ALunarVault::TickRift(float Dt, const FVector& EyeW)
 		const float Ph = C * 1.7f;
 		Segs[I]->SetRelativeRotation(FRotator(22.f * FMath::Sin(T * 1.3f + J * 0.8f + Ph), 0.f, 18.f * FMath::Sin(T * 0.9f + J * 0.6f + Ph * 2.f)));
 	}
-	Rift->SetRelativeScale3D(FVector(0.85f) * FVector(1.f + 0.05f * FMath::Sin(T * 3.f), 1.f + 0.04f * FMath::Sin(T * 2.3f + 1.f), 1.f + 0.02f * FMath::Sin(T * 1.7f)));
+	Rift->SetRelativeScale3D(FVector(1.05f) * FVector(1.f + 0.05f * FMath::Sin(T * 3.f), 1.f + 0.04f * FMath::Sin(T * 2.3f + 1.f), 1.f + 0.02f * FMath::Sin(T * 1.7f)));
 	RiftLight->SetIntensity((Phase == 4 ? 3500.f : 2000.f) * (0.75f + 0.25f * FMath::Sin(T * 2.1f)));
 }
 
