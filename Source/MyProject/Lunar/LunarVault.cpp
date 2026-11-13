@@ -464,12 +464,18 @@ static FAutoConsoleCommandWithWorld GVaultTest(TEXT("lunar.vaulttest"), TEXT("Va
 			case 8: Shot(TEXT("hole")); break;
 			case 9: V->GoDown(); break;
 			case 10: Shot(TEXT("shaft")); break;
-			case 11: for (TActorIterator<AActor> It(W); It; ++It) { if (It->GetClass()->GetName() == TEXT("LunarSky")) { It->SetActorHiddenInGame(true); } } break;
-			case 12: Shot(TEXT("nosky")); break;
-			case 13: for (TActorIterator<AActor> It(W); It; ++It) { if (It->GetClass()->GetName() == TEXT("LunarSky")) { It->SetActorHiddenInGame(false); } } GEngine->Exec(W, TEXT("ShowFlag.StaticMeshes 0")); break;
-			case 14: Shot(TEXT("nosm")); break;
-			case 15: GEngine->Exec(W, TEXT("ShowFlag.StaticMeshes 1")); GEngine->Exec(W, TEXT("ShowFlag.Translucency 0")); break;
-			case 16: Shot(TEXT("notransl")); break;
+			case 11: case 13: case 15:
+			{
+				static const TCHAR* const Grp[3][7] = { { TEXT("StaticMeshActor"), TEXT(""), TEXT(""), TEXT(""), TEXT(""), TEXT(""), TEXT("") },
+					{ TEXT("LunarStation"), TEXT("LunarHideSpot"), TEXT("BP_Nest_C"), TEXT("DustZone"), TEXT("QuestGiver"), TEXT("LunarVending"), TEXT("LunarVehicle") },
+					{ TEXT("LunarRadio"), TEXT("LunarMycelium"), TEXT("LunarDayOne"), TEXT("LunarAmbience"), TEXT("LunarTerrain"), TEXT("LunarSky"), TEXT("") } };
+				const int32 G = (N - 11) / 2;
+				for (TActorIterator<AActor> It(W); It; ++It) { const FString Cn = It->GetClass()->GetName(); for (const TCHAR* Gn : Grp[G]) { if (*Gn && Cn == Gn) { It->SetActorHiddenInGame(true); } } }
+				break;
+			}
+			case 12: Shot(TEXT("hide_sma")); break;
+			case 14: Shot(TEXT("hide_world")); break;
+			case 16: Shot(TEXT("hide_misc")); break;
 			case 17: GEngine->Exec(W, TEXT("ShowFlag.Translucency 1")); V->PlaceLocal(FVector(-941.f, -284.f, -516.f), VCryst[0], false, 15.f); break;
 			case 18: Shot(TEXT("crystal")); break;
 			case 19: V->PlaceLocal(FVector(-1100.f, -360.f, -1750.f), FVector(-1500.f, 0.f, -2000.f), false, 0.f); break;
