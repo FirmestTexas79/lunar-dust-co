@@ -170,7 +170,7 @@ void ALunarHUD::DrawHUD()
 		}
 		return true;
 	};
-	auto Box = [&](const FLinearColor& C, float X, float Y, float W, float H, float R = 10.f) { if (!Nine(TEXT("panel"), C, X, Y, W, H, R)) { Rect(C, X, Y, W, H); } };
+	auto Box = [&](const FLinearColor& C, float X, float Y, float W, float H, float R = 10.f) { if (!Nine(C == Panel ? TEXT("panel") : TEXT("tile"), C, X, Y, W, H, R)) { Rect(C, X, Y, W, H); } };   // CRT panel jen pro hlavní plochy, barevné čipy a tlačítka hladká dlaždice
 	auto Frame = [&](const FLinearColor& C, float X, float Y, float W, float H, float R = 10.f)
 	{
 		if (!Nine(TEXT("frame"), C, X, Y, W, H, R)) { Rect(C, X, Y, W, 2); Rect(C, X, Y + H - 2, W, 2); Rect(C, X, Y, 2, H); Rect(C, X + W - 2, Y, 2, H); }
@@ -491,7 +491,7 @@ void ALunarHUD::DrawHUD()
 		for (int32 K = 0; K < 4; ++K)
 		{
 			const float X = PX + 38 + K * 68.f, Y = PY + 8.f;
-			Bar(X, Y, 64.f, 15.f, (VMe->HP - VMe->HPPending - K * 25.f) / 25.f, FLinearColor(0.92f, 0.32f, 0.2f), (VMe->HP - K * 25.f) / 25.f);
+			Bar(X, Y, 64.f, 15.f, (VMe->HP - VMe->HPPending - K * 25.f) / 25.f, FLinearColor(0.9f, 0.1f, 0.04f), (VMe->HP - K * 25.f) / 25.f);
 			if (Webs > 0 && K <= Top && K > Top - Webs) // pavučina přes zalepené dílky
 			{
 				for (int32 L = 0; L < 6; ++L) { const float Lx = (X + (L + 0.5f) * 64.f / 6.f) * S; DrawLine(Lx - 5.f * S, Y * S, Lx + 5.f * S, (Y + 15.f) * S, FLinearColor(0.95f, 0.95f, 1.f, 0.85f), 1.5f * S); DrawLine(Lx + 5.f * S, Y * S, Lx - 5.f * S, (Y + 15.f) * S, FLinearColor(0.95f, 0.95f, 1.f, 0.6f), 1.f * S); }
@@ -499,12 +499,12 @@ void ALunarHUD::DrawHUD()
 		}
 		// výdrž
 		Chalk(TEXT("hud_st"), PX + 13, PY + 27, 15, FLinearColor(0.6f, 0.95f, 0.65f));
-		Bar(PX + 38, PY + 30, 268.f, 9.f, VMe->Stamina / 100.f, VMe->bExhausted ? FLinearColor(0.85f, 0.5f, 0.15f) : FLinearColor(0.55f, 0.92f, 0.6f), 0.f);
+		Bar(PX + 38, PY + 30, 268.f, 9.f, VMe->Stamina / 100.f, VMe->bExhausted ? FLinearColor(0.85f, 0.4f, 0.06f) : FLinearColor(0.22f, 0.75f, 0.3f), 0.f);
 		// kyslík (HUD lže, když se dusíš: O2Lie)
 		const float O2s = VMe->O2 + VMe->O2Lie;
 		const bool bO2Low = O2s < 25.f && FMath::Fmod(T, 0.8f) < 0.4f;
 		Chalk(TEXT("hud_o2"), PX + 12, PY + 44, 18, bO2Low ? Red : FLinearColor(0.55f, 0.8f, 1.f));
-		Bar(PX + 38, PY + 47, 268.f, 13.f, O2s / 100.f, bO2Low ? Red : FLinearColor(0.42f, 0.7f, 0.95f), 0.f);
+		Bar(PX + 38, PY + 47, 268.f, 13.f, O2s / 100.f, bO2Low ? Red : FLinearColor(0.1f, 0.42f, 0.95f), 0.f);
 		Text(FString::Printf(TEXT("O2 %d%%"), FMath::RoundToInt(O2s)), PX + 312, PY + 44, bO2Low ? Red : Light, 0.55f);
 		Text(FString::Printf(TEXT("%d"), FMath::CeilToInt(VMe->HP)), PX + 312, PY + 5, bHpLow ? Red : Light, 0.6f);
 		// pravý sloupec: mysl (tři oči), baterka, zásoby z automatu
