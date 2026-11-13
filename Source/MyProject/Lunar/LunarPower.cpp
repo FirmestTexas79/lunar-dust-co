@@ -1,4 +1,5 @@
 #include "Lunar/LunarPower.h"
+#include "Lunar/LunarHomeDust.h"
 #include "Lunar/LunarPlanet.h"
 #include "Lunar/LunarStation.h"
 #include "Lunar/LunarRobots.h"
@@ -202,10 +203,11 @@ void ALunarPower::Tick(float Dt)
 	bBurning = Eco->GetLevel(TEXT("pw_reactor")) > 0 && Eco->ReactorKg > 0.0005 && Eco->Energy < Cap - 0.05;
 	GenReactor = bBurning ? LunarPower::ReactorBurn * LunarPower::ReactorKWhPerKg * 60.0 : 0.0;
 	// spotřeba
-	LoadBase = Eco->bPowerOut ? LunarPower::EmergencyLoad : LunarPower::BaseLoad * (DN->IsDark() ? 1.8 : 1.0);   // v noci svítí všechna světla
+	const float Clog = ALunarHomeDust::Clog(GetWorld());   // prach v hale ucpává filtry
+	LoadBase = Eco->bPowerOut ? LunarPower::EmergencyLoad : LunarPower::BaseLoad * (DN->IsDark() ? 1.8 : 1.0) + 0.4 * Clog;   // v noci svítí všechna světla
 	LoadRobots = Eco->bEmergency ? 0.0 : LunarPower::RobotLoad * ALunarRobots::Owned(GetWorld(), 0);
 	bRefining = !Eco->bEmergency && Eco->Energy > 2.0 && Eco->RefineKg + Eco->RefineIronKg > 0.0005 && Eco->BaseO2 < O2Cap - 0.005;   // rezerva 2 kWh: rafinérie základnu nevybije
-	const double Rate = LunarPower::RefRate[FMath::Clamp(Eco->GetLevel(TEXT("pw_ref")), 0, 2)];
+	const double Rate = LunarPower::RefRate[FMath::Clamp(Eco->GetLevel(TEXT("pw_ref")), 0, 2)] * (1.0 - 0.4 * Clog);
 	LoadRefinery = bRefining ? Rate * LunarPower::RefKWhPerKg * 60.0 : 0.0;
 	Gen = GenRTG + GenSolar + GenReactor; Load = LoadBase + LoadRobots + LoadRefinery;
 	if (!bFrozen)

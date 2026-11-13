@@ -1,4 +1,7 @@
 #include "Lunar/LunarEconomySubsystem.h"
+#include "Lunar/LunarSupply.h"
+#include "Lunar/LunarHomeDust.h"
+#include "Lunar/LunarGod.h"
 #include "Lunar/LunarFear.h"
 #include "Lunar/LunarPower.h"
 #include "Lunar/LunarContract.h"
@@ -754,6 +757,9 @@ void ULunarEconomySubsystem::Tick(float DeltaTime)
 					GetWorld()->SpawnActor<ALunarContract>(FVector::ZeroVector, FRotator::ZeroRotator);    // denní zakázka
 					GetWorld()->SpawnActor<ALunarPower>(FVector::ZeroVector, FRotator::ZeroRotator);       // energetika: rafinérie, reaktor, baterie, kyslík
 					GetWorld()->SpawnActor<ALunarSuit>(FVector::ZeroVector, FRotator::ZeroRotator);        // skříň se skafandrem a jeho vylepšení
+					GetWorld()->SpawnActor<ALunarSupply>(FVector::ZeroVector, FRotator::ZeroRotator);      // zásobovací raketa
+					GetWorld()->SpawnActor<ALunarHomeDust>(FVector::ZeroVector, FRotator::ZeroRotator);    // prach zanesený do haly
+					GetWorld()->SpawnActor<ALunarGod>(FVector::ZeroVector, FRotator::ZeroRotator);         // režim tvůrce (F8)
 					if (ALunarIntro* In = GetWorld()->SpawnActor<ALunarIntro>(FVector::ZeroVector, FRotator::ZeroRotator)) { In->Init(Pl); } // úvod nové hry
 				}
 				bTeleported = true;

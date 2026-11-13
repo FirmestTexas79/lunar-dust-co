@@ -1,4 +1,5 @@
 #include "Lunar/LunarLeviathan.h"
+#include "Lunar/LunarPower.h"
 #include "Lunar/LunarPlanet.h"
 #include "Lunar/LunarDread.h"
 #include "Lunar/LunarAudio.h"
@@ -74,11 +75,13 @@ void ALunarLeviathan::StartFly(bool bAhead)
 	UE_LOG(LogTemp, Display, TEXT("Lunar: leviathan fly"));
 }
 
-void ALunarLeviathan::StartPeek()
+void ALunarLeviathan::StartPeek(bool bAtBase)
 {
 	APawn* Me; FVector P, U;
 	if (!Frame(Me, P, U)) { return; }
 	FVector F = Me->GetActorForwardVector(); F = (F - U * FVector::DotProduct(F, U)).GetSafeNormal();
+	const ALunarPlanet* BPl = TActorIterator<ALunarPlanet>(GetWorld()) ? *TActorIterator<ALunarPlanet>(GetWorld()) : nullptr;
+	if (bAtBase && BPl) { P = BPl->PoleTop(); U = FVector::UpVector; F = FVector(0.0, 1.0, 0.0); }   // za předním vchodem základny, čelem k ní
 	From = P + F * 90000.f - U * 32000.f;   // 900 m před tebou, oko 320 m pod obzorem (schované za Měsícem)
 	To = P + F * 90000.f + U * 3000.f;
 	Up = U; Face = -F;
@@ -104,6 +107,13 @@ void ALunarLeviathan::Tick(float Dt)
 		FlyIn -= bOut && DN->GetDay() >= 2 ? Dt : 0.f;
 		if (FlyIn <= 0.f) { FlyIn = FMath::FRandRange(480.f, 840.f); StartFly(); return; }
 		PeekRoll -= Dt;
+		const ALunarPower* Pw = ALunarPower::Get(GetWorld());
+		if (PeekRoll <= 0.f && Pw && Pw->bBurning && DN->IsDark() && DN->GetDay() >= 2) // reaktor svítí do tmy: bytost se chodí dívat na základnu
+		{
+			PeekRoll = 40.f;
+			if (FMath::FRand() < 0.35f && ALunarDread::Ask(GetWorld(), EDread::Minor, TEXT("bytost: reaktor ji láká"))) { StartPeek(true); Eco->ShowMessage(FText::FromString(TEXT("Reaktor svítí do tmy. Nad obzorem se něco zvedlo a dívá se na základnu.")), 6.f); }
+			return;
+		}
 		if (PeekRoll <= 0.f)
 		{
 			PeekRoll = 45.f;

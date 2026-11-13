@@ -20,7 +20,7 @@ public:
 	virtual void Tick(float Dt) override;
 	static ALunarLeviathan* Get(const UWorld* W);
 	void StartFly(bool bAhead = false);
-	void StartPeek();
+	void StartPeek(bool bAtBase = false);
 	int32 Mode = 0;   // 0 nic, 1 průlet, 2 za obzorem
 	float T = 0.f;
 private:

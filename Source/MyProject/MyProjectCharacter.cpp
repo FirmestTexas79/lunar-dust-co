@@ -1,6 +1,8 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "MyProjectCharacter.h"
+#include "Lunar/LunarGod.h"
+#include "Lunar/LunarHomeDust.h"
 #include "Lunar/LunarFear.h"
 #include "Lunar/LunarPower.h"
 #include "Lunar/LunarSuit.h"
@@ -290,7 +292,7 @@ void AMyProjectCharacter::UpdateBrush(bool bShow, int32 ToolIdx, bool bScrub, fl
 
 void AMyProjectCharacter::Hurt(float Amount)
 {
-	if (DeathT >= 0.f || Amount <= 0.f) { return; }
+	if (DeathT >= 0.f || Amount <= 0.f || ALunarGod::IsGod(GetWorld())) { return; }   // režim tvůrce: nesmrtelnost
 	Amount *= LunarSuit::HurtMul(GetWorld());   // pancíř skafandru
 	HPPending += Amount; NoHurtT = 0.f; HurtT = FMath::Max(HurtT, 0.4f);
 }
@@ -921,7 +923,12 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 		double DriftGot = 0.0;
 		if (bHeld && !bMagnet && Eco->bPlanetTools && Eco->GetInventoryCapacity() > Eco->GetInventory())   // závěj ve vchodu vraku
 		{
-			if (ALunarDig* Dg = ALunarDig::Get(GetWorld()))
+			if (ALunarHomeDust* Hd = ALunarHomeDust::Get(GetWorld())) // prach zanesený do haly
+			{
+				DriftGot = Hd->Suck(FirstPersonCameraComponent->GetComponentLocation(), FirstPersonCameraComponent->GetForwardVector(), LunarTools::Defs[Eco->ActiveTool].Reach, Eco->GetInventoryCapacity() - Eco->GetInventory(), DeltaSeconds, SuckPoint);
+				if (DriftGot > 0.0) { Eco->AddDust(DriftGot); bSuck = true; }
+			}
+			if (ALunarDig* Dg = DriftGot > 0.0 ? nullptr : ALunarDig::Get(GetWorld()))
 			{
 				DriftGot = Dg->SuckDrift(FirstPersonCameraComponent->GetComponentLocation(), FirstPersonCameraComponent->GetForwardVector(), LunarTools::Defs[Eco->ActiveTool].Reach, Eco->GetInventoryCapacity() - Eco->GetInventory(), DeltaSeconds, SuckPoint);
 				if (DriftGot > 0.0) { Eco->AddDust(DriftGot); bSuck = true; }

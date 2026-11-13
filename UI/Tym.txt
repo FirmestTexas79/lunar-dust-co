@@ -1,0 +1,2 @@
+# Titulky: jména týmu (jeden řádek = jedna osoba, třeba „Jméno Příjmení - role“). Řádky s # se nezobrazí.
+Samuel Matasovský - hra, programování, modely

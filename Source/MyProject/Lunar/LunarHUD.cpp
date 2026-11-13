@@ -1,4 +1,7 @@
 #include "Lunar/LunarHUD.h"
+#include "Misc/FileHelper.h"
+#include "Lunar/LunarSupply.h"
+#include "Lunar/LunarGod.h"
 #include "Lunar/LunarSuit.h"
 #include "Lunar/LunarPower.h"
 #include "Lunar/LunarContract.h"
@@ -389,7 +392,33 @@ void ALunarHUD::DrawHUD()
 				if (MenuMusic) { MenuMusic->bIsUISound = true; LunarAudio::Track(MenuMusic, 0.6f, 0); MenuMusic->FadeIn(6.f, 1.f); }
 			}
 		}
-		double T = Now - MenuT0;
+		static double TL = 3.4;   // logo LUNAR DUST CO. (jen při prvním spuštění menu)
+		double T = Now - MenuT0 - TL;
+		if (T < 0.0) // logo: CRT čára, pak pruh „koštěte“ zleva doprava odkryje logo, chvíli drží a zhasne
+		{
+			const double LT = T + TL;
+			static bool bLogoSnd = false;
+			if (!bLogoSnd && LT > 0.35) { bLogoSnd = true; LunarAudio::Play2D(this, TEXT("SFX_Static_Burst"), 0.35f, 0.6f); }
+			DrawRect(FLinearColor(0.f, 0.f, 0.f, 1.f), 0, 0, Canvas->SizeX, Canvas->SizeY);
+			if (UTexture2D* Lg = UiTex(TEXT("logo_ldc")))
+			{
+				const float LW = 760.f, LH = 380.f, LX = (VW - LW) * 0.5f, LY = (720.f - LH) * 0.5f;
+				const float Rev = FMath::Clamp(static_cast<float>((LT - 0.4) / 1.2), 0.f, 1.f);                   // odkryto zleva
+				const float Fade = FMath::Clamp(static_cast<float>((TL - LT) / 0.5), 0.f, 1.f) * FMath::Clamp(static_cast<float>(LT / 0.3), 0.f, 1.f);
+				const float Fl = 0.9f + 0.1f * FMath::FRand();
+				DrawTexture(Lg, LX * S, LY * S, LW * Rev * S, LH * S, 0.f, 0.f, Rev, 1.f, FLinearColor(Fl, Fl * 0.92f, Fl * 0.8f, Fade));
+				if (Rev > 0.f && Rev < 1.f) // jiskřivý pruh na čele odkrývání (jako zametač) a zvířený prach
+				{
+					Rect(FLinearColor(1.f, 0.85f, 0.55f, 0.9f), LX + LW * Rev - 3.f, LY - 20.f, 6.f, LH + 40.f);
+					for (int32 K = 0; K < 14; ++K) { Rect(FLinearColor(1.f, 0.75f, 0.4f, FMath::FRand()), LX + LW * Rev - FMath::FRandRange(0.f, 60.f), LY + FMath::FRandRange(0.f, LH), 3.f, 3.f); }
+				}
+				if (LT > 1.8) { Center(TEXT("uvádí"), LY + LH + 18.f, FLinearColor(0.75f, 0.5f, 0.2f, Fade), 0.7f); }
+			}
+			if (bClick || PC->WasInputKeyJustPressed(EKeys::Enter) || PC->WasInputKeyJustPressed(EKeys::SpaceBar) || PC->WasInputKeyJustPressed(EKeys::Escape)) { MenuT0 = Now - TL; }
+			Scanlines(0.25f);
+			return;
+		}
+		if (TL > 0.0) { MenuT0 += TL; TL = 0.0; T = Now - MenuT0; }   // logo jen jednou za spuštění hry
 		if (T < TOptions && (bClick || PC->WasInputKeyJustPressed(EKeys::Enter) || PC->WasInputKeyJustPressed(EKeys::SpaceBar))) { MenuT0 = Now - TOptions; T = TOptions; }
 		DrawRect(FLinearColor(0.f, 0.f, 0.f, 1.f), 0, 0, Canvas->SizeX, Canvas->SizeY);
 		const FLinearColor MAm(1.f, 0.62f, 0.16f), MPh(0.95f, 0.86f, 0.62f), MDim(0.55f, 0.42f, 0.2f);
@@ -526,18 +555,23 @@ void ALunarHUD::DrawHUD()
 			else // titulky: pomalu jedou nahoru přes ztmavený titulní obrázek
 			{
 				DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.8f), 0, 0, Canvas->SizeX, Canvas->SizeY);
-				static const TCHAR* const Lines[] = {
-					TEXT("THE LAST SWEEP"), TEXT(""), TEXT("Semestrální projekt předmětu Teorie počítačových her"), TEXT("Univerzita Hradec Králové, 2026"), TEXT(""),
-					TEXT("HRA, PROGRAMOVÁNÍ, MODELY"), TEXT("Samuel Matasovský"), TEXT(""),
-					TEXT("HUDBA, ZVUKY A HLASY"), TEXT("ElevenLabs"), TEXT(""),
-					TEXT("ENGINE A NÁSTROJE"), TEXT("Unreal Engine 5.8, Blender"), TEXT(""),
-					TEXT("V HLAVNÍCH ROLÍCH"), TEXT("Astronaut z Lunar Dust Co."), TEXT("Lenka Blue"), TEXT("Elon"), TEXT("pavouci z kráterů"), TEXT(""),
-					TEXT("Děkujeme za hraní!") };
+				static TArray<FString> Lines;
+				if (Lines.Num() == 0) // tým se dá doplnit v UI/Tym.txt (jedno jméno a role na řádek), zbytek titulků je tady
+				{
+					auto Add = [&](std::initializer_list<const TCHAR*> L) { for (const TCHAR* X : L) { Lines.Add(X); } };
+					Add({ TEXT("THE LAST SWEEP"), TEXT(""), TEXT("Semestrální projekt předmětu Teorie počítačových her"), TEXT("Univerzita Hradec Králové, 2026"), TEXT(""), TEXT("TÝM") });
+					TArray<FString> Team;
+					if (FFileHelper::LoadFileToStringArray(Team, *(FPaths::ProjectDir() / TEXT("UI/Tym.txt")))) { for (const FString& T2 : Team) { if (!T2.TrimStartAndEnd().IsEmpty() && !T2.StartsWith(TEXT("#"))) { Lines.Add(T2.TrimStartAndEnd()); } } }
+					else { Lines.Add(TEXT("Samuel Matasovský")); }
+					Add({ TEXT(""), TEXT("HUDBA, ZVUKY A HLASY"), TEXT("ElevenLabs"), TEXT(""), TEXT("ENGINE A NÁSTROJE"), TEXT("Unreal Engine 5.8, Blender, Python"), TEXT(""),
+						TEXT("V HLAVNÍCH ROLÍCH"), TEXT("Zametač 212 (a 213, 214...)"), TEXT("Tomáš, Petr, Mirek a Lenka Blue"), TEXT("Písař"), TEXT("Bytost se svatozáří"), TEXT("Elon"), TEXT("pavouci z kráterů"), TEXT(""),
+						TEXT("ZVLÁŠTNÍ PODĚKOVÁNÍ"), TEXT("Lunar Dust Co. za stabilní pracovní poměr"), TEXT("Zametači 211 za poznámky"), TEXT(""),
+						TEXT("Žádný zametač nebyl při výrobě zraněn."), TEXT("Pokud ano, jeho prach leží tam, kde padl."), TEXT(""), TEXT("Děkujeme za hraní!") });
+				}
 				const float Scroll = static_cast<float>(Now - MenuT0 - TOptions) * 38.f;
 				float Y = 720.f - Scroll;
-				for (const TCHAR* L : Lines)
+				for (const FString& Sx : Lines)
 				{
-					const FString Sx(L);
 					const bool bHead = Sx.Equals(Sx.ToUpper(), ESearchCase::CaseSensitive) && !Sx.IsEmpty();
 					if (Y > -40.f && Y < 740.f) { Center(Sx, Y, bHead ? Orange : Light, bHead ? 0.8f : 0.75f); }
 					Y += 40.f;
@@ -562,6 +596,8 @@ void ALunarHUD::DrawHUD()
 	if (ALunarPower* Pw = ALunarPower::Get(GetWorld())) { Pw->Draw(this); }                      // proud a kyslík základny, [E] ENERGIE
 	if (ALunarSuit* Su = ALunarSuit::Get(GetWorld())) { Su->Draw(this); }                        // [E] SKAFANDR
 	if (ALunarContract* Ct = ALunarContract::Get(GetWorld())) { Ct->Draw(this); }                // denní zakázka
+	if (ALunarSupply* Sp = ALunarSupply::Get(GetWorld())) { Sp->Draw(this); }                    // [E] bedna se zásobami
+	if (ALunarGod* Gd = ALunarGod::Get(GetWorld()); Gd && Gd->Draw(this)) { return; }            // režim tvůrce (F8)
 	if (ALunarDayOne* D1 = ALunarDayOne::Get(GetWorld()); D1 && D1->Draw(this)) { return; } // kapitola DEN 1 (titulky na konci)
 	if (ALunarRadio* Rd = ALunarRadio::Get(GetWorld()); Rd && Rd->Draw(this)) { return; }
 	for (const ALunarStation* St : TActorRange<ALunarStation>(GetWorld())) { if (St->Kind == 3 && St->DrawLost(this)) { return; } } // ztráty a nálezy // rádio: titulky hovoru, záznamy
@@ -1044,6 +1080,11 @@ void ALunarHUD::DrawHUD()
 				Text(TEXT("ZAKÁZKA"), P.X / S - TextW(TEXT("ZAKÁZKA"), 0.5f) * 0.5f, P.Y / S + 13, C, 0.5f);
 			}
 		}
+		if (const ALunarSupply* Sp = ALunarSupply::Get(GetWorld()); Sp && Sp->State == 2) // zásobovací raketa
+		{
+			const FVector P = Project(Sp->RocketAt());
+			if (P.Z > 0.f) { Box(Orange, P.X / S - 9, P.Y / S - 9, 18, 18, 9.f); Text(TEXT("ZÁSOBY"), P.X / S - TextW(TEXT("ZÁSOBY"), 0.45f) * 0.5f, P.Y / S + 11, Orange, 0.45f); }
+		}
 		if (const ALunarFear* Fr = ALunarFear::Get(GetWorld()); Fr && Fr->LieMap > 0.f) // mapa lže: v základně je druhý zametač
 		{
 			for (const ALunarPlanet* LPl : TActorRange<ALunarPlanet>(GetWorld()))
@@ -1416,7 +1457,7 @@ void ALunarHUD::DrawHUD()
 
 	// Stanice na základně: nákup nástrojů (1), vylepšení (2), stavění (3), garáž (4). Okno se stínem, hlavička s ikonou a kredity,
 	// vlevo dlaždice nebo řádky s ikonami, vpravo detail vybrané položky s velkou ikonou, parametry a tlačítkem.
-	if (Eco->StationMenu != 0)
+	if (Eco->StationMenu != 0 && Eco->StationMenu != 8)   // 8 = režim tvůrce (kreslí ALunarGod)
 	{
 		const float SW = Canvas->SizeX / S, SX = FMath::Max(16.f, (SW - 928.f) * 0.5f);
 		const bool bBuyMenu = Eco->StationMenu == 1, bBuildMenu = Eco->StationMenu == 3, bGarage = Eco->StationMenu == 4, bSuitMenu = Eco->StationMenu == 6, bPowerMenu = Eco->StationMenu == 7;

@@ -1,4 +1,5 @@
 #include "Lunar/LunarContract.h"
+#include "Lunar/LunarSupply.h"
 #include "Lunar/LunarPlanet.h"
 #include "Lunar/LunarHUD.h"
 #include "Lunar/LunarAudio.h"
@@ -206,6 +207,7 @@ void ALunarContract::Finish(bool bOk)
 	}
 	Save();
 	ClearMarkers();
+	if (ALunarSupply* Su = ALunarSupply::Get(GetWorld())) { Su->OnContract(bOk); }   // hodnocení zametače, zásobovací raketa
 }
 
 void ALunarContract::Tick(float Dt)
