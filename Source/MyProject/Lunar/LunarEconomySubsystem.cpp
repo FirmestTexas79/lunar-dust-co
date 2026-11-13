@@ -1,4 +1,5 @@
 #include "Lunar/LunarEconomySubsystem.h"
+#include "Lunar/LunarFear.h"
 #include "HAL/FileManager.h"
 #include "Misc/ConfigCacheIni.h"
 #include "Lunar/LunarTower.h"
@@ -736,6 +737,7 @@ void ULunarEconomySubsystem::Tick(float DeltaTime)
 					GetWorld()->SpawnActor<ALunarTerminal>(FVector::ZeroVector, FRotator::ZeroRotator);
 					GetWorld()->SpawnActor<ALunarDread>(FVector::ZeroVector, FRotator::ZeroRotator); // režie hororu // terminál v hale, návod první noci, noční statistika
 					GetWorld()->SpawnActor<ALunarDig>(FVector::ZeroVector, FRotator::ZeroRotator);   // detektor, prach posádky, vrak
+					GetWorld()->SpawnActor<ALunarFear>(FVector::ZeroVector, FRotator::ZeroRotator);  // tep, ticho, světlo, lži, prach padlých
 					if (ALunarIntro* In = GetWorld()->SpawnActor<ALunarIntro>(FVector::ZeroVector, FRotator::ZeroRotator)) { In->Init(Pl); } // úvod nové hry
 				}
 				bTeleported = true;

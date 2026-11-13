@@ -40,6 +40,9 @@ public:
 	/** Kolik hromádek posádky je v urně (0-4). */
 	int32 UrnCount() const;
 	float Signal = 0.f;
+	/** Falešný signál (ALunarFear): detektor pípá u ničeho. */
+	FVector FakeAt = FVector::ZeroVector; float FakeT = 0.f;
+	bool IsMagnetOut() const { return bMagnet; }
 	int32 EndState = 0; float EndT = 0.f; bool bTestNoEnd = false;
 	void TestTeleport(int32 What);
 	/** Test: hráč do bodu ve vraku (místní cm), pohled na jiný bod; bClear = pryč závěj, plech odtáhnout. */

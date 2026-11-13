@@ -1,4 +1,5 @@
 #include "Lunar/LunarDread.h"
+#include "Lunar/LunarFear.h"
 #include "Lunar/LunarStation.h"
 #include "Lunar/LunarPlanet.h"
 #include "Lunar/LunarHUD.h"
@@ -42,6 +43,7 @@ bool ALunarDread::Ask(const UWorld* W, EDread Kind, const TCHAR* What)
 	{
 		if (D->Relax > 0.f || D->Tension < 0.75f || D->Majors >= D->MajorCap) { return false; }
 		++D->Majors; D->Relax = FMath::FRandRange(120.f, 200.f); D->Tension = 0.1f; D->MinorCool = 60.f;
+		ALunarFear::OnMajor(W);   // svítilna na chvíli zhasne
 	}
 	D->Last = What;
 	UE_LOG(LogTemp, Display, TEXT("Lunar: dread %s %s (major %d/%d)"), Kind == EDread::Major ? TEXT("MAJOR") : TEXT("minor"), What, D->Majors, D->MajorCap);

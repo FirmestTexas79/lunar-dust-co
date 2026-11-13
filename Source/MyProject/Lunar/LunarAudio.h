@@ -21,12 +21,22 @@ namespace LunarAudio
 	/** Smyčky a hudba si pamatují základní hlasitost, ať jdou přepočítat, když se v nastavení pohne posuvníkem. */
 	struct FLoop { TWeakObjectPtr<UAudioComponent> C; float Base; int32 Cat; };
 	inline TArray<FLoop>& Loops() { static TArray<FLoop> L; return L; }
-	inline void Track(UAudioComponent* C, float Base, int32 Cat) { if (C) { Loops().Add({ C, Base, Cat }); C->SetVolumeMultiplier(FMath::Max(Base * Mult(Cat), 0.0001f)); } }
+	/** Ticho před bouří (ALunarFear): ztlumí smyčky ambientu (stanice, stroje, skafandr), jednorázové zvuky ne. */
+	inline float& Duck() { static float D = 1.f; return D; }
+	inline float LoopVol(const FLoop& L) { const bool bDuck = L.Cat == 2 && !(L.C.IsValid() && L.C->GetSound() && L.C->GetSound()->GetName().Contains(TEXT("Suit"))); return FMath::Max(L.Base * Mult(L.Cat) * (bDuck ? Duck() : 1.f), 0.0001f); }   // dech ve skafandru se netlumí: v tichu slyšíš jen sebe
+	inline void Track(UAudioComponent* C, float Base, int32 Cat) { if (C) { Loops().Add({ C, Base, Cat }); C->SetVolumeMultiplier(LoopVol(Loops().Last())); } }
 	inline void SetVolumes(float Music, float Sfx, float Ambient)
 	{
 		Mult(0) = Music; Mult(1) = Sfx; Mult(2) = Ambient;
 		Loops().RemoveAll([](const FLoop& L) { return !L.C.IsValid(); });
-		for (const FLoop& L : Loops()) { L.C->SetVolumeMultiplier(FMath::Max(L.Base * Mult(L.Cat), 0.0001f)); }
+		for (const FLoop& L : Loops()) { L.C->SetVolumeMultiplier(LoopVol(L)); }
+	}
+	inline void SetDuck(float D)
+	{
+		if (FMath::Abs(Duck() - D) < 0.02f) { return; }
+		Duck() = D;
+		Loops().RemoveAll([](const FLoop& L) { return !L.C.IsValid(); });
+		for (const FLoop& L : Loops()) { if (L.Cat == 2) { L.C->SetVolumeMultiplier(LoopVol(L)); } }
 	}
 
 	inline USoundBase* Load(const TCHAR* Name)

@@ -310,6 +310,7 @@ void ALunarDig::Tick(float Dt)
 		double Best = Range;
 		for (int32 I = 0; I < Finds.Num(); ++I) { if (!(Taken & (1 << I))) { Best = FMath::Min(Best, FVector::Dist(P, Finds[I].Pos)); } }
 		if (bPhantom) { Best = FMath::Min(Best, FVector::Dist(P, PhantomPos)); }
+		if (FakeT > 0.f) { Best = FMath::Min(Best, FVector::Dist(P, FakeAt)); }
 		Signal = FMath::Clamp(1.f - static_cast<float>(Best / Range), 0.f, 1.f);
 		if (Signal > 0.02f)
 		{
@@ -327,6 +328,11 @@ void ALunarDig::Tick(float Dt)
 				PhantomPos = Gnd(P - Pl->Center() - Me->GetActorForwardVector() * 2200.f, -20.f);
 			}
 		}
+	}
+	if (FakeT > 0.f)
+	{
+		FakeT -= Dt;
+		if (FVector::Dist2D(P, FakeAt) < 250.f) { FakeT = 0.f; LunarAudio::Play2D(this, TEXT("SFX_Amb_Whisper"), 0.5f, 1.2f); Eco->ShowMessage(FText::FromString(TEXT("Detektor ukazuje 100 %. Pod prachem nic není. Ani stopa.")), 4.f); }
 	}
 	if (bPhantom)
 	{

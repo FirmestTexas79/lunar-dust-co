@@ -1,4 +1,5 @@
 #include "Lunar/LunarHUD.h"
+#include "Lunar/LunarFear.h"
 #include "Lunar/LunarAudio.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "Lunar/LunarSettings.h"
@@ -554,6 +555,7 @@ void ALunarHUD::DrawHUD()
 	if (ALunarTerminal* Tm = ALunarTerminal::Get(GetWorld()); Tm && Tm->Draw(this)) { return; } // terminál v hale přes celou obrazovku
 	if (ALunarScribe* Sc = ALunarScribe::Get(GetWorld()); Sc && Sc->Draw(this)) { return; } // polaroid, konec PÍSAŘ
 	if (ALunarDig* Dg = ALunarDig::Get(GetWorld()); Dg && Dg->Draw(this)) { return; }       // detektor, výzvy u vraku, konec POHŘEB
+	if (ALunarFear* Fr = ALunarFear::Get(GetWorld())) { Fr->Draw(this); }                       // nabíjecí sloupky
 	if (ALunarDayOne* D1 = ALunarDayOne::Get(GetWorld()); D1 && D1->Draw(this)) { return; } // kapitola DEN 1 (titulky na konci)
 	if (ALunarRadio* Rd = ALunarRadio::Get(GetWorld()); Rd && Rd->Draw(this)) { return; }
 	for (const ALunarStation* St : TActorRange<ALunarStation>(GetWorld())) { if (St->Kind == 3 && St->DrawLost(this)) { return; } } // ztráty a nálezy // rádio: titulky hovoru, záznamy
@@ -1023,6 +1025,15 @@ void ALunarHUD::DrawHUD()
 			Box(C, P.X / S - 7, P.Y / S - 7, 14, 14, 4.f);
 			const FString T = Ne->bCleared ? FString(TEXT("vyčištěno")) : FString(LunarNests::TierName[Ne->Tier]);
 			Text(T, P.X / S - TextW(T, 0.42f) * 0.5f, P.Y / S + 9, C, 0.42f);
+		}
+		if (const ALunarFear* Fr = ALunarFear::Get(GetWorld()); Fr && Fr->LieMap > 0.f) // mapa lže: v základně je druhý zametač
+		{
+			for (const ALunarPlanet* LPl : TActorRange<ALunarPlanet>(GetWorld()))
+			{
+				const FVector P = Project(LPl->PoleTop() + FVector(-260.0, 180.0, 150.0));
+				if (P.Z > 0.f) { const FLinearColor C(1.f, 0.62f, 0.16f); Box(C, P.X / S - 6, P.Y / S - 6, 12, 12, 6.f); Text(FString::Printf(TEXT("ZAMETAČ %d"), ALunarFear::Sweeper(GetWorld())), P.X / S - 40, P.Y / S + 9, C, 0.42f); }
+				break;
+			}
 		}
 		if (const ALunarDig* Dg = ALunarDig::Get(GetWorld()); Dg && !Dg->WreckAt().IsZero()) // vrak předchozího zametače
 		{

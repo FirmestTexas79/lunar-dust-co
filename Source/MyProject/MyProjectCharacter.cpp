@@ -1,6 +1,7 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "MyProjectCharacter.h"
+#include "Lunar/LunarFear.h"
 #include "Lunar/LunarVending.h"
 #include "Lunar/LunarAmbience.h"
 #include "Lunar/LunarHideSpot.h"
@@ -321,7 +322,7 @@ void AMyProjectCharacter::TickVitals(float Dt)
 			const double Lost = Eco->GetCredits() * 0.2;
 			Eco->TakeDust(Eco->GetInventory()); Eco->AddCredits(-Lost);
 			HP = 50.f; HPPending = 0.f; WebDots.Empty(); WebT = 0.f; Stamina = 100.f; O2 = 100.f;
-			Eco->ShowMessage(FText::FromString(FString::Printf(TEXT("Probudil ses v hale. Něco tě sem dotáhlo. Prach je pryč a z účtu zmizelo %.0f kr."), Lost)), 6.f);
+			Eco->ShowMessage(FText::FromString(FString::Printf(TEXT("ZAMETAČ %d převzal směnu. Ten předchozí zůstal venku: jeho prach leží tam, kde padl. Z účtu zmizelo %.0f kr."), ALunarFear::Sweeper(GetWorld()), Lost)), 7.f);
 		}
 		if (DeathT > 4.f) { DeathT = -1.f; if (APlayerController* P = Cast<APlayerController>(GetController())) { P->SetIgnoreMoveInput(false); P->SetIgnoreLookInput(false); } }
 		return;
@@ -331,6 +332,7 @@ void AMyProjectCharacter::TickVitals(float Dt)
 	if (HP <= 0.f)
 	{
 		HP = 0.f; DeathT = 0.f;
+		ALunarFear::OnDeath(GetWorld(), GetActorLocation());   // prach padlého zametače, další má číslo o jedno vyšší
 		LunarAudio::Play2D(this, TEXT("SFX_Cine_Boom"), 0.8f, 0.8f);
 		if (APlayerController* P = Cast<APlayerController>(GetController())) { P->SetIgnoreMoveInput(true); P->SetIgnoreLookInput(true); }
 		return;
@@ -370,7 +372,7 @@ void AMyProjectCharacter::TickVitals(float Dt)
 			LunarAudio::Play2D(this, TEXT("SFX_PowerDown"), 0.4f, 1.6f);
 			if (ULunarEconomySubsystem* E2 = GetWorld()->GetSubsystem<ULunarEconomySubsystem>()) { E2->ShowMessage(FText::FromString(TEXT("Baterka je vybitá. Dobije se jen v základně.")), 4.f); }
 		}
-		if (bFlash && Flash) { Flash->SetIntensity((Battery < 15.f ? (FMath::FRand() < 0.15f ? 60.f : 900.f * (0.4f + Battery / 25.f)) : 900.f) * (1.f + 0.2f * BatLvl)); }
+		if (bFlash && Flash) { Flash->SetIntensity((Battery < 15.f ? (FMath::FRand() < 0.15f ? 60.f : 900.f * (0.4f + Battery / 25.f)) : 900.f) * (1.f + 0.2f * BatLvl) * ALunarFear::FlashMul(GetWorld())); }   // režie hororu: bliká, zhasne
 	}
 	if (PC && PC->WasInputKeyJustPressed(EKeys::L) && (bFlash || Battery > 2.f) && !(Eco && Eco->StationMenu == 9)) // 9 = terminál v hale: klávesy píšou // baterka na přilbě
 	{

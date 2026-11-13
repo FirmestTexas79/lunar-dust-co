@@ -1,4 +1,5 @@
 #include "Lunar/LunarTerminal.h"
+#include "Lunar/LunarFear.h"
 #include "Lunar/LunarStation.h"
 #include "Lunar/LunarPlanet.h"
 #include "Lunar/LunarHUD.h"
@@ -148,6 +149,7 @@ void ALunarTerminal::Submit(const FString& Raw)
 		Say(FString::Printf(TEXT("DORUČENO PRACHU  %.1f kg"), Eco->GetDeliveredDust()));
 		if (Me) { Say(FString::Printf(TEXT("ZAMETAČ  životy %d  kyslík %d %%  baterka %d %%"), FMath::CeilToInt(Me->HP), FMath::RoundToInt(Me->O2), FMath::RoundToInt(Me->Battery))); }
 		Say(FString::Printf(TEXT("NAPÁJENÍ  %s"), Eco->bEmergency ? TEXT("NOUZOVÉ (páka v dílně)") : TEXT("v pořádku")));
+		{ const ALunarFear* Fr = ALunarFear::Get(GetWorld()); Say(Fr && Fr->LieTerm > 0.f ? TEXT("! OSOB V ZÁKLADNĚ  2   (hala, tvůj terminál)") : TEXT("OSOB V ZÁKLADNĚ  1")); }
 		if (Eco->GetLevel(TEXT("bell_contacts")) > 0) { Say(FString::Printf(TEXT("PSYCHICKÝ STAV  %d / 3  !!"), FMath::Max(0, 3 - Eco->GetLevel(TEXT("bell_contacts"))))); }
 	}
 	else if (C == TEXT("POSADKA") || C == TEXT("POSÁDKA") || C == TEXT("CREW"))
@@ -157,7 +159,13 @@ void ALunarTerminal::Submit(const FString& Raw)
 		Say(TEXT("Petr                  geolog        NEZNÁMÝ"));
 		Say(TEXT("Mirek                 mechanik      NEZNÁMÝ"));
 		Say(TEXT("Lenka Blue            zpěvačka      NEZNÁMÝ (kapsle 7)"));
-		Say(TEXT("Zametač (ty)          úklid         AKTIVNÍ"));
+		{
+			const int32 Sw = ALunarFear::Sweeper(GetWorld());
+			for (int32 K = 212; K < Sw; ++K) { Say(FString::Printf(TEXT("Zametač %d          úklid         ZEMŘEL (prach venku)"), K)); }
+			Say(FString::Printf(TEXT("Zametač %d (ty)     úklid         AKTIVNÍ"), Sw));
+			const ALunarFear* Fr = ALunarFear::Get(GetWorld());
+			if (Fr && Fr->LieTerm > 0.f) { Say(FString::Printf(TEXT("! Zametač %d          úklid         AKTIVNÍ (hala)"), Sw)); }
+		}
 		if (Eco->GetLevel(TEXT("glyphs")) >= 4) { Say(TEXT("# ? ? ? #              písař         AKTIVNÍ")); }
 	}
 	else if (C == TEXT("ZAZNAM") || C == TEXT("ZÁZNAM") || C == TEXT("LOG"))
