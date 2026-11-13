@@ -242,7 +242,8 @@ void ALunarTerminal::Tick(float Dt)
 		GhostT -= Dt;
 		if (GhostT < 0.f)
 		{
-			if (GhostStep == 0)
+			if (GhostStep == 0 && (Queue.Num() || !Typing.IsEmpty())) { GhostT = 0.3f; }   // počká, až se dotiskne výpis
+			else if (GhostStep == 0)
 			{
 				ALunarStation* St = TmHouse(GetWorld()); ADayNightDirector* DN = TmDN(GetWorld());
 				if (Eco->GetLevel(TEXT("scribe_end")) == 1) { GhostMsg = TEXT("jdi do kráteru. vezmi foťák."); }
@@ -250,14 +251,15 @@ void ALunarTerminal::Tick(float Dt)
 				else if (Eco->GetLevel(TEXT("knock_opened")) > 0) { GhostMsg = TEXT("nebyl to on. nikdy to není on."); }
 				else if (Eco->GetLevel(TEXT("glyphs")) > 0 && Eco->GetLevel(TEXT("glyphs")) < 8) { GhostMsg = TEXT("čti, co píšu. dočti to."); }
 				else { static const TCHAR* G[4] = { TEXT("kdo je u terminálu?"), TEXT("taky jsem tu zametal."), TEXT("neotvírej komoru, když klepe."), TEXT("vidím tě na kameře. otoč se.") }; GhostMsg = G[FMath::RandRange(0, 3)]; }
-				Lines.Add(TEXT("")); Lines.Add(TEXT("*** UŽIVATEL ??? SE PŘIPOJIL ***")); Lines.Add(TEXT("???: "));
+				Lines.Add(TEXT("")); Lines.Add(TEXT("*** UŽIVATEL ??? SE PŘIPOJIL ***")); GhostLine = Lines.Add(TEXT("???: "));
 				LunarAudio::Play2D(this, TEXT("SFX_Static_Burst"), 0.4f, 0.8f);
 				GhostStep = 1; GhostT = 0.f; GhostTypeT = 0.f; Eco->SetLevel(TEXT("ghost_term"), Eco->GetLevel(TEXT("ghost_term")) + 1);
 			}
 			else if (GhostStep == 1) // píše pomalu, nepravidelně
 			{
-				const int32 N = Lines.Last().Len() - 5;
-				if (N < GhostMsg.Len()) { Lines.Last() += GhostMsg.Mid(N, 1); GhostT = FMath::FRandRange(0.05f, 0.25f); LunarAudio::Play2D(this, TEXT("SFX_Clunk"), 0.05f, 3.f); }
+				if (!Lines.IsValidIndex(GhostLine)) { GhostT = -1.f; return; }
+				const int32 N = Lines[GhostLine].Len() - 5;
+				if (N < GhostMsg.Len()) { Lines[GhostLine] += GhostMsg.Mid(N, 1); GhostT = FMath::FRandRange(0.05f, 0.25f); LunarAudio::Play2D(this, TEXT("SFX_Clunk"), 0.05f, 3.f); }
 				else { GhostStep = 2; GhostT = 1.2f; GhostInput = Input; }
 			}
 			else if (GhostStep == 2) // tvůj řádek se sám přepíše
@@ -281,7 +283,7 @@ void ALunarTerminal::Tick(float Dt)
 		if (PC->WasInputKeyJustPressed(EKeys::SpaceBar) && Input.Len() < 60) { Input.AppendChar(TEXT(' ')); }
 		if (PC->WasInputKeyJustPressed(EKeys::Period)) { Input.AppendChar(TEXT('.')); }
 		if (PC->WasInputKeyJustPressed(EKeys::BackSpace) && Input.Len()) { Input.LeftChopInline(1); }
-		if (PC->WasInputKeyJustPressed(EKeys::Enter) && !Input.IsEmpty()) { const FString C = Input; Input.Reset(); Submit(C); }
+		if (PC->WasInputKeyJustPressed(EKeys::Enter) && !Input.IsEmpty() && !(GhostT >= 0.f && GhostStep >= 1)) { const FString C = Input; Input.Reset(); Submit(C); }
 	}
 }
 
@@ -407,13 +409,14 @@ static FAutoConsoleCommandWithWorldAndArgs GTermTest(TEXT("lunar.termtest"), TEX
 			if (!Tm || !Me) { if (!GIsEditor) { FPlatformMisc::RequestExit(false); } return; }
 			auto Shot = [&](const TCHAR* Nm) { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Screenshots/term_%02d_%s.png"), N, Nm), true, false); };
 			ALunarStation* St = TmHouse(W);
-			if (N == 1 && St) { const FTransform T = FTransform(FRotator(0.f, 90.f, 0.f), FVector(-170.f, LunarBase::HallY - 520.f, 0.f)) * St->GetActorTransform(); const FVector P = T.TransformPosition(FVector(0, -260, 120)); Me->SetActorLocation(P); PC->SetControlRotation(FRotator(-12.f, (T.TransformPosition(FVector(0, 0, 100)) - P).Rotation().Yaw, 0.f)); }
-			if (N == 2) { Shot(TEXT("desk")); }
-			if (N == 3) { Tm->Open(); }
-			if (N == 4) { Tm->Submit(TEXT("POMOC")); }
-			if (N == 5) { Tm->Submit(TEXT("ZAZNAM TOMAS")); Tm->Submit(TEXT("DVERE")); }
-			if (N == 6) { Shot(TEXT("text")); Tm->Submit(TEXT("KAMERY")); }
-			if (N == 7) { Shot(TEXT("cams")); Tm->Submit(TEXT("POSADKA")); Tm->GhostNow(); }
+			if (N == 1 && St) { const FTransform T = FTransform(FRotator(0.f, 90.f, 0.f), FVector(-170.f, LunarBase::HallY - 520.f, 0.f)) * St->GetActorTransform(); const FVector P = T.TransformPosition(FVector(0, -260, 120)); Me->SetActorLocation(P); }
+			if (N == 2 && St) { const FTransform T = FTransform(FRotator(0.f, 90.f, 0.f), FVector(-170.f, LunarBase::HallY - 520.f, 0.f)) * St->GetActorTransform(); PC->SetControlRotation(FRotator(-12.f, (T.TransformPosition(FVector(0, 0, 100)) - Me->GetActorLocation()).Rotation().Yaw, 0.f)); }
+			if (N == 3) { Shot(TEXT("desk")); }
+			if (N == 4) { Tm->Open(); }
+			if (N == 5) { Tm->Submit(TEXT("POMOC")); }
+			if (N == 6) { Tm->Submit(TEXT("ZAZNAM TOMAS")); Tm->Submit(TEXT("DVERE")); }
+			if (N == 7) { Shot(TEXT("text")); Tm->Submit(TEXT("KAMERY")); }
+			if (N == 8) { Shot(TEXT("cams")); Tm->Submit(TEXT("POSADKA")); Tm->GhostNow(); }
 			if (N == 13) { Shot(TEXT("ghost")); }
 			if (N == 14) { Tm->Close(); }
 			if (N == 15) { if (!GIsEditor) { FPlatformMisc::RequestExit(false); } }

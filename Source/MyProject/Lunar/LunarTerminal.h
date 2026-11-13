@@ -40,7 +40,7 @@ private:
 	TArray<FString> Queue;          // řádky, které se teprve „tisknou“
 	FString Typing, Input;
 	float TypeAcc = 0.f, OpenT = 0.f, GhostT = -1.f, GhostTypeT = 0.f, CamT = 0.f;
-	int32 Cmds = 0, GhostStep = 0;
+	int32 Cmds = 0, GhostStep = 0, GhostLine = -1;
 	FString GhostMsg, GhostInput;
 	bool bBuilt = false;
 	// návod a noc
