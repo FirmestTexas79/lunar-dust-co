@@ -86,7 +86,13 @@ public:
 	UPROPERTY() UStaticMeshComponent* DictLed = nullptr;
 	float DictT = 0.f;
 	UPROPERTY() class UPointLightComponent* AirLamp = nullptr;
-	UPROPERTY() UStaticMeshComponent* AirBtn = nullptr;   // velké tlačítko PŘETLAKOVAT v komoře
+	UPROPERTY() UStaticMeshComponent* AirBtn = nullptr;
+	UPROPERTY() UStaticMeshComponent* ShopScreen = nullptr;   // obchody: CRT, rameno, lampa (Tick)
+	UPROPERTY() UStaticMeshComponent* ShopArmA = nullptr;
+	UPROPERTY() UStaticMeshComponent* ShopArmB = nullptr;
+	UPROPERTY() UStaticMeshComponent* ShopLamp = nullptr;
+	UPROPERTY() class UPointLightComponent* ShopLight = nullptr;
+	float ShopT = 3.f;   // velké tlačítko PŘETLAKOVAT v komoře
 	UPROPERTY() TArray<UStaticMeshComponent*> AirBulbs;
 	float OuterOpen = 0.f;
 	float LostOpenT = 0.f;

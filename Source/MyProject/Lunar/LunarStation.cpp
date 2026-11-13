@@ -29,6 +29,7 @@
 #include "Components/SceneCaptureComponent2D.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "MyProjectCharacter.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "Engine/StaticMesh.h"
 #include "GameFramework/PlayerController.h"
 #include "Components/TextRenderComponent.h"
@@ -1043,41 +1044,27 @@ void ALunarStation::Build(int32 InKind)
 	Kind = InKind;
 	if (Kind == 3) { BuildHouse(); return; }
 	if (Kind == 4) { BuildGarage(); return; }
-	if (Kind == 0) // NÁSTROJE: pult, nástěnka s nástroji, obrazovka, cedule
+	if (Kind == 0) // NÁSTROJE: otlučený pult s mříží, nástěnka s nářadím (Tools/make_shops_blender.py), blikající CRT, visící lampa
 	{
-		Part(TEXT("Cube"), FVector(0, 0, 48), FVector(0.9f, 3.0f, 0.96f), ScWhite);
-		Part(TEXT("Cube"), FVector(0, 0, 99), FVector(1.0f, 3.1f, 0.06f), ScOrange);
-		Part(TEXT("Cube"), FVector(44, 0, 10), FVector(0.04f, 3.0f, 0.2f), ScDark);
-		Part(TEXT("Cube"), FVector(46, 0, 62), FVector(0.02f, 2.6f, 0.05f), ScOrange, FRotator::ZeroRotator, 0.5f);
-		Part(TEXT("Cube"), FVector(-60, 0, 165), FVector(0.1f, 3.4f, 1.9f), ScBoard);
-		Part(TEXT("Cube"), FVector(-56, 0, 262), FVector(0.14f, 3.5f, 0.08f), ScOrange);
-		Part(TEXT("Cube"), FVector(-56, 0, 68), FVector(0.14f, 3.5f, 0.08f), ScOrange);
-		for (int32 I = 0; I < 6; ++I) // siluety šesti nástrojů na nástěnce
-		{
-			const float Y = -135.f + 54.f * I;
-			Part(TEXT("Cube"), FVector(-53, Y, 190), FVector(0.03f, 0.03f, 0.55f), ScWhite);
-			Part(TEXT("Cube"), FVector(-53, Y, 158), FVector(0.04f, 0.08f + 0.06f * I, 0.1f), ScOrange);
-		}
-		Part(TEXT("Cube"), FVector(-10, -95, 128), FVector(0.06f, 0.62f, 0.42f), ScDark);
-		Part(TEXT("Cube"), FVector(-6, -95, 128), FVector(0.02f, 0.56f, 0.36f), ScBlue, FRotator::ZeroRotator, 2.5f);
-		Part(TEXT("Cube"), FVector(-56, 0, 305), FVector(0.2f, 2.8f, 0.45f), ScOrange, FRotator::ZeroRotator, 0.3f);
-		Text(FVector(-40, 0, 305), 26.f, ScWhite, TEXT("NÁSTROJE"));
+		Mesh(TEXT("SM_Shop_Tools"), FVector::ZeroVector, 0.f);
+		ShopScreen = Part(TEXT("Cube"), FVector(10, 95, 131), FVector(0.02f, 0.5f, 0.32f), FLinearColor(0.25f, 0.9f, 0.45f), FRotator::ZeroRotator, 2.5f);
+		ShopScreen->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		ShopLamp = Mesh(TEXT("SM_Shop_Lamp"), FVector(60, -40, 320), 0.f); ShopLamp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		ShopLight = NewObject<UPointLightComponent>(this); ShopLight->SetupAttachment(ShopLamp); ShopLight->SetRelativeLocation(FVector(0, 0, -95));
+		ShopLight->SetIntensityUnits(ELightUnits::Candelas); ShopLight->SetIntensity(14.f); ShopLight->SetAttenuationRadius(650.f); ShopLight->SetLightColor(FLinearColor(1.f, 0.78f, 0.5f)); ShopLight->SetCastShadows(false); ShopLight->RegisterComponent();
+		Text(FVector(-40, 0, 300), 26.f, ScWhite, TEXT("NÁSTROJE"));
 		Text(FVector(52, 0, 118), 12.f, ScOrange, TEXT("[E] Koupit nástroj"));
 	}
-	else if (Kind == 1) // VYLEPŠENÍ: ponk s robotickou rukou a obrazovkou
+	else if (Kind == 1) // VYLEPŠENÍ: ponk se svěrákem a rozebranou helmou, robotické rameno (žije), osciloskop, výkresy
 	{
-		Part(TEXT("Cube"), FVector(0, 0, 45), FVector(1.0f, 2.6f, 0.9f), ScWhite);
-		Part(TEXT("Cube"), FVector(0, 0, 93), FVector(1.1f, 2.7f, 0.06f), ScSteel);
-		Part(TEXT("Cube"), FVector(51, 0, 62), FVector(0.02f, 2.4f, 0.05f), ScBlue, FRotator::ZeroRotator, 0.8f);
-		Part(TEXT("Cylinder"), FVector(-10, -80, 110), FVector(0.5f, 0.5f, 0.3f), ScSteel);
-		Part(TEXT("Cylinder"), FVector(-10, -80, 150), FVector(0.15f, 0.15f, 0.6f), ScWhite);
-		Part(TEXT("Cube"), FVector(12, -80, 182), FVector(0.5f, 0.12f, 0.12f), ScOrange);
-		Part(TEXT("Cone"), FVector(32, -80, 166), FVector(0.18f, 0.18f, 0.25f), ScDark, FRotator(180, 0, 0));
-		Part(TEXT("Sphere"), FVector(32, -80, 150), FVector(0.06f, 0.06f, 0.06f), ScBlue, FRotator::ZeroRotator, 5.f);
-		Part(TEXT("Cube"), FVector(-55, 0, 170), FVector(0.1f, 3.0f, 1.6f), ScBoard);
-		Part(TEXT("Cube"), FVector(-35, 45, 152), FVector(0.08f, 1.2f, 0.75f), ScDark);
-		Part(TEXT("Cube"), FVector(-30, 45, 152), FVector(0.02f, 1.12f, 0.67f), ScBlue, FRotator::ZeroRotator, 2.f);
-		Part(TEXT("Cube"), FVector(-52, 0, 290), FVector(0.2f, 2.6f, 0.45f), ScBlue, FRotator::ZeroRotator, 0.4f);
+		Mesh(TEXT("SM_Shop_Upgrade"), FVector::ZeroVector, 0.f);
+		ShopScreen = Part(TEXT("Cube"), FVector(-18, -45, 152), FVector(0.02f, 1.1f, 0.62f), FLinearColor(0.2f, 0.6f, 1.f), FRotator::ZeroRotator, 2.f);
+		ShopScreen->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		ShopArmA = Mesh(TEXT("SM_Shop_ArmA"), FVector(-10, 80, 113), 0.f); ShopArmA->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		ShopArmB = Mesh(TEXT("SM_Shop_ArmB"), FVector::ZeroVector, 0.f); ShopArmB->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		ShopArmB->AttachToComponent(ShopArmA, FAttachmentTransformRules::KeepRelativeTransform); ShopArmB->SetRelativeLocation(FVector(0, 0, 60));
+		ShopLight = NewObject<UPointLightComponent>(this); ShopLight->SetupAttachment(ShopArmB); ShopLight->SetRelativeLocation(FVector(55, 0, -5));
+		ShopLight->SetIntensityUnits(ELightUnits::Candelas); ShopLight->SetIntensity(0.f); ShopLight->SetAttenuationRadius(300.f); ShopLight->SetLightColor(FLinearColor(0.5f, 0.75f, 1.f)); ShopLight->SetCastShadows(false); ShopLight->RegisterComponent();
 		Text(FVector(-36, 0, 290), 26.f, ScWhite, TEXT("VYLEPŠENÍ"));
 		Text(FVector(56, 0, 112), 12.f, FLinearColor(0.5f, 0.8f, 1.f), TEXT("[E] Vylepšit"));
 	}
@@ -1240,6 +1227,25 @@ void ALunarStation::Receive(double Kg)
 void ALunarStation::Tick(float Dt)
 {
 	Super::Tick(Dt);
+	if (ShopScreen || ShopArmA || ShopLamp) // život u obchodů: blikající CRT, rameno se samo hýbe a občas cukne, lampa se houpe
+	{
+		const float Tm = GetWorld()->GetTimeSeconds();
+		ShopT -= Dt;
+		if (UMaterialInstanceDynamic* M = ShopScreen ? Cast<UMaterialInstanceDynamic>(ShopScreen->GetMaterial(0)) : nullptr)
+		{
+			const bool bDrop = FMath::Fmod(Tm * 0.37f, 1.f) < 0.04f || (ShopT < 0.3f && ShopT > 0.f);
+			M->SetScalarParameterValue(TEXT("Glow"), bDrop ? 0.3f : 2.2f + 0.4f * FMath::Sin(Tm * 31.f));
+		}
+		if (ShopLamp) { ShopLamp->SetRelativeRotation(FRotator(4.f * FMath::Sin(Tm * 0.9f), 0.f, 3.f * FMath::Sin(Tm * 0.7f + 1.f))); if (ShopLight) { ShopLight->SetIntensity(FMath::Fmod(Tm * 0.53f, 1.f) < 0.03f ? 2.f : 14.f); } }
+		if (ShopArmA && ShopArmB)
+		{
+			if (ShopT <= 0.f) { ShopT = FMath::FRandRange(4.f, 9.f); }
+			const float Twitch = ShopT < 0.35f ? FMath::Sin(ShopT * 60.f) * 14.f : 0.f;   // cuknutí, jako by o něčem vědělo
+			ShopArmA->SetRelativeRotation(FRotator(-15.f + 10.f * FMath::Sin(Tm * 0.6f) + Twitch, 25.f * FMath::Sin(Tm * 0.25f), 0.f));
+			ShopArmB->SetRelativeRotation(FRotator(-35.f + 15.f * FMath::Sin(Tm * 0.8f + 1.f) - Twitch, 0.f, 20.f * FMath::Sin(Tm * 1.3f)));
+			if (ShopLight) { ShopLight->SetIntensity(ShopT < 0.35f && FMath::FRand() < 0.5f ? 60.f : 0.f); }   // jiskra z klepeta
+		}
+	}
 	ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>();
 	if (Kind == 2 && Eco && AutoSell > 0.f) { AutoSell -= Dt; if (AutoSell <= 0.f) { Eco->SellMachine(); } }
 	if (FrontLight && !bPrologue) // světlo nad vchodem dodělává: slabé, občas na chvíli zhasne
@@ -1559,4 +1565,44 @@ static FAutoConsoleCommandWithWorldAndArgs GAirTest(TEXT("lunar.airtest"), TEXT(
 			if (N == 25) { Shot(TEXT("eclipse")); UE_LOG(LogTemp, Display, TEXT("Lunar: airtest eclipse dark=%d emergency=%d"), ADayNightDirector::bEclipse, E->bEmergency); }
 			if (N == 27) { if (!GIsEditor) { FPlatformMisc::RequestExit(false); } }
 		}), 1.5f, true, 4.f);
+	}));
+
+// lunar.fixtest: obchody, tlačítko komory, kapsle (nápisy, zrcadlo), skříň v hale, horní pruh dne (screenshoty fix_*.png)
+static FAutoConsoleCommandWithWorld GFixTest(TEXT("lunar.fixtest"), TEXT("Shots of shops, airlock button, pod"),
+	FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* W)
+	{
+		static FTimerHandle H1; static int32 N = 0; N = 0;
+		W->GetTimerManager().SetTimer(H1, FTimerDelegate::CreateLambda([W]()
+		{
+			++N;
+			APlayerController* PC = W->GetFirstPlayerController();
+			AMyProjectCharacter* Me = PC ? Cast<AMyProjectCharacter>(PC->GetPawn()) : nullptr;
+			if (!Me) { return; }
+			auto Shot = [&](const TCHAR* Nm) { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Screenshots/fix_%02d_%s.png"), N, Nm), true, false); };
+			auto At = [&](int32 K, const FVector& Loc, const FVector& Look, float Pitch)
+			{
+				for (ALunarStation* St : TActorRange<ALunarStation>(W))
+				{
+					if (St->Kind != K) { continue; }
+					const FVector A = St->GetActorTransform().TransformPosition(Loc), L = St->GetActorTransform().TransformPosition(Look);
+					Me->SetActorLocation(A, false, nullptr, ETeleportType::TeleportPhysics);
+					FVector F = L - A; F.Z = 0.f; Me->SetActorRotation(F.Rotation()); Me->PlanetLookDown(Pitch); Me->GetCharacterMovement()->StopMovementImmediately();
+					break;
+				}
+			};
+			switch (N)
+			{
+			case 4: At(0, FVector(330, -60, 110), FVector(0, 0, 150), 8.f); break;
+			case 6: Shot(TEXT("tools")); break;
+			case 7: At(1, FVector(330, 60, 110), FVector(0, 0, 150), 8.f); break;
+			case 9: Shot(TEXT("upgrade")); break;
+			case 10: At(3, FVector(-60, LunarBase::HallY + 165, 100), FVector(140, LunarBase::HallY + 165, 140), 5.f); break;
+			case 12: Shot(TEXT("airbtn")); break;
+			case 13: At(3, FVector(-500, 100, 100), FVector(-560, -560, 230), -5.f); break;
+			case 15: Shot(TEXT("board")); break;
+			case 16: At(3, FVector(0, 0, 100), FVector(-445, 470, 120), 0.f); break;
+			case 18: Shot(TEXT("locker")); GEngine->Exec(W, TEXT("quit")); W->GetTimerManager().ClearTimer(H1); break;
+			default: break;
+			}
+		}), 1.f, true);
 	}));
