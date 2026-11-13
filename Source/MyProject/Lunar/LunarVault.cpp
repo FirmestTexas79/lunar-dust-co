@@ -3,6 +3,7 @@
 #include "Lunar/LunarHUD.h"
 #include "Lunar/LunarAudio.h"
 #include "Lunar/LunarFear.h"
+#include "Lunar/LunarVisual.h"
 #include "Lunar/LunarEconomySubsystem.h"
 #include "MyProjectCharacter.h"
 #include "Components/StaticMeshComponent.h"
@@ -12,6 +13,7 @@
 #include "GameFramework/PlayerController.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/Canvas.h"
+#include "Engine/Engine.h"
 #include "Camera/PlayerCameraManager.h"
 #include "EngineUtils.h"
 #include "UnrealClient.h"
@@ -100,7 +102,7 @@ void ALunarVault::Build(ALunarPlanet* Pl)
 	RoomLight = Light(Chamber, FVector(0.f, 0.f, 880.f), FLinearColor(0.9f, 0.8f, 0.6f), 300.f, 1100.f);
 	for (int32 I = 0; I < 3; ++I)
 	{
-		Cryst.Add(Mk(RootComponent, TEXT("Vault_Crystal"), false)); Cryst[I]->SetRelativeLocation(VCryst[I] + FVector(0.f, 0.f, 4.f)); Cryst[I]->SetRelativeScale3D(FVector(1.6f));
+		Cryst.Add(Mk(RootComponent, TEXT("Vault_Crystal"), false)); Cryst[I]->SetRelativeLocation(VCryst[I] + FVector(0.f, 0.f, 4.f)); Cryst[I]->SetRelativeScale3D(FVector(1.6f)); LunarVisual::Tint(Cryst[I], FLinearColor(0.2f, 0.55f, 1.f), 6.f);
 		CrLights.Add(Light(RootComponent, VCryst[I] + FVector(0.f, 0.f, 45.f), FLinearColor(0.2f, 0.5f, 1.f), 1200.f, 650.f));
 	}
 	static const TCHAR* const RN[5] = { TEXT("Vault_Ring0"), TEXT("Vault_Ring1"), TEXT("Vault_Ring2"), TEXT("Vault_Ring3"), TEXT("Vault_Core") };
@@ -114,7 +116,7 @@ void ALunarVault::Build(ALunarPlanet* Pl)
 	{
 		const float A = FMath::DegreesToRadians(90.f + 120.f * K);
 		UStaticMeshComponent* S = Mk(Rings[4], TEXT("Vault_Crystal"), false);
-		S->SetRelativeLocationAndRotation(FVector(14.f, -FMath::Cos(A) * 36.f, FMath::Sin(A) * 36.f), FRotator(-90.f, 0.f, 0.f)); S->SetVisibility(false);
+		S->SetRelativeLocationAndRotation(FVector(14.f, -FMath::Cos(A) * 36.f, FMath::Sin(A) * 36.f), FRotator(-90.f, 0.f, 0.f)); S->SetVisibility(false); LunarVisual::Tint(S, FLinearColor(0.2f, 0.55f, 1.f), 8.f);
 		Sockets.Add(S);
 	}
 	CoreLight = Light(Rings[4], FVector(80.f, 0.f, 0.f), FLinearColor(0.2f, 0.5f, 1.f), 0.f, 900.f);
@@ -202,6 +204,18 @@ void ALunarVault::PlaceLocal(const FVector& At, const FVector& Look, bool bChamb
 	Me->SetActorLocation(A, false, nullptr, ETeleportType::TeleportPhysics);
 	if (!Flat.IsNearlyZero()) { Me->SetActorRotation(FRotationMatrix::MakeFromXZ(Flat, Up).Rotator()); }
 	Me->GetCharacterMovement()->StopMovementImmediately();
+	Me->PlanetLookDown(Pitch);
+}
+
+void ALunarVault::Face(const FVector& Target, float Pitch)
+{
+	APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	AMyProjectCharacter* Me = PC ? Cast<AMyProjectCharacter>(PC->GetPawn()) : nullptr;
+	const ALunarPlanet* Pl = VPlanet(GetWorld());
+	if (!Me || !Pl) { return; }
+	const FVector A = Me->GetActorLocation(), Up = (A - Pl->Center()).GetSafeNormal();
+	FVector Flat = Target - A; Flat = (Flat - Up * FVector::DotProduct(Flat, Up)).GetSafeNormal();
+	if (!Flat.IsNearlyZero()) { Me->SetActorRotation(FRotationMatrix::MakeFromXZ(Flat, Up).Rotator()); }
 	Me->PlanetLookDown(Pitch);
 }
 
@@ -322,7 +336,7 @@ void ALunarVault::Tick(float Dt)
 	{
 		PT += Dt;
 		if (Phase == 1) { Cover->SetRelativeRotation(FQuat(FVector::ForwardVector, PI * Ease(PT / 1.2f)).Rotator()); if (PT > 1.3f) { Phase = 2; PT = 0.f; LunarAudio::Play2D(this, TEXT("SFX_Amb_Whisper"), 0.6f, 0.8f); } }
-		else if (Phase == 2) { if ((PT > 2.f && bE) || PT > (bTest ? 3.f : 14.f)) { Phase = 3; PT = 0.f; RiftRoot->SetVisibility(true, true); LunarAudio::Play2D(this, TEXT("SFX_Cine_Crack"), 1.f, 0.6f); LunarAudio::SetOn(Void, true, 1.f); } }
+		else if (Phase == 2) { if ((PT > 2.f && bE) || PT > (bTest ? 3.f : 14.f)) { Phase = 3; PT = 0.f; RiftRoot->SetVisibility(true, true); Face(L2W(VRift, true), -14.f); LunarAudio::Play2D(this, TEXT("SFX_Cine_Crack"), 1.f, 0.6f); LunarAudio::SetOn(Void, true, 1.f); } }
 		else if (Phase == 3) { if (PT > 3.f) { Phase = 4; PT = 0.f; Line = 0; LineT = 0.f; LunarAudio::Play2D(this, TEXT("SFX_Amb_Whisper"), 0.9f, 0.5f); } }
 		else if (Phase == 4)
 		{
@@ -449,27 +463,28 @@ static FAutoConsoleCommandWithWorld GVaultTest(TEXT("lunar.vaulttest"), TEXT("Va
 			case 6: V->ResetAll(); V->GoHole(); break;
 			case 8: Shot(TEXT("hole")); break;
 			case 9: V->GoDown(); break;
-			case 11: Shot(TEXT("shaft")); break;
-			case 12: V->PlaceLocal(FVector(-941.f, -284.f, -516.f), VCryst[0], false, 15.f); break;
-			case 14: Shot(TEXT("crystal")); break;
-			case 15: V->PlaceLocal(FVector(-1100.f, -360.f, -1750.f), FVector(-1500.f, 0.f, -2000.f), false, 0.f); break;
-			case 17: Shot(TEXT("passage")); break;
-			case 18: V->GoDoor(); break;
-			case 20: Shot(TEXT("door")); V->OpenNow(); break;
-			case 24: Shot(TEXT("spin")); break;
-			case 30: Shot(TEXT("detach")); break;
-			case 34: Shot(TEXT("orrery")); V->GoBook(); break;
-			case 36: Shot(TEXT("pedestal")); V->StartBook(); break;
-			case 39: Shot(TEXT("pages")); break;
-			case 42: Shot(TEXT("rift")); break;
-			case 45: Shot(TEXT("elder")); break;
-			case 46: V->PlaceLocal(FVector(-20.f, 260.f, 165.f), FVector(-260.f, 0.f, 420.f), true, -8.f); break;
-			case 48: Shot(TEXT("elder_side")); break;
-			case 49:
+			case 11: Shot(TEXT("shaft")); GEngine->Exec(W, TEXT("ShowFlag.Atmosphere 0")); break;
+			case 12: Shot(TEXT("noatmo")); GEngine->Exec(W, TEXT("ShowFlag.Atmosphere 1")); GEngine->Exec(W, TEXT("ShowFlag.Fog 0")); break;
+			case 13: Shot(TEXT("nofog")); GEngine->Exec(W, TEXT("ShowFlag.Fog 1")); GEngine->Exec(W, TEXT("ShowFlag.PostProcessing 0")); break;
+			case 14: Shot(TEXT("nopp")); GEngine->Exec(W, TEXT("ShowFlag.PostProcessing 1")); GEngine->Exec(W, TEXT("ShowFlag.Translucency 0")); break;
+			case 15: Shot(TEXT("notransl")); GEngine->Exec(W, TEXT("ShowFlag.Translucency 1")); V->PlaceLocal(FVector(-941.f, -284.f, -516.f), VCryst[0], false, 15.f); break;
+			case 17: Shot(TEXT("crystal")); V->PlaceLocal(FVector(-1100.f, -360.f, -1750.f), FVector(-1500.f, 0.f, -2000.f), false, 0.f); break;
+			case 19: Shot(TEXT("passage")); V->GoDoor(); break;
+			case 21: Shot(TEXT("door")); V->OpenNow(); break;
+			case 25: Shot(TEXT("spin")); break;
+			case 31: Shot(TEXT("detach")); V->PlaceLocal(FVector(380.f, 0.f, 420.f), VOrrery, true, -30.f); break;
+			case 35: Shot(TEXT("orrery")); V->GoBook(); break;
+			case 37: Shot(TEXT("pedestal")); V->StartBook(); break;
+			case 40: Shot(TEXT("pages")); break;
+			case 43: Shot(TEXT("rift")); break;
+			case 46: Shot(TEXT("elder")); break;
+			case 47: V->PlaceLocal(FVector(-20.f, 330.f, 165.f), FVector(-260.f, 0.f, 420.f), true, -8.f); break;
+			case 49: Shot(TEXT("elder_side")); break;
+			case 50:
 			{
 				const APawn* Me = W->GetFirstPlayerController() ? W->GetFirstPlayerController()->GetPawn() : nullptr;
 				UE_LOG(LogTemp, Display, TEXT("Lunar: vaulttest state=%d phase=%d line=%d me=%s"), V->State, V->Phase, V->Line, Me ? *Me->GetActorLocation().ToString() : TEXT("-"));
-				W->GetTimerManager().ClearTimer(H1); break;
+				W->GetTimerManager().ClearTimer(H1); GEngine->Exec(W, TEXT("quit")); break;
 			}
 			default: break;
 			}

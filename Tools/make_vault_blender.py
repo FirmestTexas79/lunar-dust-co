@@ -105,7 +105,7 @@ ALCOVES = []
 def cave():
     path = helix_path()
     o = tube(path)
-    bpy.ops.mesh.primitive_cylinder_add(vertices=12, radius=1.7, depth=3.6, location=(0, 0, 0.2)); sh = bpy.context.object; jag(sh, 0.2, 5); paint(sh, "rock")
+    bpy.ops.mesh.primitive_cylinder_add(vertices=12, radius=1.7, depth=3.3, location=(0, 0, -1.95)); sh = bpy.context.object   # vršek pod povrchem: zevnitř je vidět nebe; jag(sh, 0.2, 5); paint(sh, "rock")
     boolean(o, sh, 'UNION')
     for th, side, lift in ((0.8 * math.pi, 1, 0.3), (1.9 * math.pi, -1, 1.4)):   # výklenky v točité chodbě (ven a vysoko dovnitř)
         r = 5.5 + 0.7 * math.sin(2 * th); p = Vector((-5.5 + r * math.cos(th), r * math.sin(th), -2.3 - 12.7 * th / (2.5 * math.pi)))
@@ -125,7 +125,7 @@ def cave():
 
 def hole():
     r = random.Random(4)
-    cyl((0, 0, 0.02), 2.25, 0.04, "black", 24)
+    cyl((0, 0, 0.08), 2.25, 0.04, "black", 24)
     for k in range(16):
         a = k / 16 * 2 * math.pi + r.uniform(-0.1, 0.1); d = r.uniform(2.2, 2.7)
         jag(ico((math.cos(a) * d, math.sin(a) * d, 0.1), (r.uniform(0.4, 0.8), r.uniform(0.3, 0.6), r.uniform(0.25, 0.55)), "rock", 1), 0.08, k)

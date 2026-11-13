@@ -34,6 +34,7 @@ public:
 	void ResetAll();
 	/** Postaví hráče na bod (cm v rámu trhliny / dómu) a otočí ho k cíli. */
 	void PlaceLocal(const FVector& At, const FVector& Look, bool bChamber, float Pitch = 0.f);
+	void Face(const FVector& Target, float Pitch);
 	void GoHole();
 	void GoDown();
 	void GoDoor();
