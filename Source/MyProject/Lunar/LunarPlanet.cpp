@@ -501,6 +501,21 @@ int32 ALunarPlanet::PaintKind(const FVector& WorldPos, double RadiusCm, uint8 Ki
 	return Cnt;
 }
 
+void ALunarPlanet::TestRefill(const FVector& WorldPos, double RadiusCm)
+{
+	if (N <= 0) { return; }
+	PlForDisc(this, WorldPos, RadiusCm, Radius * UE_DOUBLE_PI * 0.5 / N, [&](const FVector& D)
+	{
+		int32 F, I, J;
+		if (!DirToCell(D, F, I, J)) { return; }
+		FColor& P = Pix[F][J * N + I];
+		if (P.A > 0 || P.G == 255) { return; }   // dlažba zůstane
+		P = FColor(205, 0, 0, 255); ++Remaining; ++SectorRemain[SecId[F][J * N + I]];
+		FIntRect& R = Dirty[F];
+		R.Min.X = FMath::Min(R.Min.X, I); R.Min.Y = FMath::Min(R.Min.Y, J); R.Max.X = FMath::Max(R.Max.X, I); R.Max.Y = FMath::Max(R.Max.Y, J);
+	});
+}
+
 int32 ALunarPlanet::CountKind(const FVector& WorldPos, double RadiusCm, uint8 Kind) const
 {
 	if (N <= 0) { return 0; }

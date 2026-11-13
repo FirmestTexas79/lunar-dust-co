@@ -903,6 +903,12 @@ void ALunarHUD::DrawHUD()
 			if (UTexture2D* Sg = UiTex(TEXT("bar_seg")); Sg && Hh > 0.5f) { DrawTexture(Sg, FX * S, (FY + FH - Hh) * S, FW * S, Hh * S, 0.1f, 0.f, 0.18f, InvFill, InvFill >= 1.f ? Orange : FLinearColor(0.78f, 0.66f, 0.45f)); }
 			else if (Hh > 0.5f) { Rect(InvFill >= 1.f ? Orange : FLinearColor(0.79f, 0.72f, 0.61f), FX, FY + FH - Hh, FW, Hh); }
 			if (InvFill > 0.02f && InvFill < 0.99f) { Rect(FLinearColor(0.95f, 0.93f, 0.88f, 0.9f), FX - 2, FY + FH - Hh - 1, FW + 4, 2); }
+			if (!Eco->bDriving && InvCap > 0.0) // složení: rez (železo) a tyrkys (svítící prach) jako vrstvy u dna
+			{
+				const float Hi = FH * FMath::Clamp(static_cast<float>(Eco->IronKg / InvCap), 0.f, InvFill), Hg = FH * FMath::Clamp(static_cast<float>(Eco->GlowKg / InvCap), 0.f, InvFill - Hi / FH);
+				if (Hi > 0.5f) { Rect(FLinearColor(0.55f, 0.26f, 0.12f, 0.9f), FX, FY + FH - Hi, FW, Hi); }
+				if (Hg > 0.5f) { Rect(FLinearColor(0.2f, 0.9f, 0.8f, 0.6f + 0.3f * FMath::Sin(GetWorld()->GetTimeSeconds() * 2.f)), FX, FY + FH - Hi - Hg, FW, Hg); }
+			}
 		}
 		for (int32 I = 1; I < 5; ++I) { Rect(FLinearColor(0.93f, 0.88f, 0.74f, 0.55f), TX + TW - 18, TY + TH * I / 5.f, 10, 2); }
 		Icon(TEXT("dust"), TX + TW + 10, TY + TH - 104, 40);

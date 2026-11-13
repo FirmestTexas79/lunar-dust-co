@@ -10,6 +10,7 @@
 #include "Lunar/LunarVisual.h"
 #include "Lunar/LunarFx.h"
 #include "Lunar/LunarAudio.h"
+#include "Lunar/LunarDig.h"
 #include "MyProjectCharacter.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -207,6 +208,7 @@ void ALunarNest::Generate(UWorld* W, ALunarPlanet* Pl, int32 InSeed)
 			bool bOk = true;
 			for (const FVector& O : Dirs) { bOk &= FMath::Acos(FMath::Clamp(FVector::DotProduct(O, D), -1.0, 1.0)) * Pl->Radius > 5200.0; }
 			for (const FVector& O : Ours) { bOk &= FVector::Dist(O, Pl->SurfacePoint(D)) > 3500.0; }
+			bOk &= FMath::Acos(FMath::Clamp(FVector::DotProduct(ALunarDig::WreckDir(), D), -1.0, 1.0)) * Pl->Radius > 9000.0; // vrak zametače 211
 			if (!bOk) { continue; }
 			Dirs.Add(D); ++Made;
 			Spawn(W, Pl, D, LunarNests::TierAt(Th), R.RandRange(1, 1 << 30));

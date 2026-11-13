@@ -4,6 +4,7 @@
 #include "Lunar/LunarDread.h"
 #include "Lunar/LunarAmbience.h"
 #include "Lunar/LunarBellwether.h"
+#include "Lunar/LunarNest.h"
 #include "Lunar/LunarAudio.h"
 #include "Lunar/LunarVisual.h"
 #include "Lunar/LunarTools.h"
@@ -32,7 +33,7 @@ namespace
 		TEXT("Kámen se znaky: „POD PRACHEM JE DALŠÍ PRACH. POD NÍM JSME MY.“"),
 		TEXT("Kámen se znaky: „KDYŽ PÍPÁ A NIC TAM NENÍ, NEOTÁČEJ SE.“"),
 		TEXT("Kámen se znaky: „212 - 211 - 210 - ...“") };
-	const FVector DigWreckDir = FVector(0.709, -0.387, -0.589).GetSafeNormal();   // ~330 m od základny po povrchu
+	const FVector DigWreckDir = ALunarDig::WreckDir();   // ~330 m od základny po povrchu
 	ADayNightDirector* DgDirector(UWorld* W) { return W && TActorIterator<ADayNightDirector>(W) ? *TActorIterator<ADayNightDirector>(W) : nullptr; }
 }
 
@@ -273,6 +274,12 @@ void ALunarDig::Tick(float Dt)
 		for (int32 I = 0; I < 4; ++I) { if (!(Eco->GetLevel(AshLvl) & (1 << I))) { AshTotal[I] = FMath::Max(1, Pl->PaintKind(AshPos[I], 70.0, ALunarPlanet::KAsh)); } }
 	}
 	AshMsgT = FMath::Max(0.f, AshMsgT - Dt);
+	NestCheck -= Dt;
+	if (NestCheck <= 0.f) // starší savy: hnízdo, které vyrostlo na vraku, zmizí (trůn královny ne)
+	{
+		NestCheck = 5.f;
+		for (ALunarNest* Ne : TActorRange<ALunarNest>(GetWorld())) { if (Ne->Tier < 4 && FMath::Acos(FMath::Clamp(FVector::DotProduct(Ne->Dir, DigWreckDir), -1.0, 1.0)) * (Pl ? Pl->Radius : 15000.0) < 7000.0) { UE_LOG(LogTemp, Display, TEXT("Lunar: dig removed nest near wreck")); Ne->Destroy(); } }
+	}
 	Prompt.Reset();
 	const FVector P = Me->GetActorLocation();
 	// úsvit: svítící prach vyhasne, otevře se okno pro POHŘEB
@@ -500,7 +507,8 @@ static FAutoConsoleCommandWithWorld GDigTest(TEXT("lunar.wrecktest"), TEXT("Dig 
 				ALunarPlanet* Pl = TActorIterator<ALunarPlanet>(W) ? *TActorIterator<ALunarPlanet>(W) : nullptr;
 				if (Pl)
 				{
-					const FVector C = D->AshAt(0) + FVector(0.f, 0.f, 0.f), Up = (C - Pl->Center()).GetSafeNormal();
+					const FVector C = D->AshAt(0), Up = (C - Pl->Center()).GetSafeNormal();
+					Pl->TestRefill(C, 1200.0);
 					const FVector T1 = FVector::CrossProduct(Up, FVector::ForwardVector).GetSafeNormal(), T2 = FVector::CrossProduct(Up, T1);
 					double Got = 0.0, Carry = 0.0;
 					for (int32 K = 0; K < 6; ++K)
@@ -517,8 +525,8 @@ static FAutoConsoleCommandWithWorld GDigTest(TEXT("lunar.wrecktest"), TEXT("Dig 
 			if (N == 17) { Shot(TEXT("stripes")); }
 			if (N == 18) { GEngine->Exec(W, TEXT("lunar.dig urn")); GEngine->Exec(W, TEXT("lunar.dig end")); }
 			if (N == 22) { Shot(TEXT("burial")); }
-			if (N == 27) { Shot(TEXT("dossier")); }
-			if (N == 28) { UE_LOG(LogTemp, Display, TEXT("Lunar: digtest done urn %d end %d"), D->UrnCount(), D->EndState); if (!GIsEditor) { FPlatformMisc::RequestExit(false); } }
+			if (N == 33) { Shot(TEXT("dossier")); }
+			if (N == 34) { UE_LOG(LogTemp, Display, TEXT("Lunar: digtest done urn %d end %d"), D->UrnCount(), D->EndState); if (!GIsEditor) { FPlatformMisc::RequestExit(false); } }
 		}), 1.5f, true, 4.f);
 	}));
 

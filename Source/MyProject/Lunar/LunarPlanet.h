@@ -103,6 +103,8 @@ public:
 	int32 PaintKind(const FVector& WorldPos, double RadiusCm, uint8 Kind);
 	/** Kolik políček druhu Kind s prachem zbývá v kruhu. */
 	int32 CountKind(const FVector& WorldPos, double RadiusCm, uint8 Kind) const;
+	/** Test: vrátí prach (regolit) do kruhu. */
+	void TestRefill(const FVector& WorldPos, double RadiusCm);
 	/** Nejbližší bod se železným prachem do Max cm (pro magnet), false = nic. */
 	bool NearestKind(const FVector& WorldPos, double Max, uint8 Kind, FVector& Out) const;
 	/** Bod na povrchu (pod prachem) ve směru Dir od středu. */

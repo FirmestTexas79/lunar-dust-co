@@ -35,6 +35,8 @@ public:
 	/** Vysávání závěje ve vchodu vraku: odebrané kg (0 = nemíří na závěj). */
 	double SuckDrift(const FVector& ViewLoc, const FVector& ViewDir, double Reach, double MaxKg, float Dt, FVector& Hit);
 	FVector WreckAt() const { return WreckPos; }
+	/** Směr vraku od středu Měsíce (hnízda se mu vyhýbají). */
+	static FVector WreckDir() { return FVector(0.709, -0.387, -0.589).GetSafeNormal(); }
 	/** Kolik hromádek posádky je v urně (0-4). */
 	int32 UrnCount() const;
 	float Signal = 0.f;
@@ -65,7 +67,7 @@ private:
 	UPROPERTY() UPointLightComponent* GlowL = nullptr;
 	UPROPERTY() TArray<UStaticMeshComponent*> Motes;
 	double DriftKg = 30.0;
-	float PlateT = -1.f, PlateHold = 0.f, SparkT = 0.f;
+	float PlateT = -1.f, PlateHold = 0.f, SparkT = 0.f, NestCheck = 2.f;
 	FString Prompt;
 	ALunarPlanet* Planet() const;
 	void Init();
