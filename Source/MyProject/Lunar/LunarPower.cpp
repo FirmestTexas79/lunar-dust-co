@@ -340,9 +340,11 @@ static FAutoConsoleCommandWithWorld GBaseTest(TEXT("lunar.basetest"), TEXT("Ener
 			if (N == 6) { GEngine->Exec(W, TEXT("lunar.suit room")); }
 			if (N == 8) { Shot(TEXT("suit")); }
 			if (N == 9) { LunarStationUi::Open(Eco, PC, 7); }
-			if (N == 10) { Shot(TEXT("menu_power")); LunarStationUi::Close(Eco, PC); LunarStationUi::Open(Eco, PC, 6); }
-			if (N == 11) { Shot(TEXT("menu_suit")); LunarStationUi::Close(Eco, PC); GEngine->Exec(W, TEXT("lunar.contract new")); }
-			if (N == 12)
+			if (N == 10) { Shot(TEXT("menu_power")); }
+			if (N == 11) { LunarStationUi::Close(Eco, PC); LunarStationUi::Open(Eco, PC, 6); }
+			if (N == 12) { Shot(TEXT("menu_suit")); }
+			if (N == 13) { LunarStationUi::Close(Eco, PC); GEngine->Exec(W, TEXT("lunar.contract zones")); }
+			if (N == 14)
 			{
 				TArray<FVector> Pts;
 				if (const ALunarContract* Ct = ALunarContract::Get(W)) { Ct->MapPoints(Pts); UE_LOG(LogTemp, Display, TEXT("Lunar: basetest contract %s / %s"), *Ct->Title(), *Ct->Progress()); }
@@ -357,9 +359,9 @@ static FAutoConsoleCommandWithWorld GBaseTest(TEXT("lunar.basetest"), TEXT("Ener
 					Me->SetActorRotation(FRotationMatrix::MakeFromXZ(Dir - Up * FVector::DotProduct(Dir, Up), Up).Rotator()); Me->PlanetLookDown(-8.f);
 				}
 			}
-			if (N == 14) { Shot(TEXT("contract")); }
-			if (N == 15) { GEngine->Exec(W, TEXT("lunar.power empty")); }
-			if (N == 17) { GEngine->Exec(W, TEXT("lunar.power info")); }
-			if (N == 18) { if (!GIsEditor) { FPlatformMisc::RequestExit(false); } }
+			if (N == 16) { Shot(TEXT("contract")); }
+			if (N == 17) { GEngine->Exec(W, TEXT("lunar.power empty")); Eco->SetLevel(TEXT("pw_reactor"), 0); Eco->SetLevel(TEXT("pw_solar"), 0); Eco->RefineKg = 0.0; }
+			if (N == 19) { GEngine->Exec(W, TEXT("lunar.power info")); Shot(TEXT("blackout")); }
+			if (N == 20) { if (!GIsEditor) { FPlatformMisc::RequestExit(false); } }
 		}), 1.5f, true, 4.f);
 	}));

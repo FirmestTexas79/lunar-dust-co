@@ -1686,7 +1686,7 @@ void ALunarHUD::DrawHUD()
 				{
 				case 0: return FString::Printf(TEXT("venku %.0f min"), 6.f * (1.f + 0.5f * L));
 				case 1: return FString::Printf(TEXT("svítilna %.0f s"), 90.f * (1.f + 0.6f * L));
-				case 2: return FString::Printf(TEXT("chůze +%d %%, sprint -%d %%"), 8 * L, 15 * L);
+				case 2: return FString::Printf(TEXT("chůze +%d %%"), 8 * L);
 				case 3: return FString::Printf(TEXT("prach na hledí -%d %%"), 30 * L);
 				case 4: return FString::Printf(TEXT("slyší tě -%d %%"), 15 * L);
 				default: return FString::Printf(TEXT("rány -%d %%"), 12 * L);

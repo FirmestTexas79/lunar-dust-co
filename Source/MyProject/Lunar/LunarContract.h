@@ -31,7 +31,7 @@ public:
 	FString Progress() const;
 	TArray<FString> Lines() const;
 	void Draw(ALunarHUD* H);
-	void NewContract(int32 Day);
+	void NewContract(int32 Day, int32 ForceType = -1);
 	int32 Type = -1, Goal = 0, State = 0, CDay = -1;   // State: 0 běží, 1 splněno, 2 nesplněno
 	TArray<int32> Zones;
 	/** Body pro mapu M (střed každé zóny zakázky, která ještě není hotová). */

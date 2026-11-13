@@ -94,14 +94,14 @@ void ALunarContract::Save()
 	for (int32 K = 0; K < 3; ++K) { Eco->SetLevel(FName(*FString::Printf(TEXT("ct_z%d"), K)), Zones.IsValidIndex(K) ? Zones[K] + 1 : 0); }
 }
 
-void ALunarContract::NewContract(int32 Day)
+void ALunarContract::NewContract(int32 Day, int32 ForceType)
 {
 	ALunarPlanet* Pl = CtPlanet(GetWorld());
 	ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>();
 	if (!Pl || !Eco) { return; }
 	CDay = Day; State = 0; Zones.Reset(); Eco->PouredIronDay = 0.0;
 	FRandomStream R(Day * 7919 + 13);
-	Type = Day <= 1 ? 0 : R.RandRange(0, 2);
+	Type = ForceType >= 0 ? ForceType : Day <= 1 ? 0 : R.RandRange(0, 2);
 	// kandidátní zóny: nehotové, v pásu vzdálenosti podle typu
 	TArray<int32> Cand;
 	const double A0 = Type == 2 ? 1.6 : 0.45, A1 = Type == 2 ? 2.6 : 1.25;
@@ -263,6 +263,7 @@ static FAutoConsoleCommandWithWorldAndArgs GCtCmd(TEXT("lunar.contract"), TEXT("
 		const ADayNightDirector* DN = CtDN(W);
 		if (!C || !A.Num()) { return; }
 		if (A[0] == TEXT("new")) { C->NewContract(DN ? DN->GetDay() : 1); }
+		else if (A[0] == TEXT("zones")) { C->NewContract(DN ? DN->GetDay() : 1, 0); }
 		else if (A[0] == TEXT("done")) { C->Finish(true); }
 		else { C->Finish(false); }
 	}));
