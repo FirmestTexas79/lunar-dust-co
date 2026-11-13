@@ -1431,7 +1431,7 @@ void AMyProjectCharacter::SetupDriveExtras(const FLunarVehicleDef& VD, bool bOn)
 		USpotLightComponent* L = NewObject<USpotLightComponent>(this);
 		L->SetupAttachment(DriveMesh); L->SetRelativeLocationAndRotation(FVector(196.f, Y, 158.f), FRotator(-12.f, 0.f, 0.f));
 		L->SetIntensityUnits(ELightUnits::Candelas); L->SetIntensity(900.f); L->SetAttenuationRadius(4500.f);
-		L->SetInnerConeAngle(14.f); L->SetOuterConeAngle(30.f); L->SetLightColor(FLinearColor(1.f, 0.95f, 0.85f)); L->SetCastShadows(true); L->SetShadowResolutionScale(0.5f);   // jinak svítí skrz stěny
+		L->SetInnerConeAngle(14.f); L->SetOuterConeAngle(30.f); L->SetLightColor(FLinearColor(1.f, 0.95f, 0.85f)); L->SetCastShadows(true); L->ShadowResolutionScale = 0.5f;   // jinak svítí skrz stěny
 		L->RegisterComponent(); DriveLights.Add(L);
 	}
 	for (const float Y : { -92.f, 92.f })
