@@ -60,10 +60,10 @@ UTexture2D* ALunarHUD::UiTex(const TCHAR* Name)
 }
 
 // ponytail: achievementy = bitová maska v ini + jedno vyskakovací okno; seznam/obrazovka achievementů až bude potřeba
-namespace { double GAchT = -1.0; int32 GAchId = 0; const TCHAR* const GAchIcon[7] = { TEXT("ach_musk"), TEXT("ach_lenka"), TEXT("ach_queen"), TEXT("ach_void"), TEXT("ach_mycel"), TEXT("ach_tapes"), TEXT("ach_tapes") };
-	const TCHAR* const GAchName[7] = { TEXT("Odlet s Elonem"), TEXT("Objevila jsi Lenku Blue"), TEXT("Královrah"), TEXT("Pohlcen"), TEXT("Rozpuštěn"), TEXT("Poslední píseň"), TEXT("Správce") };
-	const TCHAR* const GAchText[7] = { TEXT("Dokonči hru: odleť s Elonem."), TEXT("Najdi tajný sklep pod základnou."), TEXT("Zabij pavoučí královnu na odvrácené straně Měsíce."), TEXT("Skrytý konec: něco tě potřetí dostihlo."), TEXT("Skrytý konec: ochutnal jsi, co rostlo mezi hvězdami."), TEXT("Najdi Lenčiny tři kazety a vyslechni ji do konce."), TEXT("Skrytý konec: převzal jsi směnu na rádiu.") };
-	constexpr int32 GAchN = 7; }
+namespace { double GAchT = -1.0; int32 GAchId = 0; const TCHAR* const GAchIcon[8] = { TEXT("ach_musk"), TEXT("ach_lenka"), TEXT("ach_queen"), TEXT("ach_void"), TEXT("ach_mycel"), TEXT("ach_tapes"), TEXT("ach_tapes"), TEXT("ach_scribe") };
+	const TCHAR* const GAchName[8] = { TEXT("Odlet s Elonem"), TEXT("Objevila jsi Lenku Blue"), TEXT("Královrah"), TEXT("Pohlcen"), TEXT("Rozpuštěn"), TEXT("Poslední píseň"), TEXT("Správce"), TEXT("Písař") };
+	const TCHAR* const GAchText[8] = { TEXT("Dokonči hru: odleť s Elonem."), TEXT("Najdi tajný sklep pod základnou."), TEXT("Zabij pavoučí královnu na odvrácené straně Měsíce."), TEXT("Skrytý konec: něco tě potřetí dostihlo."), TEXT("Skrytý konec: ochutnal jsi, co rostlo mezi hvězdami."), TEXT("Najdi Lenčiny tři kazety a vyslechni ji do konce."), TEXT("Skrytý konec: převzal jsi směnu na rádiu."), TEXT("Skrytý konec: vyfotil jsi, kdo píše do prachu.") };
+	constexpr int32 GAchN = 8; }
 
 void ALunarHUD::Achieve(int32 Id)
 {
@@ -377,7 +377,7 @@ void ALunarHUD::DrawHUD()
 				// konce a tajemství vlevo dole: zamčené karty s otazníkem, po najetí myší nápověda (hráč ví, že je co hledat)
 				int32 Mask = 0; GConfig->GetInt(TEXT("Lunar"), TEXT("Ach"), Mask, GGameUserSettingsIni);
 				struct FCard { int32 Ach; const TCHAR* Hint; };
-				static const FCard Ends[4] = { { 0, TEXT("Ukliď celý Měsíc a zavolej si odvoz.") }, { 3, TEXT("Něco zvoní v dálce. Nech ho přijít třikrát.") }, { 4, TEXT("Některé vzorky by se neměly jíst. Hlavně ne v noci.") }, { 6, TEXT("Rádio ti po týdnu řekne pravdu. Pak se tě na něco zeptá.") } };
+				static const FCard Ends[5] = { { 0, TEXT("Ukliď celý Měsíc a zavolej si odvoz.") }, { 3, TEXT("Něco zvoní v dálce. Nech ho přijít třikrát.") }, { 4, TEXT("Některé vzorky by se neměly jíst. Hlavně ne v noci.") }, { 6, TEXT("Rádio ti po týdnu řekne pravdu. Pak se tě na něco zeptá.") }, { 7, TEXT("Přečti, co píše do prachu. Pak ho vyfoť tam, kde je ticho.") } };
 				static const FCard Secr[3] = { { 1, TEXT("Tlačítko ve skříňce jede jen dolů.") }, { 2, TEXT("Na odvrácené straně je trůn.") }, { 5, TEXT("Tři kazety. Jedna svítí modře.") } };
 				const FString* HintOut = nullptr; FString HintStr;
 				auto CardRow = [&](const TCHAR* Title, const FCard* Cs, float Y, int32 Cn)
@@ -404,7 +404,7 @@ void ALunarHUD::DrawHUD()
 					CloseMenus();
 					return;
 				}
-				CardRow(TEXT("KONCE"), Ends, 720.f - 300.f, 4);
+				CardRow(TEXT("KONCE"), Ends, 720.f - 300.f, 5);
 				CardRow(TEXT("TAJEMSTVÍ"), Secr, 720.f - 190.f, 3);
 				if (HintOut) { Rect(FLinearColor(0.f, 0.f, 0.f, 0.7f * Fade), 48.f, 720.f - 80.f, 520.f, 34.f); Text(*HintOut, 60.f, 720.f - 76.f, FLinearColor(0.92f, 0.88f, 0.8f, Fade), 0.7f); }
 			}
@@ -459,7 +459,7 @@ void ALunarHUD::DrawHUD()
 	if (ALunarBellwether* Bw = ALunarBellwether::Get(GetWorld()); Bw && Bw->Draw(this)) { return; }
 	if (ALunarMycelium* My = ALunarMycelium::Get(GetWorld()); My && My->Draw(this)) { return; }
 	if (ALunarIntro* In = ALunarIntro::Get(GetWorld()); In && In->Draw(this)) { return; } // úvod nové hry (nápověda se kreslí přes HUD)
-	if (ALunarScribe* Sc = ALunarScribe::Get(GetWorld())) { Sc->Draw(this); } // polaroid
+	if (ALunarScribe* Sc = ALunarScribe::Get(GetWorld()); Sc && Sc->Draw(this)) { return; } // polaroid, konec PÍSAŘ
 	if (ALunarDayOne* D1 = ALunarDayOne::Get(GetWorld()); D1 && D1->Draw(this)) { return; } // kapitola DEN 1 (titulky na konci)
 	if (ALunarRadio* Rd = ALunarRadio::Get(GetWorld()); Rd && Rd->Draw(this)) { return; }
 	for (const ALunarStation* St : TActorRange<ALunarStation>(GetWorld())) { if (St->Kind == 3 && St->DrawLost(this)) { return; } } // ztráty a nálezy // rádio: titulky hovoru, záznamy

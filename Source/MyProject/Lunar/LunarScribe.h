@@ -28,7 +28,7 @@ public:
 	virtual void Tick(float Dt) override;
 	static ALunarScribe* Get(const UWorld* W);
 	/** Fotka přes HUD (nic nezakrývá). */
-	void Draw(ALunarHUD* H);
+	bool Draw(ALunarHUD* H);   // true = konec PÍSAŘ zakrývá HUD
 	/** Písař se objeví asi 25 m od bodu (test: Dist). */
 	void Appear(const FVector& Near, float Dist = 2500.f);
 	/** [C]: vyfotit (blesk, fotka, co je v záběru). */
@@ -41,6 +41,11 @@ public:
 	/** Nástěnka v hale (6 posledních fotek): v noci na jedné fotce přibude Písař. */
 	void Haunt(int32 Slot);
 	FVector BoardAt() const;
+	/** KONEC PÍSAŘ: po celé větě ze znaků stojí Písař v noci uprostřed Kráteru ticha. Vyfocený je na fotce Tomáš, který píše jeho rukama. */
+	void StartShrine();
+	bool bShrine = false, bTestNoEnd = false;
+	int32 EndState = 0;   // 0 nic, 1 fotka Tomáše, 2 spis
+	float EndT = 0.f;
 	void LogGhost();
 	void ShowSlot(int32 I) { if (Shots.IsValidIndex(I)) { Photo = Shots[I]; PhotoT = 6.f; PhotoCap = TEXT("z nástěnky"); } }
 	bool bActive = false, bRetreat = false, bForced = false;   // bForced: test/konzole, i ve dne
@@ -69,6 +74,7 @@ private:
 	UPROPERTY() UAudioComponent* Hum = nullptr;
 	UPROPERTY() UStaticMeshComponent* Mimic = nullptr;
 	UPROPERTY() UStaticMeshComponent* Hallu = nullptr;
+	UPROPERTY() UStaticMeshComponent* TomasEcho = nullptr;   // jen na fotce v kráteru
 	FVector LastGlyph = FVector::ZeroVector;
 	float NightT = 0.f, SpawnAt = 0.f, SnapCool = 0.f, FlashT = 0.f, PhotoT = 0.f, HalluT = 8.f, HalluLife = 0.f, KnockHit = 0.f;
 	int32 ScribeDay = -1, KnockDay = -1, KnockWho = 0, CaptureIn = -1;

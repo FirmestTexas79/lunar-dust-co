@@ -6,6 +6,9 @@
 #include "Lunar/LunarVisual.h"
 #include "Lunar/LunarTypes.h"
 #include "Lunar/LunarDayOne.h"
+#include "Lunar/LunarAmbience.h"
+#include "Lunar/LunarBellwether.h"
+#include "Kismet/GameplayStatics.h"
 #include "Lunar/DayNightDirector.h"
 #include "Lunar/EnemyUnit.h"
 #include "Lunar/LunarEconomySubsystem.h"
@@ -89,6 +92,9 @@ void ALunarScribe::Tick(float Dt)
 		Mimic->SetCollisionEnabled(ECollisionEnabled::NoCollision); Mimic->bVisibleInSceneCaptureOnly = true; Mimic->SetVisibility(false);
 		Hallu = NewObject<UStaticMeshComponent>(this); Hallu->SetupAttachment(RootComponent); Hallu->RegisterComponent();
 		Hallu->SetCollisionEnabled(ECollisionEnabled::NoCollision); Hallu->SetCastShadow(false); Hallu->SetVisibility(false);
+		TomasEcho = NewObject<UStaticMeshComponent>(this); TomasEcho->SetupAttachment(RootComponent); TomasEcho->RegisterComponent();
+		TomasEcho->SetStaticMesh(ScMesh(TEXT("SM_Crew_Tomas"))); TomasEcho->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		TomasEcho->bVisibleInSceneCaptureOnly = true; TomasEcho->SetVisibility(false);
 		for (int32 I = 0; I < 7; ++I) // 6 fotek na nástěnku + nevyvolaná
 		{
 			UTextureRenderTarget2D* RT = NewObject<UTextureRenderTarget2D>(this); RT->InitAutoFormat(256, 256); RT->ClearColor = FLinearColor::Black; RT->UpdateResourceImmediate(true);
@@ -130,6 +136,13 @@ void ALunarScribe::Tick(float Dt)
 	}
 	if (!Eco || !Me || Eco->IsMenuOpen()) { return; }
 	if (PC->WasInputKeyJustPressed(EKeys::C) && SnapCool <= 0.f) { Snap(); }
+	if (EndState > 0) { EndT += Dt; if (EndState == 1 && EndT > 7.f) { EndState = 2; EndT = 0.f; ALunarHUD::Achieve(7); } return; }
+	if (Eco->GetLevel(TEXT("scribe_end")) == 1 && !bShrine) // konec PÍSAŘ: v noci stojí uprostřed Kráteru ticha
+	{
+		const ADayNightDirector* DNs = ScDirector(GetWorld());
+		if (DNs && DNs->IsNight() && FVector::Dist(Me->GetActorLocation(), ALunarAmbience::CraterCenter(GetWorld())) < 5000.f) { StartShrine(); }
+	}
+	if (bShrine) { Body->SetWorldRotation(FRotator(0.f, (Me->GetActorLocation() - Pos).Rotation().Yaw, 3.f * FMath::Sin(GetWorld()->GetTimeSeconds() * 0.8f))); return; }
 	TickScribe(Dt, Eco, Me);
 	TickKnock(Dt, Eco, Me);
 	TickHallu(Dt, Eco, Me);
@@ -296,6 +309,17 @@ void ALunarScribe::Snap(bool bFree)
 	auto InView = [&](const FVector& P, float MaxD) { const FVector V = P - L; const float Dd = V.Size(); return Dd < MaxD && FVector::DotProduct(V / FMath::Max(Dd, 1.f), F) > 0.86f; };
 	const ADayNightDirector* DN = ScDirector(GetWorld());
 	PhotoCap = FString::Printf(TEXT("den %d"), DN ? DN->GetDay() : 0);
+	if (bShrine && InView(Pos + FVector(0, 0, 180), 4500.f)) // v kráteru: na fotce není Písař, ale Tomáš, který píše jeho rukama
+	{
+		Cam->HideComponent(Body);
+		TomasEcho->SetWorldLocationAndRotation(Pos - FVector(0, 0, 30), FRotator(-28.f, (L - Pos).Rotation().Yaw, 0.f)); TomasEcho->SetVisibility(true);
+		PhotoCap = TEXT("TOMÁŠ K."); PhotoT = 7.f; EndState = 1; EndT = 0.f;
+		PC->SetIgnoreMoveInput(true);
+		Eco->SetLevel(TEXT("scribe_end"), 2);
+		Eco->ShowMessage(FText::FromString(TEXT("Na fotce není Písař. Klečí tam Tomáš a píše do prachu. Dlouhýma bledýma rukama.")), 7.f, TEXT("blip_ghost"));
+		UE_LOG(LogTemp, Display, TEXT("Lunar: scribe end photo"));
+		return;
+	}
 	bPhotoScribe = bActive && InView(Pos + FVector(0, 0, 180), 3500.f);
 	if (bPhotoScribe)
 	{
@@ -311,6 +335,11 @@ void ALunarScribe::Snap(bool bFree)
 		Eco->SetLevel(TEXT("glyphs"), G);
 		FString S; for (int32 K = 0; K < 8; ++K) { S += K < G ? ScWords[K] : TEXT("____"); S += TEXT(" "); }
 		Eco->ShowMessage(FText::FromString(FString::Printf(TEXT("Znaky v prachu (%d/8): %s"), G, *S)), 7.f, TEXT("blip_ghost"));
+		if (G == 8 && Eco->GetLevel(TEXT("scribe_end")) == 0)
+		{
+			Eco->SetLevel(TEXT("scribe_end"), 1);
+			Eco->ShowMessage(FText::FromString(TEXT("Věta je celá. Poslední znaky ukazují jedním směrem: ke Kráteru ticha. Jdi tam v noci. Vezmi foťák.")), 9.f, TEXT("blip_ghost"));
+		}
 		if (!bPhotoScribe) { PhotoCap = ScWords[G - 1]; }
 	}
 	if (Mimic && Mimic->IsVisible() && InView(Mimic->GetComponentLocation() + FVector(0, 0, 100), 2500.f)) { PhotoCap = KnockWho ? TEXT("MIREK?") : TEXT("PETR?"); }
@@ -334,10 +363,47 @@ void ALunarScribe::ProbeBias(float B)
 	UE_LOG(LogTemp, Display, TEXT("Lunar: photobias %.0f avg=%.1f"), B, Px.Num() ? Sum / Px.Num() : -1.0);
 }
 
-void ALunarScribe::Draw(ALunarHUD* H)
+void ALunarScribe::StartShrine()
+{
+	if (bActive) { Vanish(true); }
+	bShrine = true; bForced = true;
+	FVector C = ALunarAmbience::CraterCenter(GetWorld()); C.Z = Ground(C) + 35.f; Pos = C;
+	Body->SetWorldLocation(Pos); Body->SetVisibility(true); LunarAudio::SetOn(Hum, true);
+	for (int32 K = 0; K < 14; ++K) // kruh znaků kolem něj
+	{
+		const float A = K * 2.f * PI / 14.f;
+		FVector P = Pos + FVector(FMath::Cos(A), FMath::Sin(A), 0.f) * (260.f + 60.f * (K % 2)); P.Z = Ground(P) + 1.5f;
+		UStaticMeshComponent* G = NewObject<UStaticMeshComponent>(this);
+		G->SetStaticMesh(ScMesh(*FString::Printf(TEXT("SM_Glyph_%d"), K % 4))); G->SetupAttachment(RootComponent); G->RegisterComponent();
+		G->SetCollisionEnabled(ECollisionEnabled::NoCollision); G->SetCastShadow(false);
+		G->SetWorldLocationAndRotation(P, FRotator(0.f, FMath::RadiansToDegrees(A), 0.f)); G->SetWorldScale3D(FVector(1.8f));
+		LunarVisual::Tint(G, FLinearColor(0.15f, 0.5f, 1.f), 5.f);
+		Glyphs.Add(G); GlyphAge.Add(-100000.f); GlyphShot.Add(true);   // v kráteru nevyhasnou
+	}
+	UE_LOG(LogTemp, Display, TEXT("Lunar: shrine at %s"), *Pos.ToCompactString());
+}
+
+bool ALunarScribe::Draw(ALunarHUD* H)
 {
 	UCanvas* C = H ? H->GetCv() : nullptr;
-	if (!C || PhotoT <= 0.f || !Photo || !GEngine) { return; }
+	if (C && EndState == 2) // konec PÍSAŘ: tma, pak spis
+	{
+		const float SX = C->SizeX, SY = C->SizeY;
+		H->DrawRect(FLinearColor(0.f, 0.f, 0.f, FMath::Clamp(EndT / 2.f, 0.f, 1.f)), 0, 0, SX, SY);
+		if (EndT > 2.5f)
+		{
+			const ADayNightDirector* DN = ScDirector(GetWorld());
+			const ALunarBellwether::FDossier D{ TEXT("ZÁZNAM Č. 05  /  KRÁTER TICHA"), TEXT("STAV: PÍŠE"), TEXT("PÍSAŘ"), TEXT("Tomáš nebyl první. Ty nebudeš poslední."),
+				TEXT("Zvon zvoní pro každého zametače."), TEXT("Dalšímu nováčkovi necháš vzkaz v prachu."), FString::Printf(TEXT("DEN %d    ZNAKŮ: 8 / 8"), DN ? DN->GetDay() : 0) };
+			if (ALunarBellwether::DrawDossier(H, SX, SY, EndT - 2.5f, D) && !bTestNoEnd)
+			{
+				EndState = 3;
+				UGameplayStatics::OpenLevel(GetWorld(), FName(*UGameplayStatics::GetCurrentLevelName(GetWorld(), true)));
+			}
+		}
+		return true;
+	}
+	if (!C || PhotoT <= 0.f || !Photo || !GEngine) { return false; }
 	const float S = C->SizeY / 720.f, A = FMath::Clamp(PhotoT, 0.f, 1.f), Dev = FMath::Clamp((6.f - PhotoT) / 1.8f, 0.f, 1.f);   // fotka se „vyvolává“
 	const float W = 236.f * S, X = 40.f * S, Y = 170.f * S;
 	H->DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.4f * A), X + 6 * S, Y + 6 * S, W, W + 54.f * S);
@@ -345,6 +411,7 @@ void ALunarScribe::Draw(ALunarHUD* H)
 	const float G = FMath::Lerp(0.08f, 1.f, Dev);
 	H->DrawTexture(Photo, X + 12.f * S, Y + 12.f * S, W - 24.f * S, W - 24.f * S, 0.f, 0.f, 1.f, 1.f, FLinearColor(G, G * 0.97f, G * 0.9f, A));
 	H->DrawText(PhotoCap, FLinearColor(0.1f, 0.1f, 0.15f, A), X + 16.f * S, Y + W - 2.f * S, GEngine->GetLargeFont(), 0.7f * S);
+	return false;
 }
 
 void ALunarScribe::StartKnock()
@@ -489,4 +556,26 @@ static FAutoConsoleCommandWithWorldAndArgs GScribeCmd(TEXT("lunar.scribe"), TEXT
 		ALunarScribe* Sc = ALunarScribe::Get(W); APlayerController* PC = W->GetFirstPlayerController();
 		if (!Sc || !PC || !PC->GetPawn()) { return; }
 		if (A.Contains(TEXT("knock"))) { Sc->StartKnock(); } else { Sc->Appear(PC->GetPawn()->GetActorLocation()); Sc->bForced = true; }
+	}));
+
+// lunar.scribeend [shot]: celá věta, noc v Kráteru ticha, fotka (Tomáš), spis PÍSAŘ (bez přepnutí úrovně).
+static FAutoConsoleCommandWithWorldAndArgs GScribeEnd(TEXT("lunar.scribeend"), TEXT("Scribe ending test"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* W)
+	{
+		static FTimerHandle H1; static int32 N = 0; static bool bShot = false; N = 0; bShot = Args.Contains(TEXT("shot"));
+		W->GetTimerManager().SetTimer(H1, FTimerDelegate::CreateLambda([W]()
+		{
+			++N;
+			ALunarScribe* Sc = ALunarScribe::Get(W); ULunarEconomySubsystem* E = W->GetSubsystem<ULunarEconomySubsystem>();
+			APlayerController* PC = W->GetFirstPlayerController(); APawn* Me = PC ? PC->GetPawn() : nullptr;
+			if (!Sc || !E || !Me) { if (!GIsEditor) { FPlatformMisc::RequestExit(false); } return; }
+			auto Shot = [&](const TCHAR* Nm) { if (bShot) { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Screenshots/end_%02d_%s.png"), N, Nm), true, false); } };
+			const FVector C = ALunarAmbience::CraterCenter(W);
+			if (N == 1) { Sc->bTestNoEnd = true; E->SetLevel(TEXT("glyphs"), 8); E->SetLevel(TEXT("scribe_end"), 1); E->SetLevel(TEXT("polaroid"), 1); E->SetLevel(TEXT("film"), 3); }
+			if (N == 2) { const FVector P = C + FVector(1000.f, 0.f, 300.f); Me->SetActorLocation(P, false, nullptr, ETeleportType::TeleportPhysics); PC->SetControlRotation(FRotator(-4.f, 180.f, 0.f)); Sc->StartShrine(); }
+			if (N == 4) { Shot(TEXT("crater")); Sc->Snap(); }
+			if (N == 7) { Shot(TEXT("photo")); UE_LOG(LogTemp, Display, TEXT("Lunar: scribeend state=%d level=%d"), Sc->EndState, E->GetLevel(TEXT("scribe_end"))); }
+			if (N == 12) { Shot(TEXT("dossier")); UE_LOG(LogTemp, Display, TEXT("Lunar: scribeend state=%d"), Sc->EndState); }
+			if (N == 13) { if (!GIsEditor) { FPlatformMisc::RequestExit(false); } }
+		}), 1.5f, true, 4.f);
 	}));

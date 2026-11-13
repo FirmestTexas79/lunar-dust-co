@@ -101,6 +101,12 @@ void ALunarAmbience::StartEclipse()
 static FAutoConsoleCommandWithWorld GEclipse(TEXT("lunar.eclipse"), TEXT("Start the solar eclipse now"),
 	FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* W) { if (ALunarAmbience* A = ALunarAmbience::Get(W)) { A->StartEclipse(); UE_LOG(LogTemp, Display, TEXT("Lunar: eclipse started")); } }));
 
+FVector ALunarAmbience::CraterCenter(const UWorld* W)
+{
+	const ALunarPlanet* Pl = W && TActorIterator<ALunarPlanet>(const_cast<UWorld*>(W)) ? *TActorIterator<ALunarPlanet>(const_cast<UWorld*>(W)) : nullptr;
+	return Pl ? Pl->Center() + SilenceDir() * Pl->Radius : FVector::ZeroVector;
+}
+
 bool ALunarAmbience::InSilence(const UWorld* W, const FVector& P)
 {
 	const ALunarPlanet* Pl = W && TActorIterator<ALunarPlanet>(const_cast<UWorld*>(W)) ? *TActorIterator<ALunarPlanet>(const_cast<UWorld*>(W)) : nullptr;

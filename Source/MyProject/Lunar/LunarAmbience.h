@@ -28,6 +28,8 @@ public:
 	static ALunarAmbience* Get(const UWorld* W);
 	/** KRÁTER TICHA: zóna, kde zmizí veškerý zvuk a prach je za trojnásobek. */
 	static bool InSilence(const UWorld* W, const FVector& P);
+	/** Střed Kráteru ticha na povrchu (Písařův konec). */
+	static FVector CraterCenter(const UWorld* W);
 	static FVector SilenceDir() { return FVector(-0.82, 0.25, 0.51).GetSafeNormal(); }
 	float Silence = 0.f;
 	/** Zatmění Slunce: jednou za hru od 10. dne, 3 minuty (EclipseT = zbývá). Test: lunar.eclipse. */

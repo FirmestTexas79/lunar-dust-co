@@ -82,7 +82,9 @@ if PREV:
     cam.location = (4.2, 1.6, 2.0); cam.rotation_euler = (Vector((0, 0, 1.7)) - cam.location).to_track_quat('-Z', 'Y').to_euler(); cam.data.lens = 35
     l = bpy.data.objects.new("s", bpy.data.lights.new("s", 'SUN')); l.data.energy = 2.5; l.rotation_euler = (rad(50), 0, rad(30)); sc.collection.objects.link(l)
     sc.world = bpy.data.worlds.new("w"); sc.world.use_nodes = True; sc.world.node_tree.nodes["Background"].inputs[0].default_value = (0.02, 0.02, 0.025, 1)
-    sc.render.resolution_x, sc.render.resolution_y = 540, 720; sc.render.filepath = PREV; bpy.ops.render.render(write_still=True); print("PREVIEW_OK")
+    sq = os.environ.get("LUNAR_ICON")   # ikona achievementu: čtverec 256, detail lebky a horních paží
+    if sq: cam.location = (2.2, 0.5, 2.45); cam.rotation_euler = (Vector((0, 0, 2.25)) - cam.location).to_track_quat('-Z', 'Y').to_euler()
+    sc.render.resolution_x, sc.render.resolution_y = (256, 256) if sq else (540, 720); sc.render.filepath = PREV; bpy.ops.render.render(write_still=True); print("PREVIEW_OK")
 else:
     bpy.ops.object.select_all(action='DESELECT'); o.select_set(True)
     bpy.ops.export_scene.fbx(filepath=os.path.join(OUT, "SM_Scribe.fbx"), use_selection=True, mesh_smooth_type='FACE'); print("MODEL_OK SM_Scribe", len(o.data.polygons))
