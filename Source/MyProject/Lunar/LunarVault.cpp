@@ -463,11 +463,12 @@ static FAutoConsoleCommandWithWorld GVaultTest(TEXT("lunar.vaulttest"), TEXT("Va
 			case 6: V->ResetAll(); V->GoHole(); break;
 			case 8: Shot(TEXT("hole")); break;
 			case 9: V->GoDown(); break;
-			case 11: Shot(TEXT("shaft")); GEngine->Exec(W, TEXT("ShowFlag.Atmosphere 0")); break;
-			case 12: Shot(TEXT("noatmo")); GEngine->Exec(W, TEXT("ShowFlag.Atmosphere 1")); GEngine->Exec(W, TEXT("ShowFlag.Fog 0")); break;
-			case 13: Shot(TEXT("nofog")); GEngine->Exec(W, TEXT("ShowFlag.Fog 1")); GEngine->Exec(W, TEXT("ShowFlag.PostProcessing 0")); break;
-			case 14: Shot(TEXT("nopp")); GEngine->Exec(W, TEXT("ShowFlag.PostProcessing 1")); GEngine->Exec(W, TEXT("ShowFlag.Translucency 0")); break;
-			case 15: Shot(TEXT("notransl")); GEngine->Exec(W, TEXT("ShowFlag.Translucency 1")); V->PlaceLocal(FVector(-941.f, -284.f, -516.f), VCryst[0], false, 15.f); break;
+			case 11: Shot(TEXT("shaft")); for (TActorIterator<ALunarPlanet> It(W); It; ++It) { It->SetActorHiddenInGame(true); } break;
+			case 12: Shot(TEXT("noplanet")); for (TActorIterator<ALunarPlanet> It(W); It; ++It) { It->SetActorHiddenInGame(false); } if (APawn* Pw = W->GetFirstPlayerController()->GetPawn()) { Pw->SetActorHiddenInGame(true); } break;
+			case 13: Shot(TEXT("nopawn")); if (APawn* Pw = W->GetFirstPlayerController()->GetPawn()) { Pw->SetActorHiddenInGame(false); } V->SetActorHiddenInGame(true); break;
+			case 14: Shot(TEXT("novault")); V->SetActorHiddenInGame(false);
+				for (TActorIterator<AActor> It(W); It; ++It) { if (It->GetRootComponent() && FVector::Dist(It->GetActorLocation(), V->GetActorLocation()) < 200000.f && !It->IsA<APawn>() && *It != V && !It->IsA<ALunarPlanet>()) { UE_LOG(LogTemp, Display, TEXT("Lunar: vaultactor %s %s"), *It->GetClass()->GetName(), *It->GetName()); } } break;
+			case 15: V->PlaceLocal(FVector(-941.f, -284.f, -516.f), VCryst[0], false, 15.f); break;
 			case 17: Shot(TEXT("crystal")); V->PlaceLocal(FVector(-1100.f, -360.f, -1750.f), FVector(-1500.f, 0.f, -2000.f), false, 0.f); break;
 			case 19: Shot(TEXT("passage")); V->GoDoor(); break;
 			case 21: Shot(TEXT("door")); V->OpenNow(); break;
