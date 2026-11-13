@@ -516,7 +516,7 @@ double ULunarEconomySubsystem::SellMachine()
 	Credits += Pay;
 	RecordIncome(Pay);
 	DeliveredDust += Kg;
-	if (Kg >= 0.01) { LunarAudio::Play2D(GetWorld(), TEXT("SFX_Sell")); ShowMessage(FText::FromString(Bonus >= 1.0 ? FString::Printf(TEXT("Prodáno %.1f kg prachu: +%.0f kr  (příplatek za železo a svítící prach %.0f kr)"), Kg, Pay, Bonus) : FString::Printf(TEXT("Prodáno %.1f kg prachu: +%.0f kr"), Kg, Pay))), 4.f); }
+	if (Kg >= 0.01) { LunarAudio::Play2D(GetWorld(), TEXT("SFX_Sell")); ShowMessage(FText::FromString(Bonus >= 1.0 ? FString::Printf(TEXT("Prodáno %.1f kg prachu: +%.0f kr  (příplatek za železo a svítící prach %.0f kr)"), Kg, Pay, Bonus) : FString::Printf(TEXT("Prodáno %.1f kg prachu: +%.0f kr"), Kg, Pay)), 4.f); }
 	return Pay;
 }
 
