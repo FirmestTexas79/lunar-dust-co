@@ -556,7 +556,7 @@ void ALunarHUD::DrawHUD()
 		Chalk(TEXT("hud_bat"), RX + 76, PY + 6, 20, Bc);
 		Bar(RX + 100, PY + 11, 72.f, 10.f, VMe->Battery / 100.f, Bc, 0.f);
 		float IX = RX;
-		auto Stock = [&](const TCHAR* Ic, const TCHAR* Key, int32 N) { Chalk(Ic, IX, PY + 38, 20, Light); Text(FString::Printf(TEXT("%s%d"), Key, N), IX + 23, PY + 40, Light, 0.5f); IX += 50.f; };
+		auto Stock = [&](const TCHAR* Ic, const TCHAR* Key, int32 N) { Chalk(Ic, IX, PY + 38, 20, Light); Text(FString::Printf(TEXT("%s%d"), Key, N), IX + 23, PY + 40, Light, 0.5f); IX += 64.f; };
 		if (Eco->GetLevel(TEXT("medkit")) > 0) { Stock(TEXT("hud_med"), TEXT("5·"), Eco->GetLevel(TEXT("medkit"))); }
 		if (Eco->GetLevel(TEXT("pills")) > 0) { Stock(TEXT("hud_pill"), TEXT("6·"), Eco->GetLevel(TEXT("pills"))); }
 		if (Eco->GetLevel(TEXT("polaroid")) > 0) { Stock(TEXT("hud_cam"), TEXT("C·"), Eco->GetLevel(TEXT("film"))); }
@@ -806,8 +806,7 @@ void ALunarHUD::DrawHUD()
 		Text(Frac >= 1.f ? FString(TEXT("HOTOVO")) : FString::Printf(TEXT("%.1f %%"), Frac * 100.f), W - 190, 56, Frac >= 1.f ? Green : Light, 1.05f);
 		Rect(Chip, W - 190, 90, 148, 5);
 		Rect(Frac >= 1.f ? Green : Gold, W - 190, 90, 148 * Frac, 5);
-		Text(FString::Printf(TEXT("hotov\u00e9 z\u00f3ny %d / %d"), Pl->GetDoneCount(), Pl->GetLiveSectors()), W - 258, 104, Dim, 0.45f);
-		Text(FString::Printf(TEXT("M\u011bs\u00edc %.2f %%"), Pl->GetCleanedFraction() * 100.f), W - 128, 104, Dim, 0.45f);
+		Text(FString::Printf(TEXT("z\u00f3ny %d/%d   M\u011bs\u00edc %.1f %%"), Pl->GetDoneCount(), Pl->GetLiveSectors(), Pl->GetCleanedFraction() * 100.f), W - 258, 104, Dim, 0.42f);
 	}
 
 	// Tank (bottom left): the dust capacity fills as you vacuum
@@ -826,8 +825,8 @@ void ALunarHUD::DrawHUD()
 		}
 		for (int32 I = 1; I < 5; ++I) { Rect(FLinearColor(0.93f, 0.88f, 0.74f, 0.55f), TX + TW - 18, TY + TH * I / 5.f, 10, 2); }
 		Icon(TEXT("dust"), TX + TW + 10, TY + TH - 104, 40);
-		Text(FString::Printf(TEXT("%.2f / %.0f kg"), Eco->GetInventory(), InvCap), TX + TW + 12, TY + TH - 26, InvFill >= 1.f ? Orange : Light, 0.8f);
-		Text(Eco->bDriving ? (InvFill >= 1.f ? TEXT("Z\u00c1SOBN\u00cdK PLN\u00dd - ke kontejneru") : TEXT("Z\u00c1SOBN\u00cdK VOZIDLA")) : InvFill >= 1.f ? TEXT("PLN\u00c1 - vysyp ve stanici") : TEXT("PRACH"), TX + TW + 12, TY + TH - 48, InvFill >= 1.f ? Orange : Dim, 0.55f);
+		Text(FString::Printf(TEXT("%.1f/%.0f kg"), Eco->GetInventory(), InvCap), TX + TW + 12, TY + TH - 26, InvFill >= 1.f ? Orange : Light, 0.62f);
+		Text(Eco->bDriving ? (InvFill >= 1.f ? TEXT("PLN\u00dd!") : TEXT("Z\u00c1SOBN\u00cdK")) : InvFill >= 1.f ? TEXT("PLN\u00c1! vysyp") : TEXT("PRACH"), TX + TW + 12, TY + TH - 48, InvFill >= 1.f ? Orange : Dim, 0.5f);
 	}
 
 	// Chitin (nad penězi): měna na vylepšení věží
@@ -1375,8 +1374,9 @@ void ALunarHUD::DrawHUD()
 		auto Stat = [&](float Y, const FString& L, const FString& V, const FLinearColor& C)
 		{
 			Rect(FLinearColor(1.f, 1.f, 1.f, 0.05f), DX + 12, Y - 3, 216, 26);
+			float Vs = 0.6f; while (Vs > 0.38f && TextW(L, 0.55f) + TextW(V, Vs) > 196.f) { Vs -= 0.03f; }   // dlouhé hodnoty se zmenší, ať nepřetečou
 			Text(L, DX + 18, Y, Dim, 0.55f);
-			Text(V, DX + 222 - TextW(V, 0.6f), Y, C, 0.6f);
+			Text(V, DX + 222 - TextW(V, Vs), Y, C, Vs);
 		};
 
 		Shadow(SX, 32, 928, 656);
@@ -1393,7 +1393,7 @@ void ALunarHUD::DrawHUD()
 			Icon(TEXT("coin"), SX + 526, 50, 34);
 			Text(Cs, SX + 568, 54, Coin, 0.85f);
 		}
-		if (Button(SX + 756, 46, 152, 42, TEXT("ZAVŘÍT  [Backspace]"), true, FLinearColor(0.55f, 0.58f, 0.64f)) || PC->WasInputKeyJustPressed(EKeys::BackSpace))
+		if (Button(SX + 756, 46, 152, 42, TEXT("ZAVŘÍT"), true, FLinearColor(0.55f, 0.58f, 0.64f)) || PC->WasInputKeyJustPressed(EKeys::BackSpace))
 		{
 			LunarStationUi::Close(Eco, PC);
 			return;
@@ -1645,7 +1645,7 @@ void ALunarHUD::DrawHUD()
 	Rect(PanelFlat, X0, 32, 928, 656);
 	Text(TEXT("OBCHOD"), X0 + 24, 42, Light, 0.9f);
 	Text(FString::Printf(TEXT("PRACH DOD\u00c1N %.0f"), Eco->GetDeliveredDust()), X0 + 420, 48, Dim, 0.6f);
-	if (Button(X0 + 780, 36, 130, 40, TEXT("ZAV\u0158\u00cdT / Backspace"), true, Orange) || PC->WasInputKeyJustPressed(EKeys::BackSpace)) // Tab itself is handled by the character
+	if (Button(X0 + 780, 36, 130, 40, TEXT("ZAV\u0158\u00cdT"), true, Orange) || PC->WasInputKeyJustPressed(EKeys::BackSpace)) // Tab itself is handled by the character
 	{
 		Eco->SetShopOpen(false); PC->bShowMouseCursor = false; PC->SetIgnoreLookInput(false); PC->SetIgnoreMoveInput(false); PC->SetInputMode(FInputModeGameOnly());
 		return;
