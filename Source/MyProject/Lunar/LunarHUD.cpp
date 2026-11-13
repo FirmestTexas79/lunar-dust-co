@@ -78,7 +78,7 @@ UFont* ALunarHUD::TermFont()
 		if (!FPaths::FileExists(File)) { return GEngine ? GEngine->GetLargeFont() : nullptr; }
 		UFont* Nf = NewObject<UFont>(GetTransientPackage());
 		Nf->FontCacheType = EFontCacheType::Runtime;
-		Nf->LegacyFontSize = 44;
+		Nf->LegacyFontSize = 30;   // 44 bylo moc: přetékalo z oken
 		Nf->CompositeFont.DefaultTypeface.Fonts.Add(FTypefaceEntry(TEXT("Regular"), File, EFontHinting::None, EFontLoadingPolicy::LazyLoad));
 		F.Reset(Nf);
 	}
