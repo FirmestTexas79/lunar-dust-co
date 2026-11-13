@@ -193,7 +193,10 @@ void ALunarScribe::LogGhost()
 void ALunarScribe::GhostShot(APawn* Me)
 {
 	if (!Me || !Cam || !Ghost) { return; }
-	const FVector Head = Me->GetActorLocation() + FVector(0, 0, 60), L = Head - Me->GetActorForwardVector() * 230.f + FVector(0, 0, 40);
+	const FVector Head = Me->GetActorLocation() + FVector(0, 0, 60), Back = (-Me->GetActorForwardVector() * 230.f + FVector(0, 0, 40));
+	FHitResult Hit; FCollisionQueryParams Q; Q.AddIgnoredActor(Me); Q.AddIgnoredActor(this);
+	const float K = GetWorld()->LineTraceSingleByChannel(Hit, Head, Head + Back, ECC_Visibility, Q) ? FMath::Max(Hit.Time - 0.15f, 0.25f) : 1.f;   // ne do zdi za zády
+	const FVector L = Head + Back * K;
 	Cam->HiddenActors.Remove(Me);
 	Cam->TextureTarget = Ghost; Cam->SetWorldLocationAndRotation(L, (Head - L).Rotation());
 	Flash->SetWorldLocation(L); Flash->SetVisibility(true); FlashT = 0.15f; CaptureIn = 3;
@@ -443,7 +446,7 @@ static FAutoConsoleCommandWithWorldAndArgs GScribeTest(TEXT("lunar.scribetest"),
 			if (!Sc || !St || !E || !Me) { if (!GIsEditor) { FPlatformMisc::RequestExit(false); } return; }
 			auto Shot = [&](const TCHAR* Nm) { if (bShot) { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Screenshots/scr_%02d_%s.png"), N, Nm), true, false); } };
 			const FVector Hall = St->GetActorTransform().TransformPosition(FVector(0, LunarBase::HallY - 300, 120));
-			if (N == 1) { E->SetLevel(TEXT("polaroid"), 1); E->SetLevel(TEXT("film"), 5); Me->SetActorLocation(Hall); PC->SetControlRotation(FRotator(-5.f, St->GetActorRotation().Yaw, 0.f)); }
+			if (N == 1) { E->SetLevel(TEXT("ghost_photo"), 0); E->SetLevel(TEXT("polaroid"), 1); E->SetLevel(TEXT("film"), 5); Me->SetActorLocation(Hall); PC->SetControlRotation(FRotator(-5.f, St->GetActorRotation().Yaw, 0.f)); }
 			if (N == 2) { Sc->Appear(Me->GetActorLocation() + FRotator(0.f, PC->GetControlRotation().Yaw, 0.f).Vector() * 900.f, 0.f); Sc->bForced = true; UE_LOG(LogTemp, Display, TEXT("Lunar: scribetest active=%d"), Sc->bActive); }
 			if (N == 3) { Shot(TEXT("noeye")); Sc->Snap(); }
 			if (N == 5 && bProbe) { for (const float B : { -2.f, 0.f, 2.f, 4.f }) { Sc->ProbeBias(B); } }   // jas fotky při různé expozici (přepíše fotku)
