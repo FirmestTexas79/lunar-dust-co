@@ -1,0 +1,53 @@
+// THE LAST SWEEP - počítač stanice:
+//   TERMINÁL v hale (stůl s CRT monitorem vedle nástěnky): [E] otevře textový terminál přes celou obrazovku, píšou se příkazy
+//     (POMOC, STAV, POSADKA, ZAZNAM <jméno>, KAMERY, DVERE [ZAVRIT], ZAPIS <text>, SMAZ, KONEC). Záznamy posádky se odemykají
+//     nalezenými věcmi ze Ztrát a nálezů. Od 3. dne se občas připojí „UŽIVATEL ???“ a píše s tebou.
+//   NÁVOD PRVNÍ NOCI: krátké hlášky systému stanice (dveře, komora, kyslík, pavouci, úkryty, terminál).
+//   NOČNÍ STATISTIKA pro ranní protokol směny (HUD): výpadek, otevřené dveře, klepání, Písař, fotky, zranění.
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "LunarTerminal.generated.h"
+
+class UStaticMeshComponent;
+class ALunarHUD;
+
+UCLASS()
+class MYPROJECT_API ALunarTerminal : public AActor
+{
+	GENERATED_BODY()
+public:
+	ALunarTerminal();
+	virtual void Tick(float Dt) override;
+	static ALunarTerminal* Get(const UWorld* W);
+	/** Terminál přes celou obrazovku (true = zakrývá HUD), jinak jen výzva [E]. */
+	bool Draw(ALunarHUD* H);
+	void Open();
+	void Close();
+	void Submit(const FString& Cmd);
+	bool bOpen = false;
+	/** Ranní protokol: řádky navíc k noční účtence (text, true = anomálie rudě). */
+	TArray<TPair<FString, bool>> ReportLines;
+	int32 ReportDay = 0;
+	/** Test: připojí se UŽIVATEL ??? hned. */
+	void GhostNow();
+private:
+	UPROPERTY() TArray<UStaticMeshComponent*> Parts;
+	UPROPERTY() UStaticMeshComponent* Screen = nullptr;
+	FVector Front = FVector::ZeroVector;
+	TArray<FString> Lines;          // vypsané řádky
+	TArray<FString> Queue;          // řádky, které se teprve „tisknou“
+	FString Typing, Input;
+	float TypeAcc = 0.f, OpenT = 0.f, GhostT = -1.f, GhostTypeT = 0.f, CamT = 0.f;
+	int32 Cmds = 0, GhostStep = 0;
+	FString GhostMsg, GhostInput;
+	bool bBuilt = false;
+	// návod a noc
+	float TutT = 0.f; int32 TutStep = -1;
+	bool bWasNight = false, bScribeSeen = false, bKnock = false, bOutage = false;
+	double Dust0 = 0.0; int32 Film0 = 0, Opened0 = 0; float DoorOpenS = 0.f, MinHP = 100.f;
+	void Build();
+	void Say(const FString& L) { Queue.Add(L); }
+	void TickNight(float Dt, class ULunarEconomySubsystem* Eco, class AMyProjectCharacter* Me);
+};

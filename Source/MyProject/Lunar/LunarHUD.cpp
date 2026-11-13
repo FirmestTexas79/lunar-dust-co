@@ -16,6 +16,7 @@
 #include "Lunar/LunarVending.h"
 #include "Lunar/LunarDayOne.h"
 #include "Lunar/LunarScribe.h"
+#include "Lunar/LunarTerminal.h"
 #include "Lunar/EnemyUnit.h"
 #include "Lunar/LunarVehicle.h"
 #include "Lunar/LunarBasement.h"
@@ -189,7 +190,22 @@ void ALunarHUD::DrawHUD()
 		Header(0.07f, 0.045f, 0.015f), Chip(0.008f, 0.008f, 0.006f, 0.9f), Cyan(0.4f, 0.78f, 0.96f);
 
 	auto Rect = [&](const FLinearColor& C, float X, float Y, float W, float H) { DrawRect(C, X * S, Y * S, W * S, H * S); };
-	auto Text = [&](const FString& T, float X, float Y, const FLinearColor& C, float Scale) { DrawText(T, FLinearColor(0.f, 0.f, 0.f, C.A * 0.75f), X * S + 1.5f * S, Y * S + 1.5f * S, Font, Scale * S); DrawText(T, C, X * S, Y * S, Font, Scale * S); };   // stín pro čitelnost přes scénu
+	// rozpad HUD: Písař blízko, klepání na komoru, kráter, dusíš se -> písmena se přehazují, ukazatele lžou, obraz se trhá
+	float Gl = 0.f;
+	if (const ALunarScribe* GSc = ALunarScribe::Get(GetWorld())) { Gl = GSc->HudGlitch(PC->GetPawn()); }
+	if (const AMyProjectCharacter* GMe = Cast<AMyProjectCharacter>(PC->GetPawn()); GMe && GMe->O2 < 20.f && GMe->O2 > 0.f) { Gl = FMath::Max(Gl, 0.25f); }
+	if (Eco->IsMenuOpen() || Eco->StationMenu != 0) { Gl = 0.f; }
+	auto Text = [&](const FString& T0, float X, float Y, const FLinearColor& C, float Scale)   // stín pro čitelnost přes scénu
+	{
+		FString T = T0; float Jx = 0.f;
+		if (Gl > 0.02f && FMath::FRand() < Gl * 0.6f)
+		{
+			static const TCHAR* Gc = TEXT("#%&@$*?/\\|");
+			for (int32 K = 0; K < T.Len(); ++K) { if (T[K] != TEXT(' ') && FMath::FRand() < Gl * 0.35f) { T[K] = Gc[FMath::RandRange(0, 9)]; } }
+			Jx = FMath::FRandRange(-5.f, 5.f) * Gl;
+		}
+		DrawText(T, FLinearColor(0.f, 0.f, 0.f, C.A * 0.75f), (X + Jx) * S + 1.5f * S, Y * S + 1.5f * S, Font, Scale * S); DrawText(T, C, (X + Jx) * S, Y * S, Font, Scale * S);
+	};
 	// zaoblené panely z dlaždice 96 px (rohy 24 px) roztažené na 9 dílů; bez textury záložně obyčejný obdélník
 	auto Nine = [&](const TCHAR* Name, const FLinearColor& C, float X, float Y, float W, float H, float R) -> bool
 	{
@@ -368,6 +384,23 @@ void ALunarHUD::DrawHUD()
 		double T = Now - MenuT0;
 		if (T < TOptions && (bClick || PC->WasInputKeyJustPressed(EKeys::Enter) || PC->WasInputKeyJustPressed(EKeys::SpaceBar))) { MenuT0 = Now - TOptions; T = TOptions; }
 		DrawRect(FLinearColor(0.f, 0.f, 0.f, 1.f), 0, 0, Canvas->SizeX, Canvas->SizeY);
+		const FLinearColor MAm(1.f, 0.62f, 0.16f), MPh(0.95f, 0.86f, 0.62f), MDim(0.55f, 0.42f, 0.2f);
+		if (T < TBanner) // zapnutí monitoru a bootovací výpis terminálu zametače
+		{
+			const float On = FMath::Clamp(static_cast<float>(T) / 0.3f, 0.f, 1.f);
+			if (On < 1.f) { Rect(FLinearColor(1.f, 0.8f, 0.5f, 1.f - On), 0.f, 358.f - 2.f, VW, 4.f + On * 20.f); }
+			static const TCHAR* Boot[7] = { TEXT("LUNAR DUST CO.  TERMINÁL ZAMETAČE  v2.12"), TEXT("KONTROLA PAMĚTI ........ 640 kB OK"), TEXT("SPOJENÍ SE ZÁKLADNOU JIŽNÍ PÓL ........ OK"),
+				TEXT("TLAK V KOMOŘE ........ 0.97 atm"), TEXT("POSÁDKA: 4 ........ ODPOVÍDÁ: 0"), TEXT("SMĚNA 212 ........ PŘIDĚLENA"), TEXT("SPOUŠTÍM...") };
+			const int32 Chars = static_cast<int32>((T - 0.3) * 150.0);
+			int32 Used = 0;
+			for (int32 I = 0; I < 7 && Chars > Used; ++I)
+			{
+				const FString L(Boot[I]);
+				Text(L.Left(Chars - Used), 80.f, 120.f + I * 34.f, I == 4 ? FLinearColor(1.f, 0.3f, 0.15f) : I == 0 ? MAm : MPh, 0.75f);
+				Used += L.Len() + 6;
+			}
+			Scanlines(0.25f);
+		}
 		float BH = 0.f;
 		if (T >= TBanner)
 		{
@@ -382,7 +415,7 @@ void ALunarHUD::DrawHUD()
 				const float Glitch = (T > TFlick && T < TFlick + 0.35) ? 1.f : 0.f;                          // druhé problesknutí
 				const float Off = Glitch * FMath::FRandRange(-18.f, 18.f);
 				const float Lum = 0.95f + 0.05f * FMath::FRand() - Glitch * FMath::FRandRange(0.f, 0.5f);
-				DrawTexture(B, (BX + Off) * S, (BY + BH * 0.5f * (1.f - Kh)) * S, BW * S, BH * Kh * S, 0.f, 0.f, 1.f, 1.f, FLinearColor(Lum, Lum, Lum));
+				DrawTexture(B, (BX + Off) * S, (BY + BH * 0.5f * (1.f - Kh)) * S, BW * S, BH * Kh * S, 0.f, 0.f, 1.f, 1.f, FLinearColor(Lum, Lum * 0.88f, Lum * 0.7f));   // jako na jantarovém monitoru
 				if (On < 1.f) { Rect(FLinearColor(1.f, 1.f, 1.f, 1.f - On), BX, BY + BH * 0.5f - 2.f - BH * 0.5f * Kh, BW, 4.f + BH * Kh); }
 				if (Glitch > 0.f)
 				{
@@ -395,25 +428,38 @@ void ALunarHUD::DrawHUD()
 		{
 			if (MenuPage == 0) // volby vpravo dole, písmo jako nadpis hry (UI/Icons/menu_*.png z Tools/make_menu_labels.py)
 			{
-				static const TCHAR* const Ids[4] = { TEXT("play"), TEXT("settings"), TEXT("credits"), TEXT("quit") };
+				// volby vpravo jako terminál: čísla 1-4, šipky a Enter, myš; vybraná řádka inverzně
+				static const TCHAR* const Labels[4] = { TEXT("HRÁT"), TEXT("NASTAVENÍ"), TEXT("TITULKY"), TEXT("VYPNOUT") };
+				static int32 MSel = 0;
 				const float Fade = FMath::Clamp(static_cast<float>(T - TOptions) / 0.25f, 0.f, 1.f);
+				const float OX = VW - 380.f, OY = 720.f - 330.f, OW = 330.f, OH = 270.f;
+				Shadow(OX, OY, OW, OH); Box(Panel, OX, OY, OW, OH, 14.f);
+				Text(FString(TEXT("> HLAVNÍ NABÍDKA")) + (FMath::Fmod(Now, 1.0) < 0.5 ? TEXT("_") : TEXT(" ")), OX + 22.f, OY + 16.f, FLinearColor(MAm.R, MAm.G, MAm.B, Fade), 0.8f);
+				Rect(MDim, OX + 22.f, OY + 52.f, OW - 44.f, 2.f);
+				if (PC->WasInputKeyJustPressed(EKeys::Down) || PC->WasInputKeyJustPressed(EKeys::S)) { MSel = (MSel + 1) % 4; }
+				if (PC->WasInputKeyJustPressed(EKeys::Up) || PC->WasInputKeyJustPressed(EKeys::W)) { MSel = (MSel + 3) % 4; }
+				int32 Pick = -1;
+				static const FKey NumK[4] = { EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four };
 				for (int32 I = 0; I < 4; ++I)
 				{
-					const FString Id(Ids[I]);
-					UTexture2D* N = UiTex(*(TEXT("menu_") + Id));
-					if (!N) { continue; }
-					const float H = N->GetSizeY() * 0.48f, W = N->GetSizeX() * 0.48f;                    // stejné měřítko pro všechny, zarovnané dolní hranou
-					const float X = VW - 70.f - W, Y = 720.f - 50.f - (3 - I) * 66.f - H;
-					const bool bHover = MX >= X * S && MX <= (X + W) * S && MY >= Y * S && MY <= (Y + H) * S;
-					UTexture2D* Tx = bHover ? UiTex(*(TEXT("menu_") + Id + TEXT("_hover"))) : N;
-					DrawTexture(Tx ? Tx : N, (X - (bHover ? 10.f : 0.f)) * S, Y * S, W * S, H * S, 0.f, 0.f, 1.f, 1.f, FLinearColor(1.f, 1.f, 1.f, Fade));
-					if (bHover && bClick)
-					{
-						if (I == 0) { MenuPage = 1; }
-						else if (I == 1) { MenuPage = 2; }
-						else if (I == 2) { MenuPage = 3; MenuT0 = Now - TOptions; }
-						else { Quit(); }
-					}
+					const float Y = OY + 66.f + I * 48.f;
+					const bool bHover = MX >= OX * S && MX <= (OX + OW) * S && MY >= Y * S && MY <= (Y + 42.f) * S;
+					if (bHover && (FMath::Abs(MX - LastMX) + FMath::Abs(MY - LastMY)) > 0.5f) { MSel = I; }
+					if (bHover && bClick) { Pick = I; }
+					if (PC->WasInputKeyJustPressed(NumK[I])) { Pick = I; }
+					if (MSel == I) { Rect(FLinearColor(MAm.R, MAm.G, MAm.B, 0.85f * Fade), OX + 16.f, Y, OW - 32.f, 42.f); }
+					Text(FString::Printf(TEXT("%d   %s"), I + 1, Labels[I]), OX + 30.f, Y + 6.f, MSel == I ? FLinearColor(0.02f, 0.015f, 0.01f, Fade) : FLinearColor(MPh.R, MPh.G, MPh.B, Fade), 0.85f);
+				}
+				LastMX = MX; LastMY = MY;
+				if (PC->WasInputKeyJustPressed(EKeys::Enter) && T > TOptions + 0.3) { Pick = MSel; }
+				if (Pick >= 0) { LunarAudio::Play2D(this, TEXT("SFX_Clunk"), 0.3f, 2.f); }
+				if (Pick == 0) { MenuPage = 1; }
+				else if (Pick == 1) { MenuPage = 2; }
+				else if (Pick == 2) { MenuPage = 3; MenuT0 = Now - TOptions; }
+				else if (Pick == 3) { Quit(); }
+				{ // stavový řádek dole
+					const FDateTime Tm = FDateTime::Now();
+					Text(FString::Printf(TEXT("SPOJENÍ: SLABÉ    TEPLOTA: -173 °C    SMĚNA 212    %02d:%02d"), Tm.GetHour(), Tm.GetMinute()), VW - 620.f, 720.f - 40.f, FLinearColor(MDim.R, MDim.G, MDim.B, Fade), 0.55f);
 				}
 				// konce a tajemství vlevo dole: zamčené karty s otazníkem, po najetí myší nápověda (hráč ví, že je co hledat)
 				int32 Mask = 0; GConfig->GetInt(TEXT("Lunar"), TEXT("Ach"), Mask, GGameUserSettingsIni);
@@ -448,6 +494,7 @@ void ALunarHUD::DrawHUD()
 				CardRow(TEXT("KONCE"), Ends, 720.f - 300.f, 5);
 				CardRow(TEXT("TAJEMSTVÍ"), Secr, 720.f - 190.f, 3);
 				if (HintOut) { Rect(FLinearColor(0.f, 0.f, 0.f, 0.7f * Fade), 48.f, 720.f - 80.f, 520.f, 34.f); Text(*HintOut, 60.f, 720.f - 76.f, FLinearColor(0.92f, 0.88f, 0.8f, Fade), 0.7f); }
+				Scanlines(0.12f);   // celé menu jako obrazovka terminálu
 			}
 			else if (MenuPage == 1)
 			{
@@ -500,6 +547,7 @@ void ALunarHUD::DrawHUD()
 	if (ALunarBellwether* Bw = ALunarBellwether::Get(GetWorld()); Bw && Bw->Draw(this)) { return; }
 	if (ALunarMycelium* My = ALunarMycelium::Get(GetWorld()); My && My->Draw(this)) { return; }
 	if (ALunarIntro* In = ALunarIntro::Get(GetWorld()); In && In->Draw(this)) { return; } // úvod nové hry (nápověda se kreslí přes HUD)
+	if (ALunarTerminal* Tm = ALunarTerminal::Get(GetWorld()); Tm && Tm->Draw(this)) { return; } // terminál v hale přes celou obrazovku
 	if (ALunarScribe* Sc = ALunarScribe::Get(GetWorld()); Sc && Sc->Draw(this)) { return; } // polaroid, konec PÍSAŘ
 	if (ALunarDayOne* D1 = ALunarDayOne::Get(GetWorld()); D1 && D1->Draw(this)) { return; } // kapitola DEN 1 (titulky na konci)
 	if (ALunarRadio* Rd = ALunarRadio::Get(GetWorld()); Rd && Rd->Draw(this)) { return; }
@@ -514,6 +562,7 @@ void ALunarHUD::DrawHUD()
 		UTexture2D* TSeg = UiTex(TEXT("bar_seg")); UTexture2D* TGlass = UiTex(TEXT("bar_glass"));
 		auto Bar = [&](float X, float Y, float W, float H, float Fill, const FLinearColor& C, float Trail) // popraskaný malovaný dílek na černém skle
 		{
+			if (Gl > 0.02f) { Fill += FMath::FRandRange(-0.25f, 0.25f) * Gl; }   // ukazatele lžou
 			Fill = FMath::Clamp(Fill, 0.f, 1.f); Trail = FMath::Clamp(Trail, 0.f, 1.f);
 			if (TGlass) { DrawTexture(TGlass, X * S, Y * S, W * S, H * S, 0.f, 0.f, 1.f, 1.f, FLinearColor(1.f, 1.f, 1.f, 0.92f)); } else { DrawRect(FLinearColor(0, 0, 0, 0.8f), X * S, Y * S, W * S, H * S); }
 			if (!TSeg) { DrawRect(C, X * S, Y * S, W * Fill * S, H * S); return; }
@@ -522,6 +571,23 @@ void ALunarHUD::DrawHUD()
 			if (Fill > 0.02f && Fill < 0.99f) { DrawRect(FLinearColor(0.95f, 0.93f, 0.88f, 0.9f), (X + W * Fill - 1.f) * S, (Y - 1.f) * S, 2.f * S, (H + 2.f) * S); }   // ryska na konci jako v náčrtu
 		};
 		auto Chalk = [&](const TCHAR* N, float X, float Y, float Sz, const FLinearColor& C) { if (UTexture2D* Tx = UiTex(N)) { DrawTexture(Tx, X * S, Y * S, Sz * S, Sz * S, 0.f, 0.f, 1.f, 1.f, C); } };
+		{ // hledí helmy: venku se usazuje prach (při vysávání rychle), při nedostatku kyslíku se zamlží; [V] otřít (stěrač zleva doprava)
+			static float VDust = 0.f, VFog = 0.f, WipeT = -1.f;
+			const float Dv = GetWorld()->GetDeltaSeconds();
+			const ALunarPlanet* VPl = TActorIterator<ALunarPlanet>(GetWorld()) ? *TActorIterator<ALunarPlanet>(GetWorld()) : nullptr;
+			const bool bOut = Eco->bPlanetTools && !Eco->bDriving && VPl && !VPl->IsInBase(VMe->GetActorLocation()) && !ALunarDayOne::IsActive(GetWorld());
+			const bool bSuck = bOut && VMe->GetTool() == 0 && PC->IsInputKeyDown(EKeys::LeftMouseButton) && Eco->StationMenu == 0;
+			VDust = FMath::Clamp(VDust + Dv * (bSuck ? 0.03f : bOut ? 0.003f : -0.08f), 0.f, 1.f);
+			const float O2v = VMe->O2 + VMe->O2Lie;
+			VFog = FMath::FInterpTo(VFog, bOut && O2v < 35.f ? (35.f - O2v) / 35.f * (0.7f + 0.3f * FMath::Sin(T * 1.6f)) : 0.f, Dv, 1.5f);
+			if (PC->WasInputKeyJustPressed(EKeys::V) && Eco->StationMenu == 0 && WipeT < 0.f && VDust > 0.03f) { WipeT = 0.f; LunarAudio::Play2D(this, TEXT("SFX_Step_Dust_1"), 0.5f, 1.6f); }
+			float From = 0.f;
+			if (WipeT >= 0.f) { WipeT += Dv; From = FMath::Clamp(WipeT / 0.6f, 0.f, 1.f); if (WipeT > 0.6f) { WipeT = -1.f; VDust = 0.f; From = 0.f; } }
+			if (VDust > 0.4f && Eco->GetLevel(TEXT("tip_visor")) == 0) { Eco->SetLevel(TEXT("tip_visor"), 1); Eco->ShowMessage(FText::FromString(TEXT("Na hledí se usazuje prach. [V] otřít.")), 4.f); }
+			if (UTexture2D* VD = UiTex(TEXT("visor_dust")); VD && VDust > 0.01f && From < 1.f) { DrawTexture(VD, Canvas->SizeX * From, 0.f, Canvas->SizeX * (1.f - From), Canvas->SizeY, From, 0.f, 1.f - From, 1.f, FLinearColor(1.f, 1.f, 1.f, FMath::Min(1.f, VDust * 1.3f))); }
+			if (WipeT >= 0.f) { DrawRect(FLinearColor(0.05f, 0.05f, 0.05f, 0.8f), Canvas->SizeX * From - 6.f * S, 0.f, 12.f * S, Canvas->SizeY); }   // stěrač
+			if (UTexture2D* VF = UiTex(TEXT("visor_fog")); VF && VFog > 0.02f) { DrawTexture(VF, 0.f, 0.f, Canvas->SizeX, Canvas->SizeY, 0.f, 0.f, 1.f, 1.f, FLinearColor(1.f, 1.f, 1.f, FMath::Min(0.85f, VFog))); }
+		}
 		Shadow(PX, PY, PW, PH); Box(Panel, PX, PY, PW, PH, 14.f);
 		// životy: čtyři dílky po 25, bílá stopa = co ještě odteče
 		const bool bHpLow = VMe->HP < 30.f && FMath::Fmod(T, 0.7f) < 0.35f;
@@ -564,6 +630,15 @@ void ALunarHUD::DrawHUD()
 		if (VMe->O2 <= 0.f) { for (int32 K = 0; K < 6; ++K) { const float E = (0.04f + 0.03f * K) * Canvas->SizeX; DrawRect(FLinearColor(0, 0, 0.02f, 0.12f), 0, 0, E, Canvas->SizeY); DrawRect(FLinearColor(0, 0, 0.02f, 0.12f), Canvas->SizeX - E, 0, E, Canvas->SizeY); } } // dušení
 		if (VMe->HP < 30.f && VMe->DeathT < 0.f) { const float A = 0.18f + 0.12f * FMath::Sin(T * 5.f); DrawRect(FLinearColor(0.5f, 0.f, 0.f, A * (1.f - VMe->HP / 30.f)), 0, 0, Canvas->SizeX, Canvas->SizeY); } // tepající rudá
 		if (VMe->DeathT >= 0.f) { DrawRect(FLinearColor(0.f, 0.f, 0.f, FMath::Clamp(FMath::Min(VMe->DeathT / 0.8f, (4.f - VMe->DeathT) / 1.2f), 0.f, 1.f)), 0, 0, Canvas->SizeX, Canvas->SizeY); }
+	}
+	if (Gl > 0.02f) // trhání obrazu: vodorovné pruhy, občas celý řádek posunutý
+	{
+		for (int32 K = 0; K < FMath::CeilToInt(Gl * 8.f); ++K)
+		{
+			const float Yb = FMath::FRandRange(0.f, Canvas->SizeY), Hb = FMath::FRandRange(2.f, 14.f) * S;
+			DrawRect(FMath::RandBool() ? FLinearColor(1.f, 0.6f, 0.15f, 0.12f * Gl) : FLinearColor(0.f, 0.f, 0.f, 0.35f * Gl), 0.f, Yb, Canvas->SizeX, Hb);
+		}
+		if (FMath::FRand() < Gl * 0.1f) { DrawRect(FLinearColor(1.f, 1.f, 1.f, 0.06f), 0.f, 0.f, Canvas->SizeX, Canvas->SizeY); }
 	}
 	for (AEnemyUnit* Boss : TActorRange<AEnemyUnit>(GetWorld())) // souboj s královnou: lišta životů dole nad lištou nástrojů
 	{
@@ -818,7 +893,7 @@ void ALunarHUD::DrawHUD()
 		Shadow(TX, TY, TW, TH); Box(Panel, TX, TY, TW, TH, 16.f);  // tělo nádrže (CRT panel)
 		{ // náplň: popraskaný prach na černém skle (dílek ukazatele na výšku), ryska na hladině
 			const float FX = TX + 10, FY = TY + 10, FW = TW - 20, FH = TH - 20, Hh = FH * InvFill;
-			if (UTexture2D* Gl = UiTex(TEXT("bar_glass"))) { DrawTexture(Gl, FX * S, FY * S, FW * S, FH * S, 0.f, 0.f, 1.f, 1.f, FLinearColor::White); }
+			if (UTexture2D* GlT = UiTex(TEXT("bar_glass"))) { DrawTexture(GlT, FX * S, FY * S, FW * S, FH * S, 0.f, 0.f, 1.f, 1.f, FLinearColor::White); }
 			if (UTexture2D* Sg = UiTex(TEXT("bar_seg")); Sg && Hh > 0.5f) { DrawTexture(Sg, FX * S, (FY + FH - Hh) * S, FW * S, Hh * S, 0.1f, 0.f, 0.18f, InvFill, InvFill >= 1.f ? Orange : FLinearColor(0.78f, 0.66f, 0.45f)); }
 			else if (Hh > 0.5f) { Rect(InvFill >= 1.f ? Orange : FLinearColor(0.79f, 0.72f, 0.61f), FX, FY + FH - Hh, FW, Hh); }
 			if (InvFill > 0.02f && InvFill < 0.99f) { Rect(FLinearColor(0.95f, 0.93f, 0.88f, 0.9f), FX - 2, FY + FH - Hh - 1, FW + 4, 2); }
@@ -883,40 +958,36 @@ void ALunarHUD::DrawHUD()
 		Rect(HP > 0.5f ? Green : Red, DX + 16, DY + 66, 208 * HP, 8);
 		if (bNight) { Text(FString::Printf(TEXT("nep\u0159\u00e1tel\u00e9: %d"), DN->GetEnemiesAlive()), DX + 16, DY + 80, Light, 0.5f); }
 		if (bDusk) { Text(TEXT("pavouci brzy vylezou!"), DX + 16, DY + 80, FLinearColor(1.f, 0.45f, 0.25f), 0.5f); }
-		if (DN->ReportLeft > 0.f && Eco->StationMenu == 0) // ranní hlášení: účtenka, která vyjede zleva mezi panelem příjmu a nádrží
+		if (DN->ReportLeft > 0.f && Eco->StationMenu == 0) // ranní protokol směny: CRT výpis, řádky se tisknou postupně (účtenka noci + co viděl počítač stanice)
 		{
 			const FNightReport& R = DN->GetReport();
-			const float Age = 14.f - DN->ReportLeft, In = FMath::SmoothStep(0.f, 1.f, FMath::Clamp(Age / 0.6f, 0.f, 1.f)), Out = FMath::SmoothStep(0.f, 1.f, FMath::Clamp(DN->ReportLeft / 0.6f, 0.f, 1.f));
-			const float RW = 250.f, RH = 262.f, RX = 32.f - (RW + 40.f) * (1.f - FMath::Min(In, Out)), RY = 162.f;
-			const FLinearColor Paper(0.94f, 0.92f, 0.86f), Ink(0.13f, 0.13f, 0.15f), InkDim(0.42f, 0.41f, 0.4f), InkRed(0.72f, 0.12f, 0.08f);
-			Rect(FLinearColor(0.f, 0.f, 0.f, 0.35f), RX + 5.f, RY + 5.f, RW, RH);   // stín
-			Rect(Paper, RX, RY, RW, RH);
-			for (float X = 0.f; X < RW; X += 2.f) { const float Tooth = 7.f * (1.f - FMath::Abs(FMath::Fmod(X, 14.f) / 7.f - 1.f)); Rect(Paper, RX + X, RY + RH, 2.f, Tooth); } // utržený okraj
-			auto Mid = [&](const FString& T, float Y, float Sc, const FLinearColor& C) { Text(T, RX + (RW - TextW(T, Sc)) * 0.5f, Y, C, Sc); };
-			auto Dash = [&](float Y) { for (float X = 12.f; X < RW - 12.f; X += 8.f) { Rect(InkDim, RX + X, Y, 4.f, 1.f); } };
-			Mid(TEXT("LUNAR DUST CO."), RY + 10.f, 0.62f, Ink);
-			Mid(FString::Printf(TEXT("ÚČTENKA  ·  NOC %d"), R.Day), RY + 34.f, 0.48f, InkDim);
-			Dash(RY + 56.f);
-			const FString Rows[6][2] = {
-				{ TEXT("Zabití pavouci"), FString::Printf(TEXT("%d"), R.Kills) },
-				{ TEXT("Sebraný chitin"), FString::Printf(TEXT("%d"), R.Chitin) },
-				{ TEXT("Snědený prach"), FString::Printf(TEXT("%.1f kg"), R.Eaten) },
-				{ TEXT("Omráčení roboti"), FString::Printf(TEXT("%d"), R.Stunned) },
-				{ TEXT("Opravy"), FString::Printf(TEXT("-%.0f kr"), R.Repair) },
-				{ TEXT("Odměna za noc"), FString::Printf(TEXT("+%.0f kr"), R.Bonus) },
-			};
-			for (int32 I = 0; I < 6; ++I)
+			const ALunarTerminal* RTm = ALunarTerminal::Get(GetWorld());
+			TArray<TPair<FString, bool>> Ls;
+			Ls.Add({ FString::Printf(TEXT("Zabití pavouci     %d"), R.Kills), false });
+			Ls.Add({ FString::Printf(TEXT("Sebraný chitin     %d"), R.Chitin), false });
+			if (R.Eaten > 0.05f) { Ls.Add({ FString::Printf(TEXT("Snědený prach      %.1f kg"), R.Eaten), true }); }
+			if (R.Stunned > 0) { Ls.Add({ FString::Printf(TEXT("Omráčení roboti    %d"), R.Stunned), true }); }
+			if (RTm) { for (const TPair<FString, bool>& L : RTm->ReportLines) { Ls.Add(L); } }
+			Ls.Add({ FString::Printf(TEXT("Opravy            -%.0f kr"), R.Repair), R.Repair > 0.f });
+			Ls.Add({ FString::Printf(TEXT("Odměna za noc     +%.0f kr"), R.Bonus), false });
+			const float Age = 14.f - DN->ReportLeft, Out = FMath::Clamp(DN->ReportLeft / 0.5f, 0.f, 1.f);
+			const float RW = 330.f, RH = 74.f + Ls.Num() * 21.f + 30.f, RX = 32.f, RY = 162.f;
+			const float On = FMath::Clamp(Age / 0.3f, 0.f, 1.f) * Out;
+			Shadow(RX, RY, RW, RH * On); Box(Panel, RX, RY, RW, RH * On, 12.f);
+			if (On >= 1.f)
 			{
-				const float Ry = RY + 64.f + I * 22.f;
-				Text(Rows[I][0], RX + 14.f, Ry, Ink, 0.48f);
-				Text(Rows[I][1], RX + RW - 14.f - TextW(Rows[I][1], 0.5f), Ry, I == 4 ? InkRed : Ink, 0.5f);
+				const FLinearColor Am(1.f, 0.62f, 0.16f), Ph(0.95f, 0.86f, 0.62f), Bad(1.f, 0.3f, 0.15f);
+				Text(FString::Printf(TEXT("> PROTOKOL SMĚNY // NOC %d"), R.Day), RX + 16.f, RY + 12.f, Am, 0.62f);
+				Rect(FLinearColor(0.55f, 0.42f, 0.2f), RX + 16.f, RY + 40.f, RW - 32.f, 2.f);
+				const int32 Shown = FMath::Clamp(static_cast<int32>((Age - 0.3f) * 5.f), 0, Ls.Num());
+				for (int32 I = 0; I < Shown; ++I) { Text(Ls[I].Key, RX + 18.f, RY + 50.f + I * 21.f, Ls[I].Value ? Bad : Ph, 0.5f); }
+				if (Shown == Ls.Num())
+				{
+					const float Total = static_cast<float>(R.Bonus - R.Repair);
+					Text(FString::Printf(TEXT("CELKEM %+.0f kr   %s"), Total, R.bHeld ? TEXT("ZÁKLADNA DRŽÍ") : TEXT("ZÁKLADNA PADLA")), RX + 18.f, RY + 56.f + Ls.Num() * 21.f, R.bHeld ? Am : Bad, 0.56f);
+				}
+				for (float Yy = RY + 4.f; Yy < RY + RH - 4.f; Yy += 3.f) { Rect(FLinearColor(0.f, 0.f, 0.f, 0.16f), RX + 4.f, Yy, RW - 8.f, 1.f); }
 			}
-			Dash(RY + 200.f);
-			const float Total = static_cast<float>(R.Bonus - R.Repair);
-			const FString Tot = FString::Printf(TEXT("%+.0f kr"), Total);
-			Text(TEXT("CELKEM"), RX + 14.f, RY + 208.f, Ink, 0.62f);
-			Text(Tot, RX + RW - 14.f - TextW(Tot, 0.64f), RY + 207.f, Total < 0.f ? InkRed : Ink, 0.64f);
-			Mid(R.bHeld ? FString(TEXT("Základna vydržela. Děkujeme.")) : FString(TEXT("ZÁKLADNA PADLA")), RY + 238.f, 0.42f, R.bHeld ? InkDim : InkRed);
 		}
 	}
 
@@ -1351,10 +1422,10 @@ void ALunarHUD::DrawHUD()
 		// úroveň jako řada zaoblených dílků
 		auto Pips = [&](float X, float Y, int32 Lv, int32 Max)
 		{
-			UTexture2D* Sg = UiTex(TEXT("bar_seg")); UTexture2D* Gl = UiTex(TEXT("bar_glass"));
+			UTexture2D* Sg = UiTex(TEXT("bar_seg")); UTexture2D* GlT = UiTex(TEXT("bar_glass"));
 			for (int32 K = 0; K < Max; ++K)
 			{
-				if (Gl) { DrawTexture(Gl, (X + K * 26) * S, (Y + 3) * S, 22 * S, 14 * S, 0.f, 0.f, 1.f, 1.f, FLinearColor::White); }
+				if (GlT) { DrawTexture(GlT, (X + K * 26) * S, (Y + 3) * S, 22 * S, 14 * S, 0.f, 0.f, 1.f, 1.f, FLinearColor::White); }
 				if (Lv > K) { if (Sg) { DrawTexture(Sg, (X + K * 26) * S, (Y + 3) * S, 22 * S, 14 * S, 0.1f * K, 0.f, 0.12f, 1.f, Green); } else { Box(Green, X + K * 26, Y, 20, 20, 5.f); } }
 			}
 		};

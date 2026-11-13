@@ -43,6 +43,8 @@ public:
 	FVector BoardAt() const;
 	/** KONEC PÍSAŘ: po celé větě ze znaků stojí Písař v noci uprostřed Kráteru ticha. Vyfocený je na fotce Tomáš, který píše jeho rukama. */
 	void StartShrine();
+	/** Jak moc se rozpadá HUD (0-1): Písař blízko, klepání, kráter. */
+	float HudGlitch(const class APawn* Me) const;
 	/** Měsíc je koule: „nahoru“ v bodě a bod na zemi (Kráter ticha je daleko od pólu, tam neplatí Z). */
 	FVector UpAt(const FVector& P) const;
 	FVector OnGround(const FVector& P, float Off) const;

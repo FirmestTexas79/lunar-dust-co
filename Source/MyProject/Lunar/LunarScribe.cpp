@@ -149,7 +149,7 @@ void ALunarScribe::Tick(float Dt)
 		if ((GlyphAge[I] += Dt) > 150.f) { if (Glyphs[I]) { Glyphs[I]->DestroyComponent(); } Glyphs.RemoveAt(I); GlyphAge.RemoveAt(I); GlyphShot.RemoveAt(I); }
 	}
 	if (!Eco || !Me || Eco->IsMenuOpen()) { return; }
-	if (PC->WasInputKeyJustPressed(EKeys::C) && SnapCool <= 0.f) { Snap(); }
+	if (PC->WasInputKeyJustPressed(EKeys::C) && SnapCool <= 0.f && Eco->StationMenu == 0) { Snap(); }
 	if (EndState > 0) { EndT += Dt; if (EndState == 1 && EndT > 7.f) { EndState = 2; EndT = 0.f; ALunarHUD::Achieve(7); } return; }
 	if (Eco->GetLevel(TEXT("scribe_end")) == 1 && !bShrine) // konec PÍSAŘ: v noci stojí uprostřed Kráteru ticha
 	{
@@ -398,6 +398,15 @@ void ALunarScribe::StartShrine()
 		Glyphs.Add(G); GlyphAge.Add(-100000.f); GlyphShot.Add(true);   // v kráteru nevyhasnou
 	}
 	UE_LOG(LogTemp, Display, TEXT("Lunar: shrine at %s"), *Pos.ToCompactString());
+}
+
+float ALunarScribe::HudGlitch(const APawn* Me) const
+{
+	float G = 0.f;
+	if (bActive && Me) { G = FMath::Max(G, 1.f - FVector::Dist(Me->GetActorLocation(), Pos) / 1800.f); }
+	if (KnockT >= 0.f) { G = FMath::Max(G, 0.3f); }
+	if (bShrine && Me) { G = FMath::Max(G, 0.6f * (1.f - FVector::Dist(Me->GetActorLocation(), Pos) / 4000.f)); }
+	return FMath::Clamp(G, 0.f, 1.f);
 }
 
 bool ALunarScribe::Draw(ALunarHUD* H)

@@ -31,6 +31,7 @@
 #include "Lunar/LunarVending.h"
 #include "Lunar/LunarDayOne.h"
 #include "Lunar/LunarScribe.h"
+#include "Lunar/LunarTerminal.h"
 #include "Lunar/LunarAmbience.h"
 #include "Lunar/LunarVehicle.h"
 #include "MyProjectCharacter.h"
@@ -727,6 +728,7 @@ void ULunarEconomySubsystem::Tick(float DeltaTime)
 					if (ALunarVending* Vd = GetWorld()->SpawnActor<ALunarVending>(FVector::ZeroVector, FRotator::ZeroRotator)) { Vd->Init(Pl); } // automat v hale
 					if (ALunarDayOne* D1 = GetWorld()->SpawnActor<ALunarDayOne>(FVector::ZeroVector, FRotator::ZeroRotator)) { D1->Init(Pl); } // kapitola DEN 1 (čeká na menu)
 					GetWorld()->SpawnActor<ALunarScribe>(FVector::ZeroVector, FRotator::ZeroRotator); // Písař, polaroid, klepání, halucinace
+					GetWorld()->SpawnActor<ALunarTerminal>(FVector::ZeroVector, FRotator::ZeroRotator); // terminál v hale, návod první noci, noční statistika
 					if (ALunarIntro* In = GetWorld()->SpawnActor<ALunarIntro>(FVector::ZeroVector, FRotator::ZeroRotator)) { In->Init(Pl); } // úvod nové hry
 				}
 				bTeleported = true;

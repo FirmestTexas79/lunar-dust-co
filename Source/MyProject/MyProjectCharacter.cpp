@@ -371,7 +371,7 @@ void AMyProjectCharacter::TickVitals(float Dt)
 		}
 		if (bFlash && Flash) { Flash->SetIntensity((Battery < 15.f ? (FMath::FRand() < 0.15f ? 60.f : 900.f * (0.4f + Battery / 25.f)) : 900.f) * (1.f + 0.2f * BatLvl)); }
 	}
-	if (PC && PC->WasInputKeyJustPressed(EKeys::L) && (bFlash || Battery > 2.f)) // baterka na přilbě
+	if (PC && PC->WasInputKeyJustPressed(EKeys::L) && (bFlash || Battery > 2.f) && !(Eco && Eco->StationMenu == 9)) // 9 = terminál v hale: klávesy píšou // baterka na přilbě
 	{
 		bFlash = !bFlash;
 		if (!Flash)
@@ -509,6 +509,7 @@ void AMyProjectCharacter::TickCombat(APlayerController* PC, ULunarEconomySubsyst
 	}
 	Recoil = FMath::FInterpTo(Recoil, 0.f, Dt, 14.f); if (!bMeleeHold) { MeleeT -= Dt; } GunCool -= Dt;
 	if (!bCanAct || bDrive || MapView != 0 || bCine || SwipeT >= 0.f) { return; }
+	if (Eco && Eco->StationMenu == 9) { return; }   // terminál: čísla a myš nepatří zbraním
 	if (PC->WasInputKeyJustPressed(EKeys::Three)) { RequestHand(1); }
 	if (PC->WasInputKeyJustPressed(EKeys::Four))
 	{
@@ -627,7 +628,7 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 			const double Vu = FVector::DotProduct(V, Up);
 			if (Vu > 450.0) { V -= Up * (Vu - 450.0); }
 		}
-		if (APlayerController* Pc = Cast<APlayerController>(GetController()); Pc && Pc->WasInputKeyJustPressed(EKeys::M))
+		if (APlayerController* Pc = Cast<APlayerController>(GetController()); Pc && Pc->WasInputKeyJustPressed(EKeys::M) && Eco->StationMenu != 9)
 		{
 			MapView = (MapView + 1) % 3;
 			if (MapView == 0) { ArmR->SetVisibility(!bDrive); ArmL->SetVisibility(!bDrive); ApplyTool(); FirstPersonCameraComponent->SetRelativeLocation(bDrive ? DriveCam() : FVector(0.f, 0.f, 64.f)); }

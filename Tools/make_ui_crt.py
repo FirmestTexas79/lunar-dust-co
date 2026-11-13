@@ -117,3 +117,25 @@ for f in sorted(os.listdir(OUT)):
     g = ImageEnhance.Contrast(ImageOps.grayscale(im.convert("RGB"))).enhance(1.4).point(lambda v: min(255, int(60 + v * 0.85)))
     Image.merge("RGBA", (g, g, g, a)).save(os.path.join(OUT, f[:-4] + "_m.png"))
 print("UI_OK")
+
+# --- hledí helmy: prach (u okrajů a dole, střed čistý) a mlha (dech, střed vlhký)
+VW_, VH_ = 960, 540
+dust = Image.new("RGBA", (VW_, VH_), (0, 0, 0, 0)); dd = ImageDraw.Draw(dust)
+for _ in range(9000):
+    x, y = R.uniform(0, VW_), R.uniform(0, VH_)
+    ex = max(abs(x / VW_ - 0.5) * 2, abs(y / VH_ - 0.45) * 1.6)          # 0 střed, 1 okraj
+    if R.random() > ex ** 1.6 + 0.04: continue
+    r = R.choice((1, 1, 1, 2, 2, 3)); c = R.randint(150, 205)
+    dd.ellipse([x - r, y - r, x + r, y + r], fill=(c, c - 8, c - 22, R.randint(90, 200)))
+for _ in range(60):                                                         # šmouhy
+    x, y = R.uniform(0, VW_), R.uniform(VH_ * 0.55, VH_); L = R.uniform(30, 120); a = R.uniform(-0.4, 0.4)
+    dd.line([(x, y), (x + L * math.cos(a), y + L * math.sin(a))], fill=(170, 160, 140, 28), width=R.randint(12, 26))
+dust = dust.filter(ImageFilter.GaussianBlur(0.8)); dust.save(os.path.join(OUT, "visor_dust.png"))
+fog = Image.new("L", (VW_, VH_), 0); fp = fog.load(); nz = noise(VW_ // 8, VH_ // 8, 0, 255, 1.5).resize((VW_, VH_), Image.BICUBIC).load()
+for y in range(VH_):
+    for x in range(VW_):
+        dx, dy = (x / VW_ - 0.5) * 1.6, (y / VH_ - 0.62) * 1.9
+        d0 = math.sqrt(dx * dx + dy * dy)
+        fp[x, y] = int(max(0, min(255, (1.0 - abs(d0 - 0.55) * 1.6) * 210 * (0.6 + nz[x, y] / 640))))
+fo = Image.new("RGBA", (VW_, VH_), (225, 232, 240, 0)); fo.putalpha(fog.filter(ImageFilter.GaussianBlur(6))); fo.save(os.path.join(OUT, "visor_fog.png"))
+print("VISOR_OK")
