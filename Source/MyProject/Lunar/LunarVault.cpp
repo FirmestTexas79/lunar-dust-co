@@ -465,23 +465,7 @@ static FAutoConsoleCommandWithWorld GVaultTest(TEXT("lunar.vaulttest"), TEXT("Va
 			case 8: Shot(TEXT("hole")); break;
 			case 9: V->GoDown(); break;
 			case 10: Shot(TEXT("shaft")); break;
-			case 11: case 13: case 15:
-			{
-				APawn* Pw = W->GetFirstPlayerController()->GetPawn();
-				static const TCHAR* const Grp[3] = { TEXT("Vacuum"), TEXT("Arm"), TEXT("") };
-				TArray<UPrimitiveComponent*> Cs; if (Pw) { Pw->GetComponents<UPrimitiveComponent>(Cs); }
-				for (UPrimitiveComponent* C : Cs)
-				{
-					if (N == 11) { UE_LOG(LogTemp, Display, TEXT("Lunar: vaultcomp %s %s vis=%d r=%.0f"), *C->GetName(), *C->GetClass()->GetName(), C->IsVisible(), C->Bounds.SphereRadius); }
-					const FString Nm = C->GetName(); const TCHAR* G = Grp[(N - 11) / 2];
-					if (*G ? Nm.Contains(G) : !Nm.Contains(TEXT("Capsule"))) { C->SetHiddenInGame(true); }
-				}
-				break;
-			}
-			case 12: Shot(TEXT("hide_vac")); break;
-			case 14: Shot(TEXT("hide_arm")); break;
-			case 16: Shot(TEXT("hide_all")); break;
-			case 17: GEngine->Exec(W, TEXT("ShowFlag.Translucency 1")); V->PlaceLocal(FVector(-941.f, -284.f, -516.f), VCryst[0], false, 15.f); break;
+			case 17: V->PlaceLocal(FVector(-941.f, -284.f, -516.f), VCryst[0], false, 15.f); break;
 			case 18: Shot(TEXT("crystal")); break;
 			case 19: V->PlaceLocal(FVector(-1100.f, -360.f, -1750.f), FVector(-1500.f, 0.f, -2000.f), false, 0.f); break;
 			case 20: Shot(TEXT("passage")); break;

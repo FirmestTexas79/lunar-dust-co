@@ -993,7 +993,9 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 			if (bFree && !bBuild && Tool == 0 && JumperCount() == 0 && PC->IsInputKeyDown(EKeys::R)) { SweepYaw = FMath::Fmod(SweepYaw + 120.f * DeltaSeconds, 360.f); }
 			FVector Aim = FVector::ZeroVector;
 			ALunarPlanet* Pl = Planet.Get();
-			const bool bShowFrame = Pl && bFree && !bBuild && !bCarry && Tool == 0 && MapView == 0 && Hand == 0 && HandT < 0.f
+			const FVector CamL = FirstPersonCameraComponent->GetComponentLocation();
+			const bool bAbove = Pl && FVector::Dist(CamL, Pl->Center()) > Pl->SurfaceRadius(CamL - Pl->Center()) - 60.0;   // pod povrchem (jeskyně, sklep) by paprsek zevnitř koule kreslil rámeček do dálky
+			const bool bShowFrame = Pl && bAbove && bFree && !bBuild && !bCarry && Tool == 0 && MapView == 0 && Hand == 0 && HandT < 0.f
 				&& Pl->AimAt(FirstPersonCameraComponent->GetComponentLocation(), FirstPersonCameraComponent->GetForwardVector(), LunarTools::Defs[Eco->ActiveTool].Reach, Aim);
 			SweepFrame->SetVisibility(bShowFrame, true);
 			if (bShowFrame)
