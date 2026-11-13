@@ -241,8 +241,8 @@ void ALunarStation::BuildHouse()
 		Text(FVector(0, HallY + 340, 300), 13.f, FLinearColor(0.85f, 0.8f, 0.7f), TEXT("PŘECHODOVÁ KOMORA"));
 		// velké tlačítko PŘETLAKOVAT na boční stěně komory: jedním stiskem zavře oboje dveře, přetlakuje a otevře ty druhé
 		Part(TEXT("Cube"), FVector(132, HallY + 165, 135), FVector(0.06f, 0.75f, 0.9f), FLinearColor(0.9f, 0.62f, 0.05f));            // žlutá deska
-		for (int32 K = 0; K < 4; ++K) { NoCol(Part(TEXT("Cube"), FVector(128.5f, HallY + 165 - 28 + K * 19, 135), FVector(0.01f, 0.07f, 0.88f), ScDark, FRotator(0.f, 0.f, 30.f))); } // černé šrafy
-		NoCol(Part(TEXT("Cube"), FVector(128, HallY + 165, 135), FVector(0.02f, 0.5f, 0.5f), ScDark));
+		for (int32 K = 0; K < 4; ++K) { Part(TEXT("Cube"), FVector(128.5f, HallY + 165 - 28 + K * 19, 135), FVector(0.01f, 0.07f, 0.88f), ScDark, FRotator(0.f, 0.f, 30.f))->SetCollisionEnabled(ECollisionEnabled::NoCollision); } // černé šrafy
+		Part(TEXT("Cube"), FVector(128, HallY + 165, 135), FVector(0.02f, 0.5f, 0.5f), ScDark)->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		AirBtn = Part(TEXT("Cylinder"), FVector(118, HallY + 165, 135), FVector(0.36f, 0.36f, 0.2f), FLinearColor(0.9f, 0.05f, 0.03f), FRotator(0.f, 0.f, 90.f), 1.2f);
 		AirBtn->SetRelativeRotation(FRotator(90.f, 0.f, 0.f));
 		Text(FVector(120, HallY + 165, 200), 12.f, FLinearColor(1.f, 0.75f, 0.2f), TEXT("PŘETLAKOVAT  [E]"));
