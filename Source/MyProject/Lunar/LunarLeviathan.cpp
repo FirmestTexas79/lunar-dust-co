@@ -68,7 +68,7 @@ void ALunarLeviathan::StartFly(bool bAhead)
 	const FVector Mid = P + U * 65000.f + Away * 200000.f;   // 2 km daleko, nízko nad obzorem (asi 18°), ať ho hráč vidí, aniž by zvedal hlavu
 	From = Mid - S * 380000.f; To = Mid + S * 380000.f; Up = U; Face = -Away;
 	Mode = 1; T = 0.f; Len = 55.f;
-	SetActorScale3D(FVector(6.f));
+	SetActorScale3D(FVector(20.f));   // asi 1,4 km vysoká
 	Show(true);
 	LunarAudio::Play2D(this, TEXT("SFX_Leviathan"), 0.55f, 0.85f);
 	UE_LOG(LogTemp, Display, TEXT("Lunar: leviathan fly"));
@@ -79,11 +79,11 @@ void ALunarLeviathan::StartPeek()
 	APawn* Me; FVector P, U;
 	if (!Frame(Me, P, U)) { return; }
 	FVector F = Me->GetActorForwardVector(); F = (F - U * FVector::DotProduct(F, U)).GetSafeNormal();
-	From = P + F * 90000.f - U * 9000.f;   // 900 m před tebou, oko 90 m pod obzorem (schované za Měsícem)
-	To = P + F * 90000.f + U * 1500.f;
+	From = P + F * 90000.f - U * 32000.f;   // 900 m před tebou, oko 320 m pod obzorem (schované za Měsícem)
+	To = P + F * 90000.f + U * 3000.f;
 	Up = U; Face = -F;
 	Mode = 2; T = 0.f; Len = 24.f;
-	SetActorScale3D(FVector(5.f));
+	SetActorScale3D(FVector(18.f));   // lebka přes 100 m, svatozář přes půl oblohy
 	Show(true);
 	LunarAudio::Play2D(this, TEXT("SFX_Leviathan"), 0.9f, 0.7f);
 	UE_LOG(LogTemp, Display, TEXT("Lunar: leviathan peek"));
@@ -114,7 +114,7 @@ void ALunarLeviathan::Tick(float Dt)
 	T += Dt;
 	const float A = FMath::Clamp(T / Len, 0.f, 1.f);
 	FVector Loc;
-	if (Mode == 1) { Loc = FMath::Lerp(From, To, A) + Up * 6000.f * FMath::Sin(T * 0.3f); }
+	if (Mode == 1) { Loc = FMath::Lerp(From, To, A) + Up * 15000.f * FMath::Sin(T * 0.3f); }
 	else // vynoří se (8 s), zírá (8 s), zapadne (8 s)
 	{
 		const float H = T < 8.f ? FMath::SmoothStep(0.f, 1.f, T / 8.f) : T < 16.f ? 1.f : 1.f - FMath::SmoothStep(0.f, 1.f, (T - 16.f) / 8.f);

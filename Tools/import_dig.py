@@ -26,7 +26,7 @@ for N in ("Tool_Magnet", "Wreck_Module", "Wreck_Ring", "Wreck_Debris", "Wreck_Pl
     s = L.create_material_expression(m, unreal.MaterialExpressionTextureSample, -400, 0)
     s.set_editor_property("texture", tex); s.set_editor_property("sampler_type", unreal.MaterialSamplerType.SAMPLERTYPE_COLOR)
     L.connect_material_property(s, "RGB", unreal.MaterialProperty.MP_BASE_COLOR)
-    e = L.create_material_expression(m, unreal.MaterialExpressionMultiply, -150, 200); e.set_editor_property("const_b", 0.1)
+    e = L.create_material_expression(m, unreal.MaterialExpressionMultiply, -150, 200); e.set_editor_property("const_b", 0.65 if N.startswith("Leviathan") else 0.1)   # bytost na noční obloze trochu svítí sama
     L.connect_material_expressions(s, "RGB", e, "A"); L.connect_material_property(e, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
     r = L.create_material_expression(m, unreal.MaterialExpressionConstant, -150, 350); r.set_editor_property("r", 0.95)
     L.connect_material_property(r, "", unreal.MaterialProperty.MP_ROUGHNESS)
