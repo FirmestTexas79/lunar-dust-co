@@ -415,7 +415,7 @@ void ALunarHUD::DrawHUD()
 				}
 				if (LT > 1.8) { Center(TEXT("uvádí"), LY + LH + 18.f, FLinearColor(0.75f, 0.5f, 0.2f, Fade), 0.7f); }
 			}
-			if (bClick || PC->WasInputKeyJustPressed(EKeys::Enter) || PC->WasInputKeyJustPressed(EKeys::SpaceBar) || PC->WasInputKeyJustPressed(EKeys::Escape)) { MenuT0 = Now - TL; }
+			if (bClick || PC->WasInputKeyJustPressed(EKeys::Enter) || PC->WasInputKeyJustPressed(EKeys::SpaceBar) || PC->WasInputKeyJustPressed(EKeys::Escape) || PC->WasInputKeyJustPressed(EKeys::BackSpace)) { MenuT0 = Now - TL; }
 			Scanlines(0.25f);
 			return;
 		}
@@ -597,7 +597,7 @@ void ALunarHUD::DrawHUD()
 	if (ALunarPower* Pw = ALunarPower::Get(GetWorld())) { Pw->Draw(this); }                      // proud a kyslík základny, [E] ENERGIE
 	if (ALunarSuit* Su = ALunarSuit::Get(GetWorld())) { Su->Draw(this); }                        // [E] SKAFANDR
 	if (ALunarContract* Ct = ALunarContract::Get(GetWorld())) { Ct->Draw(this); }                // denní zakázka
-	if (ALunarVault* Vt = ALunarVault::Get(GetWorld())) { Vt->Draw(this); }                       // trhlina, kostka, Kodex, Prastarý
+	if (ALunarVault* Vt = ALunarVault::Get(GetWorld()); Vt && Vt->Draw(this)) { return; }   // při Kodexu a Prastarém zbytek HUD zmizí                       // trhlina, kostka, Kodex, Prastarý
 	if (ALunarSupply* Sp = ALunarSupply::Get(GetWorld())) { Sp->Draw(this); }                    // [E] bedna se zásobami
 	if (ALunarGod* Gd = ALunarGod::Get(GetWorld()); Gd && Gd->Draw(this)) { return; }            // režim tvůrce (F8)
 	if (ALunarDayOne* D1 = ALunarDayOne::Get(GetWorld()); D1 && D1->Draw(this)) { return; } // kapitola DEN 1 (titulky na konci)

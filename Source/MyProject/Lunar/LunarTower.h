@@ -120,6 +120,7 @@ private:
 	UPROPERTY() UStaticMeshComponent* Feed = nullptr;   // svítící kabel ke skladu při dobíjení
 	bool bGhost = false;
 	int32 LitState = -1;
+	float ShadowT = 0.f;
 	float Cool = 0.f, Refill = 0.f, Sweep = 0.f, FeedT = 0.f, SmokeT = 0.f, HeadYaw = 0.f, HeadPitch = 0.f;
 	TWeakObjectPtr<AEnemyUnit> Target;
 	TWeakObjectPtr<class ALunarNest> TNest;   // cíl bez pavouků: stavba hnízda

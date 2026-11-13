@@ -61,8 +61,8 @@ ALunarTower::ALunarTower()
 	Spot->SetupAttachment(Head);
 	for (UStaticMeshComponent* C : { Beam, Lens }) { C->SetCollisionEnabled(ECollisionEnabled::NoCollision); C->SetCastShadow(false); C->SetVisibility(false); }
 	Spot->SetVisibility(false);
-	Spot->SetCastShadows(true);                 // bez stínů svítil reflektor skrz stěny dovnitř základny
-	Spot->ShadowResolutionScale = 0.5f; Spot->MaxDrawDistance = 9000.f; Spot->MaxDistanceFadeRange = 1500.f;
+	Spot->SetCastShadows(false);                // stíny zapíná TickLight jen blízko hráče v základně (jinak svítí skrz stěny); všude = -40 FPS
+	Spot->ShadowResolutionScale = 0.5f;
 }
 
 USceneComponent* ALunarTower::GetHead() const { return Head; }
@@ -113,7 +113,6 @@ void ALunarTower::Setup(ETowerKind InKind, ALunarPlanet* Pl)
 		Spot->SetRelativeLocation(MuzzleLocal[K]);
 		Spot->SetIntensityUnits(ELightUnits::Candelas);
 		Spot->SetIntensity(9000.f);
-		Spot->SetCastShadows(true); Spot->ShadowResolutionScale = 0.5f;
 		Spot->SetAttenuationRadius(Len * 1.2f);
 		Spot->SetInnerConeAngle(LightHalfAngle * 0.6f);
 		Spot->SetOuterConeAngle(LightHalfAngle + 2.f);
@@ -283,6 +282,19 @@ void ALunarTower::TickLight(float Dt)
 		LitState = bDark ? 1 : 0;
 		Beam->SetVisibility(bDark); Spot->SetVisibility(bDark);
 		LunarVisual::Tint(Lens, FLinearColor(1.f, 0.95f, 0.8f), bDark ? 12.f : 0.3f);
+	}
+	ShadowT -= Dt;
+	if (ShadowT <= 0.f) // ponytail: stín jen u reflektorů do 35 m od hráče, který je uvnitř základny (stínovaný reflektor stojí hodně snímků)
+	{
+		ShadowT = 0.5f;
+		bool bSh = false;
+		const APawn* Me = GetWorld()->GetFirstPlayerController() ? GetWorld()->GetFirstPlayerController()->GetPawn() : nullptr;
+		if (bDark && Me && Planet.IsValid())
+		{
+			const FVector L = Me->GetActorLocation() - Planet->PoleTop();
+			bSh = LunarBase::Inside(L.X, L.Y, 30.0) && FMath::Abs(L.Z) < 900.0 && FVector::Dist(Me->GetActorLocation(), GetActorLocation()) < 3500.0;
+		}
+		if (Spot->CastShadows != bSh) { Spot->SetCastShadows(bSh); }
 	}
 	if (!bDark) { return; }
 	PickTarget();

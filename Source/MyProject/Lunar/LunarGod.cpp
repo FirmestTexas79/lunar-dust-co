@@ -280,11 +280,13 @@ static FAutoConsoleCommandWithWorld GPerfTest(TEXT("lunar.perftest"), TEXT("FPS 
 		W->GetTimerManager().SetTimer(H1, FTimerDelegate::CreateLambda([W]()
 		{
 			++N;
-			if (N == 3) { GEngine->Exec(W, TEXT("lunar.night")); }
+			auto Lumen = [W](bool bOn) { GEngine->Exec(W, bOn ? TEXT("r.DynamicGlobalIlluminationMethod 1") : TEXT("r.DynamicGlobalIlluminationMethod 0")); GEngine->Exec(W, bOn ? TEXT("r.ReflectionMethod 1") : TEXT("r.ReflectionMethod 2")); GEngine->Exec(W, bOn ? TEXT("r.Shadow.Virtual.Enable 1") : TEXT("r.Shadow.Virtual.Enable 0")); };
+			if (N == 14 || N == 29) { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Screenshots/perf_%02d.png"), N), true, false); }
+			if (N == 16) { Lumen(false); } if (N == 31) { Lumen(true); GEngine->Exec(W, TEXT("lunar.night")); } if (N == 65) { Lumen(false); }
 			int32 En = 0; for (TActorIterator<AActor> It(W); It; ++It) { En += It->GetClass()->GetName().Contains(TEXT("EnemyUnit")) ? 1 : 0; }
 			UE_LOG(LogTemp, Display, TEXT("Lunar: perf t=%d fps=%.1f enemies=%d"), N, Fr > 0 ? Fr / FMath::Max(Acc, 0.001) : 0.0, En);
 			Acc = 0.0; Fr = 0;
-			if (N == 85) { GEngine->Exec(W, TEXT("stat dumpframe -ms=0.5")); }
+			if (N == 60 || N == 90) { GEngine->Exec(W, TEXT("stat dumpframe -ms=0.5")); }
 			if (N == 100) { FWorldDelegates::OnWorldPostActorTick.Remove(TickH); W->GetTimerManager().ClearTimer(H1); GEngine->Exec(W, TEXT("quit")); }
 		}), 1.f, true);
 	}));

@@ -308,7 +308,7 @@ void ALunarTerminal::Tick(float Dt)
 	{
 		if (View != 0) { View = 0; CamT = 0.f; Queue.Reset(); Typing.Reset(); Go(-2); }
 		else if (Folder >= 0) { Folder = -1; Sel = 0; Go(-2); }
-		else if (bEsc) { Close(); }
+		else { Close(); }   // na ploše zavře terminál i Backspace (ESC v editoru vypne hru)
 		return;
 	}
 	if (View == 2) // nová poznámka: psaní

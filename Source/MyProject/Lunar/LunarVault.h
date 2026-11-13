@@ -26,7 +26,8 @@ public:
 	ALunarVault();
 	virtual void Tick(float Dt) override;
 	static ALunarVault* Get(const UWorld* W);
-	void Draw(ALunarHUD* H);
+	/** true = Kodex / Prastarý: zbytek HUD se nekreslí (zakrýval by řeč). */
+	bool Draw(ALunarHUD* H);
 	// režim tvůrce a testy
 	void GiveCrystals();
 	void OpenNow();

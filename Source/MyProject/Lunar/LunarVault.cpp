@@ -336,7 +336,7 @@ void ALunarVault::Tick(float Dt)
 	else if (Phase > 0)
 	{
 		PT += Dt;
-		if (Phase == 1) { Cover->SetRelativeRotation(FQuat(FVector::ForwardVector, PI * Ease(PT / 1.2f)).Rotator()); if (PT > 1.3f) { Phase = 2; PT = 0.f; LunarAudio::Play2D(this, TEXT("SFX_Amb_Whisper"), 0.6f, 0.8f); } }
+		if (Phase == 1) { Cover->SetRelativeRotation(FQuat(FVector::ForwardVector, -PI * Ease(PT / 1.2f)).Rotator()); /* nahoru přes hřbet, ne dolů do stolku */ if (PT > 1.3f) { Phase = 2; PT = 0.f; LunarAudio::Play2D(this, TEXT("SFX_Amb_Whisper"), 0.6f, 0.8f); } }
 		else if (Phase == 2) { if ((PT > 2.f && bE) || PT > (bTest ? 3.f : 14.f)) { Phase = 3; PT = 0.f; RiftRoot->SetVisibility(true, true); Face(L2W(VRift, true), -14.f); LunarAudio::Play2D(this, TEXT("SFX_Cine_Crack"), 1.f, 0.6f); LunarAudio::SetOn(Void, true, 1.f); } }
 		else if (Phase == 3) { if (PT > 3.f) { Phase = 4; PT = 0.f; Line = 0; LineT = 0.f; LunarAudio::Play2D(this, TEXT("SFX_Amb_Whisper"), 0.9f, 0.5f); } }
 		else if (Phase == 4)
@@ -368,17 +368,17 @@ void ALunarVault::DrawPrompt(ALunarHUD* H, const FString& Text) const
 	H->DrawText(Text, FLinearColor(1.f, 0.62f, 0.16f), C->SizeX * 0.5f - TW * 0.5f, C->SizeY * 0.62f, F, 0.6f * S);
 }
 
-void ALunarVault::Draw(ALunarHUD* H)
+bool ALunarVault::Draw(ALunarHUD* H)
 {
 	UCanvas* C = H ? H->GetCv() : nullptr;
 	const ALunarPlanet* Pl = VPlanet(GetWorld());
 	const APlayerController* PC = GetWorld()->GetFirstPlayerController();
 	const APawn* Me = PC ? PC->GetPawn() : nullptr;
-	if (!C || !Pl || !Me || !bBuilt) { return; }
+	if (!C || !Pl || !Me || !bBuilt) { return false; }
 	const float S = C->SizeY / 720.f; UFont* F = ALunarHUD::TermFont();
 	const FVector P = Me->GetActorLocation();
 	const bool bUnder = FVector::Dist(P, Pl->Center()) < FVector::Dist(GetActorLocation(), Pl->Center()) - 150.0;
-	if (FadeTo) { H->DrawRect(FLinearColor(0.f, 0.f, 0.f, 1.f - FMath::Abs(Fade - 0.5f) * 2.f), 0.f, 0.f, C->SizeX, C->SizeY); return; }
+	if (FadeTo) { H->DrawRect(FLinearColor(0.f, 0.f, 0.f, 1.f - FMath::Abs(Fade - 0.5f) * 2.f), 0.f, 0.f, C->SizeX, C->SizeY); return true; }
 	if (Phase == 0)
 	{
 		if (!bUnder && FVector::Dist(P, GetActorLocation()) < 450.f) { DrawPrompt(H, TEXT("[E] sestoupit do trhliny")); }
@@ -386,7 +386,7 @@ void ALunarVault::Draw(ALunarHUD* H)
 		else if (State == 0 && FVector::Dist(P, L2W(VDoor, true)) < 520.f) { DrawPrompt(H, TEXT("[E] dveře kostky (tři lůžka)")); }
 		else if (State == 2 && FVector::Dist(P, Book->GetComponentLocation()) < 260.f) { DrawPrompt(H, TEXT("[E] otevřít Kodex")); }
 		else { for (int32 I = 0; I < 3; ++I) { if (Cryst[I]->IsVisible() && FVector::Dist(P, Cryst[I]->GetComponentLocation()) < 230.f) { DrawPrompt(H, TEXT("[E] vzít modrý krystal")); break; } } }
-		return;
+		return false;
 	}
 	if (Phase == 2)   // stránky Kodexu
 	{
@@ -401,7 +401,7 @@ void ALunarVault::Draw(ALunarHUD* H)
 		// písmena na stránkách se hýbou
 		const float Gl = 0.12f + 0.1f * FMath::Sin(PT * 5.f);
 		H->DrawRect(FLinearColor(0.2f, 1.f, 0.4f, Gl * FMath::Clamp(PT / 4.f, 0.f, 1.f)), X0, Y0, PW * 2.f, PH);
-		return;
+		return true;
 	}
 	if (Phase >= 3)   // telepatie: zelená mlha na okrajích, glyfy se skládají do slov
 	{
@@ -434,6 +434,7 @@ void ALunarVault::Draw(ALunarHUD* H)
 			if (LineT > 1.2f) { H->DrawText(TEXT("[E] dál"), FLinearColor(0.35f, 0.7f, 0.35f), C->SizeX * 0.5f + 380.f * S, Y0 + Rows.Num() * RowH + 2.f * S, F, 0.5f * S); }
 		}
 	}
+	return Phase >= 3;
 }
 
 // lunar.vault give|open|book|reset|hole|down|door|bookpos
