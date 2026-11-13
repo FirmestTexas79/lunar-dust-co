@@ -1018,6 +1018,16 @@ void ALunarHUD::DrawHUD()
 			const FString T = Ne->bCleared ? FString(TEXT("vyčištěno")) : FString(LunarNests::TierName[Ne->Tier]);
 			Text(T, P.X / S - TextW(T, 0.42f) * 0.5f, P.Y / S + 9, C, 0.42f);
 		}
+		if (const ALunarDig* Dg = ALunarDig::Get(GetWorld()); Dg && !Dg->WreckAt().IsZero()) // vrak předchozího zametače
+		{
+			const FVector P = Project(Dg->WreckAt());
+			if (P.Z > 0.f)
+			{
+				const FLinearColor C(1.f, 0.25f, 0.15f);
+				Box(C, P.X / S - 7, P.Y / S - 7, 14, 14, 2.f);
+				Text(TEXT("VRAK 211"), P.X / S - TextW(TEXT("VRAK 211"), 0.42f) * 0.5f, P.Y / S + 9, C, 0.42f);
+			}
+		}
 	}
 
 	// hnízdo kolem hráče: název úrovně, počet staveb a životy úlu (jako obrazovka města v Heroes)

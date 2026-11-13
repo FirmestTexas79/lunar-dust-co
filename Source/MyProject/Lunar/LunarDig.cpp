@@ -472,8 +472,8 @@ void ALunarDig::TestAt(const FVector& Local, const FVector& LookLocal, bool bCle
 	PC->SetControlRotation((Look - (At + WreckTf.GetRotation().GetUpVector() * 60.f)).Rotation());
 }
 
-// lunar.digtest: vrak zvenku, uvnitř, magnet s detektorem, vysáté pruhy, konec POHŘEB (screenshoty Saved/Screenshots/dig_*.png)
-static FAutoConsoleCommandWithWorld GDigTest(TEXT("lunar.digtest"), TEXT("Dig / wreck / magnet test"),
+// lunar.wrecktest: vrak zvenku, uvnitř, magnet s detektorem, vysáté pruhy, konec POHŘEB (screenshoty Saved/Screenshots/dig_*.png)
+static FAutoConsoleCommandWithWorld GDigTest(TEXT("lunar.wrecktest"), TEXT("Dig / wreck / magnet test"),
 	FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* W)
 	{
 		static FTimerHandle H1; static int32 N = 0; N = 0;
