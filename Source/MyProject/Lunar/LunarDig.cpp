@@ -38,12 +38,16 @@ namespace
 	ADayNightDirector* DgDirector(UWorld* W) { return W && TActorIterator<ADayNightDirector>(W) ? *TActorIterator<ADayNightDirector>(W) : nullptr; }
 }
 
-// Test: pohled hráče daným světovým směrem. Na kouli má postava vlastní gravitaci, rotace ovladače je vůči ní (jinak by na odvrácené straně koukal do nebe).
+// Test: pohled hráče daným světovým směrem. Na planetě se kamera neřídí ovladačem: otočí se postava a nastaví sklon (PlanetPitch).
 static void DgLook(APlayerController* PC, APawn* Me, const FVector& WorldDir)
 {
-	const ACharacter* Ch = Cast<ACharacter>(Me);
-	const FQuat Q = WorldDir.GetSafeNormal().ToOrientationQuat();
-	PC->SetControlRotation(Ch && Ch->GetCharacterMovement() ? (Ch->GetCharacterMovement()->GetWorldToGravityTransform() * Q).Rotator() : Q.Rotator());
+	AMyProjectCharacter* Ch = Cast<AMyProjectCharacter>(Me);
+	const ALunarPlanet* Pl = TActorIterator<ALunarPlanet>(Me->GetWorld()) ? *TActorIterator<ALunarPlanet>(Me->GetWorld()) : nullptr;
+	if (!Ch || !Pl) { PC->SetControlRotation(WorldDir.Rotation()); return; }
+	const FVector Up = (Me->GetActorLocation() - Pl->Center()).GetSafeNormal(), D = WorldDir.GetSafeNormal();
+	const FVector Flat = (D - Up * FVector::DotProduct(D, Up)).GetSafeNormal();
+	if (!Flat.IsNearlyZero()) { Me->SetActorRotation(FRotationMatrix::MakeFromXZ(Flat, Up).Rotator()); }
+	Ch->PlanetLookDown(-FMath::RadiansToDegrees(FMath::Asin(FMath::Clamp(FVector::DotProduct(D, Up), -1.0, 1.0))));   // na planetě: natočení postavy + sklon kamery
 }
 
 ALunarDig::ALunarDig()
