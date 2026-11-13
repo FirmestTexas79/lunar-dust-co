@@ -113,6 +113,7 @@ void ALunarScribe::Tick(float Dt)
 	if (Pins.Num() == 0) { BuildBoard(); }
 	if (HauntSlot >= 0) // nástěnka: Písař je na místě, teď ho vyfotit do staré fotky a uklidit
 	{
+		if (Me) { Cam->HiddenActors.AddUnique(Me); }   // hráč nesmí stát ve „starém“ záběru
 		Cam->TextureTarget = Shots[HauntSlot]; Cam->SetWorldTransform(ShotPose[HauntSlot]); Cam->CaptureScene();
 		if (!bActive) { Body->SetVisibility(false); } else { Body->SetWorldLocation(Pos); }
 		UE_LOG(LogTemp, Display, TEXT("Lunar: haunt slot=%d"), HauntSlot); HauntSlot = -1;
