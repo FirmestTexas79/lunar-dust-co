@@ -575,7 +575,7 @@ bool ALunarBellwether::Draw(ALunarHUD* H)
 	UCanvas* C = H ? H->GetCv() : nullptr;
 	if (!C || !GEngine) { return false; }
 	const float SX = C->SizeX, SY = C->SizeY, S = SY / 720.f;
-	UFont* Font = GEngine->GetLargeFont();
+	UFont* Font = ALunarHUD::TermFont();
 	if (State == EBell::Ending) { DrawEnding(H, SX, SY); return true; }
 	if (State == EBell::Devour) { DrawDevour(H, SX, SY); return true; }
 	if (State == EBell::Contact) // chycení: bez HUDu, jen šum, vinětace a na konci tma
@@ -660,7 +660,7 @@ void ALunarBellwether::DrawEnding(ALunarHUD* H, float SX, float SY)
 
 bool ALunarBellwether::DrawDossier(ALunarHUD* H, float SX, float SY, float Tm, const FDossier& Dd)
 {
-	UFont* Font = GEngine->GetLargeFont();
+	UFont* Font = ALunarHUD::TermFont();
 	const float S = SY / 720.f;
 	// zrnitý, problikávající text jako z rozbité kazety
 	const bool bDrop = FMath::FRand() < 0.025f;                           // občas celý snímek vypadne
@@ -1049,7 +1049,7 @@ void ALunarBellwether::DrawDevour(ALunarHUD* H, float SX, float SY)
 {
 	const float S = SY / 720.f, Tm = DevT;
 	static UFont* Mono = LoadObject<UFont>(nullptr, TEXT("/Engine/EngineFonts/DroidSansMono.DroidSansMono"));
-	UFont* Font = Mono ? Mono : GEngine->GetLargeFont();
+	UFont* Font = Mono ? Mono : ALunarHUD::TermFont();
 	const FVector2D Mid(SX * 0.5f, SY * 0.5f);
 	auto Grain = [&](int32 N, float A) { for (int32 I = 0; I < N; ++I) { const float G = FMath::FRand(); H->DrawRect(FLinearColor(G, G, G, A), FMath::FRand() * SX, FMath::FRand() * SY, (1 + FMath::FRand() * 4) * S, 1.5f * S); } };
 	if (DevShot == 4 || DevShot == 8 || DevShot == 11) { H->DrawRect(FLinearColor::Black, 0, 0, SX, SY); Grain(120, 0.05f); return; }

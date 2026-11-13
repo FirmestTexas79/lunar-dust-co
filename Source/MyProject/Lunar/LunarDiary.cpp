@@ -113,7 +113,7 @@ bool ALunarDiary::Draw(ALunarHUD* H)
 	UCanvas* C = H ? H->GetCv() : nullptr;
 	if (C && GEngine && Reading >= 0 && !bOpen) // čtení útržku: papír uprostřed obrazovky
 	{
-		UFont* Fn = GEngine->GetLargeFont();
+		UFont* Fn = ALunarHUD::TermFont();
 		FRandomStream Rs(Reading * 131 + 7);                                            // každý útržek vypadá jinak, ale pořád stejně
 		const float S = C->SizeY / 720.f, W = 640.f * S;
 		FString Body = DyEntries[DyNote0 + Reading].Text;
@@ -146,7 +146,7 @@ bool ALunarDiary::Draw(ALunarHUD* H)
 	if (!bOpen || !C || !GEngine) { return false; }
 	const ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>();
 	const ALunarBasement* Bs = ALunarBasement::Get(GetWorld());
-	UFont* F = GEngine->GetLargeFont();
+	UFont* F = ALunarHUD::TermFont();
 	const float S = C->SizeY / 720.f, W = 1040.f * S, Hh = 600.f * S, X = (C->SizeX - W) * 0.5f, Y = (C->SizeY - Hh) * 0.5f, Pg = W * 0.5f;
 	auto TW = [&](const FString& T, float Sc) { float Tw = 0.f, Th = 0.f; H->GetTextSize(T, Tw, Th, F, Sc * S); return Tw; };
 	// zalomení textu do šířky; vrací y pod posledním řádkem

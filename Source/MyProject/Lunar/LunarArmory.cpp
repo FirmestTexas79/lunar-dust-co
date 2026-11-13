@@ -171,7 +171,7 @@ void ALunarArmory::DrawKey(ALunarHUD* H, const FVector& At, const FString& Label
 		H->DrawRect(FLinearColor(1.f, 0.6f, 0.2f, 0.8f * A), Dx > 0 ? Cx : Cx - L, Dy > 0 ? Cy : Cy - W, L, W);
 		H->DrawRect(FLinearColor(1.f, 0.6f, 0.2f, 0.8f * A), Dx > 0 ? Cx : Cx - W, Dy > 0 ? Cy : Cy - L, W, L);
 	}
-	UFont* F = GEngine->GetLargeFont();
+	UFont* F = ALunarHUD::TermFont();
 	float Tw = 0.f, Th = 0.f;
 	H->GetTextSize(TEXT("E"), Tw, Th, F, 1.1f * S);
 	H->DrawText(TEXT("E"), FLinearColor(1.f, 1.f, 1.f, A), X + (K - Tw) * 0.5f, Y + (K * 0.74f - Th) * 0.5f + 2.f * S, F, 1.1f * S);

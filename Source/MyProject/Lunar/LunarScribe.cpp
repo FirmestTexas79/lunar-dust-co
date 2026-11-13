@@ -427,7 +427,7 @@ bool ALunarScribe::Draw(ALunarHUD* H)
 	H->DrawRect(FLinearColor(0.93f, 0.91f, 0.86f, A), X, Y, W, W + 54.f * S);
 	const float G = FMath::Lerp(0.08f, 1.f, Dev);
 	H->DrawTexture(Photo, X + 12.f * S, Y + 12.f * S, W - 24.f * S, W - 24.f * S, 0.f, 0.f, 1.f, 1.f, FLinearColor(G, G * 0.97f, G * 0.9f, A));
-	H->DrawText(PhotoCap, FLinearColor(0.1f, 0.1f, 0.15f, A), X + 16.f * S, Y + W - 2.f * S, GEngine->GetLargeFont(), 0.7f * S);
+	H->DrawText(PhotoCap, FLinearColor(0.1f, 0.1f, 0.15f, A), X + 16.f * S, Y + W - 2.f * S, ALunarHUD::TermFont(), 0.7f * S);
 	return false;
 }
 

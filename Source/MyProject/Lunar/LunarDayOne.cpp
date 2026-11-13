@@ -133,7 +133,7 @@ bool ALunarDayOne::Draw(ALunarHUD* H)
 {
 	UCanvas* C = H ? H->GetCv() : nullptr;
 	if (!bActive || !C || !GEngine) { return false; }
-	UFont* F = GEngine->GetLargeFont();
+	UFont* F = ALunarHUD::TermFont();
 	const float SX = C->SizeX, SY = C->SizeY, S = SY / 720.f;
 	float Tw = 0.f, Th = 0.f;
 	if (Phase == 2) // tma, „o 212 dní později“, titulky, menu

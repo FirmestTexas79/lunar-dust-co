@@ -18,6 +18,8 @@ public:
 	UTexture2D* UiTex(const TCHAR* Name);
 	/** Achievement: 0 = konec hry (odlet s Muskem), 1 = objevena Lenka Blue. Pamatuje se v GameUserSettings.ini (přežije i reset savu), ukáže se jednou jako vyskakovací okno. */
 	static void Achieve(int32 Id);
+	/** Písmo celé hry: VT323 (terminál, plná čeština) z UI/Fonts za běhu, velké (44 px). Bez souboru záložní Roboto. */
+	static class UFont* TermFont();
 	/** Plátno pro cizí překryvy (konec hry, sklep): AHUD::Canvas je chráněné. */
 	class UCanvas* GetCv() const { return Canvas; }
 

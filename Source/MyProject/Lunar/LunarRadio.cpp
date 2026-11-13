@@ -268,7 +268,7 @@ bool ALunarRadio::Draw(ALunarHUD* H)
 	UCanvas* C = H ? H->GetCv() : nullptr;
 	if (!C || !GEngine) { return false; }
 	if (EndStart > 0.0) { return DrawEnd(H); }
-	UFont* F = GEngine->GetLargeFont();
+	UFont* F = ALunarHUD::TermFont();
 	const float SX = C->SizeX, SY = C->SizeY, S = SY / 720.f;
 	auto Wrap = [&](const FString& Tx, float Sc, float MaxW, TArray<FString>& Lines)
 	{
@@ -353,7 +353,7 @@ static FAutoConsoleCommandWithWorldAndArgs GRadioTest(TEXT("lunar.radiotest"), T
 // Tomáš poděkuje a spis SPRÁVCE. Pak znovu načíst úroveň bez uložení (jako ostatní skryté konce).
 bool ALunarRadio::DrawEnd(ALunarHUD* H)
 {
-	UCanvas* C = H->GetCv(); UFont* F = GEngine->GetLargeFont();
+	UCanvas* C = H->GetCv(); UFont* F = ALunarHUD::TermFont();
 	const float SX = C->SizeX, SY = C->SizeY, S = SY / 720.f, Tm = static_cast<float>(FPlatformTime::Seconds() - EndStart);
 	H->DrawRect(FLinearColor(0.f, 0.f, 0.f), 0, 0, SX, SY);
 	auto Say = [&](const TCHAR* Snd, const TCHAR* Txt) { if (Voice) { if (USoundBase* Sn = LunarAudio::Load(Snd)) { Voice->SetSound(Sn); Voice->Play(); EndPhaseAt = Tm + Sn->GetDuration() + 1.5f; } else { EndPhaseAt = Tm + 6.f; } } Sub = Txt; };

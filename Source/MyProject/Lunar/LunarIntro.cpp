@@ -145,7 +145,7 @@ bool ALunarIntro::Draw(ALunarHUD* H)
 	if (!C || !GEngine || !Eco) { return false; }
 	const float SX = C->SizeX, SY = C->SizeY, S = SY / 720.f;
 	static UFont* Mono = LoadObject<UFont>(nullptr, TEXT("/Engine/EngineFonts/DroidSansMono.DroidSansMono"));
-	UFont* Big = GEngine->GetLargeFont();
+	UFont* Big = ALunarHUD::TermFont();
 	UFont* F = Mono ? Mono : Big;
 	auto TW = [&](const FString& Tx, UFont* Fn, float Sc) { float W = 0.f, Hh = 0.f; H->GetTextSize(Tx, W, Hh, Fn, Sc * S); return W; };
 	if (T < 0.f) // nápověda dole

@@ -478,7 +478,7 @@ bool ALunarBasement::Draw(ALunarHUD* H)
 {
 	UCanvas* C = H ? H->GetCv() : nullptr;
 	if (!C || !GEngine) { return false; }
-	UFont* Font = GEngine->GetLargeFont();
+	UFont* Font = ALunarHUD::TermFont();
 	const float SX = C->SizeX, SY = C->SizeY, S = SY / 720.f;
 	auto TW = [&](const FString& T, float Sc) { float W = 0.f, Hh = 0.f; H->GetTextSize(T, W, Hh, Font, Sc * S); return W; };
 	auto Txt = [&](const FString& T, float X, float Y, const FLinearColor& Col, float Sc) { H->DrawText(T, FLinearColor(0, 0, 0, Col.A), X + 2 * S, Y + 2 * S, Font, Sc * S); H->DrawText(T, Col, X, Y, Font, Sc * S); };

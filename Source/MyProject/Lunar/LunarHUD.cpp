@@ -49,6 +49,9 @@
 #include "HAL/IConsoleManager.h"
 #include "UnrealClient.h"
 #include "TimerManager.h"
+#include "Engine/Font.h"
+#include "Fonts/CompositeFont.h"
+#include "UObject/StrongObjectPtr.h"
 #include "Containers/Ticker.h"
 
 UTexture2D* ALunarHUD::UiTex(const TCHAR* Name)
@@ -65,6 +68,22 @@ namespace { double GAchT = -1.0; int32 GAchId = 0; const TCHAR* const GAchIcon[8
 	const TCHAR* const GAchName[8] = { TEXT("Odlet s Elonem"), TEXT("Objevila jsi Lenku Blue"), TEXT("Královrah"), TEXT("Pohlcen"), TEXT("Rozpuštěn"), TEXT("Poslední píseň"), TEXT("Správce"), TEXT("Písař") };
 	const TCHAR* const GAchText[8] = { TEXT("Dokonči hru: odleť s Elonem."), TEXT("Najdi tajný sklep pod základnou."), TEXT("Zabij pavoučí královnu na odvrácené straně Měsíce."), TEXT("Skrytý konec: něco tě potřetí dostihlo."), TEXT("Skrytý konec: ochutnal jsi, co rostlo mezi hvězdami."), TEXT("Najdi Lenčiny tři kazety a vyslechni ji do konce."), TEXT("Skrytý konec: převzal jsi směnu na rádiu."), TEXT("Skrytý konec: vyfotil jsi, kdo píše do prachu.") };
 	constexpr int32 GAchN = 8; }
+
+UFont* ALunarHUD::TermFont()
+{
+	static TStrongObjectPtr<UFont> F;
+	if (!F.IsValid())
+	{
+		const FString File = FPaths::ConvertRelativePathToFull(FPaths::ProjectDir() / TEXT("UI/Fonts/VT323-Regular.ttf"));
+		if (!FPaths::FileExists(File)) { return GEngine ? GEngine->GetLargeFont() : nullptr; }
+		UFont* Nf = NewObject<UFont>(GetTransientPackage());
+		Nf->FontCacheType = EFontCacheType::Runtime;
+		Nf->LegacyFontSize = 44;
+		Nf->CompositeFont.DefaultTypeface.Fonts.Add(FTypefaceEntry(TEXT("Regular"), File, EFontHinting::None, EFontLoadingPolicy::LazyLoad));
+		F.Reset(Nf);
+	}
+	return F.Get();
+}
 
 void ALunarHUD::Achieve(int32 Id)
 {
@@ -126,7 +145,7 @@ void ALunarHUD::DrawHUD()
 	{
 		int32 Mask = 0; GConfig->GetInt(TEXT("Lunar"), TEXT("Ach"), Mask, GGameUserSettingsIni);
 		const float S = Canvas->SizeY / 720.f, W = 520.f * S, RowH = 92.f * S, Hh = 100.f * S + RowH * GAchN, X = (Canvas->SizeX - W) * 0.5f, Y = (Canvas->SizeY - Hh) * 0.5f;
-		UFont* F = GEngine->GetLargeFont();
+		UFont* F = ALunarHUD::TermFont();
 		int32 Got = 0; for (int32 K = 0; K < GAchN; ++K) { Got += (Mask & (1 << K)) ? 1 : 0; }
 		DrawRect(FLinearColor(0.02f, 0.02f, 0.03f, 0.96f), X - 4.f * S, Y - 4.f * S, W + 8.f * S, Hh + 8.f * S);
 		DrawRect(FLinearColor(0.16f, 0.17f, 0.18f, 1.f), X, Y, W, Hh);
@@ -149,7 +168,7 @@ void ALunarHUD::DrawHUD()
 	if (const double Age = FPlatformTime::Seconds() - GAchT; GAchT > 0.0 && Age < 6.0) // achievement vpravo nahoře, před ostatními překryvy
 	{
 		const float S = Canvas->SizeY / 720.f, A = FMath::Clamp(FMath::Min(Age, 6.0 - Age) * 3.0, 0.0, 1.0), W = 380.f * S, Hh = 96.f * S, X = Canvas->SizeX - W - 24.f * S, Y = 70.f * S - (1.f - A) * 40.f * S;
-		UFont* F = GEngine->GetLargeFont();
+		UFont* F = ALunarHUD::TermFont();
 		DrawRect(FLinearColor(0.02f, 0.02f, 0.03f, 0.92f * A), X - 3.f * S, Y - 3.f * S, W + 6.f * S, Hh + 6.f * S);
 		DrawRect(FLinearColor(0.95f, 0.78f, 0.3f, A), X, Y, W, Hh);
 		DrawRect(FLinearColor(0.06f, 0.06f, 0.08f, A), X + 3.f * S, Y + 3.f * S, W - 6.f * S, Hh - 6.f * S);
@@ -160,17 +179,17 @@ void ALunarHUD::DrawHUD()
 	}
 
 	const float S = Canvas->SizeY / 720.f;
-	UFont* Font = GEngine->GetLargeFont();
+	UFont* Font = ALunarHUD::TermFont();
 	// paleta (stejná jako ikony v Tools/make_ui_icons.py): tmavé grafitové panely do modra, oranžová značky, zlatá pro kredity
 	// (barvy jsou lineární, plátno je převádí do sRGB: 0.03 vypadá jako tmavě šedá 47/255)
 	// HUD v2 (Tools/make_ui_crt.py): panely nesou barvu v textuře (Panel = bílý odstín), text v teplém fosforu, akcent jantar
 	const FLinearColor Panel(1.f, 1.f, 1.f, 0.96f), PanelFlat(0.02f, 0.022f, 0.018f, 0.94f), Row(0.04f, 0.033f, 0.02f, 0.62f), Light(0.93f, 0.88f, 0.74f),
-		Dim(0.48f, 0.45f, 0.38f), Orange(1.f, 0.55f, 0.1f), Blue(0.3f, 0.6f, 0.9f), Green(0.45f, 0.95f, 0.5f),
+		Dim(0.66f, 0.6f, 0.48f), Orange(1.f, 0.55f, 0.1f), Blue(0.3f, 0.6f, 0.9f), Green(0.45f, 0.95f, 0.5f),
 		Dark(0.012f, 0.012f, 0.01f), Border(0.42f, 0.35f, 0.24f), Red(0.92f, 0.22f, 0.12f),
 		Header(0.07f, 0.045f, 0.015f), Chip(0.008f, 0.008f, 0.006f, 0.9f), Cyan(0.4f, 0.78f, 0.96f);
 
 	auto Rect = [&](const FLinearColor& C, float X, float Y, float W, float H) { DrawRect(C, X * S, Y * S, W * S, H * S); };
-	auto Text = [&](const FString& T, float X, float Y, const FLinearColor& C, float Scale) { DrawText(T, C, X * S, Y * S, Font, Scale * S); };
+	auto Text = [&](const FString& T, float X, float Y, const FLinearColor& C, float Scale) { DrawText(T, FLinearColor(0.f, 0.f, 0.f, C.A * 0.75f), X * S + 1.5f * S, Y * S + 1.5f * S, Font, Scale * S); DrawText(T, C, X * S, Y * S, Font, Scale * S); };   // stín pro čitelnost přes scénu
 	// zaoblené panely z dlaždice 96 px (rohy 24 px) roztažené na 9 dílů; bez textury záložně obyčejný obdélník
 	auto Nine = [&](const TCHAR* Name, const FLinearColor& C, float X, float Y, float W, float H, float R) -> bool
 	{
@@ -554,7 +573,7 @@ void ALunarHUD::DrawHUD()
 		const float Fr = Boss->BossHealthFrac(), DtB = static_cast<float>(FMath::Min(NowB - Seen, 0.1)); Seen = NowB;
 		Trail = Fr > Trail ? Fr : FMath::FInterpTo(Trail, Fr, DtB, 1.6f);                                     // bledá stopa ubraných životů
 		const float Sb = Canvas->SizeY / 720.f, W = 560.f * Sb, Hb = 9.f * Sb, X = (Canvas->SizeX - W) * 0.5f, Y = 575.f * Sb;
-		UFont* F = GEngine->GetLargeFont();
+		UFont* F = ALunarHUD::TermFont();
 		const FString Name = TEXT("K R Á L O V N A   S N O V A Č Ů");
 		float Tw = 0.f, Th = 0.f; GetTextSize(Name, Tw, Th, F, 0.55f * Sb);
 		DrawText(Name, FLinearColor(0, 0, 0, 0.8f), X + 2.f * Sb, Y - Th - 4.f * Sb + 2.f * Sb, F, 0.55f * Sb);

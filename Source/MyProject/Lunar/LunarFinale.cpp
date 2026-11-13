@@ -627,7 +627,7 @@ bool ALunarFinale::Draw(ALunarHUD* H)
 {
 	UCanvas* C = H ? H->GetCv() : nullptr;
 	if (!C || !GEngine) { return bCam; }
-	UFont* Font = GEngine->GetLargeFont();
+	UFont* Font = ALunarHUD::TermFont();
 	const float SX = C->SizeX, SY = C->SizeY, S = SY / 720.f;
 	auto Txt = [&](const FString& T, float X, float Y, const FLinearColor& Col, float Sc, bool bShadow = true)
 	{

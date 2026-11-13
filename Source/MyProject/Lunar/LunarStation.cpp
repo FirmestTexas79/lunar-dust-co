@@ -708,7 +708,7 @@ bool ALunarStation::DrawLost(ALunarHUD* H) const
 	UCanvas* C = H ? H->GetCv() : nullptr;
 	const ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>();
 	if (!bLostOpen || !C || !Eco || !GEngine) { return false; }
-	UFont* F = GEngine->GetLargeFont();
+	UFont* F = ALunarHUD::TermFont();
 	const float S = C->SizeY / 720.f, W = 860.f * S, Hh = 560.f * S, X = (C->SizeX - W) * 0.5f, Y = (C->SizeY - Hh) * 0.5f;
 	const int32 M = Eco->GetLevel(LostLvl);
 	int32 Got = 0; for (int32 I = 0; I < 8; ++I) { Got += (M >> I) & 1; }

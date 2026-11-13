@@ -234,7 +234,7 @@ bool ALunarHideSpot::Draw(ALunarHUD* H)
 		for (const float X : { SX * 0.22f, SX * 0.71f }) { H->DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.9f), X + Jx, Y0, SX * 0.07f, Y1 - Y0); } // kola
 	}
 	if (bHoldBreath) { for (int32 K = 0; K < 8; ++K) { const float E = (0.03f + 0.02f * K) * SX; H->DrawRect(FLinearColor(0, 0, 0, 0.1f), 0, 0, E, SY); H->DrawRect(FLinearColor(0, 0, 0, 0.1f), SX - E, 0, E, SY); } }
-	UFont* F = GEngine->GetLargeFont();
+	UFont* F = ALunarHUD::TermFont();
 	const FString Hint = TEXT("[E] vylézt     [MEZERNÍK] zadržet dech");
 	float Tw = 0.f, Th = 0.f; H->GetTextSize(Hint, Tw, Th, F, 0.85f * S);
 	H->DrawText(Hint, FLinearColor(0.85f, 0.85f, 0.85f, InT < 6.f ? 0.95f : 0.6f), (SX - Tw) * 0.5f, SY - 80 * S, F, 0.85f * S);
