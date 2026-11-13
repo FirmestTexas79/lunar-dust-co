@@ -147,7 +147,8 @@ static FAutoConsoleCommandWithWorld GLevTest(TEXT("lunar.leviathantest"), TEXT("
 			auto Shot = [&](const TCHAR* Nm) { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Screenshots/lev_%02d_%s.png"), N, Nm), true, false); };
 			if (!L) { return; }
 			if (N == 1) { GEngine->Exec(W, TEXT("lunar.night")); GEngine->Exec(W, TEXT("lunar.dig ash")); }
-			if (N == 3) { L->StartPeek(); }
+			auto LookUp = [&](float Deg) { if (APlayerController* PC = W->GetFirstPlayerController()) { if (AMyProjectCharacter* Me = Cast<AMyProjectCharacter>(PC->GetPawn())) { Me->PlanetLookDown(-Deg); } } };
+			if (N == 3) { LookUp(4.f); L->StartPeek(); }
 			if (N == 6) { Shot(TEXT("peek_rise")); }
 			if (N == 10) { Shot(TEXT("peek_stare")); }
 			if (N == 13) // vyrytý obrazec pod prachem: z výšky dolů (testovací pozice má Měsíc skoro celý uklizený)
@@ -165,7 +166,7 @@ static FAutoConsoleCommandWithWorld GLevTest(TEXT("lunar.leviathantest"), TEXT("
 				}
 			}
 			if (N == 14) { Shot(TEXT("glyph")); }
-			if (N == 20) { L->StartFly(true); L->T = 24.f; }
+			if (N == 20) { LookUp(14.f); L->StartFly(true); L->T = 24.f; }
 			if (N == 22) { Shot(TEXT("fly")); }
 			if (N == 23) { if (!GIsEditor) { FPlatformMisc::RequestExit(false); } }
 		}), 1.5f, true, 4.f);
