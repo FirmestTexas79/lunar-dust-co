@@ -471,19 +471,25 @@ static FAutoConsoleCommandWithWorld GVaultTest(TEXT("lunar.vaulttest"), TEXT("Va
 			case 15: GEngine->Exec(W, TEXT("ShowFlag.StaticMeshes 1")); GEngine->Exec(W, TEXT("ShowFlag.Translucency 0")); break;
 			case 16: Shot(TEXT("notransl")); break;
 			case 17: GEngine->Exec(W, TEXT("ShowFlag.Translucency 1")); V->PlaceLocal(FVector(-941.f, -284.f, -516.f), VCryst[0], false, 15.f); break;
-			case 18: Shot(TEXT("crystal")); V->PlaceLocal(FVector(-1100.f, -360.f, -1750.f), FVector(-1500.f, 0.f, -2000.f), false, 0.f); break;
-			case 19: Shot(TEXT("passage")); V->GoDoor(); break;
-			case 21: Shot(TEXT("door")); V->OpenNow(); break;
-			case 25: Shot(TEXT("spin")); break;
-			case 31: Shot(TEXT("detach")); V->PlaceLocal(FVector(380.f, 0.f, 420.f), VOrrery, true, -30.f); break;
-			case 35: Shot(TEXT("orrery")); V->GoBook(); break;
-			case 37: Shot(TEXT("pedestal")); V->StartBook(); break;
-			case 40: Shot(TEXT("pages")); break;
-			case 43: Shot(TEXT("rift")); break;
-			case 46: Shot(TEXT("elder")); break;
-			case 47: V->PlaceLocal(FVector(-20.f, 330.f, 165.f), FVector(-260.f, 0.f, 420.f), true, -8.f); break;
-			case 49: Shot(TEXT("elder_side")); break;
-			case 50:
+			case 18: Shot(TEXT("crystal")); break;
+			case 19: V->PlaceLocal(FVector(-1100.f, -360.f, -1750.f), FVector(-1500.f, 0.f, -2000.f), false, 0.f); break;
+			case 20: Shot(TEXT("passage")); break;
+			case 21: V->GoDoor(); break;
+			case 22: Shot(TEXT("door")); break;
+			case 23: V->OpenNow(); break;
+			case 27: Shot(TEXT("spin")); break;
+			case 34: Shot(TEXT("detach")); break;
+			case 37: V->PlaceLocal(FVector(380.f, 0.f, 420.f), VOrrery, true, -30.f); break;
+			case 38: Shot(TEXT("orrery")); break;
+			case 39: V->GoBook(); break;
+			case 40: Shot(TEXT("pedestal")); break;
+			case 41: V->StartBook(); break;
+			case 44: Shot(TEXT("pages")); break;
+			case 47: Shot(TEXT("rift")); break;
+			case 50: Shot(TEXT("elder")); break;
+			case 51: V->PlaceLocal(FVector(-20.f, 330.f, 165.f), FVector(-260.f, 0.f, 420.f), true, -8.f); break;
+			case 52: Shot(TEXT("elder_side")); break;
+			case 53:
 			{
 				const APawn* Me = W->GetFirstPlayerController() ? W->GetFirstPlayerController()->GetPawn() : nullptr;
 				UE_LOG(LogTemp, Display, TEXT("Lunar: vaulttest state=%d phase=%d line=%d me=%s"), V->State, V->Phase, V->Line, Me ? *Me->GetActorLocation().ToString() : TEXT("-"));
