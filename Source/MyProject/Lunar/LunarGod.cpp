@@ -284,9 +284,7 @@ static FAutoConsoleCommandWithWorld GPerfTest(TEXT("lunar.perftest"), TEXT("FPS 
 			int32 En = 0; for (TActorIterator<AActor> It(W); It; ++It) { En += It->GetClass()->GetName().Contains(TEXT("EnemyUnit")) ? 1 : 0; }
 			UE_LOG(LogTemp, Display, TEXT("Lunar: perf t=%d fps=%.1f enemies=%d"), N, Fr > 0 ? Fr / FMath::Max(Acc, 0.001) : 0.0, En);
 			Acc = 0.0; Fr = 0;
-			if (N == 30) { GEngine->Exec(W, TEXT("ProfileGPU")); }
-			if (N == 31) { GEngine->Exec(W, TEXT("stat dumpframe -ms=0.3 -root=RenderThread")); }
-			if (N == 32) { GEngine->Exec(W, TEXT("ShowFlag.Lighting 0")); } if (N == 36) { GEngine->Exec(W, TEXT("ShowFlag.Lighting 1")); GEngine->Exec(W, TEXT("r.ScreenPercentage 25")); } if (N == 40) { GEngine->Exec(W, TEXT("r.ScreenPercentage 100")); }
-			if (N == 44) { FWorldDelegates::OnWorldPostActorTick.Remove(TickH); W->GetTimerManager().ClearTimer(H1); GEngine->Exec(W, TEXT("quit")); }
+			if (N == 85) { GEngine->Exec(W, TEXT("stat dumpframe -ms=0.5")); }
+			if (N == 100) { FWorldDelegates::OnWorldPostActorTick.Remove(TickH); W->GetTimerManager().ClearTimer(H1); GEngine->Exec(W, TEXT("quit")); }
 		}), 1.f, true);
 	}));

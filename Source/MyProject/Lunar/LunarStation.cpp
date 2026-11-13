@@ -1385,10 +1385,13 @@ void ALunarStation::Tick(float Dt)
 	{
 		const int32 Days = FMath::Clamp(PodToday(GetWorld()), 1, 60);
 		FString T; for (int32 I = 1; I <= Days; ++I) { T += (I % 5 == 0) ? TEXT("/ ") : TEXT("|"); }
-		PodTallyTx->SetText(FText::FromString(T));
+		if (Days != PodDaysShown)   // jen při změně dne: SetText přestaví render stav
+		{
+			PodDaysShown = Days; PodTallyTx->SetText(FText::FromString(T));
+			for (int32 I = 0; I < PodNoteTx.Num(); ++I) { PodNoteTx[I]->SetText(FText::FromString(I < Days - 1 ? PodNoteText[I] : FString())); }
+		}
 		const ADayNightDirector* DN = TActorIterator<ADayNightDirector>(GetWorld()) ? *TActorIterator<ADayNightDirector>(GetWorld()) : nullptr;
 		const APawn* Pw = GetWorld()->GetFirstPlayerController() ? GetWorld()->GetFirstPlayerController()->GetPawn() : nullptr;
-		for (int32 I = 0; I < PodNoteTx.Num(); ++I) { PodNoteTx[I]->SetText(FText::FromString(I < Days - 1 ? PodNoteText[I] : FString())); }
 		if (MirrorCap && Pw && FVector::Dist(Pw->GetActorLocation(), PodCrate->GetComponentLocation()) < 420.f) // v kapsli: zrcadlo žije
 		{
 			if ((MirrorT -= Dt) < 0.f) { MirrorT = 0.08f; MirrorCap->CaptureScene(); }

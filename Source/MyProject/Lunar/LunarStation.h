@@ -113,6 +113,7 @@ private:
 	UPROPERTY() TArray<UStaticMeshComponent*> Statics;          // šum na monitorech
 	UPROPERTY() TArray<class UTextRenderComponent*> PodNoteTx; TArray<FString> PodNoteText;
 	UPROPERTY() class UTextRenderComponent* PodTallyTx = nullptr;
+	int32 PodDaysShown = -1;
 	float MirrorT = 0.f, GhostT = -1.f, InPodT = 0.f, CreepT = 0.f, CreepCool = 60.f, PAT = 120.f;
 	float Glitch[2] = { 0.f, 0.f };
 	bool bBackNight = false, bOutNight = false;

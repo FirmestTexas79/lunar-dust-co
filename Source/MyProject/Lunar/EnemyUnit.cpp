@@ -774,7 +774,9 @@ void AEnemyUnit::TickSpider(float Dt)
 	}
 	const FVector GoalP = bRetreat ? Home : TPos;
 	Repath -= Dt;
-	if (!bChasePlayer && !bHunt && (Repath <= 0.f || Path.Num() == 0 || FVector::Dist(Path.Last(), GoalP) > 500.0)) { PlanPath(GoalP); }
+	// ponytail: A* (až 7000 kroků) nejvýš jednou za 0,5 s na pavouka. Dřív se při nedosažitelném cíli (zavřená základna) plánovalo KAŽDÝ snímek
+	const bool bStale = Path.Num() == 0 || FVector::Dist(Path.Last(), GoalP) > 500.0;
+	if (!bChasePlayer && !bHunt && (Repath <= 0.f || (bStale && Repath < 2.f))) { PlanPath(GoalP); }
 	while (PathI < Path.Num() - 1 && FVector::Dist(Pos, Path[PathI]) < 230.0) { ++PathI; }
 	const FVector Way = !bChasePlayer && !bHunt && Path.IsValidIndex(PathI) ? Path[PathI] : GoalP;
 	FVector Dir = Way - Pos; Dir -= Up * FVector::DotProduct(Dir, Up); Dir = Dir.GetSafeNormal();
