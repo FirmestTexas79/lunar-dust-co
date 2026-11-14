@@ -16,6 +16,12 @@
 #include "Engine/Engine.h"
 #include "UnrealClient.h"
 #include "TimerManager.h"
+#include "Lunar/LunarHUD.h"
+#include "Lunar/LunarAmbience.h"
+#include "Engine/DirectionalLight.h"
+#include "Components/SpotLightComponent.h"
+
+float ALunarLeviathan::SunShade = 1.f;
 
 ALunarLeviathan::ALunarLeviathan()
 {
@@ -64,13 +70,22 @@ void ALunarLeviathan::StartFly(bool bAhead)
 	APawn* Me; FVector P, U;
 	if (!Frame(Me, P, U)) { return; }
 	FVector Away = bAhead ? Me->GetActorForwardVector() : FMath::VRand();
+	// ve dne proletí přímo před Sluncem: na pár vteřin zastíní Měsíc i základnu
+	const ADirectionalLight* SunA = TActorIterator<ADirectionalLight>(GetWorld()) ? *TActorIterator<ADirectionalLight>(GetWorld()) : nullptr;
+	const ADayNightDirector* DN = TActorIterator<ADayNightDirector>(GetWorld()) ? *TActorIterator<ADayNightDirector>(GetWorld()) : nullptr;
+	const FVector ToSun = SunA ? -SunA->GetActorForwardVector() : U;
+	const bool bSun = !bAhead && SunA && DN && !DN->IsDark() && FVector::DotProduct(ToSun, U) > 0.2f;
+	if (bSun) { Away = ToSun; }
 	Away = (Away - U * FVector::DotProduct(Away, U)).GetSafeNormal();
+	if (Away.IsNearlyZero()) { Away = FVector::CrossProduct(U, FVector::RightVector).GetSafeNormal(); }
 	const FVector S = FVector::CrossProduct(U, Away);
 	// oblouk přes oblohu: začne nízko nad obzorem, přepluje vysoko nad hlavou (asi 900 m) a zmizí za obzorem na druhé straně
-	const FVector Mid = P + U * 90000.f + Away * 45000.f;
+	const FVector Mid = bSun ? P + ToSun * 95000.f : P + U * 90000.f + Away * 45000.f;   // střed oblouku, kterým projde hlava
 	From = Mid - S * 420000.f - U * 60000.f + Away * 120000.f; To = Mid + S * 420000.f - U * 60000.f - Away * 60000.f;
-	Ctrl = Mid + U * 40000.f; Up = U; Side = S; Face = -Away;
+	Ctrl = Mid * 2.f - (From + To) * 0.5f;   // Bézierova křivka projde v půlce přesně bodem Mid
+	Up = U; Side = S; Face = -Away;
 	Mode = 1; T = 0.f; Len = 80.f;   // pomalu: 80 s
+	Prog = 0.f; Speed = 1.f; Look = 0.f; LitT = 0.f; StareT = -1.f; bNoticed = false;
 	SetActorScale3D(FVector(1.f));
 	Show(false); ShowFlyer(true); TickFlyer();
 	LunarAudio::Play2D(this, TEXT("SFX_Leviathan"), 0.55f, 0.85f);
@@ -117,7 +132,7 @@ void ALunarLeviathan::TickFlyer()
 {
 	if (!FHead) { return; }
 	const float S = FScale, SegL = 600.f * S, PathLen = FMath::Max(1.f, float(FVector::Dist(From, Ctrl) + FVector::Dist(Ctrl, To)));
-	const float AHead = FMath::Lerp(-0.08f, 1.25f, T / Len);
+	const float AHead = FMath::Lerp(-0.08f, 1.25f, Prog / Len);
 	const int32 N = FSegs.Num();
 	TArray<FVector> Pts; Pts.SetNum(N + 2);
 	float Acc = 0.f;
@@ -133,13 +148,18 @@ void ALunarLeviathan::TickFlyer()
 	const float Bank = 12.f * FMath::Sin(T * 0.25f);
 	auto Orient = [&](const FVector& Dir) { return FQuat(Dir, FMath::DegreesToRadians(Bank)) * FRotationMatrix::MakeFromXZ(Dir, Up).ToQuat(); };
 	// hlava: dívá se mírně dolů (k Měsíci), pomalu kývá
-	const FVector HD = (Pts[0] - Pts[1]).GetSafeNormal();
+	FVector HD = (Pts[0] - Pts[1]).GetSafeNormal();
+	if (Look > 0.f) // všiml si tě: hlava se pomalu stočí k hráči
+	{
+		FVector Eye; FRotator R;
+		if (const APlayerController* PC = GetWorld()->GetFirstPlayerController()) { PC->GetPlayerViewPoint(Eye, R); HD = FMath::Lerp(HD, (Eye - Pts[0]).GetSafeNormal(), Look * 0.85f).GetSafeNormal(); }
+	}
 	const FQuat HQ = Orient(HD) * FQuat(FVector::RightVector, FMath::DegreesToRadians(8.f + 6.f * FMath::Sin(T * 0.5f)));
 	FHead->SetWorldLocationAndRotation(Pts[0], HQ); FHead->SetWorldScale3D(FVector(S * 1.3f));
-	const float JawOpen = FMath::Max(0.f, FMath::Sin(T * 0.22f)) * 22.f;
+	const float JawOpen = FMath::Max(FMath::Max(0.f, FMath::Sin(T * 0.22f)) * 22.f, Look * 34.f);
 	FJaw->SetWorldLocationAndRotation(Pts[0] + HQ.RotateVector(FVector(0.f, 0.f, -160.f)) * S, HQ * FQuat(FVector::RightVector, FMath::DegreesToRadians(JawOpen))); FJaw->SetWorldScale3D(FVector(S * 1.3f));
 	static const FVector EyeL[6] = { FVector(650.f, 210.f, 40.f), FVector(520.f, 210.f, 15.f), FVector(390.f, 210.f, -10.f), FVector(650.f, -210.f, 40.f), FVector(520.f, -210.f, 15.f), FVector(390.f, -210.f, -10.f) };
-	for (int32 K = 0; K < 6; ++K) { FEyes[K]->SetWorldLocation(Pts[0] + HQ.RotateVector(EyeL[K] * 1.3f) * S); FEyes[K]->SetWorldScale3D(FVector(0.55f * S * (K % 3 == 0 ? 1.4f : 1.f))); }
+	for (int32 K = 0; K < 6; ++K) { FEyes[K]->SetWorldLocation(Pts[0] + HQ.RotateVector(EyeL[K] * 1.3f) * S); FEyes[K]->SetWorldScale3D(FVector(0.55f * S * (K % 3 == 0 ? 1.4f : 1.f) * (1.f + 1.1f * Look))); }
 	for (int32 I = 0; I < N; ++I)
 	{
 		const float Taper = 1.f - 0.5f * float(I) / N;
@@ -160,6 +180,23 @@ void ALunarLeviathan::TickFlyer()
 	}
 	(void)Fwd0;
 	const float Dt = GetWorld()->GetDeltaSeconds();
+	// stín: tělo zakryje Slunce (úhlová velikost článku proti směru ke Slunci)
+	bool bCover = false;
+	const ADirectionalLight* SunA = TActorIterator<ADirectionalLight>(GetWorld()) ? *TActorIterator<ADirectionalLight>(GetWorld()) : nullptr;
+	FVector Eye; FRotator ER;
+	if (SunA && GetWorld()->GetFirstPlayerController())
+	{
+		GetWorld()->GetFirstPlayerController()->GetPlayerViewPoint(Eye, ER);
+		const FVector ToSun = -SunA->GetActorForwardVector();
+		for (int32 I = 0; I < N + 1 && !bCover; ++I)
+		{
+			const FVector V = Pts[I] - Eye; const float D = V.Size();
+			bCover = D > 1.f && FMath::Acos(FMath::Clamp(FVector::DotProduct(V / D, ToSun), -1.f, 1.f)) < FMath::Atan(380.f * S / D);
+		}
+	}
+	if (bCover && ShadeT <= 0.f) { if (ALunarAmbience* Am = ALunarAmbience::Get(GetWorld())) { Am->TestFlicker(); } LunarAudio::Play2D(this, TEXT("SFX_Leviathan"), 0.5f, 0.45f); }
+	ShadeT = bCover ? 1.f : ShadeT - Dt;
+	SunShade = FMath::FInterpTo(SunShade, bCover ? 0.06f : 1.f, Dt, bCover ? 3.f : 1.2f);
 	for (const float Ts : { 26.f, 44.f }) { if (T >= Ts && T - Dt < Ts) { LunarAudio::Play2D(this, TEXT("SFX_Leviathan"), 0.7f, 0.5f); } }   // hluboký zpěv, když je nad hlavou
 }
 
@@ -212,7 +249,33 @@ void ALunarLeviathan::Tick(float Dt)
 	T += Dt;
 	const float A = FMath::Clamp(T / Len, 0.f, 1.f);
 	FVector Loc;
-	if (Mode == 1) { TickFlyer(); if (T >= Len) { Mode = 0; ShowFlyer(false); } return; }
+	if (Mode == 1)
+	{
+		AMyProjectCharacter* Ch = Cast<AMyProjectCharacter>(Me);
+		if (!bNoticed && Ch && Ch->bFlash && FHead) // baterka míří na hlavu nebo tělo (kužel ~5°)
+		{
+			FVector Eye; FRotator R; GetWorld()->GetFirstPlayerController()->GetPlayerViewPoint(Eye, R);
+			bool bHit = false;
+			for (int32 I = -1; I < FSegs.Num() && !bHit; I += 3)
+			{
+				const FVector V = (I < 0 ? FHead : FSegs[I])->GetComponentLocation() - Eye;
+				bHit = FVector::DotProduct(V.GetSafeNormal(), R.Vector()) > FMath::Cos(FMath::DegreesToRadians(5.f));
+			}
+			LitT = bHit ? LitT + Dt : FMath::Max(0.f, LitT - Dt * 0.5f);
+			if (LitT > 1.2f) { Notice(); }
+		}
+		if (StareT >= 0.f) // zpomalí na pětinu, 4 s se otáčí, zírá, po 11 s se odvrátí a zrychlí
+		{
+			StareT += Dt;
+			Look = StareT < 4.f ? FMath::SmoothStep(0.f, 4.f, StareT) : StareT < 11.f ? 1.f : 1.f - FMath::SmoothStep(11.f, 15.f, StareT);
+			Speed = FMath::FInterpTo(Speed, StareT < 12.f ? 0.18f : 1.f, Dt, 0.8f);
+			if (StareT > 16.f) { StareT = -1.f; Look = 0.f; }
+		}
+		Prog += Dt * Speed;
+		TickFlyer();
+		if (Prog >= Len) { Mode = 0; ShowFlyer(false); SunShade = 1.f; }
+		return;
+	}
 	else // vynoří se (8 s), zírá (8 s), zapadne (8 s)
 	{
 		const float H = T < 8.f ? FMath::SmoothStep(0.f, 1.f, T / 8.f) : T < 16.f ? 1.f : 1.f - FMath::SmoothStep(0.f, 1.f, (T - 16.f) / 8.f);
@@ -225,12 +288,30 @@ void ALunarLeviathan::Tick(float Dt)
 	if (T >= Len) { Mode = 0; Show(false); }
 }
 
+void ALunarLeviathan::Notice()
+{
+	if (Mode != 1 || bNoticed) { return; }
+	bNoticed = true; StareT = 0.f;
+	LunarAudio::Play2D(this, TEXT("SFX_Leviathan"), 1.f, 0.38f);
+	if (AMyProjectCharacter* Ch = Cast<AMyProjectCharacter>(GetWorld()->GetFirstPlayerController() ? GetWorld()->GetFirstPlayerController()->GetPawn() : nullptr))
+	{
+		Ch->bFlash = false; if (Ch->Flash) { Ch->Flash->SetVisibility(false); }   // baterka zhasne sama
+	}
+	if (ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>())
+	{
+		Eco->SetLevel(TEXT("lev_lit"), Eco->GetLevel(TEXT("lev_lit")) + 1);
+		Eco->ShowMessage(FText::FromString(TEXT("...")), 3.f, TEXT("blip_ghost"));
+	}
+	ALunarHUD::Achieve(10);
+	UE_LOG(LogTemp, Display, TEXT("Lunar: leviathan noticed"));
+}
+
 static FAutoConsoleCommandWithWorldAndArgs GSkyCmd(TEXT("lunar.sky"), TEXT("lunar.sky fly|peek - bytost z oblohy"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld* W)
 	{
 		ALunarLeviathan* L = ALunarLeviathan::Get(W);
 		if (!L || !A.Num()) { return; }
-		if (A[0] == TEXT("fly")) { L->StartFly(); } else { L->StartPeek(); }
+		if (A[0] == TEXT("fly")) { L->StartFly(); } else if (A[0] == TEXT("notice")) { L->Notice(); } else { L->StartPeek(); }
 	}));
 
 // lunar.leviathantest: průlet a vynoření za obzorem, screenshoty lev_*.png
@@ -264,10 +345,14 @@ static FAutoConsoleCommandWithWorld GLevTest(TEXT("lunar.leviathantest"), TEXT("
 				}
 			}
 			if (N == 14) { Shot(TEXT("glyph")); }
-			if (N == 20) { LookUp(35.f); L->StartFly(true); L->T = 28.f; }
-			if (N == 22) { Shot(TEXT("fly_a")); }
+			if (N == 20) { LookUp(35.f); L->StartFly(true); L->Prog = L->T = 28.f; }
+			if (N == 22) { Shot(TEXT("fly_a")); L->Notice(); }
 			if (N == 25) { Shot(TEXT("fly_b")); }
-			if (N == 28) { Shot(TEXT("fly_c")); }
-			if (N == 29) { if (!GIsEditor) { FPlatformMisc::RequestExit(false); } }
+			if (N == 28) { Shot(TEXT("fly_stare")); UE_LOG(LogTemp, Display, TEXT("Lunar: leviathantest noticed=%d prog=%.1f t=%.1f"), L->bNoticed, L->T, L->T); }
+			if (N == 29) { L->Mode = 0; GEngine->Exec(W, TEXT("lunar.day")); }
+			if (N == 30) { L->StartFly(); L->Prog = L->T = 34.5f; LookUp(50.f); }
+			if (N == 32) { Shot(TEXT("shade")); }
+			if (N == 31) { UE_LOG(LogTemp, Display, TEXT("Lunar: leviathantest day shade=%.2f"), ALunarLeviathan::SunShade); }
+			if (N == 33) { if (!GIsEditor) { FPlatformMisc::RequestExit(false); } }
 		}), 1.5f, true, 4.f);
 	}));

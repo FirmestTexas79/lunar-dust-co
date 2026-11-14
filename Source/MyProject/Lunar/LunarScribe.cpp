@@ -136,7 +136,11 @@ void ALunarScribe::Tick(float Dt)
 	else if (SavePending >= 0 && Shots.IsValidIndex(SavePending)) // fotka nástěnky do pozice uložení (Saved/Photos/slotN/shot_K.png)
 	{
 		FBufferArchive Ar;
-		if (FImageUtils::ExportRenderTarget2DAsPNG(Shots[SavePending], Ar)) { FFileHelper::SaveArrayToFile(Ar, *PhotoPath(SavePending)); }
+		if (FImageUtils::ExportRenderTarget2DAsPNG(Shots[SavePending], Ar))
+		{
+			FFileHelper::SaveArrayToFile(Ar, *PhotoPath(SavePending));
+			if (AlbumPending >= 0) { FFileHelper::SaveArrayToFile(Ar, *AlbumFile(AlbumPending, false)); FFileHelper::SaveStringToFile(PhotoCap, *AlbumFile(AlbumPending, true), FFileHelper::EEncodingOptions::ForceUTF8); AlbumPending = -1; }
+		}
 		if (Pins.IsValidIndex(SavePending)) { if (UMaterialInstanceDynamic* M = Cast<UMaterialInstanceDynamic>(Pins[SavePending]->GetMaterial(0))) { M->SetTextureParameterValue(TEXT("Tex"), Shots[SavePending]); } }
 		if (ULunarEconomySubsystem* E = GetWorld()->GetSubsystem<ULunarEconomySubsystem>()) { E->SetLevel(TEXT("shot_n"), ShotN); }
 		SavePending = -1;
@@ -234,6 +238,18 @@ void ALunarScribe::BuildBoard()
 			Loaded.Add(Tx); M->SetTextureParameterValue(TEXT("Tex"), Tx); Pic->SetVisibility(true); Frames.Last()->SetVisibility(true);
 		}
 	}
+}
+
+int32 ALunarScribe::AlbumCount() const
+{
+	const ULunarEconomySubsystem* E = GetWorld()->GetSubsystem<ULunarEconomySubsystem>();
+	return FMath::Max(ShotN, E ? E->GetLevel(TEXT("shot_n")) : 0);
+}
+
+FString ALunarScribe::AlbumFile(int32 I, bool bCaption) const
+{
+	const ULunarEconomySubsystem* E = GetWorld()->GetSubsystem<ULunarEconomySubsystem>();
+	return FPaths::ProjectSavedDir() / FString::Printf(TEXT("Photos/slot%d/album_%03d.%s"), E ? E->GetSlot() : 0, I, bCaption ? TEXT("txt") : TEXT("png"));
 }
 
 UTexture* ALunarScribe::BoardTex(int32 I) const
@@ -345,6 +361,7 @@ void ALunarScribe::Snap(bool bFree)
 	SnapCool = 1.6f;
 	FVector L; FRotator R; PC->GetPlayerViewPoint(L, R);
 	if (ShotN == 0) { ShotN = Eco->GetLevel(TEXT("shot_n")); }   // pokračuje v číslování z uložené pozice
+	AlbumPending = ShotN;
 	const int32 Slot = ShotN++ % 6;
 	SavePending = Slot;
 	Photo = Shots[Slot]; Cam->TextureTarget = Photo; ShotPose[Slot] = FTransform(R, L); if (Pins.IsValidIndex(Slot)) { Pins[Slot]->SetVisibility(true); Frames[Slot]->SetVisibility(true); }

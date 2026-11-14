@@ -24,6 +24,8 @@
 #include "Misc/ConfigCacheIni.h"
 #include "UnrealClient.h"
 #include "Misc/Paths.h"
+#include "ImageUtils.h"
+#include "Misc/FileHelper.h"
 #include "TimerManager.h"
 #include "Misc/ScopeExit.h"
 
@@ -56,7 +58,7 @@ namespace
 		{ { TEXT("Stav"), TEXT("hud_hp"), TEXT("STAV") }, { TEXT("Vchody"), TEXT("#door"), TEXT("DVERE") }, { TEXT("Zavřít vše"), TEXT("#lock"), TEXT("DVERE ZAVRIT") }, { TEXT("Kamery"), TEXT("hud_cam"), TEXT("KAMERY") }, { TEXT("Zakázka"), TEXT("#doc"), TEXT("#CONTRACT") } },
 		{ { TEXT("Seznam"), TEXT("hud_mind"), TEXT("POSADKA") }, { TEXT("Tomáš"), TEXT("#doc"), TEXT("ZAZNAM TOMAS") }, { TEXT("Petr"), TEXT("#doc"), TEXT("ZAZNAM PETR") }, { TEXT("Mirek"), TEXT("#doc"), TEXT("ZAZNAM MIREK") }, { TEXT("Lenka"), TEXT("#doc"), TEXT("ZAZNAM LENKA") } },
 		{ { TEXT("Poznámky"), TEXT("#doc"), TEXT("ZAZNAM ZAMETAC") }, { TEXT("Nová poznámka"), TEXT("#pen"), TEXT("#NOTE") }, { TEXT("Protokoly"), TEXT("#doc"), TEXT("#PROTO") }, { nullptr, nullptr, nullptr }, { nullptr, nullptr, nullptr } },
-		{ { TEXT("Znaky"), TEXT("hud_mind"), TEXT("#GLYPH") }, { TEXT("Fotky"), TEXT("hud_cam"), TEXT("#PHOTOS") }, { TEXT("ZPRÁVA"), TEXT("#mail"), TEXT("#GHOST") }, { TEXT("ZAMETAČ 211"), TEXT("#doc"), TEXT("#Z211") }, { nullptr, nullptr, nullptr } } };
+		{ { TEXT("Znaky"), TEXT("hud_mind"), TEXT("#GLYPH") }, { TEXT("Fotoalbum"), TEXT("hud_cam"), TEXT("#PHOTOS") }, { TEXT("ZPRÁVA"), TEXT("#mail"), TEXT("#GHOST") }, { TEXT("ZAMETAČ 211"), TEXT("#doc"), TEXT("#Z211") }, { nullptr, nullptr, nullptr } } };
 	const TCHAR* TmFolders[4] = { TEXT("STANICE"), TEXT("POSÁDKA"), TEXT("ZAMETAČ"), TEXT("???") };
 	int32 TmCount(int32 F) { int32 N = 0; while (N < 5 && TmIcons[F][N].Name) { ++N; } return N; }
 }
@@ -322,6 +324,14 @@ void ALunarTerminal::Tick(float Dt)
 		if (PC->WasInputKeyJustPressed(EKeys::Enter) && !Input.IsEmpty()) { Lines.Reset(); Submit(TEXT("ZAPIS ") + Input); Input.Reset(); View = 1; }
 		return;
 	}
+	if (View == 3) // fotoalbum: šipky listují po 6 fotkách
+	{
+		const ALunarScribe* Sc = ALunarScribe::Get(GetWorld());
+		const int32 Pages = FMath::Max(1, ((Sc ? Sc->AlbumCount() : 0) + 5) / 6);
+		if (PC->WasInputKeyJustPressed(EKeys::Right) || PC->WasInputKeyJustPressed(EKeys::D)) { AlbumPage = FMath::Min(Pages - 1, AlbumPage + 1); }
+		if (PC->WasInputKeyJustPressed(EKeys::Left) || PC->WasInputKeyJustPressed(EKeys::A)) { AlbumPage = FMath::Max(0, AlbumPage - 1); }
+		return;
+	}
 	if (View != 0) { return; }
 	const int32 N = Folder < 0 ? Desk() : TmCount(Folder);
 	if (PC->WasInputKeyJustPressed(EKeys::Right) || PC->WasInputKeyJustPressed(EKeys::D)) { Sel = (Sel + 1) % N; }
@@ -357,7 +367,7 @@ void ALunarTerminal::Enter(int32 Icon)
 	ViewTitle = FString(TmFolders[Folder]) + TEXT(" / ") + I.Name;
 	Lines.Reset(); Queue.Reset(); Typing.Reset(); View = 1;
 	if (C == TEXT("#NOTE")) { View = 2; Input.Reset(); return; }
-	if (C == TEXT("#PHOTOS")) { View = 3; return; }
+	if (C == TEXT("#PHOTOS")) { View = 3; AlbumPage = 0; return; }
 	if (C == TEXT("#GHOST")) { bMail = false; GhostT = 0.3f; GhostStep = 0; return; }
 	if (C == TEXT("#PROTO"))
 	{
@@ -523,21 +533,32 @@ bool ALunarTerminal::Draw(ALunarHUD* H)
 		}
 		Txt(Folder < 0 ? TEXT("šipky / myš vybrat    Enter / klik otevřít    ESC zavřít") : TEXT("Enter / klik otevřít    Backspace zpět    ESC zpět"), X0 + 26.f * S, Y0 + Hh - 40.f * S, TDim, 0.5f);
 	}
-	else if (View == 3) // fotky z nástěnky
+	else if (View == 3) // FOTOALBUM: všechny fotky této pozice uložení, nejnovější první, 6 na stránku, s popiskem
 	{
 		const ALunarScribe* Sc = ALunarScribe::Get(GetWorld());
+		const int32 Total = Sc ? Sc->AlbumCount() : 0, Pages = FMath::Max(1, (Total + 5) / 6);
 		int32 Shown = 0;
-		for (int32 I = 0; I < 6; ++I)
+		for (int32 K = 0; K < 6; ++K)
 		{
-			UTexture* T = Sc ? Sc->BoardTex(I) : nullptr;
-			if (!T) { continue; }
-			const float PX = X0 + 40.f * S + (Shown % 3) * 250.f * S, PY = Y0 + 70.f * S + (Shown / 3) * 250.f * S;
-			H->DrawRect(TPhos, PX - 6.f * S, PY - 6.f * S, 232.f * S, 252.f * S);
-			H->DrawTexture(T, PX, PY, 220.f * S, 220.f * S, 0.f, 0.f, 1.f, 1.f, FLinearColor(1.f, 0.85f, 0.6f));
+			const int32 Idx = Total - 1 - (AlbumPage * 6 + K);
+			if (Idx < 0 || !Sc) { break; }
+			if (!AlbumTex.Contains(Idx))
+			{
+				const FString Png = Sc->AlbumFile(Idx, false), Txt = Sc->AlbumFile(Idx, true);
+				AlbumTex.Add(Idx, FPaths::FileExists(Png) ? FImageUtils::ImportFileAsTexture2D(Png) : nullptr);
+				FString Cap; FFileHelper::LoadFileToString(Cap, *Txt); AlbumCap.Add(Idx, Cap);
+			}
+			UTexture* T = AlbumTex[Idx];
+			if (!T && Idx >= Total - 6) { T = Sc->BoardTex(Idx % 6); }   // starší pozice: fotka zatím jen na nástěnce
+			const float PX = X0 + 40.f * S + (Shown % 3) * 250.f * S, PY = Y0 + 60.f * S + (Shown / 3) * 270.f * S;
+			H->DrawRect(TPhos, PX - 6.f * S, PY - 6.f * S, 232.f * S, 268.f * S);
+			if (T) { H->DrawTexture(T, PX, PY, 220.f * S, 220.f * S, 0.f, 0.f, 1.f, 1.f, FLinearColor(1.f, 0.85f, 0.6f)); }
+			else { H->DrawRect(FLinearColor(0.03f, 0.03f, 0.035f), PX, PY, 220.f * S, 220.f * S); }
+			H->DrawText(FString::Printf(TEXT("#%d  %s"), Idx + 1, *AlbumCap.FindRef(Idx)), FLinearColor(0.08f, 0.06f, 0.04f), PX + 4.f * S, PY + 226.f * S, ALunarHUD::TermFont(), 0.5f * S);
 			++Shown;
 		}
-		if (!Shown) { Txt(TEXT("Žádné fotky. Polaroid prodává automat, fotky visí na nástěnce."), X0 + 30.f * S, Y0 + 80.f * S, TPhos, 0.62f); }
-		Txt(TEXT("Backspace zpět"), X0 + 26.f * S, Y0 + Hh - 40.f * S, TDim, 0.5f);
+		if (!Shown) { Txt(TEXT("Album je prázdné. Polaroid prodává automat, foť klávesou C."), X0 + 30.f * S, Y0 + 80.f * S, TPhos, 0.62f); }
+		Txt(FString::Printf(TEXT("FOTOALBUM  %d fotek   strana %d/%d   šipky listovat   Backspace zpět"), Total, AlbumPage + 1, Pages), X0 + 26.f * S, Y0 + Hh - 40.f * S, TDim, 0.5f);
 	}
 	else // výpis (1) nebo nová poznámka (2)
 	{

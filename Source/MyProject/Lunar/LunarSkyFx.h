@@ -27,6 +27,10 @@ public:
 	void StopStars();
 	/** Count meteoritů dopadne během Duration sekund do 15-60 m od hráče. */
 	void StartMeteors(int32 Count, float Duration, float BigChance = 0.f);
+	/** METEORICKÝ ROJ (velká událost): siréna a odpočet Warn s, pak 70 s padají velké kameny. Venku zraní a otřesou obrazem,
+	 *  část míří na hráče. V bezpečí je jen základna, garáž a úkryt (E). Potom venku leží cenné úlomky. lunar.roj */
+	void StartRoj(float Warn = 40.f);
+	bool IsRojOn() const { return RojWarn > 0.f || RojLeft > 0.f; }
 	/** Velký meteorit: padá pomalu z výšky 40-70 m od hráče, po dopadu zůstane rozlomený model se svítící puklinou. */
 	void StartBigMeteor();
 	/** Prachová bouře: prach ve vzduchu (víc u země), vítr v nárazech, nažloutlý obraz. Intensity 0..1+. */
@@ -47,7 +51,7 @@ public:
 
 private:
 	struct FStar { FVector Dir, Axis; float Speed = 0.f, Age = 0.f, Life = 0.f, Width = 1.f; bool bLive = false; };
-	struct FMeteor { FVector From, To; float Delay = 0.f, T = 0.f, Fall = 2.2f; UStaticMeshComponent* Rock = nullptr; UStaticMeshComponent* Tail = nullptr; };
+	struct FMeteor { FVector From, To; float Delay = 0.f, T = 0.f, Fall = 2.2f, Size = 1.f; UStaticMeshComponent* Rock = nullptr; UStaticMeshComponent* Tail = nullptr; };
 	struct FShard { UStaticMeshComponent* C = nullptr; float Spin = 0.f; };
 
 	UPROPERTY() UInstancedStaticMeshComponent* Streaks = nullptr;
@@ -57,6 +61,11 @@ private:
 	int32 Wanted = 0;
 	TArray<FMeteor> Meteors;
 	TArray<FShard> Shards;
+	float RojWarn = 0.f, RojLeft = 0.f, RojSpawn = 0.f, RojIn = 1200.f, RojBase = 0.f, ShakeT = 0.f;
+	FVector RojSide = FVector::ForwardVector;
+	void TickRoj(float Dt);
+	void AddRock(const FVector& To, const FVector& Up, float Size);
+	bool Exposed(const FVector& Eye) const;   // hráč venku a ne v úkrytu
 
 	// prachová bouře: zrnka (protáhlá, letí s větrem) a chuchvalce u země (velké měkké koule, drží se nízko)
 	struct FMote { FVector P; float H = 0.f, Size = 1.f, Speed = 1.f, Op = 1.f; bool bHaze = false; };

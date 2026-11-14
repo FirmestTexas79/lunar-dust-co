@@ -46,6 +46,9 @@ private:
 	FString GhostMsg, GhostInput, ViewTitle;
 	int32 Folder = -1, View = 0, Sel = 0, Hover = -1, PendingIcon = -1;   // View: 0 plocha/složka, 1 výpis, 2 nová poznámka, 3 fotky
 	float TransT = -1.f, GhostAuto = 0.f;
+	int32 AlbumPage = 0;
+	UPROPERTY() TMap<int32, class UTexture2D*> AlbumTex;   // fotoalbum: načtené fotky (index -> textura, nullptr = soubor chybí)
+	TMap<int32, FString> AlbumCap;
 	bool bMail = false;
 	TArray<FString> Archive;   // protokoly směn (tato hra)
 	int32 Desk() const;

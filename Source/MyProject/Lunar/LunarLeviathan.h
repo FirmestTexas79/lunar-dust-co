@@ -22,7 +22,12 @@ public:
 	void StartFly(bool bAhead = false);
 	void StartPeek(bool bAtBase = false);
 	int32 Mode = 0;   // 0 nic, 1 průlet, 2 za obzorem
-	float T = 0.f;
+	float T = 0.f, Prog = 0.f;   // Prog: postup po dráze (při zírání zpomalí)
+	/** TAJEMSTVÍ: posvítíš baterkou na letícího leviatana (1,2 s) -> zpomalí, otočí hlavu k tobě, oči se rozzáří, baterka zhasne. */
+	void Notice();
+	bool bNoticed = false;
+	/** Stín: když přeletí před Sluncem, ztlumí slunce (DayNightDirector), 1 = nic. */
+	static float SunShade;
 private:
 	UPROPERTY() UStaticMeshComponent* Body = nullptr;
 	UPROPERTY() UStaticMeshComponent* Halo = nullptr;
@@ -35,7 +40,7 @@ private:
 	UPROPERTY() TArray<UStaticMeshComponent*> FFins;
 	UPROPERTY() TArray<UStaticMeshComponent*> FEyes;
 	FVector Ctrl = FVector::ZeroVector, Side = FVector::RightVector;
-	float FScale = 14.f;
+	float FScale = 14.f, Speed = 1.f, Look = 0.f, LitT = 0.f, StareT = -1.f, ShadeT = 0.f;
 	void ShowFlyer(bool bOn);
 	FVector PathAt(float A) const;
 	void TickFlyer();

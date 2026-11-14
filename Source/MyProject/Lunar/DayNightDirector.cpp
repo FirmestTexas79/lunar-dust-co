@@ -1,4 +1,5 @@
 #include "Lunar/DayNightDirector.h"
+#include "Lunar/LunarLeviathan.h"
 
 bool ADayNightDirector::bEclipse = false;
 #include "Lunar/LunarTower.h"
@@ -354,7 +355,7 @@ void ADayNightDirector::UpdateSun(float DeltaSeconds)
 		if (!Sun.IsValid()) { return; }
 	}
 	SunScale = FMath::FInterpConstantTo(SunScale, (bNight || bTwilight) ? NightLightScale : 1.f, DeltaSeconds, 0.3f); // soumrak už stmívá
-	Sun->GetLightComponent()->SetIntensity(SunIntensity * SunScale);
+	Sun->GetLightComponent()->SetIntensity(SunIntensity * SunScale * ALunarLeviathan::SunShade);   // leviatan přeletí před Sluncem
 }
 
 // Console: lunar.night, lunar.day

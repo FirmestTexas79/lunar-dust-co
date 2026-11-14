@@ -16,6 +16,13 @@
 #include "HAL/IConsoleManager.h"
 #include "Camera/CameraComponent.h"
 #include "Components/PointLightComponent.h"
+#include "Lunar/DayNightDirector.h"
+#include "Lunar/LunarDread.h"
+#include "Lunar/LunarDayOne.h"
+#include "Lunar/LunarHideSpot.h"
+#include "Lunar/LunarAmbience.h"
+#include "GameFramework/PlayerController.h"
+#include "UnrealClient.h"
 
 namespace
 {
@@ -208,6 +215,20 @@ void ALunarSkyFx::TickMeteors(float Dt)
 		LunarFx::Burst(GetWorld(), M.To, FLinearColor(0.3f, 0.29f, 0.28f), 10);
 		LunarAudio::PlayAt(this, TEXT("SFX_Asteroid_Impact"), M.To, 0.7f, 6000.f);
 		M.Rock->DestroyComponent(); M.Tail->DestroyComponent();
+		if (M.Size > 1.2f) // kámen z roje: větší výbuch, otřes, venku zraní
+		{
+			const FVector Gm = (M.To - Ctr).GetSafeNormal();
+			LunarFx::Burst(GetWorld(), M.To + Gm * 150.f, MeteorGlow, 24);
+			LunarFx::Burst(GetWorld(), M.To + Gm * 300.f, FLinearColor(0.3f, 0.29f, 0.28f), 22);
+			LunarAudio::PlayAt(this, TEXT("SFX_Asteroid_Impact"), M.To, 1.f, 14000.f);
+			const float D = FVector::Dist(Eye, M.To);
+			ShakeT = FMath::Max(ShakeT, FMath::Clamp(1.f - D / 5000.f, 0.f, 1.f) * 1.3f);
+			if (D < 800.f && Exposed(Eye))
+			{
+				if (AMyProjectCharacter* Ch = Cast<AMyProjectCharacter>(UGameplayStatics::GetPlayerPawn(this, 0))) { Ch->Hurt(15.f + 70.f * (1.f - D / 800.f)); }
+			}
+			if (Shards.Num() >= 40 || FMath::FRand() < 0.4f) { Meteors.RemoveAt(I); continue; }
+		}
 		FShard S;
 		S.C = Part(TEXT("/Engine/BasicShapes/Cone.Cone"), FVector(0.35f, 0.35f, 0.6f), ShardCol, 6.f);
 		const FVector Gu = (M.To - Ctr).GetSafeNormal();
@@ -462,9 +483,137 @@ void ALunarSkyFx::Tick(float Dt)
 	TickStars(Dt);
 	TickMeteors(Dt);
 	TickStorm(Dt);
+	TickRoj(Dt);
 	FVector Eye, Up, C;
 	if (PlayerFrame(Eye, Up, C)) { TickBig(Dt, Eye, C); }
 }
+
+// ---------- METEORICKÝ ROJ ----------
+
+bool ALunarSkyFx::Exposed(const FVector& Eye) const
+{
+	const ALunarPlanet* Pl = TActorIterator<ALunarPlanet>(GetWorld()) ? *TActorIterator<ALunarPlanet>(GetWorld()) : nullptr;
+	if (Pl && (Pl->IsInBase(Eye) || FVector::DistSquared(Eye, Pl->PoleTop() + LunarBase::Garage) < FMath::Square(1100.f))) { return false; }
+	return ALunarHideSpot::Occupied(GetWorld()) == nullptr;
+}
+
+void ALunarSkyFx::AddRock(const FVector& To, const FVector& Up, float Size)
+{
+	FMeteor M;
+	M.To = To; M.Size = Size;
+	M.From = To + Up * 16000.f + RojSide * 7000.f;   // strmě, všechny ze stejné strany oblohy
+	M.Fall = FMath::FRandRange(1.5f, 2.1f);
+	M.Rock = Part(TEXT("/Game/Art/Meshes/SM_Rock_01.SM_Rock_01"), FVector(Size), FLinearColor(0.12f, 0.11f, 0.1f), 2.f);
+	M.Tail = Part(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"), FVector(0.35f * Size, 0.35f * Size, 9.f * Size), MeteorGlow, 14.f);
+	M.Rock->SetVisibility(false); M.Tail->SetVisibility(false);
+	Meteors.Add(M);
+}
+
+void ALunarSkyFx::StartRoj(float Warn)
+{
+	FVector Eye, Up, C;
+	if (!PlayerFrame(Eye, Up, C) || IsRojOn()) { return; }
+	RojWarn = FMath::Max(Warn, 0.1f); RojLeft = 0.f; RojSpawn = 0.f; RojBase = 2.f;
+	RojSide = FVector::CrossProduct(Up, FMath::VRand()).GetSafeNormal();
+	LunarAudio::Play2D(this, TEXT("SFX_Siren"), 0.9f);
+	if (ULunarEconomySubsystem* E = GetWorld()->GetSubsystem<ULunarEconomySubsystem>())
+	{
+		E->ShowMessage(FText::FromString(FString::Printf(TEXT("SYSTÉM STANICE: METEORICKÝ ROJ ZA %.0f s. Zalez do základny, do garáže nebo do úkrytu [E]."), RojWarn)), 8.f);
+	}
+	UE_LOG(LogTemp, Display, TEXT("Lunar: roj warn %.0f"), RojWarn);
+}
+
+void ALunarSkyFx::TickRoj(float Dt)
+{
+	UWorld* W = GetWorld();
+	APlayerController* PC = W->GetFirstPlayerController();
+	if (ShakeT > 0.f && PC) // otřes: náhodné cuknutí pohledu, v průměru nikam neujede
+	{
+		PC->AddPitchInput(FMath::FRandRange(-1.f, 1.f) * ShakeT * 0.5f); PC->AddYawInput(FMath::FRandRange(-1.f, 1.f) * ShakeT * 0.5f);
+		ShakeT -= Dt * 1.6f;
+	}
+	FVector Eye, Up, C;
+	ULunarEconomySubsystem* E = W->GetSubsystem<ULunarEconomySubsystem>();
+	const ALunarPlanet* Pl = TActorIterator<ALunarPlanet>(W) ? *TActorIterator<ALunarPlanet>(W) : nullptr;
+	if (!E || !Pl || !PlayerFrame(Eye, Up, C)) { return; }
+	auto Say = [&](const TCHAR* T, float Sec) { E->ShowMessage(FText::FromString(T), Sec); };
+	if (!IsRojOn()) // jednou za 18-30 minut hry od 2. dne (v noci se ptá režie hororu)
+	{
+		const ADayNightDirector* DN = TActorIterator<ADayNightDirector>(W) ? *TActorIterator<ADayNightDirector>(W) : nullptr;
+		if (!DN || E->IsMenuOpen() || ALunarDayOne::IsActive(W) || DN->GetDay() < 2 || (RojIn -= Dt) > 0.f) { return; }
+		RojIn = FMath::FRandRange(1100.f, 1800.f);
+		if (!DN->IsDark() || ALunarDread::Ask(W, EDread::Major, TEXT("meteoricky roj"))) { StartRoj(); }
+		return;
+	}
+	if (RojWarn > 0.f)
+	{
+		const float Was = RojWarn; RojWarn -= Dt;
+		if (Was > 15.f && RojWarn <= 15.f) { Say(TEXT("SYSTÉM STANICE: ROJ ZA 15 s."), 4.f); LunarAudio::Play2D(this, TEXT("SFX_Siren"), 0.6f, 1.2f); }
+		if (RojWarn <= 0.f)
+		{
+			RojLeft = 70.f;
+			Say(TEXT("ROJ! Nevylézej, dokud to neutichne."), 5.f);
+			LunarAudio::Play2D(this, TEXT("SFX_Asteroid_Incoming"), 1.f, 0.8f);
+		}
+		return;
+	}
+	RojLeft -= Dt;
+	const bool bOut = Exposed(Eye);
+	RojSpawn += (0.5f + 1.3f * FMath::Sin(PI * FMath::Clamp(1.f - RojLeft / 70.f, 0.f, 1.f))) * Dt;   // zesílí a zase utichne
+	const APawn* Me = UGameplayStatics::GetPlayerPawn(this, 0);
+	while (RojSpawn >= 1.f)
+	{
+		RojSpawn -= 1.f;
+		const bool bHunt = bOut && FMath::FRand() < 0.25f;   // venku každý čtvrtý kámen padá skoro na tebe (s předstihem podle běhu)
+		const FVector Ref = bHunt && Me ? Eye + Me->GetVelocity() * 1.6f : Eye;
+		const FVector Tan = FQuat(Up, FMath::FRandRange(0.f, 2.f * PI)).RotateVector(FVector::CrossProduct(Up, RojSide).GetSafeNormal());
+		const FVector Dir = (Ref + Tan * (bHunt ? FMath::FRandRange(150.f, 900.f) : FMath::FRandRange(1200.f, 11000.f)) - C).GetSafeNormal();
+		const FVector To = Pl->SurfacePoint(Dir);
+		if (Pl->IsInBase(To)) { continue; }
+		AddRock(To, Dir, bHunt ? FMath::FRandRange(1.8f, 2.6f) : FMath::FRandRange(1.4f, 3.2f));
+	}
+	if (!bOut && (RojBase -= Dt) <= 0.f) // v úkrytu / základně: tlumené dopady, otřesy, bliká světlo
+	{
+		RojBase = FMath::FRandRange(2.5f, 5.f);
+		LunarAudio::Play2D(this, TEXT("SFX_Asteroid_Impact"), 0.45f, 0.6f);
+		ShakeT = FMath::Max(ShakeT, 0.35f);
+		if (FMath::FRand() < 0.35f) { if (ALunarAmbience* A = ALunarAmbience::Get(W)) { A->TestFlicker(); } }
+	}
+	if (RojLeft <= 0.f)
+	{
+		RojLeft = 0.f;
+		Say(TEXT("SYSTÉM STANICE: Roj přešel. Venku leží úlomky meteoritů, jsou cenné."), 7.f);
+		UE_LOG(LogTemp, Display, TEXT("Lunar: roj end shards=%d"), Shards.Num());
+	}
+}
+
+static FAutoConsoleCommandWithWorldAndArgs GRojCmd(TEXT("lunar.roj"), TEXT("lunar.roj [varovani s] - meteoricky roj"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld* W)
+	{
+		if (ALunarSkyFx* F = ALunarSkyFx::Get(W)) { F->StartRoj(A.Num() ? FCString::Atof(*A[0]) : 40.f); }
+	}));
+
+// lunar.rojtest: hráč venku na plošině, roj bez varování, snímky a životy; pak v úkrytu
+static FAutoConsoleCommandWithWorld GRojTest(TEXT("lunar.rojtest"), TEXT("Meteor swarm test"),
+	FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* W)
+	{
+		static FTimerHandle H; static int32 N = 0; N = 0;
+		W->GetTimerManager().SetTimer(H, FTimerDelegate::CreateLambda([W]()
+		{
+			++N;
+			AMyProjectCharacter* C = Cast<AMyProjectCharacter>(UGameplayStatics::GetPlayerPawn(W, 0));
+			ALunarPlanet* P = TActorIterator<ALunarPlanet>(W) ? *TActorIterator<ALunarPlanet>(W) : nullptr;
+			ALunarSkyFx* F = ALunarSkyFx::Get(W);
+			if (!C || !P || !F) { return; }
+			auto Shot = [&](const TCHAR* Nm) { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Screenshots/roj_%02d_%s.png"), N, Nm), true, false); };
+			if (N == 2) { C->SetActorLocationAndRotation(P->PoleTop() + FVector(0, 3600, 100), FRotator(0, 90, 0)); C->GetCharacterMovement()->Velocity = FVector::ZeroVector; C->PlanetLookDown(-18.f); }
+			if (N == 3) { F->StartRoj(2.f); }
+			if (N == 8 || N == 11 || N == 14) { Shot(TEXT("sky")); UE_LOG(LogTemp, Display, TEXT("Lunar: rojtest air=%d shards=%d hp=%.0f pend=%.0f"), F->DebugMeteors(), F->DebugShards(), C->HP, C->HPPending); }
+			if (N == 16) { if (ALunarHideSpot* Hs = ALunarHideSpot::Nearest(W, C->GetActorLocation(), 1e7f)) { Hs->Enter(C); } }
+			if (N == 20) { Shot(TEXT("hidden")); UE_LOG(LogTemp, Display, TEXT("Lunar: rojtest hidden hp=%.0f"), C->HP); }
+			if (N == 22) { if (!GIsEditor) { FPlatformMisc::RequestExit(false); } }
+		}), 1.5f, true, 3.f);
+	}));
 
 // lunar.skytest: hráč stojí venku na plošině a dívá se vzhůru; přes EventDirector (tedy přes graf BP_EventDirector) spustí
 // hvězdný déšť, vyfotí ho, pak déšť meteoritů a vyfotí dopady. Mimo editor pak hru ukončí.
