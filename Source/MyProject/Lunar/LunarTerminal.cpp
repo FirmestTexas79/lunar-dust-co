@@ -544,9 +544,9 @@ bool ALunarTerminal::Draw(ALunarHUD* H)
 			if (Idx < 0 || !Sc) { break; }
 			if (!AlbumTex.Contains(Idx))
 			{
-				const FString Png = Sc->AlbumFile(Idx, false), Txt = Sc->AlbumFile(Idx, true);
+				const FString Png = Sc->AlbumFile(Idx, false), CapF = Sc->AlbumFile(Idx, true);
 				AlbumTex.Add(Idx, FPaths::FileExists(Png) ? FImageUtils::ImportFileAsTexture2D(Png) : nullptr);
-				FString Cap; FFileHelper::LoadFileToString(Cap, *Txt); AlbumCap.Add(Idx, Cap);
+				FString Cap; FFileHelper::LoadFileToString(Cap, *CapF); AlbumCap.Add(Idx, Cap);
 			}
 			UTexture* T = AlbumTex[Idx];
 			if (!T && Idx >= Total - 6) { T = Sc->BoardTex(Idx % 6); }   // starší pozice: fotka zatím jen na nástěnce

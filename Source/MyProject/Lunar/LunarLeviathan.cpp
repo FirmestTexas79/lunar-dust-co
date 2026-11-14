@@ -151,8 +151,8 @@ void ALunarLeviathan::TickFlyer()
 	FVector HD = (Pts[0] - Pts[1]).GetSafeNormal();
 	if (Look > 0.f) // všiml si tě: hlava se pomalu stočí k hráči
 	{
-		FVector Eye; FRotator R;
-		if (const APlayerController* PC = GetWorld()->GetFirstPlayerController()) { PC->GetPlayerViewPoint(Eye, R); HD = FMath::Lerp(HD, (Eye - Pts[0]).GetSafeNormal(), Look * 0.85f).GetSafeNormal(); }
+		FVector VE; FRotator R;
+		if (const APlayerController* PC = GetWorld()->GetFirstPlayerController()) { PC->GetPlayerViewPoint(VE, R); HD = FMath::Lerp(HD, (VE - Pts[0]).GetSafeNormal(), Look * 0.85f).GetSafeNormal(); }
 	}
 	const FQuat HQ = Orient(HD) * FQuat(FVector::RightVector, FMath::DegreesToRadians(8.f + 6.f * FMath::Sin(T * 0.5f)));
 	FHead->SetWorldLocationAndRotation(Pts[0], HQ); FHead->SetWorldScale3D(FVector(S * 1.3f));
@@ -183,14 +183,14 @@ void ALunarLeviathan::TickFlyer()
 	// stín: tělo zakryje Slunce (úhlová velikost článku proti směru ke Slunci)
 	bool bCover = false;
 	const ADirectionalLight* SunA = TActorIterator<ADirectionalLight>(GetWorld()) ? *TActorIterator<ADirectionalLight>(GetWorld()) : nullptr;
-	FVector Eye; FRotator ER;
+	FVector VE; FRotator ER;
 	if (SunA && GetWorld()->GetFirstPlayerController())
 	{
-		GetWorld()->GetFirstPlayerController()->GetPlayerViewPoint(Eye, ER);
+		GetWorld()->GetFirstPlayerController()->GetPlayerViewPoint(VE, ER);
 		const FVector ToSun = -SunA->GetActorForwardVector();
 		for (int32 I = 0; I < N + 1 && !bCover; ++I)
 		{
-			const FVector V = Pts[I] - Eye; const float D = V.Size();
+			const FVector V = Pts[I] - VE; const float D = V.Size();
 			bCover = D > 1.f && FMath::Acos(FMath::Clamp(FVector::DotProduct(V / D, ToSun), -1.f, 1.f)) < FMath::Atan(380.f * S / D);
 		}
 	}
@@ -254,11 +254,11 @@ void ALunarLeviathan::Tick(float Dt)
 		AMyProjectCharacter* Ch = Cast<AMyProjectCharacter>(Me);
 		if (!bNoticed && Ch && Ch->bFlash && FHead) // baterka míří na hlavu nebo tělo (kužel ~5°)
 		{
-			FVector Eye; FRotator R; GetWorld()->GetFirstPlayerController()->GetPlayerViewPoint(Eye, R);
+			FVector VE; FRotator R; GetWorld()->GetFirstPlayerController()->GetPlayerViewPoint(VE, R);
 			bool bHit = false;
 			for (int32 I = -1; I < FSegs.Num() && !bHit; I += 3)
 			{
-				const FVector V = (I < 0 ? FHead : FSegs[I])->GetComponentLocation() - Eye;
+				const FVector V = (I < 0 ? FHead : FSegs[I])->GetComponentLocation() - VE;
 				bHit = FVector::DotProduct(V.GetSafeNormal(), R.Vector()) > FMath::Cos(FMath::DegreesToRadians(5.f));
 			}
 			LitT = bHit ? LitT + Dt : FMath::Max(0.f, LitT - Dt * 0.5f);
