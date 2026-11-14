@@ -223,9 +223,9 @@ void ALunarSkyFx::TickMeteors(float Dt)
 			LunarAudio::PlayAt(this, TEXT("SFX_Asteroid_Impact"), M.To, 1.f, 14000.f);
 			const float D = FVector::Dist(Eye, M.To);
 			ShakeT = FMath::Max(ShakeT, FMath::Clamp(1.f - D / 5000.f, 0.f, 1.f) * 1.3f);
-			if (D < 800.f && Exposed(Eye))
+			if (D < 700.f && Exposed(Eye))
 			{
-				if (AMyProjectCharacter* Ch = Cast<AMyProjectCharacter>(UGameplayStatics::GetPlayerPawn(this, 0))) { Ch->Hurt(15.f + 70.f * (1.f - D / 800.f)); }
+				if (AMyProjectCharacter* Ch = Cast<AMyProjectCharacter>(UGameplayStatics::GetPlayerPawn(this, 0))) { Ch->Hurt(10.f + 55.f * (1.f - D / 700.f)); }
 			}
 			if (Shards.Num() >= 40 || FMath::FRand() < 0.4f) { Meteors.RemoveAt(I); continue; }
 		}
@@ -557,17 +557,18 @@ void ALunarSkyFx::TickRoj(float Dt)
 		}
 		return;
 	}
-	RojLeft -= Dt;
+	RojLeft -= Dt; RojHunt -= Dt;
 	const bool bOut = Exposed(Eye);
 	RojSpawn += (0.5f + 1.3f * FMath::Sin(PI * FMath::Clamp(1.f - RojLeft / 70.f, 0.f, 1.f))) * Dt;   // zesílí a zase utichne
 	const APawn* Me = UGameplayStatics::GetPlayerPawn(this, 0);
 	while (RojSpawn >= 1.f)
 	{
 		RojSpawn -= 1.f;
-		const bool bHunt = bOut && FMath::FRand() < 0.25f;   // venku každý čtvrtý kámen padá skoro na tebe (s předstihem podle běhu)
+		const bool bHunt = bOut && RojHunt <= 0.f && FMath::FRand() < 0.5f;   // venku občas (nejvýš po 3,5 s) kámen padne skoro na tebe, s předstihem podle běhu
+		if (bHunt) { RojHunt = 3.5f; }
 		const FVector Ref = bHunt && Me ? Eye + Me->GetVelocity() * 1.6f : Eye;
 		const FVector Tan = FQuat(Up, FMath::FRandRange(0.f, 2.f * PI)).RotateVector(FVector::CrossProduct(Up, RojSide).GetSafeNormal());
-		const FVector Dir = (Ref + Tan * (bHunt ? FMath::FRandRange(150.f, 900.f) : FMath::FRandRange(1200.f, 11000.f)) - C).GetSafeNormal();
+		const FVector Dir = (Ref + Tan * (bHunt ? FMath::FRandRange(350.f, 1500.f) : FMath::FRandRange(1200.f, 11000.f)) - C).GetSafeNormal();
 		const FVector To = Pl->SurfacePoint(Dir);
 		if (Pl->IsInBase(To)) { continue; }
 		AddRock(To, Dir, bHunt ? FMath::FRandRange(1.8f, 2.6f) : FMath::FRandRange(1.4f, 3.2f));

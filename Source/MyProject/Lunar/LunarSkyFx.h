@@ -61,7 +61,7 @@ private:
 	int32 Wanted = 0;
 	TArray<FMeteor> Meteors;
 	TArray<FShard> Shards;
-	float RojWarn = 0.f, RojLeft = 0.f, RojSpawn = 0.f, RojIn = 1200.f, RojBase = 0.f, ShakeT = 0.f;
+	float RojWarn = 0.f, RojLeft = 0.f, RojSpawn = 0.f, RojIn = 1200.f, RojBase = 0.f, ShakeT = 0.f, RojHunt = 0.f;
 	FVector RojSide = FVector::ForwardVector;
 	void TickRoj(float Dt);
 	void AddRock(const FVector& To, const FVector& Up, float Size);
