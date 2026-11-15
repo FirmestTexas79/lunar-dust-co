@@ -6,7 +6,7 @@ import unreal, os
 ART = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Art"))
 at = unreal.AssetToolsHelpers.get_asset_tools(); L = unreal.MaterialEditingLibrary
 tex = {}
-for n in ("T_DetailWall", "T_DetailFloor", "T_DetailRegolith"):
+for n in ("T_DetailWall", "T_DetailFloor", "T_DetailRegolith", "T_DetailPave"):
     t = unreal.AssetImportTask(); t.filename = os.path.join(ART, n + ".png"); t.destination_path = "/Game/Art/Textures"; t.destination_name = n
     t.automated = True; t.replace_existing = True; t.save = True; at.import_asset_tasks([t])
     x = unreal.load_asset("/Game/Art/Textures/" + n)
@@ -93,3 +93,31 @@ for path in ("/Game/Materials/M_MoonDust", "/Game/Materials/M_MoonBedrock"):
     L.connect_material_property(mul, "", unreal.MaterialProperty.MP_BASE_COLOR)
     L.recompile_material(m); unreal.EditorAssetLibrary.save_asset(path)
     unreal.log("Lunar detail %s: ok (from %s.%s)" % (path, src.get_name() if src else None, out))
+
+# M_LightShaft: falešný paprsek světla (aditivní, neosvětlený, oboustranný). Color, Strength; slábne k okrajům (fresnel)
+# a ke spodku (parametry Top/Bottom = světová výška v cm, nastavuje hra). Používá ALunarStation (průduchy, světlo kopule).
+sp = "/Game/Materials/M_LightShaft"
+if not unreal.EditorAssetLibrary.does_asset_exist(sp):
+    m = at.create_asset("M_LightShaft", "/Game/Materials", unreal.Material, unreal.MaterialFactoryNew())
+    m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_ADDITIVE)
+    m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    m.set_editor_property("two_sided", True)
+    def prm(n, v, y):
+        p = L.create_material_expression(m, unreal.MaterialExpressionScalarParameter, -900, y); p.set_editor_property("parameter_name", n); p.set_editor_property("default_value", v); return p
+    cp = L.create_material_expression(m, unreal.MaterialExpressionVectorParameter, -900, -200)
+    cp.set_editor_property("parameter_name", "Color"); cp.set_editor_property("default_value", unreal.LinearColor(1.0, 0.82, 0.55, 1))
+    stv, top, bot = prm("Strength", 0.08, 0), prm("Top", 600.0, 100), prm("Bottom", 0.0, 200)
+    wp = L.create_material_expression(m, unreal.MaterialExpressionWorldPosition, -900, 300)
+    nn = L.create_material_expression(m, unreal.MaterialExpressionVertexNormalWS, -900, 400)
+    cv = L.create_material_expression(m, unreal.MaterialExpressionCameraVectorWS, -900, 500)
+    cu = L.create_material_expression(m, unreal.MaterialExpressionCustom, -500, 100)
+    cu.set_editor_property("code", "float f = pow(saturate(abs(dot(N, V))), 2.0); float h = pow(saturate((WP.z - Bot) / max(1, Top - Bot)), 0.8); return C.rgb * S * f * h;")
+    cu.set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT3)
+    ins = []
+    for nm in ("C", "S", "Top", "Bot", "WP", "N", "V"):
+        ci = unreal.CustomInput(); ci.set_editor_property("input_name", nm); ins.append(ci)
+    cu.set_editor_property("inputs", ins)
+    for a, nm in ((cp, "C"), (stv, "S"), (top, "Top"), (bot, "Bot"), (wp, "WP"), (nn, "N"), (cv, "V")): L.connect_material_expressions(a, "", cu, nm)
+    L.connect_material_property(cu, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    L.recompile_material(m); unreal.EditorAssetLibrary.save_asset(sp)
+    unreal.log("Lunar detail M_LightShaft: ok")

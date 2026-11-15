@@ -267,6 +267,25 @@ void ALunarStation::BuildHouse()
 			L->SetLightColor(FLinearColor(1.f, 0.66f, 0.38f)); L->RegisterComponent();
 		}
 	}
+	if (UMaterialInterface* ShaftM = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_LightShaft.M_LightShaft"))) // styl QD: paprsky světla do tmy
+	{
+		auto Shaft = [&](const FVector& Top, const FVector& Bot, float R, float Str)
+		{
+			const FVector Dv = Top - Bot; const float H = Dv.Size();
+			UStaticMeshComponent* C = Part(TEXT("Cone"), (Top + Bot) * 0.5f, FVector(R / 50.f, R / 50.f, H / 100.f), FLinearColor::White, FRotationMatrix::MakeFromZ(Dv).Rotator());
+			C->SetCollisionEnabled(ECollisionEnabled::NoCollision); C->SetCastShadow(false);
+			UMaterialInstanceDynamic* M = UMaterialInstanceDynamic::Create(ShaftM, C); C->SetMaterial(0, M);
+			const float Z0 = static_cast<float>(GetActorLocation().Z);
+			M->SetScalarParameterValue(TEXT("Strength"), Str); M->SetScalarParameterValue(TEXT("Top"), Z0 + Top.Z); M->SetScalarParameterValue(TEXT("Bottom"), Z0 + Bot.Z - 40.f);
+		};
+		for (const FVector2D& V : { FVector2D(-420, -180), FVector2D(430, 160) }) // průduchy ve stropě haly: mřížka a šikmý paprsek
+		{
+			Part(TEXT("Cube"), FVector(V, 628), FVector(1.2f, 1.2f, 0.06f), ScDark);
+			for (int32 K = -2; K <= 2; ++K) { Part(TEXT("Cube"), FVector(V + FVector2D(K * 22.f, 0), 624), FVector(0.06f, 1.1f, 0.04f), FLinearColor(1.f, 0.85f, 0.6f), FRotator::ZeroRotator, 2.5f); }
+			Shaft(FVector(V, 620), FVector(V + FVector2D(140, 90), 0), 130.f, 0.07f);
+		}
+		for (const double Cx : { -HexX, HexX }) { Shaft(FVector(Cx, 0, 690), FVector(Cx + 60.0, 40.0, 0), 300.f, 0.035f); }   // světlo kopule šestiúhelníku
+	}
 	Text(FVector(0, HallY + 345, 385), 34.f, ScOrange, TEXT("ZÁKL  DNA"));
 	Text(FVector(-HallX - 60, 0, 430), 20.f, ScOrange, TEXT("TECHNIKA  -  ENERGIE A KYSLÍK"));          // nad vstupem do levého šestiúhelníku
 	Text(FVector(HallX + 60, 0, 430), 20.f, FLinearColor(0.5f, 0.8f, 1.f), TEXT("VÝBAVA  -  NÁSTROJE / VYLEPŠENÍ / SKAFANDR"));                   // jedno písmeno upadlo (nad komorou)
@@ -385,6 +404,27 @@ void ALunarStation::BuildInterior()
 		auto At = [&](float U, float Off) { return R.A + D * U + R.In * (10.f + Off); };
 		for (float U = 50.f; U < Len - 20.f; U += 100.f) { if (FVector2D::Distance(At(U, 0), ShelfC) > 240.0 && !(R.DoorU > 0.f && R.DoorZ < 100.f && FMath::Abs(U - R.DoorU) < 100.f)) { NoCol(Mesh(TEXT("SM_WallDado"), FVector(At(U, 0), 0), Yaw)); } }
 		for (float U = 100.f; U + 100.f <= Len + 5.f; U += 200.f) { if (FVector2D::Distance(At(U, 0), ShelfC) > 320.0) { NoCol(Mesh(TEXT("SM_PipeRun"), FVector(At(U, 0), 290), Yaw)); } }
+		{ // styl QD: stěna není rovná plocha - svislá žebra, vedení pod stropem a prověšené kabely mezi žebry
+			auto Thin = [&](UStaticMeshComponent* C) { NoCol(C); C->SetCastShadow(false); return C; };
+			auto Free = [&](float U) { for (const float C : R.Wins) { if (FMath::Abs(U - C) < 175.f) { return false; } } return !(R.DoorU > 0.f && FMath::Abs(U - R.DoorU) < 130.f) && FVector2D::Distance(At(U, 0), ShelfC) > 260.0; };
+			const FVector2D Dn = D; const float WYaw = FMath::RadiansToDegrees(FMath::Atan2(Dn.Y, Dn.X));
+			for (float U = 100.f; U < Len - 60.f; U += 200.f) { if (Free(U)) { Thin(Part(TEXT("Cube"), FVector(At(U, -2.f), 330), FVector(0.08f, 0.12f, 5.6f), ScDark, FRotator(0, Yaw, 0))); } }
+			Thin(Part(TEXT("Cylinder"), FVector(At(Len * 0.5f, 4.f), 470), FVector(0.07f, 0.07f, (Len - 40.f) / 100.f), ScSteel, FRotator(90, WYaw, 0)));
+			Thin(Part(TEXT("Cylinder"), FVector(At(Len * 0.5f, 4.f), 492), FVector(0.04f, 0.04f, (Len - 40.f) / 100.f), ScOrange, FRotator(90, WYaw, 0), 0.05f));
+			for (float U = 100.f; U + 400.f < Len - 40.f; U += 400.f)
+			{
+				if (!Free(U + 200.f)) { continue; }
+				FVector Prev = FVector(At(U, 10.f), 440);
+				for (int32 K = 1; K <= 4; ++K)
+				{
+					const float T = K / 4.f;
+					const FVector Pt = FVector(At(U + 400.f * T, 10.f), 440.f - 34.f * FMath::Sin(PI * T));
+					const FVector Dv = Pt - Prev;
+					Thin(Part(TEXT("Cylinder"), (Pt + Prev) * 0.5f, FVector(0.025f, 0.025f, Dv.Size() / 100.f), FLinearColor(0.03f, 0.03f, 0.035f), FRotationMatrix::MakeFromZ(Dv).Rotator()));
+					Prev = Pt;
+				}
+			}
+		}
 		if (Len < 1000.f) { continue; }
 		for (const float C : R.Wins)
 		{

@@ -94,3 +94,29 @@ for _ in range(260):                                              # kamínky: sv
     ds = np.sqrt(wrapd(X, cx + 2) ** 2 + wrapd(Y, cy + 2) ** 2); v[(ds < r) & ~m] -= 0.35
 v = np.clip(1 + (v - 1) * 1.8, 0.2, 1.7)   # silnější kontrast: z dálky a přes dithering musí být kamínky vidět
 save(np.stack([v * 1.0, v * 0.98, v * 0.95], -1), "T_DetailRegolith.png")
+
+# ---------- dlažba plošiny: šestiúhelníkové pláty se spárou, malovanou hranou, šroubem uprostřed, odřené (512 px na 3 m) ----------
+v = 0.95 + (fbm(5, 4) - 0.5) * 0.3 + (fbm(3, 40) - 0.5) * 0.12
+Rh = 1.0
+w3 = np.sqrt(3)
+def hexc(x, y):   # nejbližší střed šestiúhelníkové mřížky (v jednotkách poloměru)
+    q = (w3 / 3 * x - y / 3) / Rh; r = (2 / 3 * y) / Rh
+    xx, zz = q, r; yy = -xx - zz
+    rx, ry, rz = np.round(xx), np.round(yy), np.round(zz)
+    dx, dy, dz = np.abs(rx - xx), np.abs(ry - yy), np.abs(rz - zz)
+    a = (dx > dy) & (dx > dz); b = ~a & (dy > dz)
+    rx = np.where(a, -ry - rz, rx); rz = np.where(~a & ~b, -rx - ry, rz)
+    return Rh * w3 * (rx + rz / 2), Rh * 1.5 * rz
+Ys, Xs = np.mgrid[0:S, 0:S].astype(float)
+U, W = Xs / S * 4 * w3, Ys / S * 6                                  # 4 pláty na šířku, 4 řady na výšku: přesně navazuje
+cx, cy = hexc(U, W)
+dxv, dyv = U - cx, W - cy
+hn = np.maximum(np.abs(dxv) * (w3 / 2) + np.abs(dyv) * 0.5, np.abs(dyv)) / (w3 / 2)   # vzor hvězd a trojúhelníků (jako dlaždice v QD)
+edge = hn > 0.9
+v[edge] -= 0.45
+v[(hn > 0.82) & ~edge & (dyv < 0)] += 0.18                         # světlá hrana nahoře (malované světlo)
+v[(hn > 0.82) & ~edge & (dyv > 0)] -= 0.12                         # tmavá dole
+bolt = (dxv ** 2 + dyv ** 2) < 0.004; v[bolt] -= 0.3; v[(dxv ** 2 + (dyv + 0.012) ** 2) < 0.0015] += 0.4
+wear = fbm(4, 6); v *= 1 - np.clip((wear - 0.6) * 1.8, 0, 0.35)    # ošlapané a zaprášené
+v = np.clip(v, 0.25, 1.5)
+save(np.stack([v * 1.02, v * 0.99, v * 0.94], -1), "T_DetailPave.png")
