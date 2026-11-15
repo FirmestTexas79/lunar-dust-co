@@ -1,4 +1,5 @@
 #include "Lunar/LunarStation.h"
+#include "Lunar/LunarSettings.h"
 #include "HAL/IConsoleManager.h"
 #include "UnrealClient.h"
 #include "TimerManager.h"
@@ -1652,6 +1653,52 @@ static FAutoConsoleCommandWithWorld GFixTest(TEXT("lunar.fixtest"), TEXT("Shots 
 			case 27: GEngine->Exec(W, TEXT("quit")); W->GetTimerManager().ClearTimer(H1); break;
 			default: break;
 			}
+		}), 1.f, true);
+	}));
+
+// lunar.looktest: srovnání retro filtru KRONIKA (styl Queen's Domain) zapnuto / vypnuto na 4 místech, snímky look_*.png
+static FAutoConsoleCommandWithWorld GLookTest(TEXT("lunar.looktest"), TEXT("Retro filter on/off comparison shots"),
+	FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* W)
+	{
+		static FTimerHandle H1; static int32 N = 0; N = 0;
+		W->GetTimerManager().SetTimer(H1, FTimerDelegate::CreateLambda([W]()
+		{
+			++N;
+			APlayerController* PC = W->GetFirstPlayerController();
+			AMyProjectCharacter* Me = PC ? Cast<AMyProjectCharacter>(PC->GetPawn()) : nullptr;
+			const ALunarPlanet* Pl = TActorIterator<ALunarPlanet>(W) ? *TActorIterator<ALunarPlanet>(W) : nullptr;
+			if (!Me || !Pl) { return; }
+			static const TCHAR* Names[4] = { TEXT("hala"), TEXT("vybava"), TEXT("den"), TEXT("noc") };
+			auto Retro = [&](bool bOn) { LunarSettings::Get().bRetro = bOn; LunarSettings::Get().Retro = 3; LunarSettings::Apply(W); };
+			auto At = [&](int32 K, const FVector& Loc, const FVector& Look, float Pitch)
+			{
+				for (ALunarStation* St : TActorRange<ALunarStation>(W))
+				{
+					if (St->Kind != K) { continue; }
+					const FVector A = St->GetActorTransform().TransformPosition(Loc), L = St->GetActorTransform().TransformPosition(Look);
+					Me->SetActorLocation(A, false, nullptr, ETeleportType::TeleportPhysics);
+					FVector F = L - A; F.Z = 0.f; Me->SetActorRotation(F.Rotation()); Me->PlanetLookDown(Pitch); Me->GetCharacterMovement()->StopMovementImmediately();
+					break;
+				}
+			};
+			const int32 Loc = (N - 2) / 6, Step = (N - 2) % 6;
+			if (N < 2) { return; }
+			if (Loc >= 4) { GEngine->Exec(W, TEXT("quit")); W->GetTimerManager().ClearTimer(H1); return; }
+			if (Step == 0)
+			{
+				Retro(true);
+				if (Loc == 0) { At(0, FVector(380, 0, 110), FVector(0, 0, 150), 6.f); }
+				if (Loc == 1) { At(3, FVector(1900, 100, 160), FVector(2878, 50, 140), 6.f); }
+				if (Loc >= 2)
+				{
+					if (Loc == 3) { GEngine->Exec(W, TEXT("lunar.night")); }
+					Me->SetActorLocationAndRotation(Pl->PoleTop() + FVector(0, 3600, 120), FRotator(0, Loc == 2 ? -90.f : 60.f, 0), false, nullptr, ETeleportType::TeleportPhysics);
+					Me->GetCharacterMovement()->StopMovementImmediately(); Me->PlanetLookDown(Loc == 2 ? 4.f : 2.f);
+				}
+			}
+			if (Step == 3) { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Screenshots/look_%d_%s_on.png"), Loc, Names[Loc]), true, false); }
+			if (Step == 4) { Retro(false); }
+			if (Step == 5) { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Screenshots/look_%d_%s_off.png"), Loc, Names[Loc]), true, false); }
 		}), 1.f, true);
 	}));
 

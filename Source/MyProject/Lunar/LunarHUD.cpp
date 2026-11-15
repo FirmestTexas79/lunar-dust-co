@@ -327,12 +327,12 @@ void ALunarHUD::DrawHUD()
 		Slider(Label(8, TEXT("Zvukové efekty")), V.Sfx, 0.f, 1.f, FString::Printf(TEXT("%.0f %%"), V.Sfx * 100.f));
 		Toggle(Label(9, TEXT("Retro filtr")), V.bRetro, TEXT("ZAPNUTO"), TEXT("VYPNUTO"));
 		{
-			static const TCHAR* const Styles[3] = { TEXT("VHS"), TEXT("PSX"), TEXT("ČERNOBÍLÝ") };
+			static const TCHAR* const Styles[4] = { TEXT("VHS"), TEXT("PSX"), TEXT("ČERNOBÍLÝ"), TEXT("KRONIKA") };
 			const float Y = Label(10, TEXT("Styl filtru"));
-			if (Button(X0 + 250, Y, 36, 36, TEXT("<"), true, Dim)) { V.Retro = (V.Retro + 2) % 3; bChanged = true; }
+			if (Button(X0 + 250, Y, 36, 36, TEXT("<"), true, Dim)) { V.Retro = (V.Retro + 3) % 4; bChanged = true; }
 			const FString St = Styles[V.Retro];
 			Text(St, X0 + 286 + (134 - MTextW(St, 0.6f)) * 0.5f, Y + 6, V.bRetro ? Light : Dim, 0.6f);
-			if (Button(X0 + 420, Y, 36, 36, TEXT(">"), true, Dim)) { V.Retro = (V.Retro + 1) % 3; bChanged = true; }
+			if (Button(X0 + 420, Y, 36, 36, TEXT(">"), true, Dim)) { V.Retro = (V.Retro + 1) % 4; bChanged = true; }
 		}
 		if (GIsEditor) { Text(TEXT("rozlišení a režim okna platí až ve spuštěné hře"), X0 + 28, Y0 + 568, Dim, 0.45f); }
 		if (bChanged) { LunarSettings::Save(); LunarSettings::ApplyNextFrame(GetWorld()); }   // ne uprostřed kreslení: změna okna shazovala hru

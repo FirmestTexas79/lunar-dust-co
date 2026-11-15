@@ -16,7 +16,7 @@ namespace LunarSettings
 		float Music = 0.8f;     // 0..1
 		float Sfx = 1.f;        // 0..1
 		bool bRetro = true;     // retro filtr obrazu (M_RetroPP)
-		int32 Retro = 0;        // 0 VHS, 1 PSX, 2 černobílý
+		int32 Retro = 3;        // 0 VHS, 1 PSX, 2 černobílý, 3 KRONIKA (styl Queen's Domain, výchozí)
 		float Ui = 1.f;         // velikost písma (0.8-1.3)
 		float Bright = 0.f;     // jas (expozice, -1.5..+1.5)
 	};

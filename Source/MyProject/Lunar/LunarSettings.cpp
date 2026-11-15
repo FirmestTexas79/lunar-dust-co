@@ -34,7 +34,7 @@ namespace LunarSettings
 		GConfig->GetFloat(S, TEXT("Music"), V.Music, Ini); V.Music = FMath::Clamp(V.Music, 0.f, 1.f);
 		GConfig->GetFloat(S, TEXT("Sfx"), V.Sfx, Ini); V.Sfx = FMath::Clamp(V.Sfx, 0.f, 1.f);
 		GConfig->GetBool(S, TEXT("RetroOn"), V.bRetro, Ini);
-		GConfig->GetInt(S, TEXT("Retro"), V.Retro, Ini); V.Retro = FMath::Clamp(V.Retro, 0, 2);
+		GConfig->GetInt(S, TEXT("RetroStyle"), V.Retro, Ini); V.Retro = FMath::Clamp(V.Retro, 0, 3);
 		GConfig->GetFloat(S, TEXT("Ui"), V.Ui, Ini); V.Ui = FMath::Clamp(V.Ui, 0.8f, 1.3f);
 		GConfig->GetFloat(S, TEXT("Bright"), V.Bright, Ini); V.Bright = FMath::Clamp(V.Bright, -1.5f, 1.5f);
 	}
@@ -52,7 +52,7 @@ namespace LunarSettings
 		GConfig->SetFloat(S, TEXT("Music"), V.Music, Ini);
 		GConfig->SetFloat(S, TEXT("Sfx"), V.Sfx, Ini);
 		GConfig->SetBool(S, TEXT("RetroOn"), V.bRetro, Ini);
-		GConfig->SetInt(S, TEXT("Retro"), V.Retro, Ini);
+		GConfig->SetInt(S, TEXT("RetroStyle"), V.Retro, Ini);
 		GConfig->SetFloat(S, TEXT("Ui"), V.Ui, Ini);
 		GConfig->SetFloat(S, TEXT("Bright"), V.Bright, Ini);
 		GConfig->Flush(false, Ini);

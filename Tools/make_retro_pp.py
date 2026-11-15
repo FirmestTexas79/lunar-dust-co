@@ -2,6 +2,8 @@
 #   Mode 0 = VHS  (lehká pixelizace, chvění řádků, putující pruh "trackingu", chromatická aberace, šum, scanlines, rýhy, vinětace)
 #   Mode 1 = PSX  (obraz v rozlišení ~240 řádků, 15bit barvy s Bayer ditheringem jako PS1, bez rušení pásky)
 #   Mode 2 = černobílý (pixelizace, tvrdý kontrast, zrno, vinětace)
+#   Mode 3 = KRONIKA (styl Queen's Domain): ~360 řádků s ostrými pixely, stupňovitá paleta s Bayer ditheringem, studené stíny / jantarová světla,
+#            zamáčknutá černá, silná vinětace
 #   "C:\Program Files\Epic Games\UE_5.8\Engine\Binaries\Win64\UnrealEditor-Cmd.exe" MyProject.uproject -run=pythonscript -script="C:/dev/lunar-dust-co/Tools/make_retro_pp.py"
 import unreal
 L = unreal.MaterialEditingLibrary
@@ -26,7 +28,7 @@ if (Mode < 0.5)
 }
 else
 {
-    float ps = max(1, floor(R.y / 240));
+    float ps = max(1, floor(R.y / (Mode > 2.5 ? 360 : 240)));
     q = (floor(UV * R / ps) + 0.5) * ps / R;
 }
 return clamp(q, 0.5 / R, 1 - 0.5 / R);
@@ -53,7 +55,23 @@ if (Mode < 0.5)
 else
 {
     col = Cg.rgb;
-    if (Mode < 1.5)
+    if (Mode > 2.5)
+    {
+        float ps = max(1, floor(R.y / 360));
+        float2 p = floor(UV * R / ps);
+        const float B[16] = { 0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5 };
+        float d = B[int(fmod(p.y, 4)) * 4 + int(fmod(p.x, 4))] / 16 - 0.5;
+        col = saturate(col);
+        float l = dot(col, float3(0.299, 0.587, 0.114));
+        col = lerp(l.xxx, col, 0.86);                                         // trochu vybledlé barvy
+        col = saturate((col - 0.035) * 1.12);                                 // zamáčknutá černá, víc kontrastu
+        col = col * col * (3 - 2 * col) * 0.35 + col * 0.65;                  // měkká S-křivka
+        float3 shadowT = float3(0.86, 0.97, 1.10), lightT = float3(1.08, 0.99, 0.84);
+        col *= lerp(shadowT, lightT, smoothstep(0.08, 0.6, l));              // studené stíny, jantarová světla
+        col = floor(saturate(col) * 11 + 0.5 + d) / 11;                       // 12 stupňů na kanál, Bayer dither
+        col *= saturate(1 - pow(dot(dv, dv) * 1.9, 1.3));                      // silná vinětace
+    }
+    else if (Mode < 1.5)
     {
         float ps = max(1, floor(R.y / 240));
         float2 p = floor(UV * R / ps);
