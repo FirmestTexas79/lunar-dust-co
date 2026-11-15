@@ -65,6 +65,13 @@ bool ALunarLeviathan::Frame(APawn*& Me, FVector& P, FVector& U) const
 	return true;
 }
 
+void ALunarLeviathan::TrailerPath(const FVector& InFrom, const FVector& InCtrl, const FVector& InTo, const FVector& InUp)
+{
+	From = InFrom; Ctrl = InCtrl; To = InTo; Up = InUp; Side = FVector::CrossProduct(InUp, (InTo - InFrom).GetSafeNormal()); Face = -Side;
+	Mode = 1; T = 0.f; Len = 80.f; Prog = 0.f; Speed = 1.f; Look = 0.f; LitT = 0.f; StareT = -1.f; bNoticed = false;
+	SetActorScale3D(FVector(1.f)); Show(false); ShowFlyer(true); TickFlyer();
+}
+
 void ALunarLeviathan::StartFly(bool bAhead)
 {
 	APawn* Me; FVector P, U;

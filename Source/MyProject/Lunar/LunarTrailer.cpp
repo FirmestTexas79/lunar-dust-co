@@ -7,6 +7,8 @@
 #include "Lunar/LunarLeviathan.h"
 #include "Lunar/LunarSettings.h"
 #include "Lunar/LunarFx.h"
+#include "Lunar/LunarVisual.h"
+#include "Engine/StaticMeshActor.h"
 #include "Lunar/EnemyUnit.h"
 #include "Lunar/DayNightDirector.h"
 #include "MyProjectCharacter.h"
@@ -80,7 +82,14 @@ void ALunarTrailer::Begin(bool bInPreview, float From)
 	LunarSettings::Get().bRetro = true; LunarSettings::Get().Retro = 3; LunarSettings::Apply(GetWorld());
 	Astro = GetWorld()->SpawnActor<ALunarAstroPuppet>(FVector::ZeroVector, FRotator::ZeroRotator);
 	Cam = GetWorld()->SpawnActor<ACameraActor>(FVector::ZeroVector, FRotator::ZeroRotator);
-	if (Cam.IsValid()) { Cam->GetCameraComponent()->bConstrainAspectRatio = false; }
+	if (Cam.IsValid()) // retro filtr KRONIKA: stejný post-process jako kamera hráče
+	{
+		Cam->GetCameraComponent()->bConstrainAspectRatio = false;
+		if (APawn* Me = GetWorld()->GetFirstPlayerController() ? GetWorld()->GetFirstPlayerController()->GetPawn() : nullptr)
+		{
+			if (UCameraComponent* PCam = Me->FindComponentByClass<UCameraComponent>()) { Cam->GetCameraComponent()->PostProcessSettings = PCam->PostProcessSettings; Cam->GetCameraComponent()->PostProcessBlendWeight = 1.f; }
+		}
+	}
 	Rock = NewObject<UStaticMeshComponent>(this); Rock->SetupAttachment(RootComponent); Rock->SetUsingAbsoluteLocation(true); Rock->SetUsingAbsoluteRotation(true); Rock->SetUsingAbsoluteScale(true);
 	Rock->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Art/Meshes/SM_Rock_01.SM_Rock_01"))); Rock->SetCollisionEnabled(ECollisionEnabled::NoCollision); Rock->RegisterComponent(); Rock->SetVisibility(false);
 	Bell = NewObject<UStaticMeshComponent>(this); Bell->SetupAttachment(RootComponent); Bell->SetUsingAbsoluteLocation(true); Bell->SetUsingAbsoluteRotation(true); Bell->SetUsingAbsoluteScale(true);
@@ -125,11 +134,10 @@ void ALunarTrailer::StartShot(int32 S)
 	{
 		const FVector P = A->GetActorLocation();
 		Basis(P, A->GetActorForwardVector());
-		PlayerAt(P + Up * 200.f + Fw * 300.f);
-		if (APawn* Me = W->GetFirstPlayerController() ? W->GetFirstPlayerController()->GetPawn() : nullptr) { Me->SetActorRotation(FRotationMatrix::MakeFromXZ(-Rt, Up).Rotator()); }
-		if (ALunarLeviathan* Lv = ALunarLeviathan::Get(W)) { Lv->StartFly(true); }
-		HidePlayerFar();
 		A->SetGait(100.f, 0.f);
+		const FVector Eye = P + PullDir() * 56000.f, V = (Pl->Center() - Eye).GetSafeNormal(), Sd = FVector::CrossProduct(V, Up).GetSafeNormal(), U2 = FVector::CrossProduct(Sd, V);
+		const FVector Far = Pl->Center() + V * 420000.f;   // za Měsícem, napříč záběrem
+		if (ALunarLeviathan* Lv = ALunarLeviathan::Get(W)) { Lv->TrailerPath(Far - Sd * 320000.f + U2 * 40000.f, Far + U2 * 110000.f, Far + Sd * 320000.f + U2 * 70000.f, U2); }
 		break;
 	}
 	case 2: // nášlap do prachu (mimo plošinu)
@@ -171,12 +179,11 @@ void ALunarTrailer::StartShot(int32 S)
 		break;
 	case 7: // logo: silueta astronauta s koštětem na obzoru, nad ním leviatan
 	{
-		Basis(Pl->PoleTop() + FVector(4200, -5200, 0), FVector(0, 1, 0));
-		Place(A0 + Fw * 880.f + Rt * 150.f, -Rt);
+		Basis(Pl->PoleTop() + FVector(-3000, -6200, 0), FVector(1, 0, 0));   // směrem k Zemi (viz honička)
+		Place(A0 + Fw * 880.f + Rt * 170.f, -Rt);
 		A->SetProp(TEXT("/Game/Art/Meshes/SM_Tool_Broom.SM_Tool_Broom"), FVector::ZeroVector, FRotator(-15.f, 0.f, 0.f)); A->Hold = 0.15f;
-		PlayerAt(A0 + Up * 150.f); if (APawn* Me = W->GetFirstPlayerController() ? W->GetFirstPlayerController()->GetPawn() : nullptr) { Me->SetActorRotation(FRotationMatrix::MakeFromXZ(Fw, Up).Rotator()); }
-		if (ALunarLeviathan* Lv = ALunarLeviathan::Get(W)) { Lv->StartFly(true); }
-		HidePlayerFar();
+		const FVector Far = A0 + Fw * 650000.f;
+		if (ALunarLeviathan* Lv = ALunarLeviathan::Get(W)) { Lv->TrailerPath(Far - Rt * 420000.f + Up * 150000.f, Far + Up * 260000.f, Far + Rt * 420000.f + Up * 190000.f, Up); }
 		break;
 	}
 	default: break;
@@ -205,18 +212,18 @@ void ALunarTrailer::TickShot(float Ts)
 	{
 		const float E = TrEase(K), D = 350.f * FMath::Pow(160.f, E);    // 3,5 m -> 560 m
 		Place(A0 + Fw * (100.f * Ts), Fw);
-		const FVector Dir = (Up * (0.45f + 0.35f * E) - Fw * 0.8f + Rt * 0.25f).GetSafeNormal();
+		const FVector Dir = FMath::Lerp((Up * 0.35f + Fw * 0.9f + Rt * 0.3f).GetSafeNormal(), PullDir(), E).GetSafeNormal();   // od základny pryč (dřív kamera prolétla budovou)
 		const FVector At = FMath::Lerp(A->GetActorLocation() + Up * 100.f, Pl->Center(), TrEase(K * 1.2f));
 		Look(A->GetActorLocation() + Dir * D, At, 60.f);
-		if (ALunarLeviathan* Lv = ALunarLeviathan::Get(W)) { Lv->Prog = FMath::Lerp(0.38f, 0.5f, K); }
+		if (ALunarLeviathan* Lv = ALunarLeviathan::Get(W)) { Lv->Prog = FMath::Lerp(22.f, 50.f, K); }
 		break;
 	}
 	case 2:
 	{
 		Place(A0 + Fw * (95.f * Ts), Fw);
-		for (int32 I = 0; I < 2; ++I) { if (A->Steps[I] != SeenSteps[I]) { SeenSteps[I] = A->Steps[I]; LunarFx::Burst(W, A->FootPos(I), FLinearColor(0.62f, 0.6f, 0.56f), 14); } }
+		for (int32 I = 0; I < 2; ++I) { if (A->Steps[I] != SeenSteps[I]) { SeenSteps[I] = A->Steps[I]; Dust(A->FootPos(I)); } }
 		const FVector Foot = A->GetActorLocation() + Fw * 20.f;
-		Look(Foot + Rt * 120.f + Fw * 60.f + Up * 16.f, Foot + Up * 22.f, 42.f);
+		Look(Foot + Rt * 115.f + Fw * 70.f + Up * 14.f, Foot + Up * 12.f, 42.f);
 		break;
 	}
 	case 3:
@@ -227,7 +234,7 @@ void ALunarTrailer::TickShot(float Ts)
 		A->SetGait(Sp, 1.f);
 		const FVector P = A0 + Fw * 900.f + Rt * (-850.f + Sp * Tp);
 		Place(P, Rt);
-		Look(A0 + Up * 22.f, A0 + Fw * 900.f + Up * 130.f, 50.f);
+		Look(A0 + Up * 22.f, A0 + Fw * 900.f + Up * 120.f, 38.f);
 		break;
 	}
 	case 4:
@@ -243,7 +250,7 @@ void ALunarTrailer::TickShot(float Ts)
 		{
 			A->SetGait(400.f, 1.f);
 			Place(A0 + Fw * (400.f * Ts), Fw);
-			Look(A->GetActorLocation() + Fw * 900.f + Rt * 380.f + Up * 140.f, A->GetActorLocation() + Fw * 250.f + Up * 90.f, 55.f);
+			Look(A->GetActorLocation() + Fw * 260.f + Rt * 820.f + Up * 150.f, A->GetActorLocation() + Fw * 260.f + Up * 90.f, 55.f);   // z boku: pavouk vpředu, astronaut za ním
 		}
 		else
 		{
@@ -272,16 +279,16 @@ void ALunarTrailer::TickShot(float Ts)
 		if (House)
 		{
 			const FTransform Tf = House->GetActorTransform();
-			const FVector P = Tf.TransformPosition(FVector(-300.f, -520.f + 260.f * Ts, 0.f));
+			const FVector P = Tf.TransformPosition(FVector(-470.f, -480.f + 230.f * Ts, 0.f));
 			Bell->SetWorldLocationAndRotation(P + FVector(0, 0, 4.f * FMath::Sin(Ts * 5.f)), (Tf.TransformVector(FVector(0, 1, 0))).Rotation());
-			Look(Tf.TransformPosition(FVector(-760.f, 0.f, 150.f)), Tf.TransformPosition(FVector(-300.f, 0.f, 170.f)), 70.f);
+			Look(Tf.TransformPosition(FVector(-770.f, 0.f, 160.f)), Tf.TransformPosition(FVector(-450.f, 0.f, 190.f)), 72.f);
 		}
 		break;
 	case 7:
 	{
 		A->SetGait(0.f, 0.f);
 		Look(A0 + Up * 18.f + Rt * (40.f * K), A0 + Fw * 900.f + Up * 260.f, 48.f);
-		if (ALunarLeviathan* Lv = ALunarLeviathan::Get(W)) { Lv->Prog = FMath::Lerp(0.4f, 0.47f, K); }
+		if (ALunarLeviathan* Lv = ALunarLeviathan::Get(W)) { Lv->Prog = FMath::Lerp(30.f, 48.f, K); }
 		break;
 	}
 	default: break;
@@ -301,6 +308,25 @@ void ALunarTrailer::Tick(float Dt)
 	if (T >= End) { bOn = false; UE_LOG(LogTemp, Display, TEXT("Lunar: trailer done frames=%d"), Frame); GEngine->Exec(GetWorld(), TEXT("quit")); }
 }
 
+void ALunarTrailer::Dust(const FVector& At)
+{
+	UStaticMesh* Sph = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+	if (!Sph) { return; }
+	for (int32 I = 0; I < 26; ++I)
+	{
+		AStaticMeshActor* D = GetWorld()->SpawnActor<AStaticMeshActor>(At + FMath::VRand() * 4.f, FRotator::ZeroRotator);
+		if (!D) { continue; }
+		UStaticMeshComponent* C = D->GetStaticMeshComponent();
+		C->SetMobility(EComponentMobility::Movable); C->SetStaticMesh(Sph); D->SetActorScale3D(FVector(FMath::FRandRange(0.025f, 0.06f)));
+		C->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics); C->SetCollisionResponseToAllChannels(ECR_Ignore); C->SetCollisionResponseToChannel(ECC_WorldStatic, ECR_Block);
+		C->SetSimulatePhysics(true); C->SetEnableGravity(false); C->SetLinearDamping(2.2f); C->SetCastShadow(false);
+		LunarVisual::Tint(C, FLinearColor(0.5f, 0.48f, 0.45f) * FMath::FRandRange(0.7f, 1.1f));
+		const FVector V = (Rt * FMath::FRandRange(-1.f, 1.f) + Fw * FMath::FRandRange(-1.f, 1.f) + Up * FMath::FRandRange(0.4f, 1.3f)).GetSafeNormal();
+		C->SetPhysicsLinearVelocity(V * FMath::FRandRange(40.f, 160.f));
+		D->SetLifeSpan(2.2f);
+	}
+}
+
 bool ALunarTrailer::Draw(ALunarHUD* H)
 {
 	if (!bOn || !H || !H->GetCv()) { return false; }
@@ -310,9 +336,9 @@ bool ALunarTrailer::Draw(ALunarHUD* H)
 	auto R = [&](const FLinearColor& Cl, float X, float Y, float Wd, float Hh) { H->DrawRect(Cl, X * S, Y * S, Wd * S, Hh * S); };
 	if (Shot == 6) // pohled štěrbinami dvířek skříňky: černo, čtyři vodorovné průzory
 	{
-		const float Slits[4] = { 250.f, 300.f, 350.f, 400.f };
+		const float Slits[4] = { 230.f, 292.f, 354.f, 416.f };
 		float Y = 0.f;
-		for (const float Sy : Slits) { R(FLinearColor::Black, 0.f, Y, SW, Sy - Y); Y = Sy + 26.f; }
+		for (const float Sy : Slits) { R(FLinearColor::Black, 0.f, Y, SW, Sy - Y); Y = Sy + 38.f; }
 		R(FLinearColor::Black, 0.f, Y, SW, 720.f - Y);
 	}
 	const FString Ti = Shot >= 0 && Shot < 8 ? FString(TrTitle[Shot]) : FString();
@@ -334,7 +360,7 @@ bool ALunarTrailer::Draw(ALunarHUD* H)
 	{
 		const float A = FMath::Clamp((Ts - 1.2f) / 1.2f, 0.f, 1.f);
 		const FString L = TEXT("THE LAST SWEEP"), Sub = TEXT("Lunar Dust Co. děkuje za vaši spolehlivost");
-		const float Tw = H->HoloTextW(L, 2.6f), Pw = Tw + 120.f, X = (SW - Pw) * 0.5f, Y = 150.f, Ph = 150.f;
+		const float Tw = H->HoloTextW(L, 3.4f), Pw = Tw + 140.f, X = (SW - Pw) * 0.5f, Y = 120.f, Ph = 178.f;
 		R(FLinearColor(0.f, 0.f, 0.f, 0.55f * A), X, Y, Pw, Ph);
 		const FLinearColor B(Bone.R, Bone.G, Bone.B, 0.95f * A), Bd(Bone.R, Bone.G, Bone.B, 0.35f * A);
 		R(B, X, Y, Pw, 2.f); R(B, X, Y + Ph - 2.f, Pw, 2.f); R(B, X, Y, 2.f, Ph); R(B, X + Pw - 2.f, Y, 2.f, Ph);
@@ -342,7 +368,8 @@ bool ALunarTrailer::Draw(ALunarHUD* H)
 		for (int32 Cn = 0; Cn < 4; ++Cn) { const float Cx = Cn % 2 ? X + Pw - 9.f : X - 3.f, Cy = Cn / 2 ? Y + Ph - 9.f : Y - 3.f; R(B, Cx, Cy, 12.f, 12.f); R(FLinearColor(0.f, 0.f, 0.f, A), Cx + 4.f, Cy + 4.f, 4.f, 4.f); }
 		const float Mx = X + Pw * 0.5f;
 		for (int32 K = 0; K < 6; ++K) { R(B, Mx - K, Y - 6.f + K, 2.f * K + 1.f, 1.f); R(B, Mx - K, Y + 6.f - K, 2.f * K + 1.f, 1.f); }
-		H->HoloText(L, X + 60.f, Y + 22.f, FLinearColor(Bone.R, Bone.G, Bone.B, A), 2.6f);
+		H->HoloText(L, X + 70.f, Y + 18.f, FLinearColor(Bone.R, Bone.G, Bone.B, A), 3.4f);
+		R(Bd, X + 40.f, Y + Ph - 50.f, Pw - 80.f, 1.f);   // linka nad podtitulem
 		const float A2 = FMath::Clamp((Ts - 2.4f) / 1.f, 0.f, 1.f);
 		const float Sw = H->HoloTextW(Sub, 0.6f);
 		H->HoloText(Sub, (SW - Sw) * 0.5f, Y + Ph - 38.f, FLinearColor(Bone.R * 0.8f, Bone.G * 0.8f, Bone.B * 0.8f, A2), 0.6f);

@@ -21,6 +21,8 @@ public:
 	static ALunarLeviathan* Get(const UWorld* W);
 	void StartFly(bool bAhead = false);
 	void StartPeek(bool bAtBase = false);
+	/** Trailer: průlet po zadané Bézierově dráze (From -> Ctrl -> To); postup řídí volající přes Prog (0..80). */
+	void TrailerPath(const FVector& InFrom, const FVector& InCtrl, const FVector& InTo, const FVector& InUp);
 	int32 Mode = 0;   // 0 nic, 1 průlet, 2 za obzorem
 	float T = 0.f, Prog = 0.f;   // Prog: postup po dráze (při zírání zpomalí)
 	/** TAJEMSTVÍ: posvítíš baterkou na letícího leviatana (1,2 s) -> zpomalí, otočí hlavu k tobě, oči se rozzáří, baterka zhasne. */

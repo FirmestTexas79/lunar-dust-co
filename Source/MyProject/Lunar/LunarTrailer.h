@@ -42,5 +42,9 @@ private:
 	void Place(const FVector& P, const FVector& Face);
 	void Look(const FVector& Eye, const FVector& At, float Fov = 60.f);
 	void HidePlayerFar();
+	/** Směr, kterým kamera odlétá při oddálení na celý Měsíc (od základny pryč, nahoru). */
+	FVector PullDir() const { return (Up * 0.8f + Fw * 0.45f + Rt * 0.4f).GetSafeNormal(); }
+	/** Prach z došlapu: drobné zrnka (koule 3-6 cm), rozletí se do stran a pomalu se usadí. */
+	void Dust(const FVector& At);
 	void PlayerAt(const FVector& P);
 };
