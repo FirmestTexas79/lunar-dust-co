@@ -491,16 +491,16 @@ namespace
 		{ 0.45f, 0.14f, 0.25f, 0.55f, 1.6f, 0.f },    // 3 nabitý úder nad hlavou (+ až 0,8 podle nabití; výdrž ubírá držení)
 		{ 0.06f, 0.10f, 0.16f, 0.25f, 0.8f, 0.f },    // 4 výpad (výdrž bere StartLunge)
 	};
-	struct FKey { FVector L; FRotator R; };
-	FKey Mix(const FKey& A, const FKey& B, float T)
+	struct FSwKey { FVector L; FRotator R; };
+	FSwKey Mix(const FSwKey& A, const FSwKey& B, float T)
 	{
 		return { FMath::Lerp(A.L, B.L, T), FRotator(FMath::Lerp(A.R.Pitch, B.R.Pitch, T), FMath::Lerp(A.R.Yaw, B.R.Yaw, T), FMath::Lerp(A.R.Roll, B.R.Roll, T)) };
 	}
 	// klíčové polohy vůči držení v klidu (Defs[0].Hold/HoldRot): W = napřažení, E = konec úderu
-	const FKey KRest{ FVector::ZeroVector, FRotator::ZeroRotator };
-	const FKey KW[5] = { { FVector(4, 12, 22), FRotator(-30, 45, -80) }, { FVector(10, -38, 20), FRotator(-30, -95, -80) }, { FVector(-2, 20, 30), FRotator(-35, 68, -85) },
+	const FSwKey KRest{ FVector::ZeroVector, FRotator::ZeroRotator };
+	const FSwKey KW[5] = { { FVector(4, 12, 22), FRotator(-30, 45, -80) }, { FVector(10, -38, 20), FRotator(-30, -95, -80) }, { FVector(-2, 20, 30), FRotator(-35, 68, -85) },
 		{ FVector(-8, 2, 36), FRotator(80, -8, -6) }, { FVector(4, 12, 22), FRotator(-30, 45, -80) } };
-	const FKey KE[5] = { { FVector(16, -42, 22), FRotator(-30, -100, -80) }, { FVector(8, 18, 22), FRotator(-30, 55, -80) }, { FVector(18, -48, 18), FRotator(-30, -118, -80) },
+	const FSwKey KE[5] = { { FVector(16, -42, 22), FRotator(-30, -100, -80) }, { FVector(8, 18, 22), FRotator(-30, 55, -80) }, { FVector(18, -48, 18), FRotator(-30, -118, -80) },
 		{ FVector(22, -4, -20), FRotator(-60, -8, 0) }, { FVector(16, -42, 22), FRotator(-30, -100, -80) } };
 }
 
@@ -573,9 +573,9 @@ void AMyProjectCharacter::PoseCrowbar(FVector& Loc, FRotator& Rot) const
 {
 	if (Sw == ESwing::None) { return; }
 	const FSwDur& D = SwD[SwType];
-	const FKey& W = KW[SwType]; const FKey& E = KE[SwType];
-	const FKey Over{ E.L + (E.L - W.L) * 0.12f, E.R + (E.R - W.R) * 0.12f };
-	FKey K = KRest;
+	const FSwKey& W = KW[SwType]; const FSwKey& E = KE[SwType];
+	const FSwKey Over{ E.L + (E.L - W.L) * 0.12f, E.R + (E.R - W.R) * 0.12f };
+	FSwKey K = KRest;
 	switch (Sw)
 	{
 	case ESwing::Wind: K = Mix(KRest, W, FMath::SmoothStep(0.f, 1.f, SwT / D.Wind)); break;                       // pomalý rozjezd
