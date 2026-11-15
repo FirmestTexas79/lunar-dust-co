@@ -244,6 +244,7 @@ void AEnemyUnit::InitGuard(ALunarNest* N, bool bInQueen)
 // stráž: hráč blízko hnízda = pronásledovat a kousat, jinak se toulat kolem líhní
 // ---------- souboj zblízka: žetony útočníků (nejvýš 3), telegrafovaný útok, kroužení ----------
 static TArray<TWeakObjectPtr<AEnemyUnit>> GAttackers;
+static double GLastWind = -10.0;   // rytmus: další nápřah nejdřív 0,6 s po předchozím (útočí po jednom, ne všichni naráz)
 
 static void PurgeAttackers(const UWorld* W)
 {
@@ -348,10 +349,11 @@ bool AEnemyUnit::TickMelee(float Dt, const FVector& Pos, const FVector& Up, AMyP
 		break;
 	}
 	Rear = FMath::FInterpTo(Rear, 0.f, Dt, 6.f);
-	auto StartWind = [&](bool bLunge) { Atk = EAtk::Windup; AtkT = 0.f; bLungeOnly = bLunge; LunarAudio::PlayAt(this, TEXT("SFX_Chitin"), Pos, 0.9f, 2500.f, bLunge ? 1.4f : 0.9f); };
+	const bool bMyTurn = GetWorld()->GetTimeSeconds() - GLastWind > 0.6;
+	auto StartWind = [&](bool bLunge) { GLastWind = GetWorld()->GetTimeSeconds(); Atk = EAtk::Windup; AtkT = 0.f; bLungeOnly = bLunge; LunarAudio::PlayAt(this, TEXT("SFX_Chitin"), Pos, 0.9f, 2500.f, bLunge ? 1.4f : 0.9f); };
 	if (bTok) // útočník: dojde k hráči a zaútočí
 	{
-		if (D < 330.f * R && AtkCool <= 0.f) { StartWind(false); bHold = true; }
+		if (D < 330.f * R && AtkCool <= 0.f && bMyTurn) { StartWind(false); bHold = true; }
 		else if (D < 200.f * R) { bHold = true; }
 		return true;
 	}
@@ -361,7 +363,7 @@ bool AEnemyUnit::TickMelee(float Dt, const FVector& Pos, const FVector& Up, AMyP
 	TPos = Ground(Me + Away.GetSafeNormal().RotateAngleAxis(28.f * PatrolSgn, Up) * Rr);
 	HissT -= Dt;
 	if (HissT <= 0.f) { HissT = FMath::FRandRange(2.5f, 5.f); LunarAudio::PlayAt(this, TEXT("SFX_Chitin"), Pos, 0.5f, 2000.f, 1.7f); }
-	if (LungeCool <= 0.f && D < 760.f * R) { LungeCool = FMath::FRandRange(6.f, 11.f); StartWind(true); bHold = true; }
+	if (LungeCool <= 0.f && D < 760.f * R && bMyTurn) { LungeCool = FMath::FRandRange(6.f, 11.f); StartWind(true); bHold = true; }
 	return true;
 }
 

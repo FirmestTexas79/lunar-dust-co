@@ -668,7 +668,7 @@ void AMyProjectCharacter::TickCombat(APlayerController* PC, ULunarEconomySubsyst
 	{
 		LungeT += Dt;
 		const float A = LungeT / 0.25f;
-		if (A < 1.f) { AddActorWorldOffset(LungeDir * (LungeKind == 2 ? 1600.f : 2000.f) * (1.f - A) * Dt, true); } else { LungeT = -1.f; }
+		if (A < 1.f) { AddActorWorldOffset(LungeDir * (LungeKind == 2 ? 2000.f : 2400.f) * (1.f - A) * Dt, true); } else { LungeT = -1.f; }
 	}
 	CamKick = FMath::RInterpTo(CamKick, FRotator::ZeroRotator, FMath::Min(GetWorld()->GetDeltaSeconds() / FMath::Max(UGameplayStatics::GetGlobalTimeDilation(GetWorld()), 0.01f), 0.1f), 9.f);
 	if (ReloadT >= 0.f) // signálka: po každé ráně ruční nabití (zvuky: zlomit, vložit, zaklapnout)
