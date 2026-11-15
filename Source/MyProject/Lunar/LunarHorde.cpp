@@ -29,6 +29,24 @@ void ALunarHorde::Tick(float Dt)
 		StartIn = -1.f;
 		if (DN->IsNight() && ALunarDread::Ask(GetWorld(), EDread::Major, TEXT("horda"))) { Start(); }
 	}
+	if (Alive > 0) // zvuk pochodu: dusot (kroky v prachu) v rytmu z náhodných pochodujících, občas cvakání krunýřů a hluboké dunění
+	{
+		MarchT -= Dt; RumbleT -= Dt;
+		if (MarchT <= 0.f || RumbleT <= 0.f)
+		{
+			TArray<AEnemyUnit*> M;
+			for (AEnemyUnit* E : TActorRange<AEnemyUnit>(GetWorld())) { if (E->bMarch && !E->IsDead()) { M.Add(E); } }
+			if (M.Num() == 0) { Alive = 0; }
+			else if (MarchT <= 0.f)
+			{
+				MarchT = 0.42f;   // pochodový krok
+				const FVector At = M[FMath::RandRange(0, M.Num() - 1)]->GetActorLocation();
+				LunarAudio::PlayAt(this, FMath::RandBool() ? TEXT("SFX_Step_Dust_1") : TEXT("SFX_Amb_Steps"), At, 1.f, 6500.f, FMath::FRandRange(0.45f, 0.6f));
+				if (FMath::FRand() < 0.3f) { LunarAudio::PlayAt(this, TEXT("SFX_Chitin"), M[FMath::RandRange(0, M.Num() - 1)]->GetActorLocation(), 0.7f, 5000.f, FMath::FRandRange(0.6f, 0.9f)); }
+			}
+			if (RumbleT <= 0.f && M.Num() > 0) { RumbleT = FMath::FRandRange(5.f, 9.f); LunarAudio::PlayAt(this, TEXT("SFX_Leviathan"), M[M.Num() / 2]->GetActorLocation(), 0.5f, 9000.f, 0.28f); }
+		}
+	}
 }
 
 void ALunarHorde::Start(bool bNear)

@@ -25,5 +25,5 @@ public:
 	int32 Alive = 0, Killed = 0;
 private:
 	int32 NightDay = -1;
-	float StartIn = -1.f;
+	float StartIn = -1.f, MarchT = 0.f, RumbleT = 2.f;
 };
