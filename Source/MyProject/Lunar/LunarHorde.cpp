@@ -89,6 +89,18 @@ static FAutoConsoleCommandWithWorld GHordeTest(TEXT("lunar.hordetest"), TEXT("Sp
 				Me->SetActorLocation(At + Up * 130.f, false, nullptr, ETeleportType::TeleportPhysics); Me->GetCharacterMovement()->StopMovementImmediately();
 				Me->SetActorRotation(FRotationMatrix::MakeFromXZ(Look, Up).Rotator()); Me->PlanetLookDown(2.f);
 			}
+			if (N >= 3) { for (AEnemyUnit* E : TActorRange<AEnemyUnit>(W)) { if (!E->bMarch) { E->Destroy(); } } } // jen horda, ať snímek nezakryjí skokani
+			if (N == 5 || N == 11 || N == 19) // natočit hráče na střed řady
+			{
+				FVector Cn = FVector::ZeroVector; int32 C = 0;
+				for (AEnemyUnit* E : TActorRange<AEnemyUnit>(W)) { if (E->bMarch) { Cn += E->GetActorLocation(); ++C; } }
+				if (C > 0)
+				{
+					const FVector Up = (Me->GetActorLocation() - Pl->Center()).GetSafeNormal();
+					FVector Look = Cn / C - Me->GetActorLocation(); Look -= Up * FVector::DotProduct(Look, Up);
+					if (Look.Normalize()) { Me->SetActorRotation(FRotationMatrix::MakeFromXZ(Look, Up).Rotator()); Me->PlanetLookDown(4.f); }
+				}
+			}
 			if (N == 6 || N == 12 || N == 20) { Count(); FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Screenshots/horde_%02d.png"), N), true, false); }
 			if (N == 22) { GEngine->Exec(W, TEXT("quit")); W->GetTimerManager().ClearTimer(H1); }
 		}), 1.f, true);

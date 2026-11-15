@@ -3,11 +3,11 @@
 # skvrny), nové UV. Import potom import_dig.py (LUNAR_ONLY). Spuštění: LUNAR_OUT=<složka> REPAINT=SM_A,SM_B python3 repaint_palette_blender.py
 import bpy, os, math
 import numpy as np
-ART = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Art"))
+ART = os.environ.get("LUNAR_ART") or os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Art"))
 OUT = os.environ.get("LUNAR_OUT", ART)
 BIG = {"SM_Wpn_Crowbar", "SM_Wpn_Pistol", "SM_Wpn_Rifle", "SM_Garage", "SM_Airlock", "SM_Nest_Hive", "SM_Nest_Throne", "SM_Nest_Gate", "SM_Nest_Spire", "SM_TowerHeavy_Base", "SM_Vending"}
 
-SLOT = {"GunWhite": (0.72, 0.72, 0.68), "GunMetal": (0.3, 0.31, 0.33), "GunRust": (0.42, 0.17, 0.07), "Prey": (1.0, 0.4, 0.06),
+SLOT = {"GunWhite": (0.72, 0.72, 0.68), "GunMetal": (0.3, 0.31, 0.33), "GunRust": (0.17, 0.13, 0.1), "Prey": (1.0, 0.4, 0.06),
         "Chitin": (0.08, 0.07, 0.07), "Glow": (0.6, 1.0, 0.5), "Star": (0.9, 0.85, 1.0)}
 
 def repaint(name):

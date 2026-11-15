@@ -282,9 +282,9 @@ void ALunarStation::BuildHouse()
 		{
 			Part(TEXT("Cube"), FVector(V, 628), FVector(1.2f, 1.2f, 0.06f), ScDark);
 			for (int32 K = -2; K <= 2; ++K) { Part(TEXT("Cube"), FVector(V + FVector2D(K * 22.f, 0), 624), FVector(0.06f, 1.1f, 0.04f), FLinearColor(1.f, 0.85f, 0.6f), FRotator::ZeroRotator, 2.5f); }
-			Shaft(FVector(V, 620), FVector(V + FVector2D(140, 90), 0), 130.f, 0.07f);
+			Shaft(FVector(V, 620), FVector(V + FVector2D(140, 90), 0), 130.f, 0.22f);
 		}
-		for (const double Cx : { -HexX, HexX }) { Shaft(FVector(Cx, 0, 690), FVector(Cx + 60.0, 40.0, 0), 300.f, 0.035f); }   // světlo kopule šestiúhelníku
+		for (const double Cx : { -HexX, HexX }) { Shaft(FVector(Cx, 0, 690), FVector(Cx + 60.0, 40.0, 0), 300.f, 0.12f); }   // světlo kopule šestiúhelníku
 	}
 	Text(FVector(0, HallY + 345, 385), 34.f, ScOrange, TEXT("ZÁKL  DNA"));
 	Text(FVector(-HallX - 60, 0, 430), 20.f, ScOrange, TEXT("TECHNIKA  -  ENERGIE A KYSLÍK"));          // nad vstupem do levého šestiúhelníku
