@@ -79,12 +79,15 @@ static FAutoConsoleCommandWithWorld GHordeTest(TEXT("lunar.hordetest"), TEXT("Sp
 			if (!Ho || !Pl || !Me) { return; }
 			auto Count = [&]() { int32 C = 0, L = 0, Hn = 0; for (AEnemyUnit* E : TActorRange<AEnemyUnit>(W)) { if (E->bMarch) { ++C; L += E->GetKind() == ESpiderKind::Lantern ? 1 : 0; Hn += E->IsHunting() ? 1 : 0; } } UE_LOG(LogTemp, Display, TEXT("Lunar: hordetest marchers=%d lanterns=%d hunting=%d"), C, L, Hn); };
 			if (N == 2) { GEngine->Exec(W, TEXT("lunar.night")); Ho->Start(true); }
-			if (N == 3) // hráč stranou od řady, dívá se proti ní
+			if (N == 3) // hráč 14 m stranou od místa, kudy řada půjde, dívá se proti ní (Měsíc je malý: všechno na povrchu koule)
 			{
-				const FVector At = Pl->PoleTop() + Ho->Side * (Ho->Off * 0.6f) - Ho->Dir * 1500.f;
-				Me->SetActorLocation(At + FVector(0, 0, 130), false, nullptr, ETeleportType::TeleportPhysics); Me->GetCharacterMovement()->StopMovementImmediately();
-				const FVector Look = (Pl->PoleTop() - Ho->Dir * 6000.f + Ho->Side * Ho->Off - At).GetSafeNormal2D();
-				Me->SetActorRotation(Look.Rotation()); PC->SetControlRotation(Look.Rotation()); Me->PlanetLookDown(3.f);
+				auto Surf = [&](const FVector& Flat) { return Pl->SurfacePoint(Pl->PoleTop() + Flat - Pl->Center()); };
+				const float Sg = Ho->Off > 0.f ? 1.f : -1.f;
+				const FVector At = Surf(-Ho->Dir * 3000.f + Ho->Side * (Ho->Off - Sg * 1400.f)), Tgt = Surf(-Ho->Dir * 5500.f + Ho->Side * Ho->Off);
+				const FVector Up = (At - Pl->Center()).GetSafeNormal();
+				FVector Look = Tgt - At; Look -= Up * FVector::DotProduct(Look, Up); Look.Normalize();
+				Me->SetActorLocation(At + Up * 130.f, false, nullptr, ETeleportType::TeleportPhysics); Me->GetCharacterMovement()->StopMovementImmediately();
+				Me->SetActorRotation(FRotationMatrix::MakeFromXZ(Look, Up).Rotator()); Me->PlanetLookDown(2.f);
 			}
 			if (N == 6 || N == 12 || N == 20) { Count(); FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Screenshots/horde_%02d.png"), N), true, false); }
 			if (N == 22) { GEngine->Exec(W, TEXT("quit")); W->GetTimerManager().ClearTimer(H1); }
