@@ -12,7 +12,7 @@ class UStaticMeshComponent;
 
 /** Druh pavouka: obyčejný noční, královna (obří, žije v trůnu), skákač (malý, rychlý, skáče hráči na hledí a vysává ho). */
 UENUM(BlueprintType)
-enum class ESpiderKind : uint8 { Spider, Queen, Jumper };
+enum class ESpiderKind : uint8 { Spider, Queen, Jumper, Lantern };   // Lantern: pavouk se světluškou, vede hordu
 
 UCLASS()
 class MYPROJECT_API AEnemyUnit : public AActor
@@ -29,6 +29,9 @@ public:
 	/** Kulatý Měsíc: z brouka udělá pavouka (model, nohy) a chůzi vede po povrchu planety k Goal (PoleTop). */
 	void InitSpider(class ALunarPlanet* InPlanet, ESpiderKind InKind = ESpiderKind::Spider);
 	ESpiderKind GetKind() const { return Kind; }
+	/** HORDA: pochoduje po povrchu k MarchTo (bez A*), u cíle zmizí. Když hráče uvidí, loví ho jako noční pavouk. */
+	bool bMarch = false;
+	FVector MarchTo = FVector::ZeroVector;
 	/** Skákač sedí hráči na hledí (věže na něj nestřílí, nejde trefit). */
 	bool IsAttached() const { return JState == EJump::Attached; }
 	bool IsDead() const { return bDead; }

@@ -14,6 +14,7 @@
 #include "Lunar/LunarBelts.h"
 #include "Lunar/LunarNest.h"
 #include "MyProjectCharacter.h"
+#include "Components/PointLightComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Lunar/LunarStation.h"
 #include "Lunar/LunarHideSpot.h"
@@ -138,10 +139,11 @@ namespace
 	// druhy pavouků: modely <Mesh>_Body a _SegA/B/C (Tools/make_spider_blender.py, make_brood_blender.py), kyčle na kruhu kolem HipC,
 	// úhly a dosahy nohou (cm modelu, jako KINDS v make_brood_blender.py), měřítko ve hře, delší kroky, tlama (dopředu, nahoru)
 	struct FSpKind { const TCHAR* Mesh; FVector HipC; float HipR; float Yaw[4]; float Reach[4]; float Scale; float StepMul; FVector Mouth; };
-	const FSpKind SpKinds[3] = {
+	const FSpKind SpKinds[4] = {
 		{ TEXT("SM_Spider"), FVector(5.f, 0.f, 100.f), 30.f, { 38.f, 72.f, 108.f, 145.f }, { 255.f, 225.f, 220.f, 240.f }, 0.6f, 1.f, FVector(150.f, 0.f, 70.f) },  // model ~5 m, ve hře ~3 m
 		{ TEXT("SM_Queen"), FVector(15.f, 0.f, 100.f), 55.f, { 38.f, 72.f, 108.f, 145.f }, { 260.f, 235.f, 230.f, 255.f }, 1.7f, 1.f, FVector(150.f, 0.f, 92.f) },  // ve hře ~11 m napříč
 		{ TEXT("SM_Jumper"), FVector(30.f, 0.f, 95.f), 50.f, { 32.f, 70.f, 112.f, 150.f }, { 195.f, 180.f, 180.f, 200.f }, 0.11f, 2.2f, FVector(135.f, 0.f, 95.f) }, // ~55 cm
+		{ TEXT("SM_Lantern"), FVector(5.f, 0.f, 100.f), 30.f, { 38.f, 72.f, 108.f, 145.f }, { 255.f, 225.f, 220.f, 240.f }, 0.7f, 1.f, FVector(150.f, 0.f, 70.f) },  // světluška (Tools/make_spider_qd_blender.py)
 	};
 	const FSpKind& SpK(ESpiderKind K) { return SpKinds[static_cast<int32>(K)]; }
 	FVector SpMouth(const AActor* A, ESpiderKind K, float S, const FVector& Pos, const FVector& Up) { return Pos + Up * (SpK(K).Mouth.Z * S) + A->GetActorForwardVector() * (SpK(K).Mouth.X * S); }
@@ -180,6 +182,11 @@ void AEnemyUnit::InitSpider(ALunarPlanet* InPlanet, ESpiderKind InKind)
 	Body->SetStaticMesh(M); Body->SetRelativeScale3D(FVector(1.0)); Body->SetCastShadow(false);
 	BaseScale = SpK(Kind).Scale; SetActorScale3D(FVector(BaseScale));
 	if (&K == &SpKinds[0]) { SpPart(this, Body, TEXT("SM_Spider_Eyes"), FVector::ZeroVector); }
+	if (Kind == ESpiderKind::Lantern) // svítící baňka na stopce: teplá louže světla, kterou je hordu vidět zdaleka
+	{
+		UPointLightComponent* Lb = NewObject<UPointLightComponent>(this); Lb->SetupAttachment(Body); Lb->SetRelativeLocation(FVector(133.f, 0.f, 162.f));
+		Lb->SetIntensityUnits(ELightUnits::Candelas); Lb->SetIntensity(30.f); Lb->SetAttenuationRadius(2200.f); Lb->SetCastShadows(false); Lb->SetLightColor(FLinearColor(1.f, 0.8f, 0.35f)); Lb->RegisterComponent();
+	}
 	const FString SegA = FString(K.Mesh) + TEXT("_SegA"), SegB = FString(K.Mesh) + TEXT("_SegB"), SegC = FString(K.Mesh) + TEXT("_SegC");
 	SetActorLocation(Ground(GetActorLocation()));
 	Home = GetActorLocation(); Seed = FMath::FRand() * 10.f;
@@ -377,7 +384,9 @@ bool AEnemyUnit::TickHunt(float Dt, const FVector& Pos, bool& bHold)
 	const bool bInside = Pl->IsInBase(Me), bOpen = ALunarStation::BaseDoorOpen(GetWorld());
 	const bool bSafe = bInside && !bOpen;
 	const bool bLit = Ch->bFlash || (Pl->IsOnPad(Me) && !bInside);                       // baterka / osvětlená plošina: vidí tě zdaleka
-	const double Sight = bSafe ? 0.0 : (bLit ? 2600.0 : bInside ? 1300.0 : 850.0) * (Ch->bSprint ? 1.6 : 1.0) * LunarSuit::HearMul(GetWorld());   // tlumiče skafandru
+	bool bLure = false;   // světluška hordy osvětlí hráče: vidí ho celá horda
+	if (bMarch) { for (const AEnemyUnit* O : TActorRange<AEnemyUnit>(GetWorld())) { if (O->Kind == ESpiderKind::Lantern && !O->bDead && FVector::Dist(O->GetActorLocation(), Me) < 2000.0) { bLure = true; break; } } }
+	const double Sight = bSafe ? 0.0 : (bLit || bLure ? 2600.0 : bInside ? 1300.0 : 850.0) * (Ch->bSprint ? 1.6 : 1.0) * LunarSuit::HearMul(GetWorld());   // tlumiče skafandru
 	if (!bHunt && D < Sight)
 	{
 		bHunt = true; HuntLost = 0.f; Path.Reset();
@@ -766,6 +775,11 @@ void AEnemyUnit::TickSpider(float Dt)
 		bHold = TickGuard(Dt, Pos, Up);
 	}
 	else if (Kind == ESpiderKind::Spider && TickHunt(Dt, Pos, bHold)) {} // noční lov hráče
+	else if (bMarch) // horda: jde dál, u cíle zmizí za obzorem
+	{
+		TPos = MarchTo;
+		if (FVector::Dist(Pos, MarchTo) < 900.0) { Destroy(); return; }
+	}
 	else
 	{
 		Think -= Dt;
@@ -777,9 +791,9 @@ void AEnemyUnit::TickSpider(float Dt)
 	Repath -= Dt;
 	// ponytail: A* (až 7000 kroků) nejvýš jednou za 0,5 s na pavouka. Dřív se při nedosažitelném cíli (zavřená základna) plánovalo KAŽDÝ snímek
 	const bool bStale = Path.Num() == 0 || FVector::Dist(Path.Last(), GoalP) > 500.0;
-	if (!bChasePlayer && !bHunt && (Repath <= 0.f || (bStale && Repath < 2.f))) { PlanPath(GoalP); }
+	if (!bChasePlayer && !bHunt && !bMarch && (Repath <= 0.f || (bStale && Repath < 2.f))) { PlanPath(GoalP); }
 	while (PathI < Path.Num() - 1 && FVector::Dist(Pos, Path[PathI]) < 230.0) { ++PathI; }
-	const FVector Way = !bChasePlayer && !bHunt && Path.IsValidIndex(PathI) ? Path[PathI] : GoalP;
+	const FVector Way = !bChasePlayer && !bHunt && !bMarch && Path.IsValidIndex(PathI) ? Path[PathI] : GoalP;
 	FVector Dir = Way - Pos; Dir -= Up * FVector::DotProduct(Dir, Up); Dir = Dir.GetSafeNormal();
 	const FVector Side = FVector::CrossProduct(Up, Dir);
 	Dir += Side * (FMath::Sin(GetWorld()->GetTimeSeconds() * (bJumper ? 4.3f : 1.7f) + Seed) * 0.45f); // kroucení: pavouk nejde jako po pravítku

@@ -1,0 +1,92 @@
+#include "Lunar/LunarHorde.h"
+#include "Lunar/EnemyUnit.h"
+#include "Lunar/LunarPlanet.h"
+#include "Lunar/LunarDread.h"
+#include "Lunar/LunarAudio.h"
+#include "Lunar/DayNightDirector.h"
+#include "Lunar/LunarEconomySubsystem.h"
+#include "MyProjectCharacter.h"
+#include "EngineUtils.h"
+#include "GameFramework/PlayerController.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "HAL/IConsoleManager.h"
+#include "TimerManager.h"
+#include "UnrealClient.h"
+#include "Engine/Engine.h"
+
+ALunarHorde::ALunarHorde() { PrimaryActorTick.bCanEverTick = true; RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root")); }
+ALunarHorde* ALunarHorde::Get(const UWorld* W) { return W && TActorIterator<ALunarHorde>(const_cast<UWorld*>(W)) ? *TActorIterator<ALunarHorde>(const_cast<UWorld*>(W)) : nullptr; }
+
+void ALunarHorde::Tick(float Dt)
+{
+	Super::Tick(Dt);
+	const ADayNightDirector* DN = TActorIterator<ADayNightDirector>(GetWorld()) ? *TActorIterator<ADayNightDirector>(GetWorld()) : nullptr;
+	if (!DN) { return; }
+	if (DN->IsNight() && NightDay != DN->GetDay()) { NightDay = DN->GetDay(); StartIn = DN->GetDay() >= 3 ? FMath::FRandRange(60.f, 200.f) : -1.f; }
+	if (StartIn > 0.f && (StartIn -= Dt) <= 0.f)
+	{
+		StartIn = -1.f;
+		if (DN->IsNight() && ALunarDread::Ask(GetWorld(), EDread::Major, TEXT("horda"))) { Start(); }
+	}
+}
+
+void ALunarHorde::Start(bool bNear)
+{
+	ALunarPlanet* Pl = TActorIterator<ALunarPlanet>(GetWorld()) ? *TActorIterator<ALunarPlanet>(GetWorld()) : nullptr;
+	ADayNightDirector* DN = TActorIterator<ADayNightDirector>(GetWorld()) ? *TActorIterator<ADayNightDirector>(GetWorld()) : nullptr;
+	if (!Pl || !DN) { return; }
+	const float A = FMath::FRandRange(0.f, 2.f * PI);
+	Dir = FVector(FMath::Cos(A), FMath::Sin(A), 0.f); Side = FVector(-Dir.Y, Dir.X, 0.f);
+	Off = FMath::FRandRange(6000.f, 8500.f) * (FMath::RandBool() ? 1.f : -1.f); const float Far = bNear ? 6000.f : 30000.f;
+	auto Surf = [&](const FVector& Flat) { return Pl->SurfacePoint(Pl->PoleTop() + Flat - Pl->Center()); };
+	const FVector Start = Pl->PoleTop() - Dir * Far + Side * Off, End = Pl->PoleTop() + Dir * 32000.f + Side * Off;
+	const int32 N = 18;
+	for (int32 I = 0; I < N; ++I) // řada: v čele, uprostřed a vzadu světluška, mezi nimi pavouci po dvou
+	{
+		const bool bLantern = I == 0 || I == N / 2 || I == N - 1;
+		const FVector Lat = Side * (bLantern ? 0.f : (I % 2 ? 1.f : -1.f) * FMath::FRandRange(120.f, 260.f));
+		const FVector P = Surf(Start - Pl->PoleTop() - Dir * (I * 420.f) + Lat);
+		if (AEnemyUnit* E = GetWorld()->SpawnActor<AEnemyUnit>(P, FRotator::ZeroRotator))
+		{
+			E->Init(DN, Pl->PoleTop(), bLantern ? 90.f : 60.f, bLantern ? 115.f : 125.f, 6.0);
+			E->InitSpider(Pl, bLantern ? ESpiderKind::Lantern : ESpiderKind::Spider);
+			E->bMarch = true; E->MarchTo = Surf(End - Pl->PoleTop() + Lat);
+		}
+	}
+	LunarAudio::Play2D(this, TEXT("SFX_Leviathan"), 0.8f, 0.3f);   // hluboké dunění země
+	if (ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>())
+	{
+		Eco->ShowMessage(FText::FromString(TEXT("Země se chvěje. Od obzoru se blíží řada světel a za nimi desítky nohou. HORDA. Zalez do úkrytu a nedýchej.")), 9.f);
+	}
+	UE_LOG(LogTemp, Display, TEXT("Lunar: horde start dir=(%.2f,%.2f) off=%.0f"), Dir.X, Dir.Y, Off);
+}
+
+static FAutoConsoleCommandWithWorldAndArgs GHordeCmd(TEXT("lunar.horde"), TEXT("lunar.horde [near] - horda pavouku"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld* W) { if (ALunarHorde* H = ALunarHorde::Get(W)) { H->Start(A.Num() > 0); } }));
+
+// lunar.hordetest: noc, horda blízko, hráč na kraji plošiny se dívá na řadu, snímky a počet pavouků
+static FAutoConsoleCommandWithWorld GHordeTest(TEXT("lunar.hordetest"), TEXT("Spider horde test"),
+	FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* W)
+	{
+		static FTimerHandle H1; static int32 N = 0; N = 0;
+		W->GetTimerManager().SetTimer(H1, FTimerDelegate::CreateLambda([W]()
+		{
+			++N;
+			ALunarHorde* Ho = ALunarHorde::Get(W);
+			ALunarPlanet* Pl = TActorIterator<ALunarPlanet>(W) ? *TActorIterator<ALunarPlanet>(W) : nullptr;
+			APlayerController* PC = W->GetFirstPlayerController();
+			AMyProjectCharacter* Me = PC ? Cast<AMyProjectCharacter>(PC->GetPawn()) : nullptr;
+			if (!Ho || !Pl || !Me) { return; }
+			auto Count = [&]() { int32 C = 0, L = 0, Hn = 0; for (AEnemyUnit* E : TActorRange<AEnemyUnit>(W)) { if (E->bMarch) { ++C; L += E->GetKind() == ESpiderKind::Lantern ? 1 : 0; Hn += E->IsHunting() ? 1 : 0; } } UE_LOG(LogTemp, Display, TEXT("Lunar: hordetest marchers=%d lanterns=%d hunting=%d"), C, L, Hn); };
+			if (N == 2) { GEngine->Exec(W, TEXT("lunar.night")); Ho->Start(true); }
+			if (N == 3) // hráč stranou od řady, dívá se proti ní
+			{
+				const FVector At = Pl->PoleTop() + Ho->Side * (Ho->Off * 0.6f) - Ho->Dir * 1500.f;
+				Me->SetActorLocation(At + FVector(0, 0, 130), false, nullptr, ETeleportType::TeleportPhysics); Me->GetCharacterMovement()->StopMovementImmediately();
+				const FVector Look = (Pl->PoleTop() - Ho->Dir * 6000.f + Ho->Side * Ho->Off - At).GetSafeNormal2D();
+				Me->SetActorRotation(Look.Rotation()); PC->SetControlRotation(Look.Rotation()); Me->PlanetLookDown(3.f);
+			}
+			if (N == 6 || N == 12 || N == 20) { Count(); FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Screenshots/horde_%02d.png"), N), true, false); }
+			if (N == 22) { GEngine->Exec(W, TEXT("quit")); W->GetTimerManager().ClearTimer(H1); }
+		}), 1.f, true);
+	}));
