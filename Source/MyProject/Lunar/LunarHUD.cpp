@@ -727,7 +727,7 @@ void ALunarHUD::DrawHUD()
 		}
 		{ // rám hledí: zakřivené okraje skla v rozích a kalibrační rysky po stranách (jemné, pod panely)
 			const float CW = Canvas->SizeX, CH = Canvas->SizeY, Rr = CH * 0.2f, In = 14.f * S;
-			const FLinearColor Rim(HCyan.R, HCyan.G, HCyan.B, 0.11f);
+			const FLinearColor Rim(HCyan.R, HCyan.G, HCyan.B, 0.07f);
 			for (int32 C = 0; C < 4; ++C)
 			{
 				const float Sx = C % 2 ? -1.f : 1.f, Sy = C / 2 ? -1.f : 1.f, Cx = C % 2 ? CW - In : In, Cy = C / 2 ? CH - In : In;
@@ -767,11 +767,11 @@ void ALunarHUD::DrawHUD()
 		const bool bO2Low = O2s < 25.f && FMath::Fmod(T, 0.8f) < 0.4f;
 		Chalk(TEXT("hud_o2"), PX + 12, PY + 44, 18, bO2Low ? Red : HCyan);
 		Bar(PX + 38, PY + 47, 268.f, 13.f, O2s / 100.f, bO2Low ? Red : HCyan, 0.f);
-		Text(FString::Printf(TEXT("O2 %d%%"), FMath::RoundToInt(O2s)), PX + 312, PY + 44, bO2Low ? Red : HCyan, 0.55f);
+		Text(FString::Printf(TEXT("O2 %d%%"), FMath::RoundToInt(O2s)), PX + 312, PY + 45, bO2Low ? Red : HCyan, 0.5f);
 		Text(FString::Printf(TEXT("%d"), FMath::CeilToInt(VMe->HP)), PX + 312, PY + 5, bHpLow ? Red : HBone, 0.6f);
 		// pravý sloupec: mysl (tři oči), baterka, zásoby z automatu
 		const float RX = PX + 372;
-		Rect(FLinearColor(HCyan.R, HCyan.G, HCyan.B, 0.35f), RX - 12, PY + 8, 1, PH - 16);
+		Rect(FLinearColor(HCyan.R, HCyan.G, HCyan.B, 0.35f), RX - 6, PY + 8, 1, PH - 16);
 		const int32 Mind = FMath::Clamp(3 - Eco->GetLevel(FName(TEXT("bell_contacts"))), 0, 3);
 		for (int32 K = 0; K < 3; ++K) { Chalk(TEXT("hud_mind"), RX + K * 22.f, PY + 6, 20, K < Mind ? FLinearColor(0.75f, 0.6f, 1.f) : FLinearColor(0.2f, 0.18f, 0.22f, 0.8f)); }
 		const FLinearColor Bc = VMe->Battery < 15.f ? Red : VMe->bFlash ? FLinearColor(1.f, 0.88f, 0.55f) : HAmber;
@@ -830,7 +830,7 @@ void ALunarHUD::DrawHUD()
 			const bool bWarn = E->IsWindingUp() && FMath::Frac(GetWorld()->GetRealTimeSeconds() * 8.f) < 0.5f;
 			const FString Nm = E->CombatName();
 			float Tw = 0.f, Th = 0.f; GetTextSize(Nm, Tw, Th, F, 0.46f * Sb);
-			HoloPanel(X / Sb - 10.f, (Y - Th - 6.f * Sb) / Sb, W / Sb + 20.f, (Th + Hb + 12.f * Sb) / Sb, FString(), bWarn ? HAmber : HDanger, 0.9f);
+			HoloPanel(X / Sb - 10.f, (Y - Th - 6.f * Sb) / Sb, W / Sb + 20.f, (Th + Hb + 12.f * Sb) / Sb, FString(), bWarn ? HAmber : HDanger, 0.7f);
 			DrawText(Nm, FLinearColor(0, 0, 0, 0.8f), X + 1.5f * Sb, Y - Th - 2.f * Sb + 1.5f * Sb, F, 0.46f * Sb);
 			DrawText(Nm, bWarn ? HAmber : HBone, X, Y - Th - 2.f * Sb, F, 0.46f * Sb);
 			if (bWarn) { DrawText(TEXT("! ÚTOK"), HAmber, X + W - 70.f * Sb, Y - Th - 2.f * Sb, F, 0.46f * Sb); }
@@ -1335,7 +1335,7 @@ void ALunarHUD::DrawHUD()
 			{
 				HoloPanel(SlX, SlY, 200, 56, FString(), bOn ? HAmber : HCyan, bOn ? 1.f : 0.85f);
 				if (bOn) { Rect(FLinearColor(HAmber.R, HAmber.G, HAmber.B, 0.14f), SlX + 2, SlY + 2, 196, 52); Rect(HAmber, SlX + 10, SlY + 52, 180, 2); }
-				if (Ic) { Icon(Ic, SlX + 8, SlY + 8, 40, bOn ? HAmber : HBone); }
+				if (Ic) { Rect(FLinearColor(0.f, 0.f, 0.f, 0.6f), SlX + 7, SlY + 7, 42, 42); Icon(Ic, SlX + 8, SlY + 8, 40, bOn ? HAmber : HBone); }
 				HoloKey(SlX + 58, SlY + 5, FString::FromInt(Num), 0.42f, bOn);
 				Text(Name, SlX + 58, SlY + 27, bOn ? HAmber : (Ic ? HBone : HBoneDim), Sc);
 			};
