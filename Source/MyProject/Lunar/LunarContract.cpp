@@ -253,9 +253,10 @@ void ALunarContract::Draw(ALunarHUD* H)
 	const float S = C->SizeY / 720.f, X = C->SizeX * 0.5f - 200.f * S, Y = 182.f * S;
 	const FString L = State == 0 ? FString::Printf(TEXT("ZAKÁZKA  %s  -  do soumraku"), *Progress()) : State == 1 ? FString(TEXT("ZAKÁZKA SPLNĚNA")) : FString(TEXT("ZAKÁZKA NESPLNĚNA"));
 	const FLinearColor Col = State == 0 ? CtCyan : State == 1 ? FLinearColor(0.4f, 1.f, 0.5f) : FLinearColor(1.f, 0.3f, 0.2f);
-	H->DrawRect(FLinearColor(0.01f, 0.03f, 0.04f, 0.75f), X, Y, 400.f * S, 26.f * S);
-	H->DrawRect(Col, X, Y, 3.f * S, 26.f * S);
-	H->DrawText(L, Col, X + 10.f * S, Y + 3.f * S, ALunarHUD::TermFont(), 0.5f * S);
+	const float Tw = H->HoloTextW(L, 0.5f) + 28.f;   // holo pruh hledí (HOLO-KRONIKA)
+	H->HoloPanel(C->SizeX / S * 0.5f - Tw * 0.5f, Y / S, Tw, 26.f, TEXT("ZAKÁZKA"), Col);
+	H->HoloText(L.RightChop(9), C->SizeX / S * 0.5f - Tw * 0.5f + 14.f, Y / S + 3.f, Col, 0.5f);
+	(void)X;
 }
 
 // lunar.contract new|done|fail

@@ -329,7 +329,7 @@ void ALunarHUD::DrawHUD()
 	};
 	// ---------- styl QD pro okna (menu, pauza, obchody, stanice, inventář): černý kámen, dvojitý kostěný rám, rohové kování ----------
 	const FLinearColor QBone(0.8f, 0.74f, 0.6f, 0.92f), QBoneDim(0.8f, 0.74f, 0.6f, 0.32f), QStone(0.026f, 0.023f, 0.02f, 0.95f);
-	auto Corners = [&](const FLinearColor& C, float X, float Y, float W, float H, float K)   // kování v rozích: čtvereček s tmavým středem
+	auto QCorners = [&](const FLinearColor& C, float X, float Y, float W, float H, float K)   // kování v rozích: čtvereček s tmavým středem
 	{
 		for (int32 Cn = 0; Cn < 4; ++Cn)
 		{
@@ -345,7 +345,7 @@ void ALunarHUD::DrawHUD()
 			Rect(QStone, X, Y, W, H);
 			Rect(QBone, X, Y, W, 2); Rect(QBone, X, Y + H - 2, W, 2); Rect(QBone, X, Y, 2, H); Rect(QBone, X + W - 2, Y, 2, H);
 			if (W > 40.f && H > 30.f) { Rect(QBoneDim, X + 5, Y + 5, W - 10, 1); Rect(QBoneDim, X + 5, Y + H - 6, W - 10, 1); Rect(QBoneDim, X + 5, Y + 5, 1, H - 10); Rect(QBoneDim, X + W - 6, Y + 5, 1, H - 10); }
-			Corners(QBone, X, Y, W, H, H > 60.f ? 9.f : 6.f);
+			QCorners(QBone, X, Y, W, H, H > 60.f ? 9.f : 6.f);
 			if (W >= 300.f && H >= 120.f) // kosočtverec s linkami uprostřed horní hrany
 			{
 				const float Mx = X + W * 0.5f;
@@ -360,7 +360,7 @@ void ALunarHUD::DrawHUD()
 	{
 		(void)R;
 		Rect(C, X, Y, W, 2); Rect(C, X, Y + H - 2, W, 2); Rect(C, X, Y, 2, H); Rect(C, X + W - 2, Y, 2, H);
-		Corners(C, X, Y, W, H, 5.f);
+		QCorners(C, X, Y, W, H, 5.f);
 	};
 	auto Shadow = [&](float X, float Y, float W, float H) { Nine(TEXT("shadow"), FLinearColor(0.f, 0.f, 0.f, 0.7f), X - 16, Y - 10, W + 32, H + 32, 32.f); };
 	const FLinearColor Phos(0.9f, 0.84f, 0.7f);   // ikony kostěné (styl QD)
