@@ -13,13 +13,13 @@
 
 namespace
 {
-	constexpr float K = 2.05f / 1.95f * 100.f;   // návrh modelu v metrech (1,95 m) -> cm
+	constexpr float AstroK = 2.05f / 1.95f * 100.f;   // návrh modelu v metrech (1,95 m) -> cm
 	// klouby v souřadnicích UE (Y = -Y Blenderu; L = Blender +Y = UE -Y), viz PIVOT v make_astronaut_blender.py
-	const FVector Hip[2] = { FVector(0.f, -0.105f, 0.92f) * K, FVector(0.f, 0.105f, 0.92f) * K };
-	const FVector KneeRel[2] = { FVector(0.03f, -0.005f, -0.42f) * K, FVector(0.03f, 0.005f, -0.42f) * K };
-	const FVector Shoulder[2] = { FVector(0.f, -0.285f, 1.47f) * K, FVector(0.f, 0.285f, 1.47f) * K };
-	const FVector HandRel = FVector(0.155f, -0.025f, -0.57f) * K;   // dlaň vůči rameni (pravá: Y zrcadlit)
-	UStaticMesh* Mesh(const TCHAR* N) { return LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/Art/Meshes/%s.%s"), N, N)); }
+	const FVector AstroHip[2] = { FVector(0.f, -0.105f, 0.92f) * AstroK, FVector(0.f, 0.105f, 0.92f) * AstroK };
+	const FVector AstroKnee[2] = { FVector(0.03f, -0.005f, -0.42f) * AstroK, FVector(0.03f, 0.005f, -0.42f) * AstroK };
+	const FVector AstroShoulder[2] = { FVector(0.f, -0.285f, 1.47f) * AstroK, FVector(0.f, 0.285f, 1.47f) * AstroK };
+	const FVector AstroHand = FVector(0.155f, -0.025f, -0.57f) * AstroK;   // dlaň vůči rameni (pravá: Y zrcadlit)
+	UStaticMesh* AstroMesh(const TCHAR* N) { return LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/Art/Meshes/%s.%s"), N, N)); }
 }
 
 ALunarAstroPuppet::ALunarAstroPuppet()
@@ -37,11 +37,11 @@ ALunarAstroPuppet::ALunarAstroPuppet()
 	static const TCHAR* const TN[2] = { TEXT("ThighL"), TEXT("ThighR") }, *SN[2] = { TEXT("ShinL"), TEXT("ShinR") }, *AN[2] = { TEXT("ArmL"), TEXT("ArmR") };
 	for (int32 I = 0; I < 2; ++I)
 	{
-		Thigh[I] = Part(TN[I], Pelvis, Hip[I]);
-		Shin[I] = Part(SN[I], Thigh[I], KneeRel[I]);
-		Arm[I] = Part(AN[I], Pelvis, Shoulder[I]);
+		Thigh[I] = Part(TN[I], Pelvis, AstroHip[I]);
+		Shin[I] = Part(SN[I], Thigh[I], AstroKnee[I]);
+		Arm[I] = Part(AN[I], Pelvis, AstroShoulder[I]);
 	}
-	Prop = Part(TEXT("Prop"), Arm[1], FVector(HandRel.X, -HandRel.Y, HandRel.Z));
+	Prop = Part(TEXT("Prop"), Arm[1], FVector(AstroHand.X, -AstroHand.Y, AstroHand.Z));
 	SetActorScale3D(FVector(0.85f));   // jako tělo hráče
 }
 
@@ -49,7 +49,7 @@ void ALunarAstroPuppet::SetProp(const TCHAR* MeshPath, const FVector& Loc, const
 {
 	UStaticMesh* M = MeshPath && *MeshPath ? LoadObject<UStaticMesh>(nullptr, MeshPath) : nullptr;
 	Prop->SetStaticMesh(M);
-	Prop->SetRelativeLocationAndRotation(FVector(HandRel.X, -HandRel.Y, HandRel.Z) + Loc, Rot); Prop->SetRelativeScale3D(Scale);
+	Prop->SetRelativeLocationAndRotation(FVector(AstroHand.X, -AstroHand.Y, AstroHand.Z) + Loc, Rot); Prop->SetRelativeScale3D(Scale);
 }
 
 void ALunarAstroPuppet::Tick(float Dt)
@@ -57,9 +57,9 @@ void ALunarAstroPuppet::Tick(float Dt)
 	Super::Tick(Dt);
 	if (!Torso->GetStaticMesh()) // modely až za běhu (konstruktor je v CDO, assety nemusí existovat)
 	{
-		Torso->SetStaticMesh(Mesh(TEXT("SM_Astro_Torso")));
+		Torso->SetStaticMesh(AstroMesh(TEXT("SM_Astro_Torso")));
 		static const TCHAR* const TN[2] = { TEXT("SM_Astro_ThighL"), TEXT("SM_Astro_ThighR") }, *SN[2] = { TEXT("SM_Astro_ShinL"), TEXT("SM_Astro_ShinR") }, *AN[2] = { TEXT("SM_Astro_ArmL"), TEXT("SM_Astro_ArmR") };
-		for (int32 I = 0; I < 2; ++I) { Thigh[I]->SetStaticMesh(Mesh(TN[I])); Shin[I]->SetStaticMesh(Mesh(SN[I])); Arm[I]->SetStaticMesh(Mesh(AN[I])); }
+		for (int32 I = 0; I < 2; ++I) { Thigh[I]->SetStaticMesh(AstroMesh(TN[I])); Shin[I]->SetStaticMesh(AstroMesh(SN[I])); Arm[I]->SetStaticMesh(AstroMesh(AN[I])); }
 	}
 	const float Stride = FMath::Lerp(150.f, 260.f, Run);                     // délka dvojkroku (cm)
 	Phase = FMath::Fmod(Phase + Speed * Dt / Stride * 2.f * PI, 2.f * PI);
