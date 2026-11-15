@@ -2235,7 +2235,7 @@ void ALunarHUD::DrawHUD()
 		const FLinearColor Edge = bMax ? Green : !bOpen ? Border : bAfford ? Orange : Red;
 		if (Selected == U.Id) { Rect(FLinearColor(Orange.R, Orange.G, Orange.B, 0.18f), BX - 4, NY - 4, 228, 78); }
 		Box(Chip, BX, NY, 220, 70, 6.f); Frame(Selected == U.Id ? Orange : Edge, BX, NY, 220, 70, 6.f);
-		Text(U.DisplayName, BX + 12, NY + 6, bOpen ? Light : Dim, 0.7f);
+		Text(U.DisplayName, BX + 12, NY + 6, bOpen ? Light : Dim, FMath::Min(0.7f, 0.7f * 196.f / FMath::Max(1.f, TextW(U.DisplayName, 0.7f))));   // dlouhý název se zmenší, aby nepřetekl dlaždici
 		FString LvlText;
 		if (U.MaxLevel == 1) { LvlText = Lvl > 0 ? TEXT("odem\u010deno") : TEXT("jednor\u00e1zov\u00e9"); }
 		else if (U.MaxLevel > 1) { LvlText = FString::Printf(TEXT("\u00far. %d / %d"), Lvl, U.MaxLevel); }
