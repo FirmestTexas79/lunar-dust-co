@@ -90,15 +90,19 @@ static FAutoConsoleCommandWithWorld GHordeTest(TEXT("lunar.hordetest"), TEXT("Sp
 				Me->SetActorRotation(FRotationMatrix::MakeFromXZ(Look, Up).Rotator()); Me->PlanetLookDown(2.f);
 			}
 			if (N >= 3) { for (AEnemyUnit* E : TActorRange<AEnemyUnit>(W)) { if (!E->bMarch) { E->Destroy(); } } } // jen horda, ať snímek nezakryjí skokani
-			if (N == 5 || N == 11 || N == 19) // natočit hráče na střed řady
+			if (N == 5 || N == 11 || N == 19) // Měsíc je malý (obzor ~20 m): postavit hráče 12 m bokem od lucerny uprostřed řady, dívat se na ni
 			{
-				FVector Cn = FVector::ZeroVector; int32 C = 0;
-				for (AEnemyUnit* E : TActorRange<AEnemyUnit>(W)) { if (E->bMarch) { Cn += E->GetActorLocation(); ++C; } }
-				if (C > 0)
+				AEnemyUnit* Mid = nullptr; int32 Li = 0;
+				for (AEnemyUnit* E : TActorRange<AEnemyUnit>(W)) { if (E->bMarch && E->GetKind() == ESpiderKind::Lantern && Li++ <= 1) { Mid = E; } }
+				if (Mid)
 				{
-					const FVector Up = (Me->GetActorLocation() - Pl->Center()).GetSafeNormal();
-					FVector Look = Cn / C - Me->GetActorLocation(); Look -= Up * FVector::DotProduct(Look, Up);
-					if (Look.Normalize()) { Me->SetActorRotation(FRotationMatrix::MakeFromXZ(Look, Up).Rotator()); Me->PlanetLookDown(4.f); }
+					const FVector T = Mid->GetActorLocation(), Tu = (T - Pl->Center()).GetSafeNormal();
+					FVector Sd = FVector::CrossProduct(Tu, Mid->GetActorForwardVector()).GetSafeNormal();
+					const FVector At = Pl->SurfacePoint(T + Sd * 1200.f - Pl->Center());
+					const FVector Up = (At - Pl->Center()).GetSafeNormal();
+					FVector Look = T - At; Look -= Up * FVector::DotProduct(Look, Up); Look.Normalize();
+					Me->SetActorLocation(At + Up * 130.f, false, nullptr, ETeleportType::TeleportPhysics); Me->GetCharacterMovement()->StopMovementImmediately();
+					Me->SetActorRotation(FRotationMatrix::MakeFromXZ(Look, Up).Rotator()); Me->PlanetLookDown(6.f);
 				}
 			}
 			if (N == 6 || N == 12 || N == 20) { Count(); FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Screenshots/horde_%02d.png"), N), true, false); }

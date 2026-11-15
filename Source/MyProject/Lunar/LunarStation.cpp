@@ -1763,7 +1763,7 @@ static FAutoConsoleCommandWithWorld GLookTest(TEXT("lunar.looktest"), TEXT("Retr
 				if (Loc == 0) { At(0, FVector(380, 0, 110), FVector(0, 0, 150), 6.f); }
 				if (Loc == 1) { At(3, FVector(1900, 100, 160), FVector(2878, 50, 140), 6.f); }
 				if (Loc == 4) { GEngine->Exec(W, TEXT("lunar.day")); At(3, FVector(150, 420, 170), FVector(-420, -180, 300), -12.f); }
-				if (Loc == 5) { Me->SetActorLocationAndRotation(Pl->PoleTop() + FVector(0, 1900, 120), FRotator(0, 20.f, 0), false, nullptr, ETeleportType::TeleportPhysics); Me->GetCharacterMovement()->StopMovementImmediately(); Me->PlanetLookDown(40.f); }
+				if (Loc == 5) { At(3, FVector(0, 1210, 170), FVector(300, 2060, 0), 35.f); }  // plošina před komorou
 				if (Loc == 2 || Loc == 3)
 				{
 					if (Loc == 3) { GEngine->Exec(W, TEXT("lunar.night")); }
