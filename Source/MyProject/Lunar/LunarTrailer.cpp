@@ -33,7 +33,7 @@ namespace
 	const float TrTitleIn[8] = { 1.8f, 1.0f, 0.8f, 1.0f, 0.8f, 3.3f, 0.f, 0.f };
 	ALunarPlanet* TrPlanet(const UWorld* W) { return TActorIterator<ALunarPlanet>(W) ? *TActorIterator<ALunarPlanet>(W) : nullptr; }
 	ALunarStation* TrHouse(const UWorld* W) { for (ALunarStation* S : TActorRange<ALunarStation>(W)) { if (S->Kind == 3) { return S; } } return nullptr; }
-	float Ease(float X) { X = FMath::Clamp(X, 0.f, 1.f); return X * X * (3.f - 2.f * X); }
+	float TrEase(float X) { X = FMath::Clamp(X, 0.f, 1.f); return X * X * (3.f - 2.f * X); }
 }
 
 ALunarTrailer::ALunarTrailer() { PrimaryActorTick.bCanEverTick = true; PrimaryActorTick.TickGroup = TG_PostPhysics; RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root")); }
@@ -187,7 +187,7 @@ void ALunarTrailer::StartShot(int32 S)
 void ALunarTrailer::TickShot(float Ts)
 {
 	UWorld* W = GetWorld();
-	ALunarAstroPuppet* A = Astro.Get(); ALunarStation* House = TrHouse(W); const ALunarPlanet* Pl = TrPlanet(W);
+	ALunarAstroPuppet* A = Astro.Get(); ALunarStation* House = TrHouse(W); ALunarPlanet* Pl = TrPlanet(W);
 	if (!A || !Pl) { return; }
 	const float Len = TrShotAt[Shot + 1] - TrShotAt[Shot], K = Ts / Len;
 	switch (Shot)
@@ -203,10 +203,10 @@ void ALunarTrailer::TickShot(float Ts)
 	}
 	case 1:
 	{
-		const float E = Ease(K), D = 350.f * FMath::Pow(160.f, E);    // 3,5 m -> 560 m
+		const float E = TrEase(K), D = 350.f * FMath::Pow(160.f, E);    // 3,5 m -> 560 m
 		Place(A0 + Fw * (100.f * Ts), Fw);
 		const FVector Dir = (Up * (0.45f + 0.35f * E) - Fw * 0.8f + Rt * 0.25f).GetSafeNormal();
-		const FVector At = FMath::Lerp(A->GetActorLocation() + Up * 100.f, Pl->Center(), Ease(K * 1.2f));
+		const FVector At = FMath::Lerp(A->GetActorLocation() + Up * 100.f, Pl->Center(), TrEase(K * 1.2f));
 		Look(A->GetActorLocation() + Dir * D, At, 60.f);
 		if (ALunarLeviathan* Lv = ALunarLeviathan::Get(W)) { Lv->Prog = FMath::Lerp(0.38f, 0.5f, K); }
 		break;
