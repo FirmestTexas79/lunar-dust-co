@@ -5,7 +5,10 @@ import bpy, os, math
 import numpy as np
 ART = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Art"))
 OUT = os.environ.get("LUNAR_OUT", ART)
-BIG = {"SM_Garage", "SM_Airlock", "SM_Nest_Hive", "SM_Nest_Throne", "SM_Nest_Gate", "SM_Nest_Spire", "SM_TowerHeavy_Base", "SM_Vending"}
+BIG = {"SM_Wpn_Crowbar", "SM_Wpn_Pistol", "SM_Wpn_Rifle", "SM_Garage", "SM_Airlock", "SM_Nest_Hive", "SM_Nest_Throne", "SM_Nest_Gate", "SM_Nest_Spire", "SM_TowerHeavy_Base", "SM_Vending"}
+
+SLOT = {"GunWhite": (0.72, 0.72, 0.68), "GunMetal": (0.3, 0.31, 0.33), "GunRust": (0.42, 0.17, 0.07), "Prey": (1.0, 0.4, 0.06),
+        "Chitin": (0.08, 0.07, 0.07), "Glow": (0.6, 1.0, 0.5), "Star": (0.9, 0.85, 1.0)}
 
 def repaint(name):
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -30,12 +33,23 @@ def repaint(name):
     mx = N.new("ShaderNodeMix"); mx.data_type = 'RGBA'; mx.blend_type = 'MULTIPLY'; mx.inputs["Factor"].default_value = 1.0
     nt.links.new(pt.outputs["Color"], mx.inputs[6]); nt.links.new(rp.outputs["Color"], mx.inputs[7])
     nt.links.new(mx.outputs[2], b.inputs["Base Color"])
-    o.data.materials.clear(); o.data.materials.append(m)
+    slots = [sl.material.name if sl.material else "" for sl in o.material_slots]
+    if any("Palette" in n for n in slots) or not slots:
+        o.data.materials.clear(); o.data.materials.append(m)
+    else:   # vícebarevný model (zbraně): barva podle jména slotu, stejná špína
+        for i, sn in enumerate(slots):
+            col = next((c for k, c in SLOT.items() if k in sn), (0.6, 0.6, 0.6))
+            mm = m.copy(); n2 = mm.node_tree.nodes
+            n2.remove(next(x for x in n2 if x.type == 'TEX_IMAGE'))
+            rgb = n2.new("ShaderNodeRGB"); rgb.outputs[0].default_value = (*col, 1)
+            mix = next(x for x in n2 if x.type == 'MIX'); mm.node_tree.links.new(rgb.outputs[0], mix.inputs[6])
+            o.material_slots[i].material = mm
     t = o.data.uv_layers.new(name="T"); o.data.uv_layers.active = t
     bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=0.02); bpy.ops.object.mode_set(mode='OBJECT')
     res = 512 if name in BIG else 256
     img = bpy.data.images.new("T_" + name[3:], res, res)
-    ti = N.new("ShaderNodeTexImage"); ti.image = img; N.active = ti
+    for sl in o.material_slots:
+        ti = sl.material.node_tree.nodes.new("ShaderNodeTexImage"); ti.image = img; sl.material.node_tree.nodes.active = ti
     sc = bpy.context.scene; sc.render.engine = 'CYCLES'; sc.cycles.device = 'CPU'; sc.cycles.samples = 24; sc.render.bake.margin = 2
     sc.render.bake.use_pass_direct = sc.render.bake.use_pass_indirect = False; sc.render.bake.use_pass_color = True
     bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o
@@ -50,7 +64,7 @@ def repaint(name):
     cmb = TN.new("ShaderNodeCombineXYZ"); tn.links.new(aoi.outputs["AO"], cmb.inputs[0]); tn.links.new(sep.outputs["Z"], cmb.inputs[1])
     tn.links.new(cmb.outputs[0], em.inputs["Color"])
     t2 = TN.new("ShaderNodeTexImage"); t2.image = img; TN.active = t2
-    o.data.materials[0] = tmp
+    for sl in o.material_slots: sl.material = tmp
     bpy.ops.object.bake(type='EMIT')
     ex = np.array(img.pixels[:]).reshape(-1, 4)
     edge = np.clip((0.97 - ex[:, :1]) / 0.3, 0, 1); top = ex[:, 1:2]
@@ -59,7 +73,8 @@ def repaint(name):
     img.pixels[:] = col.ravel()
     img.filepath_raw = os.path.join(OUT, "T_%s.png" % name[3:]); img.file_format = 'PNG'; img.save()
     o.data.uv_layers.remove(o.data.uv_layers[src_uv])
-    fm = bpy.data.materials.new("M_" + name[3:]); o.data.materials[0] = fm
+    fm = bpy.data.materials.new("M_" + name[3:]); o.data.materials.clear(); o.data.materials.append(fm)
+    for p in o.data.polygons: p.material_index = 0
     o.name = name
     bpy.ops.object.select_all(action='DESELECT'); o.select_set(True)
     bpy.ops.export_scene.fbx(filepath=os.path.join(OUT, name + ".fbx"), use_selection=True, mesh_smooth_type='FACE')
