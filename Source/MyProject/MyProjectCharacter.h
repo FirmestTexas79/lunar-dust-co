@@ -200,6 +200,7 @@ public:
 	// Mysl (3 dílky) = 3 - dotyky Bellwethera, jen se zobrazuje. Na nule životů: tma a probuzení v hale (bez prachu, -20 % kreditů).
 	struct FWebDot { float Left = 0.f, Rate = 0.f; };
 	float HP = 100.f, HPPending = 0.f, Stamina = 100.f, NoHurtT = 99.f, StamCool = 0.f, DeathT = -1.f;
+	int32 NightGlowTip = -1;   // den, kdy už padla zpráva o svítícím nočním prachu
 	bool bSprint = false, bExhausted = false, bFlash = false;   // bFlash: baterka (L) – vidíš, ale pavouci vidí tebe
 	UPROPERTY() class USpotLightComponent* Flash = nullptr;
 	UPROPERTY() class UStaticMeshComponent* MagnetMesh = nullptr;   // MAGNET v ruce (nástroj 6)

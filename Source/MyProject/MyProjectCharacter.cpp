@@ -11,6 +11,7 @@
 #include "Lunar/LunarHideSpot.h"
 #include "Lunar/LunarMycelium.h"
 #include "Lunar/LunarPlanet.h"
+#include "Lunar/DayNightDirector.h"
 #include "Lunar/LunarStation.h"
 #include "Lunar/LunarBelts.h"
 #include "Lunar/LunarTools.h"
@@ -954,7 +955,10 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 					bSuck = true;
 					if (Pl->LastAsh > 0.0) { Got -= Pl->LastAsh; if (ALunarDig* Dg = ALunarDig::Get(GetWorld())) { Dg->OnAsh(Pl->LastAshAt, Pl->LastAsh); } } // prach posádky jde do urny, ne do nádrže
 					Eco->IronKg += Pl->LastIron; Eco->GlowKg += Pl->LastGlow;
-					Sucked += Got; Eco->AddDust(Got * (ALunarAmbience::InSilence(GetWorld(), GetActorLocation()) ? 3.0 : 1.0)); // kráter ticha: trojnásobek
+					const ADayNightDirector* NDN = TActorIterator<ADayNightDirector>(GetWorld()) ? *TActorIterator<ADayNightDirector>(GetWorld()) : nullptr;
+					const bool bNightGlow = NDN && NDN->IsNight() && FVector::Dist(GetActorLocation(), Pl->PoleTop()) > 8000.0;   // svítící noční prach dál než 80 m od základny
+					if (bNightGlow && NightGlowTip != NDN->GetDay()) { NightGlowTip = NDN->GetDay(); Eco->ShowMessage(FText::FromString(TEXT("Prach tady v noci svítí. Je třikrát cennější, dokud nevyjde slunce.")), 5.f); }
+					Sucked += Got; Eco->AddDust(Got * ((bNightGlow || ALunarAmbience::InSilence(GetWorld(), GetActorLocation())) ? 3.0 : 1.0)); // kráter ticha a noční prach: trojnásobek
 				}
 				else if (Pl->bLastWebbed) { LockedMsg(TEXT("Prach je zapředený pavučinou hnízda. Znič jeho Úl (pravé tlačítko) a pavučina zmizí.")); }
 				else if (Pl->LastBlocked == 1) { LockedMsg(TEXT("Rezavý železný prach se lepí na štětiny a ucpává sání. Na ten je MAGNET (stanice NÁSTROJE).")); }

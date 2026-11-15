@@ -2,6 +2,7 @@
 #include "Misc/FileHelper.h"
 #include "Lunar/LunarSupply.h"
 #include "Lunar/LunarVault.h"
+#include "Lunar/LunarFault.h"
 #include "Lunar/LunarGod.h"
 #include "Lunar/LunarSuit.h"
 #include "Lunar/LunarPower.h"
@@ -592,7 +593,8 @@ void ALunarHUD::DrawHUD()
 	if (ALunarIntro* In = ALunarIntro::Get(GetWorld()); In && In->Draw(this)) { return; } // úvod nové hry (nápověda se kreslí přes HUD)
 	if (ALunarTerminal* Tm = ALunarTerminal::Get(GetWorld()); Tm && Tm->Draw(this)) { return; } // terminál v hale přes celou obrazovku
 	if (ALunarScribe* Sc = ALunarScribe::Get(GetWorld()); Sc && Sc->Draw(this)) { return; } // polaroid, konec PÍSAŘ
-	if (ALunarVault* Vt = ALunarVault::Get(GetWorld()); Vt && Vt->Draw(this)) { return; }   // při Kodexu a Prastarém zbytek HUD zmizí                       // trhlina, kostka, Kodex, Prastarý
+	if (ALunarVault* Vt = ALunarVault::Get(GetWorld()); Vt && Vt->Draw(this)) { return; }
+	if (ALunarFault* Ft = ALunarFault::Get(GetWorld())) { Ft->Draw(this); }   // výzva k opravě noční poruchy   // při Kodexu a Prastarém zbytek HUD zmizí                       // trhlina, kostka, Kodex, Prastarý
 	if (ALunarDig* Dg = ALunarDig::Get(GetWorld()); Dg && Dg->Draw(this)) { return; }       // detektor, výzvy u vraku, konec POHŘEB
 	if (ALunarFear* Fr = ALunarFear::Get(GetWorld())) { Fr->Draw(this); }                       // nabíjecí sloupky
 	if (ALunarPower* Pw = ALunarPower::Get(GetWorld())) { Pw->Draw(this); }                      // proud a kyslík základny, [E] ENERGIE
@@ -1119,6 +1121,26 @@ void ALunarHUD::DrawHUD()
 				const FVector P = Project(LPl->PoleTop() + FVector(-260.0, 180.0, 150.0));
 				if (P.Z > 0.f) { const FLinearColor C(1.f, 0.62f, 0.16f); Box(C, P.X / S - 6, P.Y / S - 6, 12, 12, 6.f); Text(FString::Printf(TEXT("ZAMETAČ %d"), ALunarFear::Sweeper(GetWorld())), P.X / S - 40, P.Y / S + 9, C, 0.42f); }
 				break;
+			}
+		}
+		for (const ALunarHideSpot* Hs : TActorRange<ALunarHideSpot>(GetWorld())) // úkryty: tyrkysově s plnou vzduchovou kapsou, šedě prázdné
+		{
+			const FVector P = Project(Hs->GetActorLocation() + Hs->GetActorUpVector() * 200.0);
+			if (P.Z <= 0.f) { continue; }
+			const FLinearColor C = Hs->bAir ? FLinearColor(0.3f, 0.95f, 1.f) : FLinearColor(0.45f, 0.45f, 0.48f);
+			Box(C, P.X / S - 6, P.Y / S - 6, 12, 12, 2.f);
+			const FString T = Hs->bAir ? FString(TEXT("ÚKRYT O2")) : FString(TEXT("ÚKRYT"));
+			Text(T, P.X / S - TextW(T, 0.4f) * 0.5f, P.Y / S + 8, C, 0.4f);
+		}
+		if (const ALunarFault* Fl = ALunarFault::Get(GetWorld())) // noční poruchy: rudě blikající značka
+		{
+			for (int32 K = 0; K < 3; ++K)
+			{
+				if (!Fl->bBroken[K]) { continue; }
+				const FVector P = Project(Fl->SiteAt(K) + FVector(0, 0, 300));
+				if (P.Z <= 0.f || FMath::Fmod(GetWorld()->GetRealTimeSeconds(), 0.8f) > 0.55f) { continue; }
+				Box(FLinearColor(1.f, 0.15f, 0.1f), P.X / S - 9, P.Y / S - 9, 18, 18, 9.f);
+				Text(TEXT("PORUCHA"), P.X / S - TextW(TEXT("PORUCHA"), 0.45f) * 0.5f, P.Y / S + 11, FLinearColor(1.f, 0.25f, 0.15f), 0.45f);
 			}
 		}
 		if (const ALunarDig* Dg = ALunarDig::Get(GetWorld()); Dg && !Dg->WreckAt().IsZero()) // vrak předchozího zametače

@@ -40,6 +40,8 @@ public:
 	FVector Mouth() const;                 // kde se vylézá / kde stojí pavouk, který rve
 	int32 Type = 0;                        // 0 skříň, 1 kontejner, 2 vrak
 	bool bOccupied = false, bSeenEnter = false, bHoldBreath = false;
+	bool bAir = true;    // vzduchová kapsa: jednou za den doplní láhev (návrh Samuela 15. 11.)
+	int32 AirDay = -1;
 	float Heard = 0.f, RipT = 0.f, Near = 99999.f;
 private:
 	UPROPERTY() class UStaticMeshComponent* Body = nullptr;

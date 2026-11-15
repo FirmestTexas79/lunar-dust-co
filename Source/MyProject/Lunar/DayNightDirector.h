@@ -165,7 +165,7 @@ private:
 	TArray<TWeakObjectPtr<ATurret>> Turrets;
 	TWeakObjectPtr<class ADirectionalLight> Sun;
 	float SunIntensity = 0.f;
-	float SunScale = 1.f;
+	float SunScale = 1.f, NightGlow = 0.f;
 	float SunSearch = 0.f;
 
 	void SpawnEnemy();

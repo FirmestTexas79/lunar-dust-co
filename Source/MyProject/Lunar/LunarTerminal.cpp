@@ -5,6 +5,7 @@
 #include "Lunar/LunarStation.h"
 #include "Lunar/LunarPlanet.h"
 #include "Lunar/LunarHUD.h"
+#include "Lunar/LunarFault.h"
 #include "Lunar/LunarAudio.h"
 #include "Lunar/LunarVisual.h"
 #include "Lunar/LunarScribe.h"
@@ -366,6 +367,12 @@ void ALunarTerminal::Enter(int32 Icon)
 	const FString C(I.Cmd);
 	ViewTitle = FString(TmFolders[Folder]) + TEXT(" / ") + I.Name;
 	Lines.Reset(); Queue.Reset(); Typing.Reset(); View = 1;
+	if (ALunarFault::IsBroken(GetWorld(), 0) && !C.StartsWith(TEXT("DVERE")) && C != TEXT("#door"))   // noční porucha: anténa
+	{
+		Say(TEXT("SPOJENÍ PŘERUŠENO. ANTÉNA ZA HALOU NEODPOVÍDÁ."));
+		Say(TEXT("K dispozici jen ovládání dveří (VCHODY, ZAVŘÍT VŠE). Oprav anténu venku."));
+		return;
+	}
 	if (C == TEXT("#NOTE")) { View = 2; Input.Reset(); return; }
 	if (C == TEXT("#PHOTOS")) { View = 3; AlbumPage = 0; return; }
 	if (C == TEXT("#GHOST")) { bMail = false; GhostT = 0.3f; GhostStep = 0; return; }

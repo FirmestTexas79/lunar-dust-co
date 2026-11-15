@@ -1,5 +1,7 @@
 #include "Lunar/DayNightDirector.h"
 #include "Lunar/LunarLeviathan.h"
+#include "Materials/MaterialParameterCollection.h"
+#include "Kismet/KismetMaterialLibrary.h"
 
 bool ADayNightDirector::bEclipse = false;
 #include "Lunar/LunarTower.h"
@@ -355,7 +357,10 @@ void ADayNightDirector::UpdateSun(float DeltaSeconds)
 		if (!Sun.IsValid()) { return; }
 	}
 	SunScale = FMath::FInterpConstantTo(SunScale, (bNight || bTwilight) ? NightLightScale : 1.f, DeltaSeconds, 0.3f); // soumrak už stmívá
-	Sun->GetLightComponent()->SetIntensity(SunIntensity * SunScale * 0.55f * ALunarLeviathan::SunShade);   // styl QD: i den je tlumený, světlo dělají lampy   // leviatan přeletí před Sluncem
+	Sun->GetLightComponent()->SetIntensity(SunIntensity * SunScale * 0.55f * ALunarLeviathan::SunShade);
+	static UMaterialParameterCollection* Mpc = LoadObject<UMaterialParameterCollection>(nullptr, TEXT("/Game/Materials/MPC_Lunar.MPC_Lunar"));
+	NightGlow = FMath::FInterpConstantTo(NightGlow, bNight ? 1.f : 0.f, DeltaSeconds, 0.2f);   // svítící noční prach (Tools/add_night_glow.py)
+	if (Mpc) { UKismetMaterialLibrary::SetScalarParameterValue(GetWorld(), Mpc, TEXT("NightGlow"), NightGlow); }   // styl QD: i den je tlumený, světlo dělají lampy   // leviatan přeletí před Sluncem
 }
 
 // Console: lunar.night, lunar.day

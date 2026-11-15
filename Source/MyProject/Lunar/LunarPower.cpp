@@ -1,4 +1,5 @@
 #include "Lunar/LunarPower.h"
+#include "Lunar/LunarFault.h"
 #include "Lunar/LunarHomeDust.h"
 #include "Lunar/LunarPlanet.h"
 #include "Lunar/LunarStation.h"
@@ -198,7 +199,7 @@ void ALunarPower::Tick(float Dt)
 	const bool bFrozen = Eco->IsMenuOpen() || ALunarDayOne::IsActive(GetWorld());
 	const double Cap = LunarPower::EnergyCap(Eco), O2Cap = LunarPower::O2Cap(Eco);
 	// výroba
-	GenRTG = LunarPower::RTG;
+	GenRTG = LunarPower::RTG * (ALunarFault::IsBroken(GetWorld(), 2) ? 0.25 : 1.0);   // noční porucha: přerušený kabel RTG
 	GenSolar = !DN->IsDark() ? LunarPower::SolarKW * Eco->GetLevel(TEXT("pw_solar")) : 0.0;
 	bBurning = Eco->GetLevel(TEXT("pw_reactor")) > 0 && Eco->ReactorKg > 0.0005 && Eco->Energy < Cap - 0.05;
 	GenReactor = bBurning ? LunarPower::ReactorBurn * LunarPower::ReactorKWhPerKg * 60.0 : 0.0;

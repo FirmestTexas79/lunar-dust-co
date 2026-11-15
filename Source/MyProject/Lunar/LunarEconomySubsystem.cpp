@@ -1,6 +1,7 @@
 #include "Lunar/LunarEconomySubsystem.h"
 #include "Lunar/LunarSupply.h"
 #include "Lunar/LunarVault.h"
+#include "Lunar/LunarFault.h"
 #include "Lunar/LunarHomeDust.h"
 #include "Lunar/LunarGod.h"
 #include "Lunar/LunarFear.h"
@@ -768,6 +769,7 @@ void ULunarEconomySubsystem::Tick(float DeltaTime)
 					GetWorld()->SpawnActor<ALunarHomeDust>(FVector::ZeroVector, FRotator::ZeroRotator);    // prach zanesený do haly
 					GetWorld()->SpawnActor<ALunarGod>(FVector::ZeroVector, FRotator::ZeroRotator);         // režim tvůrce (F8)
 					GetWorld()->SpawnActor<ALunarVault>(FVector::ZeroVector, FRotator::ZeroRotator);       // trhlina pod Obrazcem, kostka, Kodex
+					GetWorld()->SpawnActor<ALunarFault>(FVector::ZeroVector, FRotator::ZeroRotator);       // noční poruchy: anténa, kyslík, kabel RTG
 					if (ALunarIntro* In = GetWorld()->SpawnActor<ALunarIntro>(FVector::ZeroVector, FRotator::ZeroRotator)) { In->Init(Pl); } // úvod nové hry
 				}
 				bTeleported = true;

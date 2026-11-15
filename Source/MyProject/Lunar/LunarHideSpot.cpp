@@ -5,6 +5,7 @@
 #include "Lunar/LunarVisual.h"
 #include "Lunar/LunarEconomySubsystem.h"
 #include "Lunar/EnemyUnit.h"
+#include "Lunar/DayNightDirector.h"
 #include "MyProjectCharacter.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
@@ -103,7 +104,7 @@ FVector ALunarHideSpot::Eye() const { return GetActorTransform().TransformPositi
 bool ALunarHideSpot::Prompt(const FVector& P, FVector& At, FString& Label) const
 {
 	if (bOccupied || FVector::Dist(P, Mouth()) > 230.f) { return false; }
-	At = GetActorLocation() + Front() * (HsMouth[Type] * 0.5f) + GetActorUpVector() * (Type == 0 ? 170.0 : 110.0); Label = HsName[Type];
+	At = GetActorLocation() + Front() * (HsMouth[Type] * 0.5f) + GetActorUpVector() * (Type == 0 ? 170.0 : 110.0); Label = FString(HsName[Type]) + (bAir ? TEXT("  ·  O2 PLNÁ") : TEXT("  ·  O2 PRÁZDNÁ"));
 	return true;
 }
 
@@ -129,6 +130,12 @@ void ALunarHideSpot::Enter(AMyProjectCharacter* Ch)
 		if (E->IsHunting() && !E->IsDead() && FVector::Dist(E->GetActorLocation(), Ch->GetActorLocation()) < 1100.0) { bSeenEnter = true; }
 	}
 	Ch->HideSpot = this; EnterT = T;
+	if (bAir && Ch->O2 < 99.f) // vzduchová kapsa: láhev doplněna, do dalšího dne prázdná
+	{
+		bAir = false; Ch->O2 = 100.f;
+		LunarAudio::Play2D(this, TEXT("SFX_Clunk"), 0.6f, 0.5f);
+		if (ULunarEconomySubsystem* Ea = GetWorld()->GetSubsystem<ULunarEconomySubsystem>()) { Ea->ShowMessage(FText::FromString(TEXT("Vzduchová kapsa úkrytu: láhev doplněna. Další bude až zítra.")), 4.f); }
+	}
 	Ch->SetCine(true, false);
 	Ch->SetActorEnableCollision(false);
 	Ch->GetCharacterMovement()->DisableMovement(); Ch->GetCharacterMovement()->Velocity = FVector::ZeroVector;
@@ -176,6 +183,7 @@ void ALunarHideSpot::Tick(float Dt)
 {
 	Super::Tick(Dt);
 	T += Dt;
+	if (const ADayNightDirector* ADN = TActorIterator<ADayNightDirector>(GetWorld()) ? *TActorIterator<ADayNightDirector>(GetWorld()) : nullptr; ADN && ADN->GetDay() != AirDay) { AirDay = ADN->GetDay(); bAir = true; }   // nový den: kapsa zase plná
 	if (bOccupied && Who.IsValid() && T - EnterT > 0.4f) // vylézt: E (nebo mezerník dlouze) obslouží úkryt sám, postava je v cutscéně a E nečte
 	{
 		if (const APlayerController* PC = Cast<APlayerController>(Who->GetController()); PC && PC->WasInputKeyJustPressed(EKeys::E)) { Exit(false); GHsExitFrame = GFrameCounter; return; }
