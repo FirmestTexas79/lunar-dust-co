@@ -220,6 +220,16 @@ void ALunarStation::BuildHouse()
 		L->SetupAttachment(RootComponent); L->SetRelativeLocation(FVector(Cx, 0, 560));
 		L->SetIntensityUnits(ELightUnits::Candelas); L->SetIntensity(95.f); L->SetAttenuationRadius(2200.f); L->SetCastShadows(true); L->SetLightColor(FLinearColor(1.f, 0.74f, 0.48f));   // styl QD: teplá louže světla
 		L->RegisterComponent();
+		if (Cx > 0) // VÝBAVA: lampy nad vylepšením a skafandrem (místnost byla moc tmavá)
+		{
+			for (const FVector& LA : { FVector(HexX + HexAp - 230, 250, 360), FVector(HexX + HexAp - 230, -110, 360), FVector(HexX - 300, 600, 360) })
+			{
+				UPointLightComponent* V = NewObject<UPointLightComponent>(this);
+				V->SetupAttachment(RootComponent); V->SetRelativeLocation(LA);
+				V->SetIntensityUnits(ELightUnits::Candelas); V->SetIntensity(45.f); V->SetAttenuationRadius(1000.f); V->SetCastShadows(false);
+				V->SetLightColor(FLinearColor(1.f, 0.72f, 0.45f)); V->RegisterComponent();
+			}
+		}
 	}
 	// hala: zadní zeď (vstup pásu přijímače prochází ven), přední zeď s dveřmi uprostřed
 	// zadní zeď má otvor pro tajný výtah (střed x = LiftX, šířka 134 cm, výška 255 cm); kabina stojí venku za zdí, dveře jsou v rovině zdi
@@ -234,6 +244,29 @@ void ALunarStation::BuildHouse()
 	Part(TEXT("Cube"), FVector(0, HallY + 12, 264), FVector(2.3f, 0.1f, 0.1f), ScOrange, FRotator::ZeroRotator, 0.3f);
 	Door = Part(TEXT("Cube"), FVector(0, HallY + 4, 130), FVector(2.0f, 0.08f, 2.6f), ScSteel); // posuvné dveře vchodu (Tick)
 	for (const float X : { -150.f, 150.f }) { Part(TEXT("Cube"), FVector(X, HallY + 14, 245), FVector(0.25f, 0.06f, 0.12f), ScWhite, FRotator::ZeroRotator, 3.f); } // světla u vchodu
+	{ // styl QD: venkovní lampy na fasádě rozlévají teplé louže světla na plošinu (bez stínů, ať to nestojí FPS)
+		TArray<TPair<FVector, FVector2D>> Lamps;   // místo na zdi a směr ven
+		for (const float X : { -620.f, -340.f, 340.f, 620.f }) { Lamps.Add({ FVector(X, HallY, 440), FVector2D(0, 1) }); }
+		for (const double Cx : { -HexX, HexX })
+		{
+			const TArray<FVector2D> P = Hex(Cx);
+			const FVector2D A = P[0], B = Cx > 0 ? P[1] : P[5], M = (A + B) * 0.5, Nn = (M - FVector2D(Cx, 0)).GetSafeNormal();
+			Lamps.Add({ FVector(M, 440), Nn });
+			const FVector2D B2 = Cx > 0 ? P[2] : P[4], M2 = (B + B2) * 0.5;   // i boční stěna šestiúhelníku
+			Lamps.Add({ FVector(M2, 440), (M2 - FVector2D(Cx, 0)).GetSafeNormal() });
+		}
+		for (const TPair<FVector, FVector2D>& Lp : Lamps)
+		{
+			const FVector At = Lp.Key + FVector(Lp.Value * 28.f, 0.f), Out = FVector(Lp.Value, 0.f);
+			const float Yaw = FMath::RadiansToDegrees(FMath::Atan2(Lp.Value.Y, Lp.Value.X));
+			NoColM(Part(TEXT("Cube"), At, FVector(0.18f, 0.5f, 0.14f), ScDark, FRotator(0, Yaw, 0)));                      // stínítko
+			NoColM(Part(TEXT("Cube"), At + Out * 2.f - FVector(0, 0, 9), FVector(0.14f, 0.4f, 0.04f), FLinearColor(1.f, 0.7f, 0.4f), FRotator(0, Yaw, 0), 6.f)); // svítící spodek
+			UPointLightComponent* L = NewObject<UPointLightComponent>(this);
+			L->SetupAttachment(RootComponent); L->SetRelativeLocation(At + Out * 60.f - FVector(0, 0, 40));
+			L->SetIntensityUnits(ELightUnits::Candelas); L->SetIntensity(70.f); L->SetAttenuationRadius(1500.f); L->SetCastShadows(false);
+			L->SetLightColor(FLinearColor(1.f, 0.66f, 0.38f)); L->RegisterComponent();
+		}
+	}
 	Text(FVector(0, HallY + 345, 385), 34.f, ScOrange, TEXT("ZÁKL  DNA"));
 	Text(FVector(-HallX - 60, 0, 430), 20.f, ScOrange, TEXT("TECHNIKA  -  ENERGIE A KYSLÍK"));          // nad vstupem do levého šestiúhelníku
 	Text(FVector(HallX + 60, 0, 430), 20.f, FLinearColor(0.5f, 0.8f, 1.f), TEXT("VÝBAVA  -  NÁSTROJE / VYLEPŠENÍ / SKAFANDR"));                   // jedno písmeno upadlo (nad komorou)

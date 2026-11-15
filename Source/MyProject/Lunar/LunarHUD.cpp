@@ -794,12 +794,34 @@ void ALunarHUD::DrawHUD()
 	Text(FString::Printf(TEXT("VYSAV\u00c1\u0160 %.2f kg/s"), Eco->GetVacFlow()), 108, 44, Eco->GetVacFlow() > 0.05 ? Gold : Light, 0.64f);
 	Text(FString::Printf(TEXT("\u00d8 p\u0159\u00edjem %.1f kr / s"), ShownIncome), 108, 72, Dim, 0.56f);
 	FText EventMsg;
-	if (Eco->GetActiveMessage(EventMsg)) // hlášení pod panelem příjmu: tmavý štítek s oranžovým proužkem
+	float MsgBottom = 114.f;   // pod hlášením začíná ranní protokol
+	if (Eco->GetActiveMessage(EventMsg)) // hlášení pod panelem příjmu: hologram (zalomené řádky, tyrkysová záře, řádkování, mihotání)
 	{
-		const FString Msg = EventMsg.ToString().Left(Eco->GetShownChars());
-		Box(Panel, 32, 114, TextW(EventMsg.ToString(), 0.86f) + 40, 46, 10.f);   // větší písmo hlášení (playtest: skoro nečitelné)
-		Rect(Orange, 40, 123, 4, 28);
-		Text(Msg, 54, 120, Orange, 0.86f);
+		const FString Full = EventMsg.ToString(), Msg = Full.Left(Eco->GetShownChars());
+		const float MW = 380.f, Sc = 0.62f, LineH = 24.f;
+		TArray<FString> Lines; FString Cur; int32 Used = 0;
+		TArray<FString> Words; Full.ParseIntoArray(Words, TEXT(" "));
+		for (const FString& Wd : Words)   // zalomení podle celé zprávy (řádky se při psaní nehýbou), vypíše se jen Msg.Len() znaků
+		{
+			const FString Try = Cur.IsEmpty() ? Wd : Cur + TEXT(" ") + Wd;
+			if (!Cur.IsEmpty() && TextW(Try, Sc) > MW - 36.f) { Lines.Add(Cur); Cur = Wd; } else { Cur = Try; }
+		}
+		if (!Cur.IsEmpty()) { Lines.Add(Cur); }
+		const float H = 30.f + Lines.Num() * LineH + 8.f, T = GetWorld()->GetRealTimeSeconds();
+		const float Fl = 0.85f + 0.15f * FMath::Sin(T * 23.f) * (FMath::Fmod(T, 3.1f) < 0.12f ? 1.f : 0.15f);   // občas zakmitá jako projekce
+		const FLinearColor Holo(0.35f * Fl, 0.95f * Fl, 1.f * Fl, 1.f), HoloBg(0.02f, 0.12f, 0.15f, 0.62f);
+		Rect(HoloBg, 32, 114, MW, H);
+		Rect(Holo * 0.8f, 32, 114, MW, 2); Rect(Holo * 0.8f, 32, 114 + H - 2, MW, 2); Rect(Holo, 32, 114, 3, H);
+		for (float Y = 118.f; Y < 114.f + H - 2.f; Y += 4.f) { Rect(FLinearColor(0.f, 0.f, 0.f, 0.22f), 35, Y, MW - 3.f, 1.f); }   // řádkování projekce
+		Text(TEXT("// HLÁŠENÍ STANICE"), 46, 118, Holo * 0.75f, 0.42f);
+		for (int32 I = 0; I < Lines.Num(); ++I)
+		{
+			const int32 Left = Msg.Len() - Used;
+			if (Left <= 0) { break; }
+			Text(Lines[I].Left(Left), 46, 140.f + I * LineH, Holo, Sc);
+			Used += Lines[I].Len() + 1;
+		}
+		MsgBottom = 114.f + H + 8.f;
 	}
 
 	// skákači na hledí: ukazatel setřesení (mačkej R)
@@ -1032,7 +1054,7 @@ void ALunarHUD::DrawHUD()
 			Ls.Add({ FString::Printf(TEXT("Opravy            -%.0f kr"), R.Repair), R.Repair > 0.f });
 			Ls.Add({ FString::Printf(TEXT("Odměna za noc     +%.0f kr"), R.Bonus), false });
 			const float Age = 14.f - DN->ReportLeft, Out = FMath::Clamp(DN->ReportLeft / 0.5f, 0.f, 1.f);
-			const float RW = 330.f, RH = 74.f + Ls.Num() * 21.f + 30.f, RX = 32.f, RY = 162.f;
+			const float RW = 330.f, RH = 74.f + Ls.Num() * 21.f + 30.f, RX = 32.f, RY = FMath::Max(162.f, MsgBottom);
 			const float On = FMath::Clamp(Age / 0.3f, 0.f, 1.f) * Out;
 			Shadow(RX, RY, RW, RH * On); Box(Panel, RX, RY, RW, RH * On, 12.f);
 			if (On >= 1.f)

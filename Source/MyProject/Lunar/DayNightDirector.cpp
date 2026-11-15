@@ -355,7 +355,7 @@ void ADayNightDirector::UpdateSun(float DeltaSeconds)
 		if (!Sun.IsValid()) { return; }
 	}
 	SunScale = FMath::FInterpConstantTo(SunScale, (bNight || bTwilight) ? NightLightScale : 1.f, DeltaSeconds, 0.3f); // soumrak už stmívá
-	Sun->GetLightComponent()->SetIntensity(SunIntensity * SunScale * ALunarLeviathan::SunShade);   // leviatan přeletí před Sluncem
+	Sun->GetLightComponent()->SetIntensity(SunIntensity * SunScale * 0.55f * ALunarLeviathan::SunShade);   // styl QD: i den je tlumený, světlo dělají lampy   // leviatan přeletí před Sluncem
 }
 
 // Console: lunar.night, lunar.day

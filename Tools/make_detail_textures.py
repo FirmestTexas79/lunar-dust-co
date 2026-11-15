@@ -11,14 +11,12 @@ def fbm(oct=5, base=4):
     acc = np.zeros((S, S)); amp = 1.0; tot = 0
     for o in range(oct):
         n = base * 2 ** o
-        g = rng.random((n, n))
-        im = Image.fromarray((g * 255).astype(np.uint8)).resize((S, S), Image.BICUBIC)
+        g = np.tile(rng.random((n, n)), (3, 3))                    # 3x3 dlaždice, výřez uprostřed = bezešvé
+        im = Image.fromarray((g * 255).astype(np.uint8)).resize((3 * S, 3 * S), Image.BICUBIC).crop((S, S, 2 * S, 2 * S))
         acc += np.asarray(im, float) / 255 * amp; tot += amp; amp *= 0.55
     a = acc / tot; return (a - a.min()) / (a.max() - a.min())
 
-def tileable(a):   # prolnutí okrajů, ať textura navazuje
-    b = np.roll(a, S // 2, (0, 1)); w = np.minimum(np.minimum(np.arange(S), S - 1 - np.arange(S)) / (S * 0.25), 1)
-    m = np.minimum.outer(w, w); return a * m + b * (1 - m)
+def tileable(a): return a   # fbm je bezešvé samo
 
 def save(rgb, name):
     Image.fromarray(np.clip(rgb * 128, 0, 255).astype(np.uint8)).save(os.path.join(OUT, name)); print("TEX_OK", name)
@@ -77,3 +75,22 @@ oil = tileable(fbm(4, 5)); v *= 1 - np.clip((oil - 0.62) * 2.2, 0, 0.45)   # mas
 v = np.clip(v, 0.25, 1.5)
 rgb = np.stack([v * 1.0, v * 0.98, v * 0.95], -1)
 save(rgb, "T_DetailFloor.png")
+
+# ---------- regolit (Měsíc: plán a krátery), 512 px na 4 m ----------
+v = 0.95 + (tileable(fbm(5, 4)) - 0.5) * 0.4 + (tileable(fbm(3, 48)) - 0.5) * 0.18
+Y, X = np.mgrid[0:S, 0:S]
+def wrapd(a, c): d = np.abs(a - c); return np.minimum(d, S - d)
+for _ in range(14):                                               # malé krátery: tmavé dno, světlý okraj na straně ke světlu
+    cx, cy = rng.integers(0, S, 2); r = rng.integers(8, 34)
+    dx, dy = wrapd(X, cx), wrapd(Y, cy); d = np.sqrt(dx ** 2 + dy ** 2)
+    sx = np.sign(((X - cx + S // 2) % S) - S // 2); sy = np.sign(((Y - cy + S // 2) % S) - S // 2)
+    v[d < r] -= 0.28 * (1 - d[d < r] / r)
+    rim = (d >= r) & (d < r * 1.35)
+    v[rim] += 0.22 * np.clip((-sx[rim] - sy[rim]) * 0.5 + 0.5, 0, 1) - 0.1 * np.clip((sx[rim] + sy[rim]) * 0.5, 0, 1)
+for _ in range(260):                                              # kamínky: světlá čepička, tmavý stín pod ní
+    cx, cy = rng.integers(0, S, 2); r = rng.uniform(1.5, 4.5)
+    d = np.sqrt(wrapd(X, cx) ** 2 + wrapd(Y, cy) ** 2)
+    m = d < r; v[m] += 0.35
+    ds = np.sqrt(wrapd(X, cx + 2) ** 2 + wrapd(Y, cy + 2) ** 2); v[(ds < r) & ~m] -= 0.35
+v = np.clip(v, 0.3, 1.5)
+save(np.stack([v * 1.0, v * 0.98, v * 0.95], -1), "T_DetailRegolith.png")
