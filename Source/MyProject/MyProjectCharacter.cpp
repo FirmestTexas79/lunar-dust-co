@@ -602,6 +602,23 @@ void AMyProjectCharacter::PoseCrowbar(FVector& Loc, FRotator& Rot) const
 	Loc += K.L; Rot += K.R;
 }
 
+void AMyProjectCharacter::MakeScrapMesh()
+{
+	if (ScrapMesh) { return; }
+	ScrapMesh = NewObject<UStaticMeshComponent>(this);
+	ScrapMesh->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
+	ScrapMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision); ScrapMesh->SetCastShadow(false); ScrapMesh->SetUsingAbsoluteLocation(true); ScrapMesh->SetUsingAbsoluteRotation(true);
+	ScrapMesh->SetupAttachment(RootComponent); ScrapMesh->SetWorldScale3D(FVector(0.12f, 0.08f, 0.06f)); ScrapMesh->RegisterComponent();
+	LunarVisual::Tint(ScrapMesh, FLinearColor(0.32f, 0.28f, 0.24f), 0.f);
+}
+
+void AMyProjectCharacter::TestThrowScrap(const FVector& At)
+{
+	MakeScrapMesh();
+	const FVector Up = Planet.IsValid() ? (At - Planet->Center()).GetSafeNormal() : FVector::UpVector;
+	ScrapP = At + Up * 120.f; ScrapV = -Up * 300.f; ScrapT = 0.f; ScrapMesh->SetVisibility(true);
+}
+
 void AMyProjectCharacter::TestMelee(float P)
 {
 	bMeleeHold = P >= 0.f;
@@ -686,7 +703,48 @@ void AMyProjectCharacter::TickCombat(APlayerController* PC, ULunarEconomySubsyst
 		if (G) { RequestHand(2); }
 		else if (ULunarEconomySubsystem* E2 = GetWorld()->GetSubsystem<ULunarEconomySubsystem>()) { E2->ShowMessage(FText::FromString(TEXT("Nemáš střelnou zbraň. Možná se nějaká válí v základně...")), 3.f); }
 	}
-	if (G && Hand == 0 && PC->WasInputKeyJustPressed(EKeys::RightMouseButton)) { RequestHand(2); } // PMB: schová kartáč a vytáhne zbraň (s páčidlem v ruce je PMB výpad)
+	const bool bMagTool = Hand == 0 && Eco->ActiveTool == LunarTools::Magnet;
+	if (G && Hand == 0 && !bMagTool && PC->WasInputKeyJustPressed(EKeys::RightMouseButton)) { RequestHand(2); } // PMB: schová kartáč a vytáhne zbraň (s páčidlem v ruce je PMB výpad, s magnetem hod šrotu)
+	// PMB s magnetem: magnet odpudí kus šrotu (oblouk až ~25 m). Kde dopadne, tam se jde podívat jen nejbližší pavouk do 7 m
+	// (bez svolání sousedů) = vytažení jednoho jako ve WoW. Přímý zásah pavouka ho trochu zraní a vytáhne. Stojí 4 % baterie.
+	ScrapCool -= Dt;
+	if (bMagTool && HandT < 0.f && ScrapCool <= 0.f && PC->WasInputKeyJustPressed(EKeys::RightMouseButton))
+	{
+		if (Battery < 4.f) { Eco->ShowMessage(FText::FromString(TEXT("Baterie je vybitá: magnet šrot neodpudí.")), 2.f); ScrapCool = 0.5f; }
+		else
+		{
+			Battery -= 4.f; ScrapCool = 1.5f;
+			MakeScrapMesh();
+			FVector VL; FRotator VR; PC->GetPlayerViewPoint(VL, VR);
+			const FVector Up = Planet.IsValid() ? (GetActorLocation() - Planet->Center()).GetSafeNormal() : FVector::UpVector;
+			ScrapP = VL + VR.Vector() * 60.f - Up * 20.f; ScrapV = VR.Vector() * 2200.f + Up * 260.f; ScrapT = 0.f;
+			ScrapMesh->SetVisibility(true);
+			LunarAudio::Play2D(this, TEXT("SFX_Clunk"), 0.5f, 0.8f); CamKick += FRotator(1.f, 0.f, 0.f);
+			static bool bTip = false;
+			if (!bTip) { bTip = true; Eco->ShowMessage(FText::FromString(TEXT("Šrot zarachotí, kde dopadne. Jde se podívat jen nejbližší pavouk: tak vytáhneš jednoho.")), 4.f); }
+		}
+	}
+	if (ScrapT >= 0.f && ScrapMesh) // let šrotu: gravitace k Měsíci, zásah země / stavby / pavouka
+	{
+		ScrapT += Dt;
+		const FVector Up = Planet.IsValid() ? (ScrapP - Planet->Center()).GetSafeNormal() : FVector::UpVector;
+		ScrapV -= Up * 520.f * Dt;
+		const FVector Next = ScrapP + ScrapV * Dt;
+		FHitResult Hit; FCollisionQueryParams Q(SCENE_QUERY_STAT(Scrap), false, this);
+		AEnemyUnit* Direct = RayEnemy(GetWorld(), ScrapP, (Next - ScrapP).GetSafeNormal(), static_cast<float>((Next - ScrapP).Size()), 20.f);
+		const bool bHit = Direct || GetWorld()->LineTraceSingleByChannel(Hit, ScrapP, Next, ECC_Visibility, Q) || (Planet.IsValid() && FVector::Dist(Next, Planet->Center()) < Planet->SurfaceRadius(Up) + 5.0);
+		ScrapP = Hit.bBlockingHit ? FVector(Hit.ImpactPoint) : Next;
+		ScrapMesh->SetWorldLocationAndRotation(ScrapP, FRotator(ScrapT * 700.f, ScrapT * 420.f, 0.f));
+		if (bHit || ScrapT > 4.f)
+		{
+			ScrapT = -1.f; ScrapMesh->SetVisibility(false);
+			LunarAudio::PlayAt(this, TEXT("SFX_Clunk"), ScrapP, 1.f, 3500.f, 1.3f);
+			LunarFx::Burst(GetWorld(), ScrapP, FLinearColor(0.6f, 0.58f, 0.55f), 6);
+			AEnemyUnit* Best = Direct; double BD = 700.0;
+			if (!Best) { for (AEnemyUnit* E : TActorRange<AEnemyUnit>(GetWorld())) { const double D = FVector::Dist(E->GetActorLocation(), ScrapP); if (E->IsTargetable() && !E->IsAggro() && D < BD) { BD = D; Best = E; } } }
+			if (Best) { if (Direct) { Direct->TakeHit(5.f); } Best->Lure(); }
+		}
+	}
 	const bool bReady = HandT < 0.f;
 	if (Hand == 2 && bReady && G && GunCool <= 0.f && ReloadT < 0.f)
 	{
@@ -1316,7 +1374,7 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 		}
 		FireCooldown -= DeltaSeconds;
 		TickCombat(PC, Eco, DeltaSeconds, bFree && !bBuild && !bAimRobot);
-		if (bFree && !bBuild && !bAimRobot && FireCooldown <= 0.f && LunarWeapons::Equipped(Eco) == 0 && Hand == 0 && PC->IsInputKeyDown(EKeys::RightMouseButton)) // bez zbraně střílí vysavač (blaster)
+		if (bFree && !bBuild && !bAimRobot && FireCooldown <= 0.f && LunarWeapons::Equipped(Eco) == 0 && Hand == 0 && Eco->ActiveTool != LunarTools::Magnet && PC->IsInputKeyDown(EKeys::RightMouseButton)) // bez zbraně střílí vysavač (blaster; s magnetem PMB hází šrot)
 		{
 			FireCooldown = 0.35f;
 			FVector ViewLoc; FRotator ViewRot;

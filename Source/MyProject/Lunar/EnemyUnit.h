@@ -69,6 +69,8 @@ public:
 	FString CombatName() const;
 	float HealthFrac() const { return MaxHealth > 0.f ? FMath::Clamp(Health / MaxHealth, 0.f, 1.f) : 0.f; }
 	bool IsWindingUp() const { return Atk == EAtk::Windup; }
+	/** Šrot z magnetu dopadl poblíž: tenhle jeden pavouk se jde podívat (bez svolávání sousedů = vytažení po jednom). */
+	void Lure();
 	/** Slabé místo: oči (kousek nad ústy). Pistole sem dává dvojnásobek. */
 	bool IsWeakSpot(const FVector& P) const;
 	/** Omráčení (nabitý úder, pistole, prachová clona): přeruší nápřah, chvíli stojí. */

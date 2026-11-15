@@ -242,6 +242,8 @@ public:
 	void TestSwing(bool bCharged) { StartSwing(bCharged ? 3 : 0); if (bCharged) { SwT = 0.f; Sw = ESwing::Strike; SwCharge = 1.f; } }
 	FString SwingState() const { static const TCHAR* N[] = { TEXT("-"), TEXT("wind"), TEXT("charge"), TEXT("strike"), TEXT("follow"), TEXT("recover"), TEXT("bounce") }; return FString::Printf(TEXT("%s c%d t%d"), N[static_cast<int32>(Sw)], Combo, SwType); }
 	float GetReload() const { return ReloadT; }
+	/** Test: kus šrotu spadne na At (dopad vytáhne nejbližšího pavouka). */
+	void TestThrowScrap(const FVector& At);
 private:
 	TWeakObjectPtr<AEnemyUnit> Jumpers[3];
 	bool bCine = false;
@@ -258,7 +260,10 @@ private:
 	float SwT = 0.f, SwCharge = 0.f, LungeCool = 0.f, IFrameT = 0.f, LungeT = -1.f, ReloadT = -1.f;
 	int32 Combo = 0, SwType = 0, LungeKind = 0;
 	bool bSwQueued = false;
-	float DustCloudCool = 0.f;
+	float DustCloudCool = 0.f, ScrapCool = 0.f, ScrapT = -1.f;
+	FVector ScrapP = FVector::ZeroVector, ScrapV = FVector::ZeroVector;
+	UPROPERTY() UStaticMeshComponent* ScrapMesh = nullptr;
+	void MakeScrapMesh();
 	FVector LungeDir = FVector::ZeroVector;
 	FRotator CamKick = FRotator::ZeroRotator;
 	double HitStopEnd = 0.0;

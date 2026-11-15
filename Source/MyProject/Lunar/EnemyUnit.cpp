@@ -284,6 +284,14 @@ FString AEnemyUnit::CombatName() const
 	}
 }
 
+void AEnemyUnit::Lure()
+{
+	if (bQueen || bDead) { return; }
+	if (bGuardMode) { Aggro(false); }
+	else if (Kind == ESpiderKind::Lantern) { bAggro = true; CallT = FMath::Max(CallT, 2.5f); }
+	else if (Kind == ESpiderKind::Spider) { bHunt = true; HuntLost = 0.f; Path.Reset(); LunarAudio::PlayAt(this, TEXT("SFX_Chitin"), GetActorLocation(), 1.f, 3500.f, 1.3f); }
+}
+
 bool AEnemyUnit::IsWeakSpot(const FVector& P) const
 {
 	if (!Planet.IsValid()) { return false; }
@@ -1632,5 +1640,33 @@ static FAutoConsoleCommandWithWorld GAstroLook(TEXT("lunar.astrolook"), TEXT("Sc
 				FTimerHandle Hs; W->GetTimerManager().SetTimer(Hs, FTimerDelegate::CreateLambda([F2]() { FScreenshotRequest::RequestScreenshot(F2, false, false); }), 0.6f, false);
 			}
 			if (N == 10) { GEngine->Exec(W, TEXT("quit")); }
+		}), 1.f, true);
+	}));
+
+// lunar.scraptest: dva pavouci 4 m od sebe, 15 m od hráče (nevidí ho). Šrot dopadne vedle prvního: musí jít jen on.
+static FAutoConsoleCommandWithWorld GScrapTest(TEXT("lunar.scraptest"), TEXT("Magnet scrap pull test"),
+	FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* W)
+	{
+		static FTimerHandle H1; static int32 N = 0; static TWeakObjectPtr<AEnemyUnit> A, B; N = 0;
+		W->GetTimerManager().SetTimer(H1, FTimerDelegate::CreateLambda([W]()
+		{
+			++N;
+			ALunarPlanet* Pl = TActorIterator<ALunarPlanet>(W) ? *TActorIterator<ALunarPlanet>(W) : nullptr;
+			ADayNightDirector* DN = TActorIterator<ADayNightDirector>(W) ? *TActorIterator<ADayNightDirector>(W) : nullptr;
+			AMyProjectCharacter* Me = W->GetFirstPlayerController() ? Cast<AMyProjectCharacter>(W->GetFirstPlayerController()->GetPawn()) : nullptr;
+			if (!Pl || !DN || !Me) { return; }
+			const double Th = 6500.0 / Pl->Radius; const FVector U(FMath::Sin(Th), 0.0, FMath::Cos(Th));
+			const FVector P0 = Pl->SurfacePoint(U), T = FVector::CrossProduct(U, FVector::ForwardVector).GetSafeNormal(), T2 = FVector::CrossProduct(U, T);
+			if (N == 2)
+			{
+				Me->SetActorLocation(P0 + U * 150.0, false, nullptr, ETeleportType::TeleportPhysics);
+				for (int32 K = 0; K < 2; ++K)
+				{
+					if (AEnemyUnit* E = W->SpawnActor<AEnemyUnit>(Pl->SurfacePoint((P0 + T * 1500.0 + T2 * (K * 400.0) - Pl->Center()).GetSafeNormal()), FRotator::ZeroRotator))
+					{ E->Init(DN, Pl->PoleTop(), 100.f, 0.f, 1.0); E->InitSpider(Pl, ESpiderKind::Spider); (K ? B : A) = E; }
+				}
+			}
+			if (N == 4 && A.IsValid()) { Me->TestThrowScrap(A->GetActorLocation() - T2 * 150.0); }
+			if (N == 6 && A.IsValid() && B.IsValid()) { UE_LOG(LogTemp, Display, TEXT("Lunar: scraptest A=%d B=%d (expect 1 0)"), A->IsAggro() ? 1 : 0, B->IsAggro() ? 1 : 0); GEngine->Exec(W, TEXT("quit")); }
 		}), 1.f, true);
 	}));
