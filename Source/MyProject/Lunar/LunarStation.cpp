@@ -1741,7 +1741,7 @@ static FAutoConsoleCommandWithWorld GLookTest(TEXT("lunar.looktest"), TEXT("Retr
 			AMyProjectCharacter* Me = PC ? Cast<AMyProjectCharacter>(PC->GetPawn()) : nullptr;
 			const ALunarPlanet* Pl = TActorIterator<ALunarPlanet>(W) ? *TActorIterator<ALunarPlanet>(W) : nullptr;
 			if (!Me || !Pl) { return; }
-			static const TCHAR* Names[4] = { TEXT("hala"), TEXT("vybava"), TEXT("den"), TEXT("noc") };
+			static const TCHAR* Names[6] = { TEXT("hala"), TEXT("vybava"), TEXT("den"), TEXT("noc"), TEXT("halastrop"), TEXT("dlazba") };
 			auto Retro = [&](bool bOn) { LunarSettings::Get().bRetro = bOn; LunarSettings::Get().Retro = 3; LunarSettings::Apply(W); };
 			auto At = [&](int32 K, const FVector& Loc, const FVector& Look, float Pitch)
 			{
@@ -1756,13 +1756,15 @@ static FAutoConsoleCommandWithWorld GLookTest(TEXT("lunar.looktest"), TEXT("Retr
 			};
 			const int32 Loc = (N - 2) / 6, Step = (N - 2) % 6;
 			if (N < 2) { return; }
-			if (Loc >= 4) { GEngine->Exec(W, TEXT("quit")); W->GetTimerManager().ClearTimer(H1); return; }
+			if (Loc >= 6) { GEngine->Exec(W, TEXT("quit")); W->GetTimerManager().ClearTimer(H1); return; }
 			if (Step == 0)
 			{
 				Retro(true);
 				if (Loc == 0) { At(0, FVector(380, 0, 110), FVector(0, 0, 150), 6.f); }
 				if (Loc == 1) { At(3, FVector(1900, 100, 160), FVector(2878, 50, 140), 6.f); }
-				if (Loc >= 2)
+				if (Loc == 4) { GEngine->Exec(W, TEXT("lunar.day")); At(3, FVector(150, 420, 170), FVector(-420, -180, 300), -12.f); }
+				if (Loc == 5) { Me->SetActorLocationAndRotation(Pl->PoleTop() + FVector(0, 1900, 120), FRotator(0, 20.f, 0), false, nullptr, ETeleportType::TeleportPhysics); Me->GetCharacterMovement()->StopMovementImmediately(); Me->PlanetLookDown(40.f); }
+				if (Loc == 2 || Loc == 3)
 				{
 					if (Loc == 3) { GEngine->Exec(W, TEXT("lunar.night")); }
 					Me->SetActorLocationAndRotation(Pl->PoleTop() + FVector(0, 3600, 120), FRotator(0, Loc == 2 ? -90.f : 60.f, 0), false, nullptr, ETeleportType::TeleportPhysics);
