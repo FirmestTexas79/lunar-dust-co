@@ -28,7 +28,7 @@ if (Mode < 0.5)
 }
 else
 {
-    float ps = max(1, floor(R.y / (Mode > 2.5 ? 360 : 240)));
+    float ps = Mode > 2.5 ? max(1, R.y / 320) : max(1, floor(R.y / 240));
     q = (floor(UV * R / ps) + 0.5) * ps / R;
 }
 return clamp(q, 0.5 / R, 1 - 0.5 / R);
@@ -57,19 +57,21 @@ else
     col = Cg.rgb;
     if (Mode > 2.5)
     {
-        float ps = max(1, floor(R.y / 360));
+        float ps = max(1, R.y / 320);
         float2 p = floor(UV * R / ps);
         const float B[16] = { 0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5 };
         float d = B[int(fmod(p.y, 4)) * 4 + int(fmod(p.x, 4))] / 16 - 0.5;
         col = saturate(col);
         float l = dot(col, float3(0.299, 0.587, 0.114));
-        col = lerp(l.xxx, col, 0.86);                                         // trochu vybledlé barvy
-        col = saturate((col - 0.035) * 1.12);                                 // zamáčknutá černá, víc kontrastu
-        col = col * col * (3 - 2 * col) * 0.35 + col * 0.65;                  // měkká S-křivka
-        float3 shadowT = float3(0.86, 0.97, 1.10), lightT = float3(1.08, 0.99, 0.84);
-        col *= lerp(shadowT, lightT, smoothstep(0.08, 0.6, l));              // studené stíny, jantarová světla
-        col = floor(saturate(col) * 11 + 0.5 + d) / 11;                       // 12 stupňů na kanál, Bayer dither
-        col *= saturate(1 - pow(dot(dv, dv) * 1.9, 1.3));                      // silná vinětace
+        col = lerp(l.xxx, col, 0.9);                                          // trochu vybledlé barvy
+        col = saturate((col - 0.05) * 1.18);                                  // zamáčknutá černá, víc kontrastu
+        col = col * col * (3 - 2 * col) * 0.5 + col * 0.5;                    // S-křivka
+        float3 shadowT = float3(0.80, 0.95, 1.12), lightT = float3(1.12, 0.98, 0.78);
+        col *= lerp(shadowT, lightT, smoothstep(0.06, 0.55, l));             // studené stíny, jantarová světla
+        col = sqrt(saturate(col));                                            // kvantizace v odmocnině: víc stupňů ve tmě
+        col = floor(col * 9 + 0.5 + d) / 9;                                   // 10 stupňů na kanál, Bayer dither
+        col *= col;
+        col *= 1 - smoothstep(0.2, 0.85, length(dv) * 1.25) * 0.8;           // silná vinětace
     }
     else if (Mode < 1.5)
     {
