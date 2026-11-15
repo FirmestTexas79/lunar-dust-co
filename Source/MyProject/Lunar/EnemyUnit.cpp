@@ -1592,3 +1592,38 @@ static FAutoConsoleCommandWithWorldAndArgs GCombatTest(TEXT("lunar.combattest"),
 			}
 		}), 1.f, true);
 	}));
+
+// lunar.astrolook: nový model astronauta (tělo hráče) zepředu, z boku a zezadu, ve dne na pláni (snímky astro_*.png).
+static FAutoConsoleCommandWithWorld GAstroLook(TEXT("lunar.astrolook"), TEXT("Screenshots of the player astronaut model"),
+	FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* W)
+	{
+		static FTimerHandle H1; static int32 N = 0; static TWeakObjectPtr<ACameraActor> Cam; N = 0;
+		W->GetTimerManager().SetTimer(H1, FTimerDelegate::CreateLambda([W]()
+		{
+			++N;
+			ALunarPlanet* Pl = TActorIterator<ALunarPlanet>(W) ? *TActorIterator<ALunarPlanet>(W) : nullptr;
+			AMyProjectCharacter* Me = W->GetFirstPlayerController() ? Cast<AMyProjectCharacter>(W->GetFirstPlayerController()->GetPawn()) : nullptr;
+			if (!Pl || !Me) { return; }
+			if (N == 2)
+			{
+				const double Th = 5500.0 / Pl->Radius;
+				const FVector U(FMath::Sin(Th), 0.0, FMath::Cos(Th));
+				Me->SetActorLocation(Pl->SurfacePoint(U) + U * 100.0, false, nullptr, ETeleportType::TeleportPhysics);
+				Me->SetCine(true, true);
+				Cam = W->SpawnActor<ACameraActor>(Me->GetActorLocation(), FRotator::ZeroRotator);
+			}
+			const int32 K = (N - 3) / 2;
+			if (N >= 3 && N <= 8 && Cam.IsValid() && (N - 3) % 2 == 0)
+			{
+				const FVector P = Me->GetActorLocation(), Up = (P - Pl->Center()).GetSafeNormal(), F = Me->GetActorForwardVector(), R = Me->GetActorRightVector();
+				const FVector Dir = K == 0 ? F : K == 1 ? (R * 0.8f + F * 0.6f).GetSafeNormal() : (-F * 0.8f + R * 0.6f).GetSafeNormal();
+				const FVector Eye = P + Dir * 330.0 + Up * 40.0, Tgt = P + Up * 10.0;
+				Cam->SetActorLocationAndRotation(Eye, FRotationMatrix::MakeFromXZ(Tgt - Eye, Up).Rotator());
+				W->GetFirstPlayerController()->SetViewTargetWithBlend(Cam.Get(), 0.f);
+				static const TCHAR* Nm[3] = { TEXT("front"), TEXT("side"), TEXT("back") };
+				const FString F2 = FPaths::ProjectSavedDir() / FString::Printf(TEXT("Screenshots/astro_%s.png"), Nm[K]);
+				FTimerHandle Hs; W->GetTimerManager().SetTimer(Hs, FTimerDelegate::CreateLambda([F2]() { FScreenshotRequest::RequestScreenshot(F2, false, false); }), 0.6f, false);
+			}
+			if (N == 10) { GEngine->Exec(W, TEXT("quit")); }
+		}), 1.f, true);
+	}));
