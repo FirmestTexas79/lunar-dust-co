@@ -92,5 +92,5 @@ for _ in range(260):                                              # kamínky: sv
     d = np.sqrt(wrapd(X, cx) ** 2 + wrapd(Y, cy) ** 2)
     m = d < r; v[m] += 0.35
     ds = np.sqrt(wrapd(X, cx + 2) ** 2 + wrapd(Y, cy + 2) ** 2); v[(ds < r) & ~m] -= 0.35
-v = np.clip(v, 0.3, 1.5)
+v = np.clip(1 + (v - 1) * 1.8, 0.2, 1.7)   # silnější kontrast: z dálky a přes dithering musí být kamínky vidět
 save(np.stack([v * 1.0, v * 0.98, v * 0.95], -1), "T_DetailRegolith.png")

@@ -35,7 +35,27 @@ def bake_export(name, res=256, save=True):
     bpy.ops.object.bake(type='DIFFUSE')
     import numpy as np
     col = np.array(img.pixels[:]).reshape(-1, 4).copy(); bpy.ops.object.bake(type='AO')
-    col[:, :3] = np.clip(col[:, :3] * (0.35 + 0.65 * np.array(img.pixels[:]).reshape(-1, 4)[:, :1]) * 1.1, 0, 1); img.pixels[:] = col.ravel()
+    ao = np.array(img.pixels[:]).reshape(-1, 4)[:, :1]
+    if os.environ.get("LUNAR_FLAT"):   # starý vzhled (měkké AO)
+        col[:, :3] = np.clip(col[:, :3] * (0.35 + 0.65 * ao) * 1.1, 0, 1)
+    else:   # styl Queen's Domain: tvrdě stupňovaný stín v záhybech, světlé hrany, světlo shora (malované do textury)
+        tmp = bpy.data.materials.new("PaintPass"); tmp.use_nodes = True; tn = tmp.node_tree; N = tn.nodes
+        for x in list(N): N.remove(x)
+        outn = N.new("ShaderNodeOutputMaterial"); em = N.new("ShaderNodeEmission"); tn.links.new(em.outputs[0], outn.inputs["Surface"])
+        aoi = N.new("ShaderNodeAmbientOcclusion"); aoi.inside = True; aoi.inputs["Distance"].default_value = 0.03; aoi.samples = 16
+        geo = N.new("ShaderNodeNewGeometry"); sep = N.new("ShaderNodeSeparateXYZ"); tn.links.new(geo.outputs["Normal"], sep.inputs[0])
+        cmb = N.new("ShaderNodeCombineXYZ"); tn.links.new(aoi.outputs["AO"], cmb.inputs[0]); tn.links.new(sep.outputs["Z"], cmb.inputs[1])
+        tn.links.new(cmb.outputs[0], em.inputs["Color"])
+        ti = N.new("ShaderNodeTexImage"); ti.image = img; N.active = ti
+        saved = [sl.material for sl in o.material_slots]
+        for sl in o.material_slots: sl.material = tmp
+        bpy.ops.object.bake(type='EMIT')
+        ex = np.array(img.pixels[:]).reshape(-1, 4)
+        for sl, mm in zip(o.material_slots, saved): sl.material = mm
+        edge = np.clip((0.97 - ex[:, :1]) / 0.3, 0, 1); top = ex[:, 1:2]
+        step = np.where(ao < 0.45, 0.28, np.where(ao < 0.72, 0.62, 1.0))
+        col[:, :3] = np.clip(col[:, :3] * step * (0.72 + 0.42 * (top * 0.5 + 0.5)) * 1.12 + edge * 0.32 * (col[:, :3] + 0.2), 0, 1)
+    img.pixels[:] = col.ravel()
     o.data.uv_layers.remove(o.data.uv_layers[0])
     show_tex(o, img)
     if save:
