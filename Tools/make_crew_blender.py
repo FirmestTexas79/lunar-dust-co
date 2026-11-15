@@ -128,8 +128,12 @@ def baked(n, ox=0.0, res=256):
     col = np.array(img.pixels[:]).reshape(-1, 4).copy()
     bpy.ops.object.bake(type='AO')                                      # zastínění (podpaží, mezi nohama, pod bradou)
     ao = np.array(img.pixels[:]).reshape(-1, 4)[:, :1]
-    col[:, :3] *= 0.5 + 0.5 * ao
-    col[:, :3] = np.clip(col[:, :3] * 1.15, 0, 1)
+    if os.environ.get("LUNAR_FLAT"):
+        col[:, :3] *= 0.5 + 0.5 * ao
+        col[:, :3] = np.clip(col[:, :3] * 1.15, 0, 1)
+    else:   # styl Queen's Domain (Tools/paint_bake.py)
+        import sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import paint_bake
+        col = paint_bake.shade(o, img, col, ao.copy())
     img.pixels[:] = col.ravel()
     o.data.uv_layers.remove(o.data.uv_layers[0])                 # pryč s paletovým UV, zůstane T
     return o, img

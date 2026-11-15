@@ -72,7 +72,8 @@ sc.render.bake.use_pass_direct = sc.render.bake.use_pass_indirect = False; sc.re
 bpy.ops.object.bake(type='DIFFUSE')
 import numpy as np
 col = np.array(img.pixels[:]).reshape(-1, 4).copy(); bpy.ops.object.bake(type='AO')
-col[:, :3] *= 0.4 + 0.6 * np.array(img.pixels[:]).reshape(-1, 4)[:, :1]; img.pixels[:] = col.ravel()
+import sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import paint_bake   # styl Queen's Domain
+col = paint_bake.shade(o, img, col, np.array(img.pixels[:]).reshape(-1, 4)[:, :1].copy()); img.pixels[:] = col.ravel()
 o.data.uv_layers.remove(o.data.uv_layers[0])
 img.filepath_raw = os.path.join(OUT, "T_Scribe.png"); img.file_format = 'PNG'; img.save()
 show_tex(o, img)
