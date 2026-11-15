@@ -1771,6 +1771,7 @@ static FAutoConsoleCommandWithWorld GLookTest(TEXT("lunar.looktest"), TEXT("Retr
 					Me->GetCharacterMovement()->StopMovementImmediately(); Me->PlanetLookDown(Loc == 2 ? 4.f : 2.f);
 				}
 			}
+			if (Step == 3 && Loc == 5) { const FVector Lp = Me->GetActorLocation() - Pl->PoleTop(); UE_LOG(LogTemp, Display, TEXT("Lunar: looktest pad=%d local=(%.0f,%.0f,%.0f)"), Pl->IsOnPad(Me->GetActorLocation()) ? 1 : 0, Lp.X, Lp.Y, Lp.Z); }
 			if (Step == 3) { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Screenshots/look_%d_%s_on.png"), Loc, Names[Loc]), true, false); }
 			if (Step == 4) { Retro(false); }
 			if (Step == 5) { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Screenshots/look_%d_%s_off.png"), Loc, Names[Loc]), true, false); }
