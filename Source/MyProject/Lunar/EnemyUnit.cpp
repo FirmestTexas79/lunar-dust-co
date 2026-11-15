@@ -1483,9 +1483,13 @@ static FAutoConsoleCommandWithWorldAndArgs GCombatTest(TEXT("lunar.combattest"),
 				// hráč se dívá na nejbližšího útočníka
 				if (Att.Num() > 0)
 				{
+					AEnemyUnit* Tgt = Att[0];
+					for (AEnemyUnit* E : Att) { if (E->IsWindingUp()) { Tgt = E; } }
 					const FVector Up = (Me->GetActorLocation() - Pl->Center()).GetSafeNormal();
-					FVector L = Att[0]->GetActorLocation() - Me->GetActorLocation(); L -= Up * FVector::DotProduct(L, Up);
-					if (L.Normalize()) { Me->SetActorRotation(FRotationMatrix::MakeFromXZ(L, Up).Rotator()); Me->PlanetLookDown(14.f); }
+					FVector L = Tgt->GetActorLocation() - Me->GetActorLocation(); L -= Up * FVector::DotProduct(L, Up);
+					if (L.Normalize()) { Me->SetActorRotation(FRotationMatrix::MakeFromXZ(L, Up).Rotator()); Me->PlanetLookDown(8.f); }
+					static int32 TeleShots = 0; if (N == 3) { TeleShots = 0; }
+					if (Tgt->IsWindingUp() && TeleShots < 2 && N != 6 && N < 10) { ++TeleShots; Snap(TEXT("telegraph")); }
 				}
 			}
 			if (N == 6) { Snap(TEXT("bars")); }
