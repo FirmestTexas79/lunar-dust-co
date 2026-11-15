@@ -75,13 +75,16 @@ void ALunarAstroPuppet::Tick(float Dt)
 	for (int32 I = 0; I < 2; ++I)
 	{
 		const float P = Phase + I * PI;
-		Thigh[I]->SetRelativeRotation(FRotator(LegA * FMath::Sin(P) + Crouch * 55.f, 0.f, 0.f));
-		Shin[I]->SetRelativeRotation(FRotator(-(4.f + KneeA * FMath::Max(0.f, FMath::Cos(P))) - Crouch * 95.f, 0.f, 0.f));   // koleno se ohne, když noha jde dopředu
+		const float ThW = LegA * FMath::Sin(P) + Crouch * 55.f, ShW = -(4.f + KneeA * FMath::Max(0.f, FMath::Cos(P))) - Crouch * 95.f;   // koleno se ohne, když noha jde dopředu
+		Thigh[I]->SetRelativeRotation(FRotator(FMath::Lerp(ThW, I ? 4.f : 84.f, Kneel), 0.f, 0.f));      // klek: levá noha vpředu (bérec svisle), pravé koleno na zemi
+		Shin[I]->SetRelativeRotation(FRotator(FMath::Lerp(ShW, I ? -94.f : -84.f, Kneel), 0.f, 0.f));
 		const float Fwd = Hold * 55.f;                                                                                   // držení nástroje: paže dopředu
-		Arm[I]->SetRelativeRotation(FRotator(Fwd - ArmA * (1.f - Hold * 0.7f) * FMath::Sin(P), 0.f, (I ? -1.f : 1.f) * (6.f + 6.f * Run)));
+		const float ArmW = Fwd - ArmA * (1.f - Hold * 0.7f) * FMath::Sin(P), ArmK = I ? 62.f + 14.f * FMath::Sin(ScrubT * 15.f) * Scrub : 34.f;
+		Arm[I]->SetRelativeRotation(FRotator(FMath::Lerp(ArmW, ArmK, Kneel), 0.f, (I ? -1.f : 1.f) * (6.f + 6.f * Run)));
 	}
 	const float Bob = FMath::Abs(FMath::Cos(Phase)) * FMath::Lerp(2.5f, 7.f, Run) * Move;
-	Pelvis->SetRelativeLocationAndRotation(FVector(0.f, 0.f, Bob - FMath::Lerp(1.f, 6.f, Run) * Move - Crouch * 30.f), FRotator(-FMath::Lerp(2.f, 12.f, Run) * Move - Crouch * 18.f, 0.f, 2.f * FMath::Sin(Phase) * Move));
+	ScrubT += Dt;
+	Pelvis->SetRelativeLocationAndRotation(FVector(0.f, 0.f, Bob - FMath::Lerp(1.f, 6.f, Run) * Move - Crouch * 30.f - Kneel * 44.f), FRotator(-FMath::Lerp(2.f, 12.f, Run) * Move - Crouch * 18.f - Kneel * 24.f, 0.f, 2.f * FMath::Sin(Phase) * Move));
 }
 
 FVector ALunarAstroPuppet::FootPos(int32 I) const

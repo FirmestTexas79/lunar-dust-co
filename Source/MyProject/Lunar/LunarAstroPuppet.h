@@ -28,6 +28,9 @@ public:
 	FVector FootPos(int32 I) const;
 	/** Přikrčení za balvanem 0..1 (kolena a předklon). */
 	float Crouch = 0.f;
+	/** Klečení na pravém koleni 0..1 a drhnutí pravou rukou (kartáček k zemi). */
+	float Kneel = 0.f, Scrub = 0.f;
+	UStaticMeshComponent* GetProp() const { return Prop; }
 	UStaticMeshComponent* GetTorso() const { return Torso; }
 private:
 	UPROPERTY() USceneComponent* Pelvis = nullptr;
@@ -36,5 +39,5 @@ private:
 	UPROPERTY() UStaticMeshComponent* Shin[2] = { nullptr, nullptr };
 	UPROPERTY() UStaticMeshComponent* Arm[2] = { nullptr, nullptr };
 	UPROPERTY() UStaticMeshComponent* Prop = nullptr;
-	float Speed = 0.f, Run = 0.f;
+	float Speed = 0.f, Run = 0.f, ScrubT = 0.f;
 };

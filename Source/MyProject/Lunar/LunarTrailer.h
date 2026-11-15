@@ -27,7 +27,10 @@ public:
 private:
 	bool bOn = false, bPreview = false;
 	int32 Frame = 0, Shot = -1;
-	float End = 44.f;
+	float End = 48.5f, ShotT0 = 0.f, ShotLen = 1.f;
+	bool bKneel = false;
+	float PuffT = 0.f;
+	FVector KneelAt = FVector::ZeroVector;
 	TWeakObjectPtr<ALunarAstroPuppet> Astro;
 	TWeakObjectPtr<ACameraActor> Cam;
 	TArray<TWeakObjectPtr<AEnemyUnit>> Spiders;
@@ -45,6 +48,11 @@ private:
 	/** Směr, kterým kamera odlétá při oddálení na celý Měsíc (od základny pryč, nahoru). */
 	FVector PullDir() const { return (Up * 0.8f + Fw * 0.45f + Rt * 0.4f).GetSafeNormal(); }
 	/** Prach z došlapu: drobné zrnka (koule 3-6 cm), rozletí se do stran a pomalu se usadí. */
-	void Dust(const FVector& At);
+	void Dust(const FVector& At, int32 Count = 26, float Speed = 1.f);
+	/** Otisk boty v prachu (tmavší ovál, zůstává). */
+	void Print(const FVector& Foot);
+	/** Vrstva světlého prachu (pár překrytých tenkých disků) kolem P, poloměr R. */
+	void DustLayer(const FVector& P, float R);
+	void Steps(bool bPrints, bool bPuff);
 	void PlayerAt(const FVector& P);
 };
