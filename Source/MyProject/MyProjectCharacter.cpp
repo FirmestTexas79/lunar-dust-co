@@ -498,7 +498,7 @@ namespace
 	}
 	// klíčové polohy vůči držení v klidu (Defs[0].Hold/HoldRot): W = napřažení, E = konec úderu
 	const FSwKey KRest{ FVector::ZeroVector, FRotator::ZeroRotator };
-	const FSwKey KW[5] = { { FVector(4, 12, 22), FRotator(-30, 45, -80) }, { FVector(10, -38, 20), FRotator(-30, -95, -80) }, { FVector(-2, 20, 30), FRotator(-35, 68, -85) },
+	const FSwKey KW[5] = { { FVector(4, 2, 16), FRotator(-30, 40, -80) }, { FVector(10, -38, 20), FRotator(-30, -95, -80) }, { FVector(-2, 20, 30), FRotator(-35, 68, -85) },
 		{ FVector(-8, 2, 36), FRotator(80, -8, -6) }, { FVector(4, 12, 22), FRotator(-30, 45, -80) } };
 	const FSwKey KE[5] = { { FVector(16, -42, 22), FRotator(-30, -100, -80) }, { FVector(8, 18, 22), FRotator(-30, 55, -80) }, { FVector(18, -48, 18), FRotator(-30, -118, -80) },
 		{ FVector(22, -4, -20), FRotator(-60, -8, 0) }, { FVector(16, -42, 22), FRotator(-30, -100, -80) } };
@@ -517,7 +517,7 @@ void AMyProjectCharacter::StartLunge(int32 Kind)
 	const FVector Right = FVector::CrossProduct(Up, Fwd);
 	LungeKind = Kind; LungeCool = 0.75f; IFrameT = 0.32f; Combo = 0;
 	LungeDir = Kind == 0 ? Fwd : Kind == 1 ? Right : Kind == 3 ? -Right : -Fwd;
-	LaunchCharacter(LungeDir * (Kind == 2 ? 900.0 : 1150.0) + Up * 90.0, true, true);
+	LungeT = 0.f;   // posun řeší TickCombat (rychle a s doběhem, ~2,5 m)
 	StartSwing(4);
 	CamKick += FRotator(0.f, 0.f, Kind == 1 ? 4.f : Kind == 3 ? -4.f : 0.f);
 	LunarAudio::Play2D(this, TEXT("SFX_Hit"), 0.3f, 0.55f);
@@ -664,6 +664,12 @@ void AMyProjectCharacter::TickCombat(APlayerController* PC, ULunarEconomySubsyst
 		WeaponMesh->SetRelativeLocationAndRotation(Loc + FVector(0.f, 0.f, Bob), Rot);
 	}
 	Recoil = FMath::FInterpTo(Recoil, 0.f, Dt, 14.f); GunCool -= Dt; LungeCool -= Dt; IFrameT -= Dt;
+	if (LungeT >= 0.f) // výpad: rychlost 2000 cm/s klesá k nule za 0,25 s (vzad 1600), posun se zarazí o překážku
+	{
+		LungeT += Dt;
+		const float A = LungeT / 0.25f;
+		if (A < 1.f) { AddActorWorldOffset(LungeDir * (LungeKind == 2 ? 1600.f : 2000.f) * (1.f - A) * Dt, true); } else { LungeT = -1.f; }
+	}
 	CamKick = FMath::RInterpTo(CamKick, FRotator::ZeroRotator, FMath::Min(GetWorld()->GetDeltaSeconds() / FMath::Max(UGameplayStatics::GetGlobalTimeDilation(GetWorld()), 0.01f), 0.1f), 9.f);
 	if (ReloadT >= 0.f) // signálka: po každé ráně ruční nabití (zvuky: zlomit, vložit, zaklapnout)
 	{

@@ -257,7 +257,7 @@ bool AEnemyUnit::Claim()
 	GAttackers.RemoveAll([Now](const TWeakObjectPtr<AEnemyUnit>& P) { return Now - P->MeleeSeen > 0.5; }); // přestal bojovat (utekl, ztratil stopu)
 	if (bToken && GAttackers.Contains(this)) { return true; }
 	bToken = GAttackers.Num() < MaxAttackers;
-	if (bToken) { GAttackers.Add(this); }
+	if (bToken) { GAttackers.Add(this); AtkCool = FMath::Max(AtkCool, FMath::FRandRange(0.3f, 1.2f)); } // nový útočník chvíli vyčkává
 	return bToken;
 }
 
@@ -301,6 +301,7 @@ void AEnemyUnit::Aggro(bool bCall)
 
 bool AEnemyUnit::TickMelee(float Dt, const FVector& Pos, const FVector& Up, AMyProjectCharacter* Ch, bool& bHold)
 {
+	if (GetWorld()->GetTimeSeconds() - MeleeSeen > 2.0) { LungeCool = FMath::FRandRange(2.5f, 8.f); AtkCool = FMath::FRandRange(0.2f, 1.5f); } // začátek souboje: každý jindy (ne všichni naráz)
 	MeleeSeen = GetWorld()->GetTimeSeconds();
 	SpeedMul = 1.f;
 	const FVector Me = Ground(Ch->GetActorLocation());
@@ -1459,7 +1460,7 @@ static FAutoConsoleCommandWithWorldAndArgs GCombatTest(TEXT("lunar.combattest"),
 			const FVector P0 = Pl->SurfacePoint(Dir(65.0, 1.0)), Up0 = (P0 - Pl->Center()).GetSafeNormal();
 			if (N == 2)
 			{
-				GEngine->Exec(W, TEXT("lunar.night")); Eco->bPlanetTools = true; Eco->AddDust(15.0); Me->HP = 100.f; Me->Stamina = 100.f;
+				Eco->bPlanetTools = true; Eco->AddDust(15.0); Me->HP = 100.f; Me->Stamina = 100.f;
 				Me->SetActorLocation(P0 + Up0 * 150.0, false, nullptr, ETeleportType::TeleportPhysics);
 				Me->TestHand(1);
 				for (int32 K = 0; K < 6; ++K) // kruh 7 m kolem hráče
