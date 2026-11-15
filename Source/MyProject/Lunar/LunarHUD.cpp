@@ -1494,8 +1494,8 @@ void ALunarHUD::DrawHUD()
 	{
 		const AMyProjectCharacter* Me = Cast<AMyProjectCharacter>(PC->GetPawn());
 		const float PX = 340.f, PY = 100.f, PW = 600.f, PH = 500.f;
-		Rect(PanelFlat, PX, PY, PW, PH);
-		Rect(Orange, PX, PY, PW, 5);
+		Box(Panel, PX, PY, PW, PH, 18.f);
+		Rect(Orange, PX + 7, PY + 52, PW - 14, 2);
 		Text(TEXT("INVENT\u00c1\u0158"), PX + 20, PY + 16, Orange, 0.9f);
 		Text(TEXT("I zav\u0159\u00edt"), PX + PW - 100, PY + 22, Dim, 0.5f);
 		// tools
@@ -1743,9 +1743,8 @@ void ALunarHUD::DrawHUD()
 
 		Shadow(SX, 32, 928, 656);
 		Box(Panel, SX, 32, 928, 656, 18.f);
-		Box(Header, SX, 32, 928, 68, 18.f);
-		Rect(Header, SX, 80, 928, 20);
-		Rect(Orange, SX, 100, 928, 3);
+		Rect(Header, SX + 7, 39, 914, 60);                 // hlavička uvnitř rámu (rám zůstane vidět)
+		Rect(Orange, SX + 7, 99, 914, 2);
 		Icon(bSuitMenu ? TEXT("suit") : bPowerMenu ? TEXT("power") : bGarage ? TEXT("garage") : bBuildMenu ? TEXT("build") : bBuyMenu ? TEXT("tools") : TEXT("up_tool"), SX + 18, 40, 52);
 		Text(FString(TEXT("> ")) + (bSuitMenu ? TEXT("SKAFANDR") : bPowerMenu ? TEXT("ENERGIE") : bGarage ? TEXT("GARÁŽ") : bBuildMenu ? TEXT("STAVĚT") : bBuyMenu ? TEXT("NÁSTROJE") : TEXT("VYLEPŠENÍ NÁSTROJŮ")) + (FMath::Fmod(GetWorld()->GetRealTimeSeconds(), 1.f) < 0.5f ? TEXT("_") : TEXT(" ")), SX + 82, 42, Orange, 0.95f);
 		Text(bSuitMenu ? TEXT("vylepšení skafandru (figurína ve skříni ukazuje, co máš)") : bPowerMenu ? TEXT("elektřina, kyslík, rafinérie a reaktor základny") : bGarage ? TEXT("vozidla a jejich vylepšení") : bBuildMenu ? TEXT("pásy, stroje a automatizace") : bBuyMenu ? TEXT("nákup a výběr nástrojů do slotů 1 a 2") : TEXT("větší kontejnery nástrojů"), SX + 84, 72, Dim, 0.5f);
@@ -2088,11 +2087,11 @@ void ALunarHUD::DrawHUD()
 	const ULunarEconomySettings* Cfg = GetDefault<ULunarEconomySettings>();
 	auto Hit = [&](float X, float Y, float W, float H) { return bClick && MX >= X * S && MX <= (X + W) * S && MY >= Y * S && MY <= (Y + H) * S; };
 
-	const float X0 = FMath::Max(16.f, (Canvas->SizeX / S - 928.f) * 0.5f); // ponytail: centred on any aspect ratio
-	Rect(PanelFlat, X0, 32, 928, 656);
+	const float X0 = FMath::Max(16.f, (Canvas->SizeX / S - 1060.f) * 0.5f); // ponytail: centred on any aspect ratio
+	Box(Panel, X0, 24, 1060, 692, 18.f);   // okno QD: obsah (strom až do třetího sloupce, pruh vrstev) se vejde dovnitř
 	Text(TEXT("OBCHOD"), X0 + 24, 42, Light, 0.9f);
 	Text(FString::Printf(TEXT("PRACH DOD\u00c1N %.0f"), Eco->GetDeliveredDust()), X0 + 420, 48, Dim, 0.6f);
-	if (Button(X0 + 780, 36, 130, 40, TEXT("ZAV\u0158\u00cdT"), true, Orange) || PC->WasInputKeyJustPressed(EKeys::BackSpace)) // Tab itself is handled by the character
+	if (Button(X0 + 910, 36, 130, 40, TEXT("ZAV\u0158\u00cdT"), true, Orange) || PC->WasInputKeyJustPressed(EKeys::BackSpace)) // Tab itself is handled by the character
 	{
 		Eco->SetShopOpen(false); PC->bShowMouseCursor = false; PC->SetIgnoreLookInput(false); PC->SetIgnoreMoveInput(false); PC->SetInputMode(FInputModeGameOnly());
 		return;
@@ -2248,7 +2247,7 @@ void ALunarHUD::DrawHUD()
 	}
 
 	// Description of the selected node and the buy button.
-	Rect(Row, X0 + 16, 540, 896, 136);
+	Rect(Row, X0 + 16, 540, 1028, 136);
 	const FLunarUpgradeDef* Sel = Ups.FindByPredicate([&](const FLunarUpgradeDef& U) { return U.Id == Selected; });
 	if (!Sel)
 	{
@@ -2283,8 +2282,8 @@ void ALunarHUD::DrawHUD()
 	Text(Status, X0 + 32, 626, bSelOpen && !bSelMax ? Orange : Dim, 0.65f);
 
 	const bool bBuy = bSelOpen && !bSelMax && Eco->GetCredits() >= SelCost;
-	Text(TEXT("Enter"), X0 + 770, 640, Dim, 0.5f);
-	if (Button(X0 + 700, 580, 190, 56, TEXT("VYLEP\u0160IT"), bBuy, Orange) || (bBuy && PC->WasInputKeyJustPressed(EKeys::Enter)))
+	Text(TEXT("Enter"), X0 + 902, 640, Dim, 0.5f);
+	if (Button(X0 + 832, 580, 190, 56, TEXT("VYLEP\u0160IT"), bBuy, Orange) || (bBuy && PC->WasInputKeyJustPressed(EKeys::Enter)))
 	{
 		Eco->BuyUpgrade(Sel->Id);
 	}

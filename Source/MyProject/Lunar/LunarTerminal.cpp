@@ -34,7 +34,7 @@ namespace
 {
 	ALunarStation* TmHouse(UWorld* W) { for (ALunarStation* St : TActorRange<ALunarStation>(W)) { if (St->Kind == 3) { return St; } } return nullptr; }
 	ADayNightDirector* TmDN(UWorld* W) { return TActorIterator<ADayNightDirector>(W) ? *TActorIterator<ADayNightDirector>(W) : nullptr; }
-	const FLinearColor TAmber(1.f, 0.62f, 0.16f), TPhos(0.95f, 0.86f, 0.62f), TDim(0.55f, 0.42f, 0.2f), TRed(1.f, 0.25f, 0.12f);
+	const FLinearColor TAmber(0.36f, 0.92f, 0.86f), TPhos(0.9f, 0.84f, 0.7f), TDim(0.2f, 0.52f, 0.5f), TRed(1.f, 0.25f, 0.12f);   // QD + hologram: tyrkysová projekce, kostěný text (LunarHolo)
 	// záznamy posádky: první je vždy čitelný, další se odemykají nalezenými věcmi dané osoby (bity lost)
 	struct FLog { const TCHAR* Key; const TCHAR* Who; int32 Bit; const TCHAR* E[4]; };
 	const FLog TmLogs[4] = {
@@ -475,15 +475,16 @@ bool ALunarTerminal::Draw(ALunarHUD* H)
 	{
 		const APawn* Me = PC ? PC->GetPawn() : nullptr;
 		ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>();
-		if (Me && Eco && Eco->StationMenu == 0 && bBuilt && FVector::Dist2D(Me->GetActorLocation(), Front) < 170.f) { H->DrawText(TEXT("[E] Terminál"), TAmber, SX * 0.5f - 60.f * S, SY * 0.62f, F, 0.7f * S); }
+		if (Me && Eco && Eco->StationMenu == 0 && bBuilt && FVector::Dist2D(Me->GetActorLocation(), Front) < 170.f) { H->HoloPrompt(TEXT("[E] Terminál")); }
 		return false;
 	}
 	const float On = FMath::Clamp(OpenT / 0.35f, 0.f, 1.f), Fl = 0.96f + 0.04f * FMath::FRand();
-	H->DrawRect(FLinearColor(0.01f, 0.008f, 0.004f, 1.f), 0, 0, SX, SY);
+	H->DrawRect(FLinearColor(0.004f, 0.01f, 0.016f, 1.f), 0, 0, SX, SY);
 	const float Kh = FMath::Max(0.01f, On * On);                                                      // zapnutí: rozevření z čáry
 	const float X0 = 70.f * S, Y0 = 50.f * S + (SY - 100.f * S) * 0.5f * (1.f - Kh), W = SX - 140.f * S, Hh = (SY - 100.f * S) * Kh;
-	H->DrawRect(FLinearColor(0.06f, 0.035f, 0.01f, 1.f), X0, Y0, W, Hh);
-	if (On < 1.f) { H->DrawRect(FLinearColor(1.f, 0.8f, 0.5f, 1.f - On), X0, Y0, W, Hh); return true; }
+	H->DrawRect(FLinearColor(0.01f, 0.035f, 0.05f, 1.f), X0, Y0, W, Hh);
+	if (On < 1.f) { H->DrawRect(FLinearColor(0.5f, 1.f, 0.95f, 1.f - On), X0, Y0, W, Hh); return true; }
+	H->HoloPanel(X0 / S, Y0 / S, W / S, Hh / S, TEXT("TERMINÁL HALY"));   // kostěné závorky a projekce jako HUD hledí
 	auto Txt = [&](const FString& T, float X, float Y, const FLinearColor& Col, float Sc) { H->DrawText(T, FLinearColor(0.f, 0.f, 0.f, 0.6f), X + 1.5f * S, Y + 1.5f * S, F, Sc * S); H->DrawText(T, Col * Fl, X, Y, F, Sc * S); };
 	const FString Path = Folder < 0 ? FString(TEXT("PLOCHA")) : View == 0 ? FString(TmFolders[Folder]) : ViewTitle;
 	Txt(TEXT("LUNAR DUST CO. // TERMINÁL HALY // ") + Path, X0 + 24.f * S, Y0 + 14.f * S, TAmber, 0.7f);
@@ -497,13 +498,13 @@ bool ALunarTerminal::Draw(ALunarHUD* H)
 		{
 			H->DrawRect(Col, X + Sz * 0.08f, Y + Sz * 0.18f, Sz * 0.36f, Sz * 0.1f);
 			H->DrawRect(Col, X + Sz * 0.08f, Y + Sz * 0.26f, Sz * 0.84f, Sz * 0.58f);
-			H->DrawRect(FLinearColor(0.06f, 0.035f, 0.01f), X + Sz * 0.13f, Y + Sz * 0.34f, Sz * 0.74f, Sz * 0.44f);
+			H->DrawRect(FLinearColor(0.01f, 0.035f, 0.05f), X + Sz * 0.13f, Y + Sz * 0.34f, Sz * 0.74f, Sz * 0.44f);
 			H->DrawRect(Col * 0.6f, X + Sz * 0.13f, Y + Sz * 0.34f, Sz * 0.74f, Sz * 0.06f);
 		}
 		else if (I == TEXT("#doc") || I == TEXT("#pen") || I == TEXT("#mail"))
 		{
 			H->DrawRect(Col, X + Sz * 0.2f, Y + Sz * 0.1f, Sz * 0.6f, Sz * 0.8f);
-			H->DrawRect(FLinearColor(0.06f, 0.035f, 0.01f), X + Sz * 0.24f, Y + Sz * 0.15f, Sz * 0.52f, Sz * 0.7f);
+			H->DrawRect(FLinearColor(0.01f, 0.035f, 0.05f), X + Sz * 0.24f, Y + Sz * 0.15f, Sz * 0.52f, Sz * 0.7f);
 			for (int32 K = 0; K < 4; ++K) { H->DrawRect(Col * 0.8f, X + Sz * 0.3f, Y + Sz * (0.25f + K * 0.14f), Sz * (K == 3 ? 0.25f : 0.4f), Sz * 0.04f); }
 			if (I == TEXT("#pen")) { for (int32 K = 0; K < 6; ++K) { H->DrawRect(Col, X + Sz * (0.55f + K * 0.05f), Y + Sz * (0.75f - K * 0.08f), Sz * 0.07f, Sz * 0.07f); } }
 			if (I == TEXT("#mail")) { H->DrawRect(TRed, X + Sz * 0.62f, Y + Sz * 0.02f, Sz * 0.26f, Sz * 0.26f); }
@@ -511,7 +512,7 @@ bool ALunarTerminal::Draw(ALunarHUD* H)
 		else if (I == TEXT("#lock") || I == TEXT("#door"))
 		{
 			H->DrawRect(Col, X + Sz * 0.25f, Y + Sz * 0.1f, Sz * 0.5f, Sz * 0.8f);
-			H->DrawRect(FLinearColor(0.06f, 0.035f, 0.01f), X + Sz * 0.3f, Y + Sz * 0.16f, Sz * 0.4f, Sz * 0.68f);
+			H->DrawRect(FLinearColor(0.01f, 0.035f, 0.05f), X + Sz * 0.3f, Y + Sz * 0.16f, Sz * 0.4f, Sz * 0.68f);
 			H->DrawRect(Col, X + Sz * (I == TEXT("#lock") ? 0.42f : 0.58f), Y + Sz * 0.48f, Sz * 0.08f, Sz * 0.08f);
 			if (I == TEXT("#lock")) { for (int32 K = 0; K < 3; ++K) { H->DrawRect(Col, X + Sz * 0.3f, Y + Sz * (0.25f + K * 0.2f), Sz * 0.4f, Sz * 0.03f); } }
 		}
@@ -530,7 +531,7 @@ bool ALunarTerminal::Draw(ALunarHUD* H)
 			const bool bMailIcon = Folder < 0 ? (I == 3 && bMail) : (Folder == 3 && I == 2);
 			if (Folder == 3 && I == 2 && !bMail) { continue; }
 			if (Folder == 3 && I == 3 && !(GetWorld()->GetSubsystem<ULunarEconomySubsystem>() && GetWorld()->GetSubsystem<ULunarEconomySubsystem>()->GetLevel(TEXT("zam211")) > 0)) { continue; }   // modul z vraku
-			if (bSel) { H->DrawRect(FLinearColor(1.f, 0.62f, 0.16f, 0.16f), IX - 20.f * S, IY - 8.f * S, Sz + 40.f * S, Sz + 58.f * S); }
+			if (bSel) { H->DrawRect(FLinearColor(0.36f, 0.92f, 0.86f, 0.14f), IX - 20.f * S, IY - 8.f * S, Sz + 40.f * S, Sz + 58.f * S); }
 			const FLinearColor Col = bMailIcon && FMath::Fmod(OpenT, 0.8f) < 0.4f ? TRed : bSel ? TAmber : TAmber * 0.7f;
 			Glyph(Folder < 0 ? TEXT("#folder") : (TmIcons[Folder][I].Ico ? TmIcons[Folder][I].Ico : TEXT("#doc")), IX, IY, Sz, Col);
 			const FString L = Folder < 0 ? (I == 3 && bMail ? FString(TEXT("??? (1)")) : FString(TmFolders[I])) : FString(TmIcons[Folder][I].Name);
