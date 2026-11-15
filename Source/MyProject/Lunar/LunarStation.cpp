@@ -497,9 +497,10 @@ void ALunarStation::BuildInterior()
 			if (I == 1) // noční vidění: zesílené, bez barev, zelené, zrnité
 			{
 				FPostProcessSettings& PP = SC->PostProcessSettings;
-				PP.AutoExposureBias = 4.f;
+				PP.AutoExposureBias = 7.f;
+				PP.bOverride_ColorGamma = true; PP.ColorGamma = FVector4(1.7f, 1.7f, 1.7f, 1.f);   // zesílené stíny
 				PP.bOverride_ColorSaturation = true; PP.ColorSaturation = FVector4(0.f, 0.f, 0.f, 1.f);
-				PP.bOverride_ColorGain = true; PP.ColorGain = FVector4(0.3f, 1.15f, 0.35f, 1.f);
+				PP.bOverride_ColorGain = true; PP.ColorGain = FVector4(0.45f, 1.6f, 0.5f, 1.f);
 				PP.bOverride_ColorContrast = true; PP.ColorContrast = FVector4(1.25f, 1.25f, 1.25f, 1.f);
 				PP.bOverride_FilmGrainIntensity = true; PP.FilmGrainIntensity = 0.8f;
 				PP.bOverride_VignetteIntensity = true; PP.VignetteIntensity = 0.9f;
