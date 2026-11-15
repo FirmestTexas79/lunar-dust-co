@@ -5,12 +5,13 @@
 import bpy, os, sys, math
 import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import paint_bake
-ART = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Art"))
+ART = os.environ.get("LUNAR_ART") or os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Art"))
 OUT = os.environ.get("LUNAR_OUT", ART)
 COL = {"Chitin": (0.13, 0.12, 0.15), "Bone": (0.64, 0.58, 0.46), "Web": (0.8, 0.8, 0.82), "Glow": (1.0, 0.66, 0.22), "Flesh": (0.38, 0.06, 0.07),
        "Egg": (0.78, 0.58, 0.22), "Prey": (1.0, 0.4, 0.06), "Rock": (0.36, 0.35, 0.33), "Regolith": (0.3, 0.29, 0.28), "Sheet": (0.7, 0.72, 0.75),
        "Skin": (0.55, 0.52, 0.47), "Rag": (0.09, 0.08, 0.08), "Void": (0.0, 0.0, 0.0), "Star": (0.8, 0.9, 1.0), "Warn": (1.0, 0.1, 0.05),
-       "Metal": (0.4, 0.42, 0.45), "Red": (0.8, 0.08, 0.05)}
+       "Metal": (0.4, 0.42, 0.45), "Red": (0.8, 0.08, 0.05),
+       "Cap": (0.42, 0.85, 0.3), "Stem": (0.82, 0.76, 0.6), "Eye": (0.01, 0.008, 0.006)}
 GLOW = {"Glow": (1.0, 0.55, 0.12), "Egg": (0.9, 0.5, 0.1), "Warn": (1.0, 0.05, 0.02)}
 KEEP = ("Sheet", "Regolith", "Star", "Void")
 

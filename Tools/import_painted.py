@@ -1,6 +1,6 @@
 # Unreal: modely z paint_slots_blender.py (hnízda, Bellwether, páka). T_<N> (malovaná barva), volitelně T_<N>_E (maska svitu v barvě
 # svitu: vejce, jantarové světélkování, výstražná lampa) -> M_<N>: barva + slabý vlastní svit + maska × 5 × pulz (dech).
-# Sloty: Painted -> M_<N>; Sheet/Regolith -> M_NestSheet/M_NestRegolith; Void/Star -> M_BellVoid/M_BellStar. Hnízda: přesná kolize.
+# Sloty: Painted -> M_<N>; Sheet/Regolith -> M_NestSheet/M_NestRegolith; Void/Star -> M_BellVoid/M_BellStar. Hnízda: přesná kolize. Houba (MeteorSecret): lesklá.
 #   LUNAR_ONLY=Nest_Hive,... UnrealEditor-Cmd.exe MyProject.uproject -run=pythonscript -script=".../Tools/import_painted.py"
 import unreal, os
 ART = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Art"))
@@ -43,7 +43,7 @@ for N in [x for x in ONLY.split(",") if x]:
         em = L.create_material_expression(m, unreal.MaterialExpressionAdd, -150, 300)
         L.connect_material_expressions(e, "", em, "A"); L.connect_material_expressions(cu, "", em, "B")
     L.connect_material_property(em, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
-    r = L.create_material_expression(m, unreal.MaterialExpressionConstant, -150, 500); r.set_editor_property("r", 0.8)
+    r = L.create_material_expression(m, unreal.MaterialExpressionConstant, -150, 500); r.set_editor_property("r", 0.22 if N == "MeteorSecret" else 0.8)  # houba zůstává lesklá
     L.connect_material_property(r, "", unreal.MaterialProperty.MP_ROUGHNESS)
     L.recompile_material(m); unreal.EditorAssetLibrary.save_asset(path)
     n = "SM_" + N
