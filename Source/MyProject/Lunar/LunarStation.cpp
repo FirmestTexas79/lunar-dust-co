@@ -481,8 +481,9 @@ void ALunarStation::BuildInterior()
 	// kamery nad oběma vchody a dva monitory v hale nad skříňkami u vchodu (zrnité, pomalý snímek)
 	{
 		UMaterialInterface* PM = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_Poster.M_Poster"));
-		const FVector CamPos[2] = { FVector(0, HallY + 650, 330), FVector(BackDoorX, -HallY - 650, 330) };
-		const FVector CamLook[2] = { FVector(0, HallY, 110), FVector(BackDoorX, -HallY, 110) };
+		// KAM 1 na stožáru 15 m před komorou, šikmo a zvýšeně (je vidět celá komora a plošina před ní); KAM 2 nad servisním vchodem v nočním vidění
+		const FVector CamPos[2] = { FVector(260, HallY + 1500, 560), FVector(BackDoorX, -HallY - 650, 330) };
+		const FVector CamLook[2] = { FVector(0, HallY + 250, 120), FVector(BackDoorX, -HallY, 110) };
 		const TCHAR* CamName[2] = { TEXT("KAM 1  /  VCHOD"), TEXT("KAM 2  /  SERVIS") };
 		for (int32 I = 0; I < 2; ++I)
 		{
@@ -493,9 +494,20 @@ void ALunarStation::BuildInterior()
 			SC->FOVAngle = 75.f; SC->TextureTarget = RT; SC->bCaptureEveryFrame = false; SC->bCaptureOnMovement = false;
 			SC->CaptureSource = ESceneCaptureSource::SCS_FinalColorLDR;
 			SC->PostProcessSettings.bOverride_AutoExposureBias = true; SC->PostProcessSettings.AutoExposureBias = 1.5f;
+			if (I == 1) // noční vidění: zesílené, bez barev, zelené, zrnité
+			{
+				FPostProcessSettings& PP = SC->PostProcessSettings;
+				PP.AutoExposureBias = 4.f;
+				PP.bOverride_ColorSaturation = true; PP.ColorSaturation = FVector4(0.f, 0.f, 0.f, 1.f);
+				PP.bOverride_ColorGain = true; PP.ColorGain = FVector4(0.3f, 1.15f, 0.35f, 1.f);
+				PP.bOverride_ColorContrast = true; PP.ColorContrast = FVector4(1.25f, 1.25f, 1.25f, 1.f);
+				PP.bOverride_FilmGrainIntensity = true; PP.FilmGrainIntensity = 0.8f;
+				PP.bOverride_VignetteIntensity = true; PP.VignetteIntensity = 0.9f;
+			}
 			SC->RegisterComponent();
 			Cams.Add(SC);
 			NoCol(Part(TEXT("Cube"), CamPos[I] + FVector(0, 0, 20), FVector(0.3f, 0.2f, 0.15f), ScDark));                    // kamera
+			if (I == 0) { Part(TEXT("Cube"), FVector(CamPos[I].X, CamPos[I].Y, CamPos[I].Z * 0.5f), FVector(0.1f, 0.1f, CamPos[I].Z / 100.f), ScDark); }   // stožár kamery
 			NoCol(Part(TEXT("Cube"), CamPos[I] + FVector(0, 0, 32), FVector(0.04f, 0.04f, 0.04f), FLinearColor(1.f, 0.05f, 0.03f), FRotator::ZeroRotator, 8.f));
 			const FVector Mon(-380.f + I * 150.f, HallY - 45, 420);                                         // nad svazkem trubek (290-330 cm)
 			NoCol(Part(TEXT("Cube"), Mon + FVector(0, 4, 0), FVector(1.36f, 0.08f, 0.84f), ScDark)); NoCol(Part(TEXT("Cube"), Mon + FVector(0, 22, 0), FVector(0.1f, 0.36f, 0.1f), ScDark)); // držák do zdi                            // rámeček monitoru

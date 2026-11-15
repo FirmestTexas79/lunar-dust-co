@@ -592,8 +592,9 @@ bool ALunarTerminal::Draw(ALunarHUD* H)
 					const float CX = X0 + 26.f * S + K * 380.f * S, CY = Y + 6.f * S;
 					St->Cams[K]->CaptureScene();
 					H->DrawRect(TDim, CX - 3.f * S, CY - 3.f * S, 366.f * S, 214.f * S);
-					H->DrawTexture(RT, CX, CY, 360.f * S, 208.f * S, 0.f, 0.f, 1.f, 1.f, FLinearColor(1.f, 0.85f, 0.6f));
-					H->DrawText(K == 0 ? TEXT("KAM 1 / VCHOD") : TEXT("KAM 2 / SERVIS"), TAmber, CX + 8.f * S, CY + 6.f * S, F, 0.55f * S);
+					H->DrawTexture(RT, CX, CY, 360.f * S, 208.f * S, 0.f, 0.f, 1.f, 1.f, FLinearColor::White);
+					if (K == 1) { for (float Yy = CY; Yy < CY + 208.f * S; Yy += 3.f * S) { H->DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.25f), CX, Yy, 360.f * S, 1.f * S); } } // řádkování nočního vidění
+					H->DrawText(K == 0 ? TEXT("KAM 1 / VCHOD") : TEXT("KAM 2 / SERVIS   NV"), K == 0 ? TAmber : FLinearColor(0.5f, 1.f, 0.45f), CX + 8.f * S, CY + 6.f * S, F, 0.55f * S);
 				}
 			}
 		}
