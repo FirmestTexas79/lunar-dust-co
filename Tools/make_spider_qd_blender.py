@@ -46,7 +46,7 @@ def loft(pts, radii, sides=12, sx=1.0, sz=1.0, up=Vector((0, 0, 1)), roll=0.0, c
 def prof(n, f): return [f(i / (n - 1)) for i in range(n)]
 def ell(u, r, a=0.6): return r * max(math.sin(math.pi * min(max(u, 0.02), 0.98)), 0.02) ** a
 
-def paint_mat(name, col, dark, stroke_axis="X", stroke_scale=6.0, spots=0.5, glow=False):
+def paint_mat(name, col, dark, stroke_axis="X", stroke_scale=6.0, spots=0.5, glow=False, aod=0.35):
     """Malovací shader: barva * tvrdě stupňovaný AO (tma v záhybech) * světlo shora + světlé hrany + tahy štětcem + skvrny."""
     m = bpy.data.materials.new(name); m.use_nodes = True; nt = m.node_tree; N, Lk = nt.nodes, nt.links
     for x in list(N): N.remove(x)
@@ -54,7 +54,7 @@ def paint_mat(name, col, dark, stroke_axis="X", stroke_scale=6.0, spots=0.5, glo
     if glow:
         em.inputs["Color"].default_value = (*col, 1); return m
     tc = N.new("ShaderNodeTexCoord")
-    ao = N.new("ShaderNodeAmbientOcclusion"); ao.inputs["Distance"].default_value = 0.35; ao.samples = 16
+    ao = N.new("ShaderNodeAmbientOcclusion"); ao.inputs["Distance"].default_value = aod; ao.samples = 16
     ramp = N.new("ShaderNodeValToRGB"); cr = ramp.color_ramp; cr.interpolation = 'CONSTANT'   # tvrdé stupně stínu
     cr.elements[0].position = 0.0; cr.elements[0].color = (0.10, 0.10, 0.10, 1); cr.elements[1].position = 0.62; cr.elements[1].color = (1, 1, 1, 1)
     e2 = cr.elements.new(0.42); e2.color = (0.45, 0.45, 0.45, 1)
@@ -118,7 +118,7 @@ def ring_bump(n, every, amp):
 def legs(kind, pal, spiky):
     for seg, L, r0, r1 in (("SegA", LA, 0.105, 0.085), ("SegB", LB, 0.085, 0.055), ("SegC", LC, 0.055, 0.0)):
         reset(); objs, ms = [], []
-        mats = (paint_mat("L_" + kind, pal["leg"], pal["dark"], "Z", 9.0), paint_mat("J_" + kind, pal["joint"], pal["dark"], "Z", 9.0))
+        mats = (paint_mat("L_" + kind, pal["leg"], pal["dark"], "Z", 9.0, aod=0.08), paint_mat("J_" + kind, pal["joint"], pal["dark"], "Z", 9.0, aod=0.08))
         n = 16
         xs = [L * i / (n - 1) for i in range(n)]
         if seg == "SegC":   # dráp: zužuje se do ostré zahnuté špičky
@@ -168,6 +168,12 @@ def body(kind, pal, S, hipx, crown=False, big_eyes=False):
     for k in range(5):   # hřbetní bodce / hrbolky
         u = 0.25 + 0.13 * k; p = pts[int(u * 19)]; r = ell(u, 0.58 * S, 0.62) * 0.88
         add(cone(p + Vector((0, 0, r - 0.02)), p + Vector((-0.05, 0, r + (0.14 if crown else 0.07) * S)), 0.035 * S), mj)
+    if kind == "Lantern":   # světluška: prohnutá stopka z hlavy dopředu a svítící baňka (jako ďas), visí před klepety
+        add(loft(bezier((hx - 0.05 * S, 0, 1.2), (hx + 0.1 * S, 0, 2.3), (hx + 0.75 * S, 0, 1.75), 14), prof(14, lambda u: 0.04 * S * (1 - 0.6 * u) + 0.008), 6), mj)
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=12, ring_count=8, radius=0.13 * S, location=(hx + 0.78 * S, 0, 1.62))
+        lb = bpy.context.object
+        for poly in lb.data.polygons: poly.use_smooth = True
+        add(lb, paint_mat("B_" + kind, (1.0, 0.85, 0.35), (1.0, 0.85, 0.35), glow=True))
     if crown:   # královna: korunka bodců na hlavě a hrudi
         for k in range(7):
             a = math.radians(-60 + 20 * k)
@@ -210,9 +216,10 @@ def i_in(u): return 0.3 < u < 0.38 or 0.65 < u < 0.72
 PAL = {
     "Spider": dict(shell=(0.42, 0.45, 0.5), abd=(0.36, 0.4, 0.45), joint=(0.13, 0.13, 0.15), leg=(0.4, 0.43, 0.48), fang=(0.62, 0.58, 0.5), dark=(0.16, 0.18, 0.22), eye=(0.25, 1.0, 0.85)),
     "Queen": dict(shell=(0.48, 0.16, 0.08), abd=(0.55, 0.2, 0.09), joint=(0.16, 0.06, 0.04), leg=(0.5, 0.18, 0.08), fang=(0.7, 0.62, 0.45), dark=(0.22, 0.06, 0.03), eye=(1.0, 0.55, 0.15)),
+    "Lantern": dict(shell=(0.95, 0.96, 0.92), abd=(1.0, 1.0, 0.95), joint=(0.45, 0.47, 0.45), leg=(0.92, 0.93, 0.88), fang=(0.35, 0.3, 0.25), dark=(0.6, 0.62, 0.6), eye=(1.0, 0.85, 0.35)),
     "Jumper": dict(shell=(0.62, 0.62, 0.55), abd=(0.66, 0.64, 0.56), joint=(0.2, 0.19, 0.17), leg=(0.58, 0.57, 0.5), fang=(0.3, 0.12, 0.1), dark=(0.3, 0.3, 0.27), eye=(0.25, 1.0, 0.85)),
 }
-for kind, S, hipx, crown, big, spiky in (("Spider", 1.0, 0.05, False, False, 2), ("Queen", 1.83, 0.15, True, False, 3), ("Jumper", 1.67, 0.3, False, True, 0)):
+for kind, S, hipx, crown, big, spiky in (("Spider", 1.0, 0.05, False, False, 2), ("Queen", 1.83, 0.15, True, False, 3), ("Jumper", 1.67, 0.3, False, True, 0), ("Lantern", 1.0, 0.05, False, False, 1)):
     if ONLY and kind not in ONLY.split(","): continue
     body(kind, PAL[kind], S, hipx, crown, big)
     legs(kind, PAL[kind], spiky)

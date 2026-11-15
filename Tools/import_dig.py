@@ -16,7 +16,7 @@ for N in ("Tool_Magnet", "Wreck_Module", "Wreck_Ring", "Wreck_Debris", "Wreck_Pl
           "Leviathan_Head", "Leviathan_Jaw", "Leviathan_Seg", "Leviathan_Fin", "Leviathan_Tail",
           "HideLocker", "HideLockerDoor", "Locker", "LockerOpen", "LockerDoor",
           "Spider_Body", "Spider_Eyes", "Spider_SegA", "Spider_SegB", "Spider_SegC", "Queen_Body", "Queen_SegA", "Queen_SegB", "Queen_SegC",
-          "Jumper_Body", "Jumper_SegA", "Jumper_SegB", "Jumper_SegC"):
+          "Jumper_Body", "Jumper_SegA", "Jumper_SegB", "Jumper_SegC", "Lantern_Body", "Lantern_SegA", "Lantern_SegB", "Lantern_SegC"):
     if ONLY and N not in ONLY.split(","): continue
     t = unreal.AssetImportTask()
     t.filename = os.path.join(ART, "T_" + N + ".png"); t.destination_path = "/Game/Art/Textures"; t.destination_name = "T_" + N
@@ -35,7 +35,7 @@ for N in ("Tool_Magnet", "Wreck_Module", "Wreck_Ring", "Wreck_Debris", "Wreck_Pl
     s = L.create_material_expression(m, unreal.MaterialExpressionTextureSample, -400, 0)
     s.set_editor_property("texture", tex); s.set_editor_property("sampler_type", unreal.MaterialSamplerType.SAMPLERTYPE_COLOR)
     L.connect_material_property(s, "RGB", unreal.MaterialProperty.MP_BASE_COLOR)
-    e = L.create_material_expression(m, unreal.MaterialExpressionMultiply, -150, 200); e.set_editor_property("const_b", 8.0 if N == "Spider_Eyes" else 0.3 if N.split("_")[0] in ("Spider", "Queen", "Jumper") else 0.65 if N.startswith("Leviathan") else 4.0 if N == "Vault_Crystal" else 0.35 if N == "Vault_Eye" else 0.1)   # bytost na noční obloze trochu svítí sama
+    e = L.create_material_expression(m, unreal.MaterialExpressionMultiply, -150, 200); e.set_editor_property("const_b", 8.0 if N == "Spider_Eyes" else 0.3 if N.split("_")[0] in ("Spider", "Queen", "Jumper", "Lantern") else 0.65 if N.startswith("Leviathan") else 4.0 if N == "Vault_Crystal" else 0.35 if N == "Vault_Eye" else 0.1)   # bytost na noční obloze trochu svítí sama
     L.connect_material_expressions(s, "RGB", e, "A"); L.connect_material_property(e, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
     r = L.create_material_expression(m, unreal.MaterialExpressionConstant, -150, 350); r.set_editor_property("r", 0.12 if N in ("Vault_Rift", "Vault_TentSeg", "Vault_Socket", "Vault_Eye") else 0.95)
     L.connect_material_property(r, "", unreal.MaterialProperty.MP_ROUGHNESS)
