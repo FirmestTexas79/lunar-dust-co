@@ -7,6 +7,13 @@
 
 class UTexture2D;
 
+/** Paleta HUDu HOLO-KRONIKA (viz ALunarHUD::HoloPanel). */
+namespace LunarHolo
+{
+	inline const FLinearColor HCyan(0.36f, 0.92f, 0.86f), HCyanDim(0.17f, 0.46f, 0.45f), HBone(0.9f, 0.84f, 0.7f), HBoneDim(0.52f, 0.48f, 0.4f),
+		HAmber(1.f, 0.64f, 0.2f), HDanger(1.f, 0.24f, 0.15f), HGlass(0.008f, 0.03f, 0.042f, 0.6f), HViolet(0.72f, 0.56f, 1.f);
+}
+
 UCLASS()
 class MYPROJECT_API ALunarHUD : public AHUD
 {
@@ -23,15 +30,14 @@ public:
 	// ---------- HOLO-KRONIKA (styl HUD od 15. 11.): Queen's Domain + hologram hledí ----------
 	// Kostěné rohové závorky s nýty a kusové dílkové ukazatele (QD), pod nimi tyrkysové sklo projekce s řádkováním,
 	// horní zářící hranou a jemným mihotáním (hledí skafandru). Souřadnice v 720p (kreslí se × výška/720).
-	static const FLinearColor HCyan, HCyanDim, HBone, HBoneDim, HAmber, HDanger, HGlass, HViolet;
 	/** Skleněný panel s rohovými závorkami; Tag = malý štítek nad horní hranou (např. „ŽIVOTNÍ FUNKCE“). */
-	void HoloPanel(float X, float Y, float W, float H, const FString& Tag = FString(), const FLinearColor& Acc = HCyan, float A = 1.f);
+	void HoloPanel(float X, float Y, float W, float H, const FString& Tag = FString(), const FLinearColor& Acc = LunarHolo::HCyan, float A = 1.f);
 	/** Dílkový ukazatel (QD): plné dílky v barvě C, prázdné tmavé, stopa (Trail) kostěná, ryska na čele. */
 	void HoloBar(float X, float Y, float W, float H, float Fill, const FLinearColor& C, float Trail = 0.f, float Seg = 7.f);
 	/** Klávesa v kostěném rámečku; vrací šířku. */
 	float HoloKey(float X, float Y, const FString& Key, float Scale = 0.5f, bool bLit = false);
 	/** Výzva [E] uprostřed pod zaměřovačem (holo pruh). */
-	void HoloPrompt(const FString& Prompt, const FLinearColor& C = HAmber);
+	void HoloPrompt(const FString& Prompt, const FLinearColor& C = LunarHolo::HAmber);
 	void HoloText(const FString& T, float X, float Y, const FLinearColor& C, float Scale);
 	float HoloTextW(const FString& T, float Scale);
 	/** Plátno pro cizí překryvy (konec hry, sklep): AHUD::Canvas je chráněné. */

@@ -456,7 +456,7 @@ bool ALunarDig::Draw(ALunarHUD* H)
 	if (bMagnet) // detektor: malý CRT panel vpravo dole nad nástroji
 	{
 		const float W = 210.f * S, X = SX - W - 24.f * S, Y = SY - 250.f * S;
-		H->HoloPanel(X / S, Y / S, W / S, 64.f, TEXT("DETEKTOR"), Signal > 0.85f ? ALunarHUD::HAmber : ALunarHUD::HCyan);
+		H->HoloPanel(X / S, Y / S, W / S, 64.f, TEXT("DETEKTOR"), Signal > 0.85f ? LunarHolo::HAmber : LunarHolo::HCyan);
 		H->DrawText(FString::Printf(TEXT("%3.0f %%"), Signal * 100.f), Signal > 0.85f ? FLinearColor(1.f, 0.9f, 0.5f) : Amber, X + W - 62.f * S, Y + 4.f * S, F, 0.5f * S);
 		for (int32 K = 0; K < 20; ++K) // segmenty
 		{

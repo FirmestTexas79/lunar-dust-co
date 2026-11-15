@@ -98,9 +98,8 @@ UFont* ALunarHUD::TermFont()
 	return F.Get();
 }
 
-const FLinearColor ALunarHUD::HCyan(0.36f, 0.92f, 0.86f), ALunarHUD::HCyanDim(0.17f, 0.46f, 0.45f), ALunarHUD::HBone(0.9f, 0.84f, 0.7f),
-	ALunarHUD::HBoneDim(0.52f, 0.48f, 0.4f), ALunarHUD::HAmber(1.f, 0.64f, 0.2f), ALunarHUD::HDanger(1.f, 0.24f, 0.15f),
-	ALunarHUD::HGlass(0.008f, 0.03f, 0.042f, 0.6f), ALunarHUD::HViolet(0.72f, 0.56f, 1.f);
+
+using namespace LunarHolo;
 
 void ALunarHUD::HoloText(const FString& T, float X, float Y, const FLinearColor& C, float Scale)
 {
