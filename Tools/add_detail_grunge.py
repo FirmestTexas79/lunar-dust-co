@@ -1,0 +1,55 @@
+# Unreal: styl Queen's Domain pro modely z primitiv a paletové modely. Do M_LunarSolid a M_Palette vloží mezi původní barvu
+# a Base Color násobení texturou detailu promítnutou ve světových souřadnicích (dlaždice 2 m): podlahy (normála nahoru)
+# T_DetailFloor, ostatní T_DetailWall (Tools/make_detail_textures.py). 128 šedé = beze změny. Spustit znovu = jen přenačte textury.
+#   UnrealEditor-Cmd.exe MyProject.uproject -run=pythonscript -script="C:/dev/lunar-dust-co/Tools/add_detail_grunge.py"
+import unreal, os
+ART = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Art"))
+at = unreal.AssetToolsHelpers.get_asset_tools(); L = unreal.MaterialEditingLibrary
+tex = {}
+for n in ("T_DetailWall", "T_DetailFloor"):
+    t = unreal.AssetImportTask(); t.filename = os.path.join(ART, n + ".png"); t.destination_path = "/Game/Art/Textures"; t.destination_name = n
+    t.automated = True; t.replace_existing = True; t.save = True; at.import_asset_tasks([t])
+    x = unreal.load_asset("/Game/Art/Textures/" + n)
+    x.set_editor_property("filter", unreal.TextureFilter.TF_NEAREST)
+    x.set_editor_property("lod_group", unreal.TextureGroup.TEXTUREGROUP_WORLD)
+    unreal.EditorAssetLibrary.save_loaded_asset(x); tex[n] = x
+CODE = r"""
+float3 n = abs(N);
+float2 uv = n.z > 0.7 ? WP.xy : (n.x > n.y ? WP.yz : WP.xz);
+return float3(uv / 200.0, n.z > 0.7 ? 1 : 0);
+"""
+for path in ("/Game/Materials/M_LunarSolid", "/Game/Art/Materials/M_Palette"):
+    m = unreal.load_asset(path)
+    if not m: unreal.log("Lunar detail %s: MISSING" % path); continue
+    src = L.get_material_property_input_node(m, unreal.MaterialProperty.MP_BASE_COLOR)
+    out = L.get_material_property_input_node_output_name(m, unreal.MaterialProperty.MP_BASE_COLOR)
+    if src and src.get_editor_property("desc") == "LunarDetail":
+        unreal.log("Lunar detail %s: already" % path); continue
+    wp = L.create_material_expression(m, unreal.MaterialExpressionWorldPosition, -1600, 600)
+    nn = L.create_material_expression(m, unreal.MaterialExpressionVertexNormalWS, -1600, 700)
+    cu = L.create_material_expression(m, unreal.MaterialExpressionCustom, -1400, 650)
+    cu.set_editor_property("code", CODE); cu.set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT3)
+    ins = []
+    for nm in ("WP", "N"):
+        ci = unreal.CustomInput(); ci.set_editor_property("input_name", nm); ins.append(ci)
+    cu.set_editor_property("inputs", ins)
+    L.connect_material_expressions(wp, "", cu, "WP"); L.connect_material_expressions(nn, "", cu, "N")
+    uvm = L.create_material_expression(m, unreal.MaterialExpressionComponentMask, -1200, 600)
+    uvm.set_editor_property("r", True); uvm.set_editor_property("g", True); uvm.set_editor_property("b", False); uvm.set_editor_property("a", False)
+    L.connect_material_expressions(cu, "", uvm, "")
+    sel = L.create_material_expression(m, unreal.MaterialExpressionComponentMask, -1200, 750)
+    sel.set_editor_property("r", False); sel.set_editor_property("g", False); sel.set_editor_property("b", True); sel.set_editor_property("a", False)
+    L.connect_material_expressions(cu, "", sel, "")
+    sw = L.create_material_expression(m, unreal.MaterialExpressionTextureSample, -1000, 550); sw.set_editor_property("texture", tex["T_DetailWall"])
+    sf = L.create_material_expression(m, unreal.MaterialExpressionTextureSample, -1000, 750); sf.set_editor_property("texture", tex["T_DetailFloor"])
+    L.connect_material_expressions(uvm, "", sw, "UVs"); L.connect_material_expressions(uvm, "", sf, "UVs")
+    lp = L.create_material_expression(m, unreal.MaterialExpressionLinearInterpolate, -800, 650)
+    L.connect_material_expressions(sw, "RGB", lp, "A"); L.connect_material_expressions(sf, "RGB", lp, "B"); L.connect_material_expressions(sel, "", lp, "Alpha")
+    k2 = L.create_material_expression(m, unreal.MaterialExpressionMultiply, -650, 650); k2.set_editor_property("const_b", 2.0)
+    L.connect_material_expressions(lp, "", k2, "A")
+    mul = L.create_material_expression(m, unreal.MaterialExpressionMultiply, -450, 400); mul.set_editor_property("desc", "LunarDetail")
+    if src: L.connect_material_expressions(src, out or "", mul, "A")
+    L.connect_material_expressions(k2, "", mul, "B")
+    L.connect_material_property(mul, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    L.recompile_material(m); unreal.EditorAssetLibrary.save_asset(path)
+    unreal.log("Lunar detail %s: ok (from %s.%s)" % (path, src.get_name() if src else None, out))
