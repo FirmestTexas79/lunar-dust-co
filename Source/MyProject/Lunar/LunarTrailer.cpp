@@ -180,10 +180,10 @@ void ALunarTrailer::StartShot(int32 S)
 	case 7: // logo: silueta astronauta s koštětem na obzoru, nad ním leviatan
 	{
 		Basis(Pl->PoleTop() + FVector(-3000, -6200, 0), FVector(1, 0, 0));   // směrem k Zemi (viz honička)
-		Place(A0 + Fw * 880.f + Rt * 170.f, -Rt);
+		Place(A0 - Rt * 880.f + Fw * 170.f, Fw);
 		A->SetProp(TEXT("/Game/Art/Meshes/SM_Tool_Broom.SM_Tool_Broom"), FVector::ZeroVector, FRotator(-15.f, 0.f, 0.f)); A->Hold = 0.15f;
-		const FVector Far = A0 + Fw * 650000.f;
-		if (ALunarLeviathan* Lv = ALunarLeviathan::Get(W)) { Lv->TrailerPath(Far - Rt * 420000.f + Up * 150000.f, Far + Up * 260000.f, Far + Rt * 420000.f + Up * 190000.f, Up); }
+		const FVector Far = A0 - Rt * 650000.f;
+		if (ALunarLeviathan* Lv = ALunarLeviathan::Get(W)) { Lv->TrailerPath(Far + Fw * 420000.f + Up * 150000.f, Far + Up * 260000.f, Far - Fw * 420000.f + Up * 190000.f, Up); }
 		break;
 	}
 	default: break;
@@ -215,7 +215,7 @@ void ALunarTrailer::TickShot(float Ts)
 		const FVector Dir = FMath::Lerp((Up * 0.35f + Fw * 0.9f + Rt * 0.3f).GetSafeNormal(), PullDir(), E).GetSafeNormal();   // od základny pryč (dřív kamera prolétla budovou)
 		const FVector At = FMath::Lerp(A->GetActorLocation() + Up * 100.f, Pl->Center(), TrEase(K * 1.2f));
 		Look(A->GetActorLocation() + Dir * D, At, 60.f);
-		if (ALunarLeviathan* Lv = ALunarLeviathan::Get(W)) { Lv->Prog = FMath::Lerp(22.f, 50.f, K); }
+		if (ALunarLeviathan* Lv = ALunarLeviathan::Get(W)) { Lv->TrailerAt(FMath::Lerp(22.f, 50.f, K)); }
 		break;
 	}
 	case 2:
@@ -234,7 +234,7 @@ void ALunarTrailer::TickShot(float Ts)
 		A->SetGait(Sp, 1.f);
 		const FVector P = A0 + Fw * 900.f + Rt * (-850.f + Sp * Tp);
 		Place(P, Rt);
-		Look(A0 + Up * 22.f, A0 + Fw * 900.f + Up * 120.f, 38.f);
+		Look(A0 + Up * 22.f + Rt * (P - A0 | Rt) * 0.35f, P + Up * 95.f, 44.f);   // kamera běžce sleduje (pan)
 		break;
 	}
 	case 4:
@@ -287,8 +287,8 @@ void ALunarTrailer::TickShot(float Ts)
 	case 7:
 	{
 		A->SetGait(0.f, 0.f);
-		Look(A0 + Up * 18.f + Rt * (40.f * K), A0 + Fw * 900.f + Up * 260.f, 48.f);
-		if (ALunarLeviathan* Lv = ALunarLeviathan::Get(W)) { Lv->Prog = FMath::Lerp(30.f, 48.f, K); }
+		Look(A0 + Up * 18.f + Fw * (40.f * K), A0 - Rt * 900.f + Up * 260.f, 48.f);
+		if (ALunarLeviathan* Lv = ALunarLeviathan::Get(W)) { Lv->TrailerAt(FMath::Lerp(30.f, 48.f, K)); }
 		break;
 	}
 	default: break;
@@ -329,7 +329,8 @@ void ALunarTrailer::Dust(const FVector& At)
 
 bool ALunarTrailer::Draw(ALunarHUD* H)
 {
-	if (!bOn || !H || !H->GetCv()) { return false; }
+	if (!H || !H->GetCv()) { return false; }
+	if (!bOn) { if (Frame > 0) { H->DrawRect(FLinearColor::Black, 0.f, 0.f, H->GetCv()->SizeX, H->GetCv()->SizeY); return true; } return false; }   // po konci: černo, žádný HUD
 	UCanvas* C = H->GetCv();
 	const float S = C->SizeY / 720.f, SW = C->SizeX / S, Ts = T - TrShotAt[FMath::Max(Shot, 0)];
 	const FLinearColor Bone(0.88f, 0.82f, 0.68f);
