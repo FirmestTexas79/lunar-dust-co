@@ -237,3 +237,21 @@ static FAutoConsoleCommandWithWorldAndArgs GWeaponTest(TEXT("lunar.weapontest"),
 			}), 1.5f, true);
 		}), 7.f, false);
 	}));
+
+// lunar.brushlook: kartáček, kartáč a smetáček v ruce (snímky brush_<n>.png), pak konec.
+static FAutoConsoleCommandWithWorld GBrushLook(TEXT("lunar.brushlook"), TEXT("Screenshots of the small cleaning tools in hand"),
+	FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* W)
+	{
+		static FTimerHandle H1; static int32 N = 0; N = 0;
+		W->GetTimerManager().SetTimer(H1, FTimerDelegate::CreateLambda([W]()
+		{
+			++N;
+			ULunarEconomySubsystem* Eco = W->GetSubsystem<ULunarEconomySubsystem>();
+			AMyProjectCharacter* Me = W->GetFirstPlayerController() ? Cast<AMyProjectCharacter>(W->GetFirstPlayerController()->GetPawn()) : nullptr;
+			if (!Eco || !Me) { return; }
+			const int32 K = (N - 2) / 2;
+			if (N >= 2 && N <= 7 && (N - 2) % 2 == 0) { Eco->ToolOwned[K] = true; Eco->ActiveTool = K; Me->TestHand(0); }
+			if (N >= 3 && N <= 8 && (N - 3) % 2 == 0) { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Screenshots/brush_%d.png"), K), true, false); }
+			if (N == 10) { GEngine->Exec(W, TEXT("quit")); }
+		}), 1.f, true);
+	}));
