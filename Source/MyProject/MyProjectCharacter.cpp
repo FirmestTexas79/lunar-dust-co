@@ -445,7 +445,7 @@ void AMyProjectCharacter::Bitten(float Frac, const FVector& From)
 
 int32 AMyProjectCharacter::AttachJumper(AEnemyUnit* E)
 {
-	if (!JumperFree()) { return -1; }
+	if (!JumperFree() || IFrameT > 0.f) { return -1; }   // výpadem skákači uhneš
 	for (int32 I = 0; I < 3; ++I)
 	{
 		if (Jumpers[I].IsValid()) { continue; }
@@ -692,16 +692,19 @@ void AMyProjectCharacter::TickCombat(APlayerController* PC, ULunarEconomySubsyst
 		const FDef& D = Defs[G];
 		const bool bTrig = D.bAuto ? (PC->IsInputKeyDown(EKeys::LeftMouseButton) || PC->IsInputKeyDown(EKeys::RightMouseButton))
 			: (PC->WasInputKeyJustPressed(EKeys::LeftMouseButton) || PC->WasInputKeyJustPressed(EKeys::RightMouseButton));
-		const bool bNeedAmmo = G != 2 || (RivetN % 3) == 0;   // nýtovačka: z jednoho náboje 3 nýty
-		if (bTrig && bNeedAmmo && !LunarShop::TakeAmmo(GetWorld()->GetSubsystem<ULunarEconomySubsystem>())) // došly náboje: cvaknutí
+		// nýtovačka střílí speciální nýty (jen ze zásobovací rakety a za zakázky), signálka náboje z automatu
+		bool bOut = false;
+		if (bTrig && G == 2) { bOut = Eco->GetLevel(TEXT("rivets")) <= 0; if (!bOut) { Eco->SetLevel(TEXT("rivets"), Eco->GetLevel(TEXT("rivets")) - 1); } }
+		else if (bTrig) { bOut = !LunarShop::TakeAmmo(Eco); }
+		if (bTrig && bOut) // došly náboje: cvaknutí
 		{
 			GunCool = 0.5f;
 			LunarAudio::Play2D(this, TEXT("SFX_Clunk"), 0.35f, 2.2f);
-			if (ULunarEconomySubsystem* E3 = GetWorld()->GetSubsystem<ULunarEconomySubsystem>()) { E3->ShowMessage(FText::FromString(TEXT("Cvak. Došly náboje. Automat v hale je má.")), 2.f); }
+			Eco->ShowMessage(FText::FromString(G == 2 ? TEXT("Cvak. Došly nýty. Speciální nýty chodí jen v zásobovací raketě a za splněné zakázky.") : TEXT("Cvak. Došly náboje. Automat v hale je má.")), 2.f);
 		}
 		else if (bTrig)
 		{
-			GunCool = D.Cooldown; Recoil = 1.f; ++RivetN;
+			GunCool = D.Cooldown; Recoil = 1.f;
 			if (G == 1) { ReloadT = 0.f; GunCool = 1.7f; }   // signálka: každý náboj ručně
 			FVector VL; FRotator VR; PC->GetPlayerViewPoint(VL, VR);
 			const FVector Dir = D.bAuto ? FMath::VRandCone(VR.Vector(), FMath::DegreesToRadians(1.2f)) : VR.Vector();

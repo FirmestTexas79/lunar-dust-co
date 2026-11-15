@@ -1,4 +1,5 @@
 #include "Lunar/LunarHorde.h"
+#include "Lunar/LunarHUD.h"
 #include "Lunar/EnemyUnit.h"
 #include "Lunar/LunarPlanet.h"
 #include "Lunar/LunarDread.h"
@@ -41,6 +42,7 @@ void ALunarHorde::Start(bool bNear)
 	auto Surf = [&](const FVector& Flat) { return Pl->SurfacePoint(Pl->PoleTop() + Flat - Pl->Center()); };
 	const FVector Start = Pl->PoleTop() - Dir * Far + Side * Off, End = Pl->PoleTop() + Dir * 32000.f + Side * Off;
 	const int32 N = 18;
+	Alive = N; Killed = 0;
 	for (int32 I = 0; I < N; ++I) // řada: v čele, uprostřed a vzadu světluška, mezi nimi pavouci po dvou
 	{
 		const bool bLantern = I == 0 || I == N / 2 || I == N - 1;
@@ -59,6 +61,16 @@ void ALunarHorde::Start(bool bNear)
 		Eco->ShowMessage(FText::FromString(TEXT("Země se chvěje. Od obzoru se blíží řada světel a za nimi desítky nohou. HORDA. Zalez do úkrytu a nedýchej.")), 9.f);
 	}
 	UE_LOG(LogTemp, Display, TEXT("Lunar: horde start dir=(%.2f,%.2f) off=%.0f"), Dir.X, Dir.Y, Off);
+}
+
+void ALunarHorde::NoteKill()
+{
+	if (Alive <= 0) { return; }
+	++Killed;
+	if (Killed < Alive) { return; }
+	Alive = 0;
+	ALunarHUD::Achieve(11);
+	if (ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>()) { Eco->ShowMessage(FText::FromString(TEXT("Poslední pavouk z hordy padl. Plání je ticho. Pochod skončil.")), 6.f); }
 }
 
 static FAutoConsoleCommandWithWorldAndArgs GHordeCmd(TEXT("lunar.horde"), TEXT("lunar.horde [near] - horda pavouku"),

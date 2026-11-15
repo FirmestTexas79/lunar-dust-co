@@ -20,6 +20,9 @@ public:
 	void Start(bool bNear = false);
 	FVector Dir = FVector::ForwardVector, Side = FVector::RightVector;
 	float Off = 0.f;
+	/** Pavouk z hordy padl. Padnou-li všichni (i světlušky), achievement „Konec pochodu“. */
+	void NoteKill();
+	int32 Alive = 0, Killed = 0;
 private:
 	int32 NightDay = -1;
 	float StartIn = -1.f;

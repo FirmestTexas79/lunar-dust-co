@@ -76,10 +76,10 @@ UTexture2D* ALunarHUD::UiTex(const TCHAR* Name)
 }
 
 // ponytail: achievementy = bitová maska v ini + jedno vyskakovací okno; seznam/obrazovka achievementů až bude potřeba
-namespace { double GAchT = -1.0; int32 GAchId = 0; const TCHAR* const GAchIcon[11] = { TEXT("ach_musk"), TEXT("ach_lenka"), TEXT("ach_queen"), TEXT("ach_void"), TEXT("ach_mycel"), TEXT("ach_tapes"), TEXT("ach_tapes"), TEXT("ach_scribe"), TEXT("ach_burial"), TEXT("ach_elder"), TEXT("ach_lev") };
-	const TCHAR* const GAchName[11] = { TEXT("Odlet s Elonem"), TEXT("Objevila jsi Lenku Blue"), TEXT("Královrah"), TEXT("Pohlcen"), TEXT("Rozpuštěn"), TEXT("Poslední píseň"), TEXT("Správce"), TEXT("Písař"), TEXT("Pohřeb"), TEXT("Čtenář"), TEXT("Spatřen") };
-	const TCHAR* const GAchText[11] = { TEXT("Dokonči hru: odleť s Elonem."), TEXT("Najdi tajný sklep pod základnou."), TEXT("Zabij pavoučí královnu na odvrácené straně Měsíce."), TEXT("Skrytý konec: něco tě potřetí dostihlo."), TEXT("Skrytý konec: ochutnal jsi, co rostlo mezi hvězdami."), TEXT("Najdi Lenčiny tři kazety a vyslechni ji do konce."), TEXT("Skrytý konec: převzal jsi směnu na rádiu."), TEXT("Skrytý konec: vyfotil jsi, kdo píše do prachu."), TEXT("Konec: posádka odpočívá v Kráteru ticha."), TEXT("Otevři Kodex nekonečna pod Obrazcem a vyslechni Prastarého."), TEXT("Tajemství: posviť baterkou na to, co pluje oblohou.") };
-	constexpr int32 GAchN = 11; }
+namespace { double GAchT = -1.0; int32 GAchId = 0; const TCHAR* const GAchIcon[12] = { TEXT("ach_musk"), TEXT("ach_lenka"), TEXT("ach_queen"), TEXT("ach_void"), TEXT("ach_mycel"), TEXT("ach_tapes"), TEXT("ach_tapes"), TEXT("ach_scribe"), TEXT("ach_burial"), TEXT("ach_elder"), TEXT("ach_lev"), TEXT("ach_horde") };
+	const TCHAR* const GAchName[12] = { TEXT("Odlet s Elonem"), TEXT("Objevila jsi Lenku Blue"), TEXT("Královrah"), TEXT("Pohlcen"), TEXT("Rozpuštěn"), TEXT("Poslední píseň"), TEXT("Správce"), TEXT("Písař"), TEXT("Pohřeb"), TEXT("Čtenář"), TEXT("Spatřen"), TEXT("Konec pochodu") };
+	const TCHAR* const GAchText[12] = { TEXT("Dokonči hru: odleť s Elonem."), TEXT("Najdi tajný sklep pod základnou."), TEXT("Zabij pavoučí královnu na odvrácené straně Měsíce."), TEXT("Skrytý konec: něco tě potřetí dostihlo."), TEXT("Skrytý konec: ochutnal jsi, co rostlo mezi hvězdami."), TEXT("Najdi Lenčiny tři kazety a vyslechni ji do konce."), TEXT("Skrytý konec: převzal jsi směnu na rádiu."), TEXT("Skrytý konec: vyfotil jsi, kdo píše do prachu."), TEXT("Konec: posádka odpočívá v Kráteru ticha."), TEXT("Otevři Kodex nekonečna pod Obrazcem a vyslechni Prastarého."), TEXT("Tajemství: posviť baterkou na to, co pluje oblohou."), TEXT("Zabij celou hordu do posledního pavouka, i světlušky.") };
+	constexpr int32 GAchN = 12; }
 
 UFont* ALunarHUD::TermFont()
 {
@@ -679,7 +679,7 @@ void ALunarHUD::DrawHUD()
 		if (Eco->GetLevel(TEXT("medkit")) > 0) { Stock(TEXT("hud_med"), TEXT("5·"), Eco->GetLevel(TEXT("medkit"))); }
 		if (Eco->GetLevel(TEXT("pills")) > 0) { Stock(TEXT("hud_pill"), TEXT("6·"), Eco->GetLevel(TEXT("pills"))); }
 		if (Eco->GetLevel(TEXT("polaroid")) > 0) { Stock(TEXT("hud_cam"), TEXT("C·"), Eco->GetLevel(TEXT("film"))); }
-		if (VMe->GetHand() == 2) { Stock(TEXT("hud_ammo"), TEXT(""), Eco->GetLevel(TEXT("ammo_init")) ? Eco->GetLevel(TEXT("ammo")) : LunarShop::StartAmmo); }
+		if (VMe->GetHand() == 2) { Stock(TEXT("hud_ammo"), TEXT(""), LunarWeapons::Equipped(Eco) == 2 ? Eco->GetLevel(TEXT("rivets")) : Eco->GetLevel(TEXT("ammo_init")) ? Eco->GetLevel(TEXT("ammo")) : LunarShop::StartAmmo); }
 		if (VMe->O2 <= 0.f) { for (int32 K = 0; K < 6; ++K) { const float E = (0.04f + 0.03f * K) * Canvas->SizeX; DrawRect(FLinearColor(0, 0, 0.02f, 0.12f), 0, 0, E, Canvas->SizeY); DrawRect(FLinearColor(0, 0, 0.02f, 0.12f), Canvas->SizeX - E, 0, E, Canvas->SizeY); } } // dušení
 		if (VMe->HP < 30.f && VMe->DeathT < 0.f) { const float A = 0.18f + 0.12f * FMath::Sin(T * 5.f); DrawRect(FLinearColor(0.5f, 0.f, 0.f, A * (1.f - VMe->HP / 30.f)), 0, 0, Canvas->SizeX, Canvas->SizeY); } // tepající rudá
 		if (VMe->DeathT >= 0.f) { DrawRect(FLinearColor(0.f, 0.f, 0.f, FMath::Clamp(FMath::Min(VMe->DeathT / 0.8f, (4.f - VMe->DeathT) / 1.2f), 0.f, 1.f)), 0, 0, Canvas->SizeX, Canvas->SizeY); }
@@ -1359,6 +1359,7 @@ void ALunarHUD::DrawHUD()
 				if (Button(RX, Y + 74, CW, 32, FString::Printf(TEXT("KOUPIT ZA %.0f kr"), D.Price), bCan, Orange) && bCan)
 				{
 					Eco->AddCredits(-D.Price); Eco->SetLevel(LunarWeapons::Owned(G), 1); Eco->SetLevel(LunarWeapons::Gun, G);
+					if (G == 2) { Eco->SetLevel(TEXT("rivets"), Eco->GetLevel(TEXT("rivets")) + 40); Eco->ShowMessage(FText::FromString(TEXT("Nýtovačka: 40 speciálních nýtů v zásobníku. Další jen ze zásobovací rakety a za splněné zakázky.")), 5.f); }
 				}
 			}
 		}

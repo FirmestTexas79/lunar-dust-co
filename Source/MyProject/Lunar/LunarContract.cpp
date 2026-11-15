@@ -196,7 +196,8 @@ void ALunarContract::Finish(bool bOk)
 	{
 		Eco->AddCredits(Reward()); Eco->RecordIncome(Reward());
 		Eco->BaseO2 += 3.0;
-		Eco->ShowMessage(FText::FromString(FString::Printf(TEXT("ZAKÁZKA SPLNĚNA: +%d kr a 3 kg kyslíku do zásob základny."), Reward())), 6.f);
+		Eco->SetLevel(TEXT("rivets"), Eco->GetLevel(TEXT("rivets")) + 20);
+		Eco->ShowMessage(FText::FromString(FString::Printf(TEXT("ZAKÁZKA SPLNĚNA: +%d kr, 3 kg kyslíku do zásob základny a 20 speciálních nýtů."), Reward())), 6.f);
 		LunarAudio::Play2D(this, TEXT("SFX_ZoneDone"), 0.9f, 1.2f);
 	}
 	else

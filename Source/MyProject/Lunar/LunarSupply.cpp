@@ -108,7 +108,8 @@ void ALunarSupply::Open()
 	Eco->Energy = FMath::Min(LunarPower::EnergyCap(Eco), Eco->Energy + 10.0);
 	Eco->AddCredits(600); Eco->RecordIncome(600);
 	if (Me) { Me->Battery = 100.f; Me->O2 = 100.f; }
-	Eco->ShowMessage(FText::FromString(TEXT("ZÁSOBY: 4 kg kyslíku a 10 kWh do základny, 600 kr, plná láhev a baterka. Firma děkuje za spolehlivost.")), 6.f);
+	Eco->SetLevel(TEXT("rivets"), Eco->GetLevel(TEXT("rivets")) + 60);   // speciální nýty do nýtovačky jen odsud a ze zakázek
+	Eco->ShowMessage(FText::FromString(TEXT("ZÁSOBY: 4 kg kyslíku a 10 kWh do základny, 600 kr, plná láhev, baterka a 60 speciálních nýtů. Firma děkuje za spolehlivost.")), 6.f);
 	LunarAudio::Play2D(this, TEXT("SFX_Upgrade"), 0.7f);
 }
 

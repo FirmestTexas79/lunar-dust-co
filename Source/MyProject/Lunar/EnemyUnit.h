@@ -74,7 +74,7 @@ public:
 	/** Stráž hnízda si všimla hráče (nebo dostala ránu); bCall = svolá sousedy do 7 m (tahání po jednom jako ve WoW). */
 	void Aggro(bool bCall);
 	bool IsAggro() const { return bAggro || bHunt; }
-	FString MeleeState() const { static const TCHAR* N[] = { TEXT("-"), TEXT("windup"), TEXT("strike"), TEXT("recover") }; return FString::Printf(TEXT("%s%s%s"), N[static_cast<int32>(Atk)], bToken ? TEXT("*") : TEXT(""), StunT > 0.f ? TEXT(" stun") : TEXT("")); }
+	FString MeleeState() const { static const TCHAR* N[] = { TEXT("-"), TEXT("windup"), TEXT("strike"), TEXT("gap"), TEXT("recover") }; return FString::Printf(TEXT("%s%s%s"), N[static_cast<int32>(Atk)], bToken ? TEXT("*") : TEXT(""), StunT > 0.f ? TEXT(" stun") : TEXT("")); }
 	/** Snědený prach (při smrti vypadne jako pytel). */
 	double Belly = 0.0;
 
@@ -98,7 +98,17 @@ private:
 	ESpiderKind Kind = ESpiderKind::Spider;
 	// skákač: cupitá v trhaných dávkách, přikrčí se a skočí hráči na hledí; přisátý vysává prach a kredity
 	enum class EJump : uint8 { Ground, Crouch, Air, Attached, Stunned, Dead };
-	enum class EAtk : uint8 { None, Windup, Strike, Recover };
+	enum class EAtk : uint8 { None, Windup, Strike, Gap, Recover };
+	// moveset podle druhu (hráč se musí přizpůsobit): Lunge = jeden dlouhý výpad (noční snovač), Triple = tři krátká rychlá
+	// kousnutí (stráž hnízda), Slam = pomalý vysoký nápřah a dupnutí do kruhu kolem sebe (stráž doupěte a výš)
+	enum class EMove : uint8 { Lunge, Triple, Slam };
+	EMove MoveKind() const;
+	int32 AtkN = 0;
+	float CallT = 3.f;
+	bool bCallTip = false;
+	UPROPERTY() class UPointLightComponent* Bulb = nullptr;
+	/** Světluška: nekouše, drží si odstup a každých 7 s (s varováním: baňka pulzuje) svolá pavouky z okolí 30 m. */
+	bool TickCaller(float Dt, const FVector& Pos, const FVector& Up, bool& bHold);
 	EAtk Atk = EAtk::None;
 	float AtkT = 0.f, AtkCool = 0.f, Rear = 0.f, StunT = 0.f, LungeCool = 4.f, HissT = 0.f, StrikeSpd = 0.f, AggroLost = 0.f;
 	float PatrolA = 0.f, PatrolSgn = 1.f, PatrolR = 0.f;

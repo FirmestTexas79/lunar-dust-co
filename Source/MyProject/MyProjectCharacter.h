@@ -256,7 +256,7 @@ private:
 	enum class ESwing : uint8 { None, Wind, Charge, Strike, Follow, Recover, Bounce };
 	ESwing Sw = ESwing::None;
 	float SwT = 0.f, SwCharge = 0.f, LungeCool = 0.f, IFrameT = 0.f, LungeT = -1.f, ReloadT = -1.f;
-	int32 Combo = 0, SwType = 0, LungeKind = 0, RivetN = 0;
+	int32 Combo = 0, SwType = 0, LungeKind = 0;
 	bool bSwQueued = false;
 	FVector LungeDir = FVector::ZeroVector;
 	FRotator CamKick = FRotator::ZeroRotator;
