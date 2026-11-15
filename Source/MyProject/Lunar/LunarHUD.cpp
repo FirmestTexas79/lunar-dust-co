@@ -1,4 +1,5 @@
 #include "Lunar/LunarHUD.h"
+#include "Lunar/LunarTrailer.h"
 #include "Misc/FileHelper.h"
 #include "Lunar/LunarSupply.h"
 #include "Lunar/LunarVault.h"
@@ -213,6 +214,7 @@ void ALunarHUD::DrawHUD()
 	{
 		return;
 	}
+	if (ALunarTrailer* Tr = ALunarTrailer::Get(GetWorld()); Tr && Tr->Draw(this)) { return; }   // trailer: žádný HUD, jen titulky a logo
 	// CRT: velká okna (obchody, inventář, pauza) dostanou na konci snímku scanlines, jantarový nádech a běžící obnovovací pruh
 	struct FCrtPass
 	{

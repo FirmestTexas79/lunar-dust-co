@@ -62,19 +62,31 @@ void ALunarAstroPuppet::Tick(float Dt)
 		for (int32 I = 0; I < 2; ++I) { Thigh[I]->SetStaticMesh(AstroMesh(TN[I])); Shin[I]->SetStaticMesh(AstroMesh(SN[I])); Arm[I]->SetStaticMesh(AstroMesh(AN[I])); }
 	}
 	const float Stride = FMath::Lerp(150.f, 260.f, Run);                     // délka dvojkroku (cm)
+	const float Old = Phase;
 	Phase = FMath::Fmod(Phase + Speed * Dt / Stride * 2.f * PI, 2.f * PI);
+	for (int32 I = 0; I < 2; ++I) // došlap: noha je nejvíc vpředu (fáze PI/2 posunutá o PI pro druhou nohu)
+	{
+		const float At = FMath::Fmod(PI * 0.5f + I * PI, 2.f * PI);
+		const bool bCross = Old <= Phase ? (Old < At && Phase >= At) : (Old < At || Phase >= At);
+		if (bCross && Speed > 1.f) { ++Steps[I]; }
+	}
 	const float Move = FMath::Clamp(Speed / 120.f, 0.f, 1.f);              // stojí = bez kmitání
 	const float LegA = FMath::Lerp(24.f, 46.f, Run) * Move, KneeA = FMath::Lerp(35.f, 85.f, Run) * Move, ArmA = FMath::Lerp(20.f, 50.f, Run) * Move;
 	for (int32 I = 0; I < 2; ++I)
 	{
 		const float P = Phase + I * PI;
-		Thigh[I]->SetRelativeRotation(FRotator(LegA * FMath::Sin(P), 0.f, 0.f));
-		Shin[I]->SetRelativeRotation(FRotator(-(4.f + KneeA * FMath::Max(0.f, FMath::Cos(P))), 0.f, 0.f));   // koleno se ohne, když noha jde dopředu
+		Thigh[I]->SetRelativeRotation(FRotator(LegA * FMath::Sin(P) + Crouch * 55.f, 0.f, 0.f));
+		Shin[I]->SetRelativeRotation(FRotator(-(4.f + KneeA * FMath::Max(0.f, FMath::Cos(P))) - Crouch * 95.f, 0.f, 0.f));   // koleno se ohne, když noha jde dopředu
 		const float Fwd = Hold * 55.f;                                                                                   // držení nástroje: paže dopředu
 		Arm[I]->SetRelativeRotation(FRotator(Fwd - ArmA * (1.f - Hold * 0.7f) * FMath::Sin(P), 0.f, (I ? -1.f : 1.f) * (6.f + 6.f * Run)));
 	}
 	const float Bob = FMath::Abs(FMath::Cos(Phase)) * FMath::Lerp(2.5f, 7.f, Run) * Move;
-	Pelvis->SetRelativeLocationAndRotation(FVector(0.f, 0.f, Bob - FMath::Lerp(1.f, 6.f, Run) * Move), FRotator(-FMath::Lerp(2.f, 12.f, Run) * Move, 0.f, 2.f * FMath::Sin(Phase) * Move));
+	Pelvis->SetRelativeLocationAndRotation(FVector(0.f, 0.f, Bob - FMath::Lerp(1.f, 6.f, Run) * Move - Crouch * 30.f), FRotator(-FMath::Lerp(2.f, 12.f, Run) * Move - Crouch * 18.f, 0.f, 2.f * FMath::Sin(Phase) * Move));
+}
+
+FVector ALunarAstroPuppet::FootPos(int32 I) const
+{
+	return Shin[I]->GetComponentTransform().TransformPosition(FVector(0.05f, 0.f, -0.48f) * AstroK);
 }
 
 // lunar.astrowalk: astronaut na plošině jde a pak běží s koštětem, kamera z boku (snímky astrowalk_*.png)

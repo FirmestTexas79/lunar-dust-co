@@ -23,6 +23,12 @@ public:
 	/** Ruce do pózy „drží před sebou“ (vysavač, koště): 0 volně, 1 obě ruce vpřed. */
 	float Hold = 0.f;
 	float Phase = 0.f;
+	/** Kolikrát která noha došlápla (trailer podle toho zvedá prach) a kde je chodidlo. */
+	int32 Steps[2] = { 0, 0 };
+	FVector FootPos(int32 I) const;
+	/** Přikrčení za balvanem 0..1 (kolena a předklon). */
+	float Crouch = 0.f;
+	UStaticMeshComponent* GetTorso() const { return Torso; }
 private:
 	UPROPERTY() USceneComponent* Pelvis = nullptr;
 	UPROPERTY() UStaticMeshComponent* Torso = nullptr;
