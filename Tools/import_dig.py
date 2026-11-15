@@ -16,7 +16,9 @@ for N in ("Tool_Magnet", "Wreck_Module", "Wreck_Ring", "Wreck_Debris", "Wreck_Pl
           "Leviathan_Head", "Leviathan_Jaw", "Leviathan_Seg", "Leviathan_Fin", "Leviathan_Tail",
           "HideLocker", "HideLockerDoor", "Locker", "LockerOpen", "LockerDoor",
           "Spider_Body", "Spider_Eyes", "Spider_SegA", "Spider_SegB", "Spider_SegC", "Queen_Body", "Queen_SegA", "Queen_SegB", "Queen_SegC",
-          "Jumper_Body", "Jumper_SegA", "Jumper_SegB", "Jumper_SegC", "Lantern_Body", "Lantern_SegA", "Lantern_SegB", "Lantern_SegC"):
+          "Jumper_Body", "Jumper_SegA", "Jumper_SegB", "Jumper_SegC", "Lantern_Body", "Lantern_SegA", "Lantern_SegB", "Lantern_SegC",
+          "TowerAgile_Base", "TowerAgile_Head", "TowerHeavy_Base", "TowerHeavy_Head", "Searchlight_Base", "Searchlight_Head", "AmmoDepot", "Chitin",
+          "Vending", "WallDado", "Column", "WinFrame", "CageLamp", "PipeRun", "Deposit", "HoloTable", "Vent", "Airlock", "Sweeper", "Garage"):
     if ONLY and N not in ONLY.split(","): continue
     t = unreal.AssetImportTask()
     t.filename = os.path.join(ART, "T_" + N + ".png"); t.destination_path = "/Game/Art/Textures"; t.destination_name = "T_" + N
