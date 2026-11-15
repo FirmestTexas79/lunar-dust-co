@@ -456,8 +456,7 @@ bool ALunarDig::Draw(ALunarHUD* H)
 	if (bMagnet) // detektor: malý CRT panel vpravo dole nad nástroji
 	{
 		const float W = 210.f * S, X = SX - W - 24.f * S, Y = SY - 250.f * S;
-		H->DrawRect(FLinearColor(0.02f, 0.015f, 0.01f, 0.82f), X, Y, W, 64.f * S);
-		H->DrawText(TEXT("DETEKTOR"), Amber, X + 8.f * S, Y + 4.f * S, F, 0.5f * S);
+		H->HoloPanel(X / S, Y / S, W / S, 64.f, TEXT("DETEKTOR"), Signal > 0.85f ? ALunarHUD::HAmber : ALunarHUD::HCyan);
 		H->DrawText(FString::Printf(TEXT("%3.0f %%"), Signal * 100.f), Signal > 0.85f ? FLinearColor(1.f, 0.9f, 0.5f) : Amber, X + W - 62.f * S, Y + 4.f * S, F, 0.5f * S);
 		for (int32 K = 0; K < 20; ++K) // segmenty
 		{
@@ -469,9 +468,7 @@ bool ALunarDig::Draw(ALunarHUD* H)
 	if (const int32 N = UrnCount(); N > 0 && N < 4 && bMagnet == false && AshMsgT > 0.f) { H->DrawText(FString::Printf(TEXT("URNA %d / 4"), N), Amber, SX - 160.f * S, SY - 210.f * S, F, 0.55f * S); }
 	if (!Prompt.IsEmpty())
 	{
-		float TW = 0.f, TH = 0.f; C->StrLen(F, Prompt, TW, TH); TW *= 0.6f * S;
-		H->DrawRect(FLinearColor(0.02f, 0.015f, 0.01f, 0.8f), SX * 0.5f - TW * 0.5f - 12.f * S, SY * 0.62f - 6.f * S, TW + 24.f * S, 34.f * S);
-		H->DrawText(Prompt, Amber, SX * 0.5f - TW * 0.5f, SY * 0.62f, F, 0.6f * S);
+		H->HoloPrompt(Prompt);   // holo výzva (LunarHUD::HoloPrompt)
 	}
 	return false;
 }

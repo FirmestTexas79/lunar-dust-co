@@ -98,6 +98,96 @@ UFont* ALunarHUD::TermFont()
 	return F.Get();
 }
 
+const FLinearColor ALunarHUD::HCyan(0.36f, 0.92f, 0.86f), ALunarHUD::HCyanDim(0.17f, 0.46f, 0.45f), ALunarHUD::HBone(0.9f, 0.84f, 0.7f),
+	ALunarHUD::HBoneDim(0.52f, 0.48f, 0.4f), ALunarHUD::HAmber(1.f, 0.64f, 0.2f), ALunarHUD::HDanger(1.f, 0.24f, 0.15f),
+	ALunarHUD::HGlass(0.008f, 0.03f, 0.042f, 0.6f), ALunarHUD::HViolet(0.72f, 0.56f, 1.f);
+
+void ALunarHUD::HoloText(const FString& T, float X, float Y, const FLinearColor& C, float Scale)
+{
+	const float S = Canvas->SizeY / 720.f;
+	DrawText(T, FLinearColor(0.f, 0.f, 0.f, C.A * 0.7f), X * S + 1.5f * S, Y * S + 1.5f * S, TermFont(), Scale * S);
+	DrawText(T, C, X * S, Y * S, TermFont(), Scale * S);
+}
+
+float ALunarHUD::HoloTextW(const FString& T, float Scale)
+{
+	const float S = Canvas->SizeY / 720.f; float TW = 0.f, TH = 0.f;
+	GetTextSize(T, TW, TH, TermFont(), Scale * S);
+	return TW / S;
+}
+
+void ALunarHUD::HoloPanel(float X, float Y, float W, float H, const FString& Tag, const FLinearColor& Acc, float A)
+{
+	const float S = Canvas->SizeY / 720.f, T = GetWorld()->GetRealTimeSeconds();
+	const float Fl = A * (0.93f + 0.07f * FMath::Sin(T * 29.f + X * 0.37f) * (FMath::Fmod(T + X * 0.01f, 4.3f) < 0.1f ? 1.f : 0.2f)); // projekce občas zakmitá
+	auto R = [&](const FLinearColor& C, float Rx, float Ry, float Rw, float Rh) { DrawRect(C, Rx * S, Ry * S, Rw * S, Rh * S); };
+	R(FLinearColor(HGlass.R, HGlass.G, HGlass.B, HGlass.A * Fl), X, Y, W, H);
+	R(FLinearColor(Acc.R, Acc.G, Acc.B, 0.05f * Fl), X, Y, W, FMath::Min(H, 18.f));                    // světlejší pás pod horní hranou
+	for (float Yy = Y + 2.f; Yy < Y + H - 1.f; Yy += 3.f) { R(FLinearColor(0.f, 0.f, 0.f, 0.16f * Fl), X, Yy, W, 1.f); } // řádkování
+	R(FLinearColor(Acc.R, Acc.G, Acc.B, 0.6f * Fl), X + 9.f, Y, W - 18.f, 1.5f);                        // zářící horní hrana
+	R(FLinearColor(Acc.R, Acc.G, Acc.B, 0.22f * Fl), X + 9.f, Y + H - 1.f, W - 18.f, 1.f);
+	const FLinearColor B(HBone.R, HBone.G, HBone.B, 0.85f * Fl);
+	const float L = FMath::Min(12.f, FMath::Min(W, H) * 0.35f);
+	for (int32 C = 0; C < 4; ++C) // kostěné rohové závorky a nýt (kosočtverec) v rohu
+	{
+		const float Cx = C % 2 ? X + W : X, Cy = C / 2 ? Y + H : Y, Sx = C % 2 ? -1.f : 1.f, Sy = C / 2 ? -1.f : 1.f;
+		R(B, Sx > 0 ? Cx : Cx - L, Sy > 0 ? Cy : Cy - 2.f, L, 2.f);
+		R(B, Sx > 0 ? Cx : Cx - 2.f, Sy > 0 ? Cy : Cy - L, 2.f, L);
+		const float Dx = Cx + Sx * 5.f, Dy = Cy + Sy * 5.f;
+		R(B, Dx - 1.f, Dy - 2.f, 2.f, 4.f); R(B, Dx - 2.f, Dy - 1.f, 4.f, 2.f);
+	}
+	if (!Tag.IsEmpty()) // štítek: kostěný proužek s textem nad horní hranou
+	{
+		const float Tw = HoloTextW(Tag, 0.36f);
+		R(FLinearColor(0.f, 0.f, 0.f, 0.55f * Fl), X + 16.f, Y - 12.f, Tw + 12.f, 12.f);
+		R(FLinearColor(Acc.R, Acc.G, Acc.B, 0.7f * Fl), X + 16.f, Y - 1.f, Tw + 12.f, 1.f);
+		DrawText(Tag, FLinearColor(Acc.R, Acc.G, Acc.B, 0.9f * Fl), (X + 22.f) * S, (Y - 13.f) * S, TermFont(), 0.36f * S);
+	}
+}
+
+void ALunarHUD::HoloBar(float X, float Y, float W, float H, float Fill, const FLinearColor& C, float Trail, float Seg)
+{
+	const float S = Canvas->SizeY / 720.f, Gap = 1.5f;
+	Fill = FMath::Clamp(Fill, 0.f, 1.f); Trail = FMath::Clamp(Trail, 0.f, 1.f);
+	auto R = [&](const FLinearColor& Cc, float Rx, float Ry, float Rw, float Rh) { DrawRect(Cc, Rx * S, Ry * S, Rw * S, Rh * S); };
+	R(FLinearColor(0.f, 0.f, 0.f, 0.55f), X - 1.f, Y - 1.f, W + 2.f, H + 2.f);
+	const int32 N = FMath::Max(1, FMath::FloorToInt((W + Gap) / (Seg + Gap)));
+	const float Sw = (W + Gap) / N - Gap;
+	for (int32 K = 0; K < N; ++K)
+	{
+		const float Sx = X + K * (Sw + Gap), A0 = static_cast<float>(K) / N, A1 = static_cast<float>(K + 1) / N;
+		R(FLinearColor(C.R * 0.16f, C.G * 0.16f, C.B * 0.16f, 0.75f), Sx, Y, Sw, H);                      // prázdný dílek
+		const float Tf = FMath::Clamp((Trail - A0) / (A1 - A0), 0.f, 1.f), Ff = FMath::Clamp((Fill - A0) / (A1 - A0), 0.f, 1.f);
+		if (Tf > Ff) { R(FLinearColor(HBone.R, HBone.G, HBone.B, 0.7f), Sx, Y, Sw * Tf, H); }             // stopa (co ještě odteče)
+		if (Ff > 0.f) { R(C, Sx, Y, Sw * Ff, H); R(FLinearColor(1.f, 1.f, 1.f, 0.22f), Sx, Y, Sw * Ff, FMath::Max(1.f, H * 0.3f)); } // dílek + lesk
+	}
+	if (Fill > 0.01f && Fill < 0.995f) { R(FLinearColor(1.f, 0.97f, 0.9f, 0.95f), X + W * Fill - 1.f, Y - 2.f, 2.f, H + 4.f); } // ryska na čele
+	R(FLinearColor(C.R, C.G, C.B, 0.3f), X, Y + H + 1.f, W * Fill, 1.f);                                     // záře pod dílky
+}
+
+float ALunarHUD::HoloKey(float X, float Y, const FString& Key, float Scale, bool bLit)
+{
+	const float S = Canvas->SizeY / 720.f, Tw = HoloTextW(Key, Scale), W = FMath::Max(22.f, Tw + 12.f), H = 30.f * Scale + 6.f;
+	const FLinearColor B = bLit ? HAmber : HBone;
+	DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.5f), X * S, Y * S, W * S, H * S);
+	DrawRect(B, X * S, Y * S, W * S, 1.5f * S); DrawRect(B, X * S, (Y + H - 1.5f) * S, W * S, 1.5f * S);
+	DrawRect(B, X * S, Y * S, 1.5f * S, H * S); DrawRect(B, (X + W - 1.5f) * S, Y * S, 1.5f * S, H * S);
+	DrawText(Key, B, (X + (W - Tw) * 0.5f) * S, (Y + 2.f) * S, TermFont(), Scale * S);
+	return W;
+}
+
+void ALunarHUD::HoloPrompt(const FString& Prompt, const FLinearColor& C)
+{
+	const float S = Canvas->SizeY / 720.f, W = Canvas->SizeX / S;
+	FString P = Prompt, Key;
+	if (P.StartsWith(TEXT("[")) && P.Contains(TEXT("]"))) { const int32 E = P.Find(TEXT("]")); Key = P.Mid(1, E - 1); P = P.Mid(E + 1).TrimStart(); }
+	const float Tw = HoloTextW(P, 0.58f), Kw = Key.IsEmpty() ? 0.f : FMath::Max(22.f, HoloTextW(Key, 0.5f) + 12.f) + 10.f;
+	const float Pw = Tw + Kw + 36.f, X = (W - Pw) * 0.5f, Y = 720.f * 0.62f - 6.f;
+	HoloPanel(X, Y, Pw, 32.f, FString(), C);
+	if (!Key.IsEmpty()) { HoloKey(X + 16.f, Y + 6.f, Key, 0.5f, true); }
+	HoloText(P, X + 18.f + Kw, Y + 4.f, C, 0.58f);
+}
+
 void ALunarHUD::Achieve(int32 Id)
 {
 	int32 Mask = 0; GConfig->GetInt(TEXT("Lunar"), TEXT("Ach"), Mask, GGameUserSettingsIni);
@@ -613,15 +703,10 @@ void ALunarHUD::DrawHUD()
 		const float T = GetWorld()->GetRealTimeSeconds();
 		const float PX = Canvas->SizeX / S * 0.5f - 440.f, PY = 546.f, PW = 560.f, PH = 68.f;   // souřadnice v 720p, kreslí se × S
 		UTexture2D* TSeg = UiTex(TEXT("bar_seg")); UTexture2D* TGlass = UiTex(TEXT("bar_glass"));
-		auto Bar = [&](float X, float Y, float W, float H, float Fill, const FLinearColor& C, float Trail) // popraskaný malovaný dílek na černém skle
+		auto Bar = [&](float X, float Y, float W, float H, float Fill, const FLinearColor& C, float Trail) // dílkový holo ukazatel (styl QD)
 		{
 			if (Gl > 0.02f) { Fill += FMath::FRandRange(-0.25f, 0.25f) * Gl; }   // ukazatele lžou
-			Fill = FMath::Clamp(Fill, 0.f, 1.f); Trail = FMath::Clamp(Trail, 0.f, 1.f);
-			if (TGlass) { DrawTexture(TGlass, X * S, Y * S, W * S, H * S, 0.f, 0.f, 1.f, 1.f, FLinearColor(1.f, 1.f, 1.f, 0.92f)); } else { DrawRect(FLinearColor(0, 0, 0, 0.8f), X * S, Y * S, W * S, H * S); }
-			if (!TSeg) { DrawRect(C, X * S, Y * S, W * Fill * S, H * S); return; }
-			if (Trail > Fill) { DrawTexture(TSeg, X * S, Y * S, W * Trail * S, H * S, 0.f, 0.f, Trail, 1.f, FLinearColor(1.f, 0.92f, 0.85f, 0.75f)); }
-			if (Fill > 0.f) { DrawTexture(TSeg, X * S, Y * S, W * Fill * S, H * S, 0.f, 0.f, Fill, 1.f, C); }
-			if (Fill > 0.02f && Fill < 0.99f) { DrawRect(FLinearColor(0.95f, 0.93f, 0.88f, 0.9f), (X + W * Fill - 1.f) * S, (Y - 1.f) * S, 2.f * S, (H + 2.f) * S); }   // ryska na konci jako v náčrtu
+			HoloBar(X, Y, W, H, Fill, C, Trail, H > 12.f ? 6.f : 7.f);
 		};
 		auto Chalk = [&](const TCHAR* N, float X, float Y, float Sz, const FLinearColor& C) { if (UTexture2D* Tx = UiTex(N)) { DrawTexture(Tx, X * S, Y * S, Sz * S, Sz * S, 0.f, 0.f, 1.f, 1.f, C); } };
 		{ // hledí helmy: venku se usazuje prach (při vysávání rychle), při nedostatku kyslíku se zamlží; [V] otřít (stěrač zleva doprava)
@@ -641,7 +726,26 @@ void ALunarHUD::DrawHUD()
 			if (WipeT >= 0.f) { DrawRect(FLinearColor(0.05f, 0.05f, 0.05f, 0.8f), Canvas->SizeX * From - 6.f * S, 0.f, 12.f * S, Canvas->SizeY); }   // stěrač
 			if (UTexture2D* VF = UiTex(TEXT("visor_fog")); VF && VFog > 0.02f) { DrawTexture(VF, 0.f, 0.f, Canvas->SizeX, Canvas->SizeY, 0.f, 0.f, 1.f, 1.f, FLinearColor(1.f, 1.f, 1.f, FMath::Min(0.85f, VFog))); }
 		}
-		Shadow(PX, PY, PW, PH); Box(Panel, PX, PY, PW, PH, 14.f);
+		{ // rám hledí: zakřivené okraje skla v rozích a kalibrační rysky po stranách (jemné, pod panely)
+			const float CW = Canvas->SizeX, CH = Canvas->SizeY, Rr = CH * 0.2f, In = 14.f * S;
+			const FLinearColor Rim(HCyan.R, HCyan.G, HCyan.B, 0.11f);
+			for (int32 C = 0; C < 4; ++C)
+			{
+				const float Sx = C % 2 ? -1.f : 1.f, Sy = C / 2 ? -1.f : 1.f, Cx = C % 2 ? CW - In : In, Cy = C / 2 ? CH - In : In;
+				for (int32 K = 0; K < 10; ++K)
+				{
+					const float A0 = PI * 0.5f * K / 10.f, A1 = PI * 0.5f * (K + 1) / 10.f;
+					DrawLine(Cx + Sx * Rr * (1.f - FMath::Sin(A0)), Cy + Sy * Rr * (1.f - FMath::Cos(A0)), Cx + Sx * Rr * (1.f - FMath::Sin(A1)), Cy + Sy * Rr * (1.f - FMath::Cos(A1)), Rim, 1.5f * S);
+				}
+			}
+			for (int32 K = -3; K <= 3; ++K)
+			{
+				const float Yt = CH * 0.5f + K * 18.f * S, Lt = (K == 0 ? 14.f : 7.f) * S;
+				DrawRect(FLinearColor(HCyan.R, HCyan.G, HCyan.B, K == 0 ? 0.3f : 0.16f), In, Yt, Lt, 1.5f * S);
+				DrawRect(FLinearColor(HCyan.R, HCyan.G, HCyan.B, K == 0 ? 0.3f : 0.16f), CW - In - Lt, Yt, Lt, 1.5f * S);
+			}
+		}
+		HoloPanel(PX, PY, PW, PH, TEXT("ŽIVOTNÍ FUNKCE"));
 		// životy: čtyři dílky po 25, bílá stopa = co ještě odteče
 		const bool bHpLow = VMe->HP < 30.f && FMath::Fmod(T, 0.7f) < 0.35f;
 		Chalk(TEXT("hud_hp"), PX + 12, PY + 7, 18, bHpLow ? Red : FLinearColor(0.95f, 0.45f, 0.35f));
@@ -650,32 +754,32 @@ void ALunarHUD::DrawHUD()
 		for (int32 K = 0; K < 4; ++K)
 		{
 			const float X = PX + 38 + K * 68.f, Y = PY + 8.f;
-			Bar(X, Y, 64.f, 15.f, (VMe->HP - VMe->HPPending - K * 25.f) / 25.f, FLinearColor(0.9f, 0.1f, 0.04f), (VMe->HP - K * 25.f) / 25.f);
+			Bar(X, Y, 64.f, 15.f, (VMe->HP - VMe->HPPending - K * 25.f) / 25.f, FLinearColor(0.88f, 0.12f, 0.06f), (VMe->HP - K * 25.f) / 25.f);
 			if (Webs > 0 && K <= Top && K > Top - Webs) // pavučina přes zalepené dílky
 			{
 				for (int32 L = 0; L < 6; ++L) { const float Lx = (X + (L + 0.5f) * 64.f / 6.f) * S; DrawLine(Lx - 5.f * S, Y * S, Lx + 5.f * S, (Y + 15.f) * S, FLinearColor(0.95f, 0.95f, 1.f, 0.85f), 1.5f * S); DrawLine(Lx + 5.f * S, Y * S, Lx - 5.f * S, (Y + 15.f) * S, FLinearColor(0.95f, 0.95f, 1.f, 0.6f), 1.f * S); }
 			}
 		}
 		// výdrž
-		Chalk(TEXT("hud_st"), PX + 13, PY + 27, 15, FLinearColor(0.6f, 0.95f, 0.65f));
-		Bar(PX + 38, PY + 30, 268.f, 9.f, VMe->Stamina / 100.f, VMe->bExhausted ? FLinearColor(0.85f, 0.4f, 0.06f) : FLinearColor(0.22f, 0.75f, 0.3f), 0.f);
+		Chalk(TEXT("hud_st"), PX + 13, PY + 27, 15, HBone);
+		Bar(PX + 38, PY + 30, 268.f, 9.f, VMe->Stamina / 100.f, VMe->bExhausted ? HAmber : HBone, 0.f);
 		// kyslík (HUD lže, když se dusíš: O2Lie)
 		const float O2s = VMe->O2 + VMe->O2Lie;
 		const bool bO2Low = O2s < 25.f && FMath::Fmod(T, 0.8f) < 0.4f;
-		Chalk(TEXT("hud_o2"), PX + 12, PY + 44, 18, bO2Low ? Red : FLinearColor(0.55f, 0.8f, 1.f));
-		Bar(PX + 38, PY + 47, 268.f, 13.f, O2s / 100.f, bO2Low ? Red : FLinearColor(0.1f, 0.42f, 0.95f), 0.f);
-		Text(FString::Printf(TEXT("O2 %d%%"), FMath::RoundToInt(O2s)), PX + 312, PY + 44, bO2Low ? Red : Light, 0.55f);
-		Text(FString::Printf(TEXT("%d"), FMath::CeilToInt(VMe->HP)), PX + 312, PY + 5, bHpLow ? Red : Light, 0.6f);
+		Chalk(TEXT("hud_o2"), PX + 12, PY + 44, 18, bO2Low ? Red : HCyan);
+		Bar(PX + 38, PY + 47, 268.f, 13.f, O2s / 100.f, bO2Low ? Red : HCyan, 0.f);
+		Text(FString::Printf(TEXT("O2 %d%%"), FMath::RoundToInt(O2s)), PX + 312, PY + 44, bO2Low ? Red : HCyan, 0.55f);
+		Text(FString::Printf(TEXT("%d"), FMath::CeilToInt(VMe->HP)), PX + 312, PY + 5, bHpLow ? Red : HBone, 0.6f);
 		// pravý sloupec: mysl (tři oči), baterka, zásoby z automatu
 		const float RX = PX + 372;
-		Rect(FLinearColor(0.42f, 0.35f, 0.24f, 0.5f), RX - 12, PY + 8, 1, PH - 16);
+		Rect(FLinearColor(HCyan.R, HCyan.G, HCyan.B, 0.35f), RX - 12, PY + 8, 1, PH - 16);
 		const int32 Mind = FMath::Clamp(3 - Eco->GetLevel(FName(TEXT("bell_contacts"))), 0, 3);
 		for (int32 K = 0; K < 3; ++K) { Chalk(TEXT("hud_mind"), RX + K * 22.f, PY + 6, 20, K < Mind ? FLinearColor(0.75f, 0.6f, 1.f) : FLinearColor(0.2f, 0.18f, 0.22f, 0.8f)); }
-		const FLinearColor Bc = VMe->Battery < 15.f ? Red : VMe->bFlash ? FLinearColor(1.f, 0.88f, 0.55f) : Dim;
+		const FLinearColor Bc = VMe->Battery < 15.f ? Red : VMe->bFlash ? FLinearColor(1.f, 0.88f, 0.55f) : HAmber;
 		Chalk(TEXT("hud_bat"), RX + 76, PY + 6, 20, Bc);
 		Bar(RX + 100, PY + 11, 72.f, 10.f, VMe->Battery / 100.f, Bc, 0.f);
 		float IX = RX;
-		auto Stock = [&](const TCHAR* Ic, const TCHAR* Key, int32 N) { Chalk(Ic, IX, PY + 38, 20, Light); Text(FString::Printf(TEXT("%s%d"), Key, N), IX + 23, PY + 40, Light, 0.5f); IX += 64.f; };
+		auto Stock = [&](const TCHAR* Ic, const TCHAR* Key, int32 N) { Chalk(Ic, IX, PY + 38, 20, HBone); Text(FString::Printf(TEXT("%s%d"), Key, N), IX + 23, PY + 40, HBone, 0.5f); IX += 64.f; };
 		if (Eco->GetLevel(TEXT("medkit")) > 0) { Stock(TEXT("hud_med"), TEXT("5·"), Eco->GetLevel(TEXT("medkit"))); }
 		if (Eco->GetLevel(TEXT("pills")) > 0) { Stock(TEXT("hud_pill"), TEXT("6·"), Eco->GetLevel(TEXT("pills"))); }
 		if (Eco->GetLevel(TEXT("polaroid")) > 0) { Stock(TEXT("hud_cam"), TEXT("C·"), Eco->GetLevel(TEXT("film"))); }
@@ -701,7 +805,8 @@ void ALunarHUD::DrawHUD()
 		const double NowB = GetWorld()->GetRealTimeSeconds();
 		const float Fr = Boss->BossHealthFrac(), DtB = static_cast<float>(FMath::Min(NowB - Seen, 0.1)); Seen = NowB;
 		Trail = Fr > Trail ? Fr : FMath::FInterpTo(Trail, Fr, DtB, 1.6f);                                     // bledá stopa ubraných životů
-		const float Sb = Canvas->SizeY / 720.f, W = 560.f * Sb, Hb = 9.f * Sb, X = (Canvas->SizeX - W) * 0.5f, Y = 575.f * Sb;
+		const float Sb = Canvas->SizeY / 720.f, W = 560.f * Sb, Hb = 9.f * Sb, X = (Canvas->SizeX - W) * 0.5f, Y = 512.f * Sb;
+		HoloPanel(X / Sb - 14.f, Y / Sb - 34.f, W / Sb + 28.f, Hb / Sb + 44.f, TEXT("BOSS"), HDanger);
 		UFont* F = ALunarHUD::TermFont();
 		const FString Name = TEXT("K R Á L O V N A   S N O V A Č Ů");
 		float Tw = 0.f, Th = 0.f; GetTextSize(Name, Tw, Th, F, 0.55f * Sb);
@@ -710,11 +815,7 @@ void ALunarHUD::DrawHUD()
 		static const TCHAR* Ph[] = { TEXT(""), TEXT("I"), TEXT("II"), TEXT("III") };
 		GetTextSize(Ph[Boss->BossPhase()], Tw, Th, F, 0.55f * Sb);
 		DrawText(Ph[Boss->BossPhase()], FLinearColor(0.85f, 0.15f, 0.1f), X + W - Tw, Y - Th - 4.f * Sb, F, 0.55f * Sb);
-		DrawRect(FLinearColor(0.75f, 0.7f, 0.62f, 0.9f), X - 2.f * Sb, Y - 2.f * Sb, W + 4.f * Sb, Hb + 4.f * Sb);    // kostěný rám
-		DrawRect(FLinearColor(0.03f, 0.02f, 0.02f, 0.95f), X, Y, W, Hb);
-		DrawRect(FLinearColor(0.9f, 0.82f, 0.7f, 0.85f), X, Y, W * Trail, Hb);
-		DrawRect(FLinearColor(0.55f, 0.03f, 0.02f, 1.f), X, Y, W * Fr, Hb);
-		DrawRect(FLinearColor(0.85f, 0.12f, 0.06f, 1.f), X, Y, W * Fr, Hb * 0.35f);
+		HoloBar(X / Sb, Y / Sb, W / Sb, Hb / Sb, Fr, FLinearColor(0.75f, 0.06f, 0.04f), Trail, 8.f);
 		for (const float M : { 0.66f, 0.33f }) { DrawRect(FLinearColor(0.75f, 0.7f, 0.62f, 0.9f), X + W * M - Sb, Y, 2.f * Sb, Hb); } // hranice fází
 		break;
 	}
@@ -723,20 +824,19 @@ void ALunarHUD::DrawHUD()
 		bool bBoss = false; for (const AEnemyUnit* B : TActorRange<AEnemyUnit>(GetWorld())) { bBoss |= B->IsBossEngaged(); }
 		const float Sb = Canvas->SizeY / 720.f, W = 300.f * Sb, Hb = 6.f * Sb, X = (Canvas->SizeX - W) * 0.5f;
 		UFont* F = ALunarHUD::TermFont();
-		float Y = (bBoss ? 470.f : 505.f) * Sb;
+		float Y = (bBoss ? 440.f : 505.f) * Sb;
 		for (int32 I = 0; I < FMath::Min(Att.Num(), AEnemyUnit::MaxAttackers); ++I)
 		{
 			const AEnemyUnit* E = Att[I];
 			const bool bWarn = E->IsWindingUp() && FMath::Frac(GetWorld()->GetRealTimeSeconds() * 8.f) < 0.5f;
 			const FString Nm = E->CombatName();
 			float Tw = 0.f, Th = 0.f; GetTextSize(Nm, Tw, Th, F, 0.46f * Sb);
+			HoloPanel(X / Sb - 10.f, (Y - Th - 6.f * Sb) / Sb, W / Sb + 20.f, (Th + Hb + 12.f * Sb) / Sb, FString(), bWarn ? HAmber : HDanger, 0.9f);
 			DrawText(Nm, FLinearColor(0, 0, 0, 0.8f), X + 1.5f * Sb, Y - Th - 2.f * Sb + 1.5f * Sb, F, 0.46f * Sb);
-			DrawText(Nm, bWarn ? FLinearColor(1.f, 0.55f, 0.15f) : FLinearColor(0.85f, 0.82f, 0.76f), X, Y - Th - 2.f * Sb, F, 0.46f * Sb);
-			DrawRect(bWarn ? FLinearColor(1.f, 0.5f, 0.1f, 0.95f) : FLinearColor(0.6f, 0.57f, 0.5f, 0.85f), X - 1.5f * Sb, Y - 1.5f * Sb, W + 3.f * Sb, Hb + 3.f * Sb);
-			DrawRect(FLinearColor(0.03f, 0.02f, 0.02f, 0.95f), X, Y, W, Hb);
-			DrawRect(FLinearColor(0.5f, 0.04f, 0.03f, 1.f), X, Y, W * E->HealthFrac(), Hb);
-			DrawRect(FLinearColor(0.8f, 0.14f, 0.07f, 1.f), X, Y, W * E->HealthFrac(), Hb * 0.35f);
-			Y -= 34.f * Sb;
+			DrawText(Nm, bWarn ? HAmber : HBone, X, Y - Th - 2.f * Sb, F, 0.46f * Sb);
+			if (bWarn) { DrawText(TEXT("! ÚTOK"), HAmber, X + W - 70.f * Sb, Y - Th - 2.f * Sb, F, 0.46f * Sb); }
+			HoloBar(X / Sb, Y / Sb, W / Sb, Hb / Sb, E->HealthFrac(), FLinearColor(0.85f, 0.12f, 0.07f), 0.f, 6.f);
+			Y -= 40.f * Sb;
 		}
 	}
 	// pauza: ESC (v editoru ESC ukončí hru, tam funguje P)
@@ -811,11 +911,10 @@ void ALunarHUD::DrawHUD()
 	auto TextW = [&](const FString& T, float Scale) { float TW = 0.f, TH = 0.f; GetTextSize(T, TW, TH, Font, Scale * S); return TW / S; };
 
 	// Income (top left): measured average and what is being sucked right now
-	Box(Panel, 32, 32, 256, 74, 12.f);
-	Box(Chip, 40, 40, 58, 58, 10.f);
-	Icon(TEXT("dust"), 43, 43, 52);
-	Text(FString::Printf(TEXT("VYSAV\u00c1\u0160 %.2f kg/s"), Eco->GetVacFlow()), 108, 44, Eco->GetVacFlow() > 0.05 ? Gold : Light, 0.64f);
-	Text(FString::Printf(TEXT("\u00d8 p\u0159\u00edjem %.1f kr / s"), ShownIncome), 108, 72, Dim, 0.56f);
+	HoloPanel(32, 32, 256, 74, TEXT("SBĚR"));
+	Icon(TEXT("dust"), 40, 41, 56, HBone);
+	Text(FString::Printf(TEXT("VYSAV\u00c1\u0160 %.2f kg/s"), Eco->GetVacFlow()), 106, 44, Eco->GetVacFlow() > 0.05 ? HAmber : HBone, 0.64f);
+	Text(FString::Printf(TEXT("\u00d8 p\u0159\u00edjem %.1f kr / s"), ShownIncome), 106, 72, HCyanDim * 1.6f, 0.56f);
 	FText EventMsg;
 	float MsgBottom = 114.f;   // pod hlášením začíná ranní protokol
 	if (Eco->GetActiveMessage(EventMsg)) // hlášení pod panelem příjmu: hologram (zalomené řádky, tyrkysová záře, řádkování, mihotání)
@@ -830,21 +929,19 @@ void ALunarHUD::DrawHUD()
 			if (!Cur.IsEmpty() && TextW(Try, Sc) > MW - 36.f) { Lines.Add(Cur); Cur = Wd; } else { Cur = Try; }
 		}
 		if (!Cur.IsEmpty()) { Lines.Add(Cur); }
-		const float H = 30.f + Lines.Num() * LineH + 8.f, T = GetWorld()->GetRealTimeSeconds();
+		const float H = 14.f + Lines.Num() * LineH, T = GetWorld()->GetRealTimeSeconds(), MY0 = 128.f;
 		const float Fl = 0.85f + 0.15f * FMath::Sin(T * 23.f) * (FMath::Fmod(T, 3.1f) < 0.12f ? 1.f : 0.15f);   // občas zakmitá jako projekce
-		const FLinearColor Holo(0.35f * Fl, 0.95f * Fl, 1.f * Fl, 1.f), HoloBg(0.02f, 0.12f, 0.15f, 0.62f);
-		Rect(HoloBg, 32, 114, MW, H);
-		Rect(Holo * 0.8f, 32, 114, MW, 2); Rect(Holo * 0.8f, 32, 114 + H - 2, MW, 2); Rect(Holo, 32, 114, 3, H);
-		for (float Y = 118.f; Y < 114.f + H - 2.f; Y += 4.f) { Rect(FLinearColor(0.f, 0.f, 0.f, 0.22f), 35, Y, MW - 3.f, 1.f); }   // řádkování projekce
-		Text(TEXT("// HLÁŠENÍ STANICE"), 46, 118, Holo * 0.75f, 0.42f);
+		const FLinearColor Holo(HCyan.R * Fl, HCyan.G * Fl, HCyan.B * Fl, 1.f);
+		HoloPanel(32, MY0, MW, H, TEXT("HLÁŠENÍ STANICE"));
+		Rect(FLinearColor(HCyan.R, HCyan.G, HCyan.B, 0.75f), 32, MY0 + 4.f, 2, H - 8.f);
 		for (int32 I = 0; I < Lines.Num(); ++I)
 		{
 			const int32 Left = Msg.Len() - Used;
 			if (Left <= 0) { break; }
-			Text(Lines[I].Left(Left), 46, 140.f + I * LineH, Holo, Sc);
+			Text(Lines[I].Left(Left), 46, MY0 + 6.f + I * LineH, Holo, Sc);
 			Used += Lines[I].Len() + 1;
 		}
-		MsgBottom = 114.f + H + 8.f;
+		MsgBottom = MY0 + H + 8.f;
 	}
 
 	// skákači na hledí: ukazatel setřesení (mačkej R)
@@ -854,8 +951,8 @@ void ALunarHUD::DrawHUD()
 		const bool bBlink = FMath::Fmod(GetWorld()->GetRealTimeSeconds(), 0.5f) < 0.3f;
 		const FString L = FString::Printf(TEXT("[R] MAČKEJ  -  SETŘES SKÁKAČE  (%d)"), Me0->JumperCount());
 		Text(L, MidX - TextW(L, 0.62f) * 0.5f, BY - 30.f, bBlink ? FLinearColor(1.f, 0.85f, 0.3f) : Light, 0.62f);
-		Box(Panel, BX, BY, BW, 22.f, 8.f);
-		Rect(FLinearColor(0.95f, 0.72f, 0.2f), BX + 4.f, BY + 4.f, (BW - 8.f) * Fill, 14.f);
+		HoloPanel(BX, BY, BW, 22.f, FString(), HAmber);
+		HoloBar(BX + 6.f, BY + 6.f, BW - 12.f, 10.f, Fill, HAmber);
 	}
 	// pavučina na obrazovce (zalepený hráč) a rudý záblesk po kousnutí stráže
 	if (Me0 && Me0->PillT > 0.f) // prášky: fialový závoj a rozmazané dvojité okraje, slábne ke konci
@@ -916,19 +1013,20 @@ void ALunarHUD::DrawHUD()
 		auto Bearing = [&](const FVector& Dir) { return FMath::RadiansToDegrees(FMath::Atan2(FVector::DotProduct(Dir, East), FVector::DotProduct(Dir, North))); };
 		const float Head = Bearing(Me0->GetActorForwardVector());
 		const float CW = 520.f, CX = MidX, CY = 28.f;
-		Box(Panel, CX - CW * 0.5f, CY, CW, 34, 10.f);
+		HoloPanel(CX - CW * 0.5f, CY, CW, 34);
 		for (int32 Deg = 0; Deg < 360; Deg += 5)
 		{
 			float D = FMath::UnwindDegrees(Deg - Head);
 			if (FMath::Abs(D) > 90.f) { continue; }
 			const float X = CX + D / 90.f * (CW * 0.5f - 10.f);
 			const bool bMajor = Deg % 45 == 0, bMid = Deg % 15 == 0;
-			Rect(bMajor ? Light : Dim, X - 1, CY + 34 - (bMajor ? 16 : bMid ? 11 : 6), 2, bMajor ? 16 : bMid ? 11 : 6);
+			const float Fade = 1.f - FMath::Abs(D) / 90.f * 0.65f;   // k okrajům projekce slábne
+			Rect(bMajor ? FLinearColor(HBone.R, HBone.G, HBone.B, Fade) : FLinearColor(HCyan.R, HCyan.G, HCyan.B, 0.55f * Fade), X - 1, CY + 34 - (bMajor ? 16 : bMid ? 11 : 6), 2, bMajor ? 16 : bMid ? 11 : 6);
 			if (bMajor)
 			{
 				static const TCHAR* Card[8] = { TEXT("S"), TEXT("SV"), TEXT("V"), TEXT("JV"), TEXT("J"), TEXT("JZ"), TEXT("Z"), TEXT("SZ") }; // 0 = sever
 				const FString L = Card[Deg / 45];
-				Text(L, X - TextW(L, 0.55f) * 0.5f, CY + 2, Deg % 90 == 0 ? Light : Dim, 0.55f);
+				Text(L, X - TextW(L, 0.55f) * 0.5f, CY + 2, Deg % 90 == 0 ? HBone : HCyan * 0.8f, 0.55f);
 			}
 		}
 		const FVector ToBase = Pl->PoleTop() - Pos;
@@ -967,18 +1065,16 @@ void ALunarHUD::DrawHUD()
 				Text(Ls, X - TextW(Ls, 0.42f) * 0.5f, CY + 38, Pu, 0.42f);
 			}
 		}
-		Rect(Gold, CX - 2, CY - 4, 4, 10);
+		for (int32 K = 0; K < 6; ++K) { Rect(HAmber, CX - 6 + K, CY - 6 + K, 12 - 2 * K, 1); }   // jantarová šipka směru
 		// sector completion (top right): share of the sector you stand in, like the yellow-lined grid on the ground
 		const int32 Sec = Pl->SectorAt(Pos);
 		const float Frac = Pl->GetSectorFraction(Sec);
-		Box(Panel, W - 266, 32, 234, 104, 12.f);
-		Box(Chip, W - 258, 40, 58, 58, 10.f);
-		Icon(TEXT("zone"), W - 255, 43, 52, Frac >= 1.f ? FLinearColor::White : FLinearColor(1.f, 1.f, 1.f, 0.45f));
-		Text(FString::Printf(TEXT("Z\u00d3NA %d"), Sec + 1), W - 190, 40, Dim, 0.5f);
-		Text(Frac >= 1.f ? FString(TEXT("HOTOVO")) : FString::Printf(TEXT("%.1f %%"), Frac * 100.f), W - 190, 56, Frac >= 1.f ? Green : Light, 1.05f);
-		Rect(Chip, W - 190, 90, 148, 5);
-		Rect(Frac >= 1.f ? Green : Gold, W - 190, 90, 148 * Frac, 5);
-		Text(FString::Printf(TEXT("z\u00f3ny %d/%d   M\u011bs\u00edc %.1f %%"), Pl->GetDoneCount(), Pl->GetLiveSectors(), Pl->GetCleanedFraction() * 100.f), W - 258, 104, Dim, 0.42f);
+		HoloPanel(W - 266, 32, 234, 104, FString::Printf(TEXT("SEKTOR %d"), Sec + 1), Frac >= 1.f ? FLinearColor(0.45f, 0.95f, 0.5f) : HCyan);
+		Icon(TEXT("zone"), W - 258, 41, 56, Frac >= 1.f ? HBone : FLinearColor(HBone.R, HBone.G, HBone.B, 0.45f));
+		Text(TEXT("VYČIŠTĚNO"), W - 190, 40, HCyanDim * 1.6f, 0.45f);
+		Text(Frac >= 1.f ? FString(TEXT("HOTOVO")) : FString::Printf(TEXT("%.1f %%"), Frac * 100.f), W - 190, 54, Frac >= 1.f ? Green : HBone, 1.05f);
+		HoloBar(W - 190, 89, 148, 6, Frac, Frac >= 1.f ? Green : HAmber, 0.f, 5.f);
+		Text(FString::Printf(TEXT("z\u00f3ny %d/%d   M\u011bs\u00edc %.1f %%"), Pl->GetDoneCount(), Pl->GetLiveSectors(), Pl->GetCleanedFraction() * 100.f), W - 258, 104, HCyanDim * 1.6f, 0.42f);
 	}
 
 	// Tank (bottom left): the dust capacity fills as you vacuum
@@ -986,14 +1082,18 @@ void ALunarHUD::DrawHUD()
 	const float InvFill = InvCap > 0.0 ? FMath::Clamp(Eco->GetInventory() / InvCap, 0.0, 1.0) : 0.f;
 	{
 		const float TX = 40.f, TY = 470.f, TW = 70.f, TH = 190.f;
-		Box(Border, TX + 16, TY - 12, TW - 32, 16, 5.f);           // hrdlo
-		Shadow(TX, TY, TW, TH); Box(Panel, TX, TY, TW, TH, 16.f);  // tělo nádrže (CRT panel)
-		{ // náplň: popraskaný prach na černém skle (dílek ukazatele na výšku), ryska na hladině
+		Rect(FLinearColor(HBone.R, HBone.G, HBone.B, 0.7f), TX + 20, TY - 8, TW - 40, 6);   // hrdlo
+		HoloPanel(TX, TY, TW, TH, TEXT("NÁDRŽ"), InvFill >= 1.f ? HAmber : HCyan);
+		{ // náplň: vodorovné dílky odspodu (styl QD), ryska na hladině
 			const float FX = TX + 10, FY = TY + 10, FW = TW - 20, FH = TH - 20, Hh = FH * InvFill;
-			if (UTexture2D* GlT = UiTex(TEXT("bar_glass"))) { DrawTexture(GlT, FX * S, FY * S, FW * S, FH * S, 0.f, 0.f, 1.f, 1.f, FLinearColor::White); }
-			if (UTexture2D* Sg = UiTex(TEXT("bar_seg")); Sg && Hh > 0.5f) { DrawTexture(Sg, FX * S, (FY + FH - Hh) * S, FW * S, Hh * S, 0.1f, 0.f, 0.18f, InvFill, InvFill >= 1.f ? Orange : FLinearColor(0.78f, 0.66f, 0.45f)); }
-			else if (Hh > 0.5f) { Rect(InvFill >= 1.f ? Orange : FLinearColor(0.79f, 0.72f, 0.61f), FX, FY + FH - Hh, FW, Hh); }
-			if (InvFill > 0.02f && InvFill < 0.99f) { Rect(FLinearColor(0.95f, 0.93f, 0.88f, 0.9f), FX - 2, FY + FH - Hh - 1, FW + 4, 2); }
+			const FLinearColor Sand = InvFill >= 1.f ? HAmber : FLinearColor(0.8f, 0.68f, 0.46f);
+			for (float Yy = FY + FH - 6.f; Yy >= FY - 0.5f; Yy -= 7.5f)
+			{
+				const bool bOn = FY + FH - Yy <= Hh + 0.5f;
+				Rect(bOn ? Sand : FLinearColor(Sand.R * 0.15f, Sand.G * 0.15f, Sand.B * 0.15f, 0.75f), FX, Yy, FW, 6.f);
+				if (bOn) { Rect(FLinearColor(1.f, 1.f, 1.f, 0.18f), FX, Yy, FW, 2.f); }
+			}
+			if (InvFill > 0.02f && InvFill < 0.99f) { Rect(FLinearColor(1.f, 0.97f, 0.9f, 0.95f), FX - 3, FY + FH - Hh - 1, FW + 6, 2); }
 			if (!Eco->bDriving && InvCap > 0.0) // složení: rez (železo) a tyrkys (svítící prach) jako vrstvy u dna
 			{
 				const float Hi = FH * FMath::Clamp(static_cast<float>(Eco->IronKg / InvCap), 0.f, InvFill), Hg = FH * FMath::Clamp(static_cast<float>(Eco->GlowKg / InvCap), 0.f, InvFill - Hi / FH);
@@ -1001,10 +1101,10 @@ void ALunarHUD::DrawHUD()
 				if (Hg > 0.5f) { Rect(FLinearColor(0.2f, 0.9f, 0.8f, 0.6f + 0.3f * FMath::Sin(GetWorld()->GetTimeSeconds() * 2.f)), FX, FY + FH - Hi - Hg, FW, Hg); }
 			}
 		}
-		for (int32 I = 1; I < 5; ++I) { Rect(FLinearColor(0.93f, 0.88f, 0.74f, 0.55f), TX + TW - 18, TY + TH * I / 5.f, 10, 2); }
-		Icon(TEXT("dust"), TX + TW + 10, TY + TH - 104, 40);
-		Text(FString::Printf(TEXT("%.1f/%.0f kg"), Eco->GetInventory(), InvCap), TX + TW + 12, TY + TH - 26, InvFill >= 1.f ? Orange : Light, 0.62f);
-		Text(Eco->bDriving ? (InvFill >= 1.f ? TEXT("PLN\u00dd!") : TEXT("Z\u00c1SOBN\u00cdK")) : InvFill >= 1.f ? TEXT("PLN\u00c1! vysyp") : TEXT("PRACH"), TX + TW + 12, TY + TH - 48, InvFill >= 1.f ? Orange : Dim, 0.5f);
+		for (int32 I = 1; I < 5; ++I) { Rect(FLinearColor(HBone.R, HBone.G, HBone.B, 0.6f), TX + TW + 2, TY + TH * I / 5.f, 6, 1.5f); }   // rysky vně skla
+		Icon(TEXT("dust"), TX + TW + 12, TY + TH - 104, 40, HBone);
+		Text(FString::Printf(TEXT("%.1f/%.0f kg"), Eco->GetInventory(), InvCap), TX + TW + 12, TY + TH - 26, InvFill >= 1.f ? HAmber : HBone, 0.62f);
+		Text(Eco->bDriving ? (InvFill >= 1.f ? TEXT("PLN\u00dd!") : TEXT("Z\u00c1SOBN\u00cdK")) : InvFill >= 1.f ? TEXT("PLN\u00c1! vysyp") : TEXT("PRACH"), TX + TW + 12, TY + TH - 48, InvFill >= 1.f ? HAmber : HCyanDim * 1.6f, 0.5f);
 	}
 
 	// Chitin (nad penězi): měna na vylepšení věží
@@ -1012,8 +1112,8 @@ void ALunarHUD::DrawHUD()
 	{
 		const FString Cs = FString::Printf(TEXT("%d"), Eco->Chitin);
 		const float CWd = TextW(Cs, 0.9f);
-		Box(Panel, W - 92 - CWd, 580, CWd + 60, 42, 10.f);
-		Icon(TEXT("chitin"), W - 70, 584, 34);
+		HoloPanel(W - 92 - CWd, 580, CWd + 60, 42, FString(), HViolet);
+		Icon(TEXT("chitin"), W - 70, 584, 34, HViolet);
 		Text(Cs, W - 78 - CWd, 586, FLinearColor(0.78f, 0.6f, 1.f), 0.9f);
 	}
 
@@ -1021,25 +1121,23 @@ void ALunarHUD::DrawHUD()
 	{
 		const FString M = FString::Printf(TEXT("%.0f"), Eco->GetCredits());
 		const float MW = TextW(M, 1.3f);
-		Box(Panel, W - 116 - MW, 628, MW + 84, 56, 12.f);
-		Icon(TEXT("coin"), W - 78, 636, 40);
-		Text(M, W - 90 - MW, 635, Gold, 1.3f);
+		HoloPanel(W - 116 - MW, 628, MW + 84, 56, TEXT("KREDITY"), HAmber);
+		Icon(TEXT("coin"), W - 78, 636, 40, HAmber);
+		Text(M, W - 90 - MW, 635, HAmber, 1.3f);
 	}
 
 	// Controls (right side)
 	{
 		struct FKeyHint { const TCHAR* Key; const TCHAR* Label; };
 		static const FKeyHint Hints[] = { { TEXT("LMB"), TEXT("Vysav\u00e1n\u00ed") }, { TEXT("E"), TEXT("Stanice") }, { TEXT("Tab"), TEXT("St\u00e1vat") }, { TEXT("X"), TEXT("Tanker") }, { TEXT("M"), TEXT("Mapa") }, { TEXT("V"), TEXT("Otřít hledí") }, { TEXT("C"), TEXT("Fotoaparát") }, { TEXT("G"), TEXT("Prachová clona") } };
-		float Y = 190.f;
-		Box(Panel, W - 196, 180, 164, static_cast<float>(UE_ARRAY_COUNT(Hints)) * 38.f + 14.f, 12.f);
+		float Y = 192.f;
+		HoloPanel(W - 196, 180, 164, static_cast<float>(UE_ARRAY_COUNT(Hints)) * 30.f + 18.f, TEXT("OVLÁDÁNÍ"));
 		for (const FKeyHint& H : Hints)
 		{
-			const float KW = FMath::Max(34.f, TextW(H.Key, 0.6f) + 16.f);
-			Text(H.Label, W - 40 - 50 - TextW(H.Label, 0.55f), Y + 6, Dim, 0.55f);
-			Box(FLinearColor(0.25f, 0.28f, 0.32f), W - 40 - KW, Y + 3, KW, 30, 7.f); // klávesa s hranou
-			Box(Light, W - 40 - KW, Y, KW, 30, 7.f);
-			Text(H.Key, W - 40 - KW * 0.5f - TextW(H.Key, 0.6f) * 0.5f, Y + 4, Dark, 0.6f);
-			Y += 38.f;
+			const float KW = FMath::Max(22.f, TextW(H.Key, 0.5f) + 12.f);
+			Text(H.Label, W - 44 - KW - 8 - TextW(H.Label, 0.5f), Y + 3, HCyan * 0.85f, 0.5f);
+			HoloKey(W - 44 - KW, Y, H.Key, 0.5f);
+			Y += 30.f;
 		}
 	}
 
@@ -1056,13 +1154,12 @@ void ALunarHUD::DrawHUD()
 		const FString Tm = FString::Printf(TEXT("%d:%02d"), Sec / 60, Sec % 60);
 		const FString Ex = bNight ? FString::Printf(TEXT("pavouci %d"), DN->GetEnemiesAlive()) : bDusk ? FString(TEXT("brzy vylezou!")) : FString();
 		const float SW = 360.f + (Ex.IsEmpty() ? 0.f : 120.f), DX = MidX - SW * 0.5f, DY = 70.f;
-		Box(Panel, DX, DY, SW, 30, 8.f);
-		Rect(PhC, DX + 8, DY + 27, SW - 16, 2);
+		HoloPanel(DX, DY, SW, 30, FString(), PhC);
+		Rect(PhC, DX + 10, DY + 26, SW - 20, 1.5f);
 		Text(PhS, DX + 12, DY + 4, PhC, 0.6f);
 		Text(Tm, DX + 128, DY + 5, Light, 0.55f);
-		Text(TEXT("ZÁKLADNA"), DX + 192, DY + 7, Dim, 0.45f);
-		Rect(Border, DX + 262, DY + 11, 86, 8);
-		Rect(HP > 0.5f ? Green : Red, DX + 262, DY + 11, 86 * HP, 8);
+		Text(TEXT("ZÁKLADNA"), DX + 192, DY + 7, HCyanDim * 1.6f, 0.45f);
+		HoloBar(DX + 262, DY + 11, 86, 8, HP, HP > 0.5f ? Green : Red, 0.f, 5.f);
 		if (!Ex.IsEmpty()) { Text(Ex, DX + 362, DY + 6, bNight ? Light : FLinearColor(1.f, 0.45f, 0.25f), 0.5f); }
 		if (DN->ReportLeft > 0.f && Eco->StationMenu == 0) // ranní protokol směny: CRT výpis, řádky se tisknou postupně (účtenka noci + co viděl počítač stanice)
 		{
@@ -1079,7 +1176,7 @@ void ALunarHUD::DrawHUD()
 			const float Age = 14.f - DN->ReportLeft, Out = FMath::Clamp(DN->ReportLeft / 0.5f, 0.f, 1.f);
 			const float RW = 330.f, RH = 74.f + Ls.Num() * 21.f + 30.f, RX = 32.f, RY = FMath::Max(162.f, MsgBottom);
 			const float On = FMath::Clamp(Age / 0.3f, 0.f, 1.f) * Out;
-			Shadow(RX, RY, RW, RH * On); Box(Panel, RX, RY, RW, RH * On, 12.f);
+			HoloPanel(RX, RY, RW, RH * On, TEXT("PROTOKOL"), HAmber);
 			if (On >= 1.f)
 			{
 				const FLinearColor Am(1.f, 0.62f, 0.16f), Ph(0.95f, 0.86f, 0.62f), Bad(1.f, 0.3f, 0.15f);
@@ -1210,24 +1307,23 @@ void ALunarHUD::DrawHUD()
 			if (PMe->IsBuilding())
 			{
 				const float BW = 6 * 118 + 12;
-				Box(Panel, PX, 586, BW, 34, 10.f);
-				Rect(Orange, PX + 10, 594, 4, 18);
+				HoloPanel(PX, 586, BW, 34, TEXT("STAVBA"), HAmber);
+				Rect(HAmber, PX + 10, 594, 3, 18);
 				Text(Eco->BuildItem >= 5 ? FString(TEXT("LMB postavit věž   R otočit   PMB na věž = zbourat (cena zpět)   Q konec")) : Eco->BuildItem == 4 ? (Eco->RobotStock > 0 ? FString::Printf(TEXT("Robot (v invent\u00e1\u0159i %d, zdarma): zami\u0159 na prachov\u00fd kontejner, LMB p\u0159idat, PMB odebrat   Q konec"), Eco->RobotStock) : FString::Printf(TEXT("Robot (%.0f kr): zami\u0159 na prachov\u00fd kontejner, LMB p\u0159idat, PMB odebrat   Q konec"), LunarRobot::PriceFor(ALunarRobots::Owned(GetWorld(), Eco->RobotStock)))) : FString(TEXT("LMB polo\u017eit (dr\u017e a t\u00e1hni)   R oto\u010dit   PMB zbourat   Q konec")), PX + 24, 594, Light, 0.5f);
 				if (Eco->BuildCount > 0) // součet ceny nad ukazatelem
 				{
 					const FString Info = FString::Printf(TEXT("%d ks = %.0f kr%s"), Eco->BuildCount, Eco->BuildCost, Eco->BuildNote.IsEmpty() ? TEXT("") : *(FString(TEXT("  -  ")) + Eco->BuildNote));
-					Box(Panel, PX, 544, BW, 36, 10.f);
+					HoloPanel(PX, 544, BW, 36, FString(), Eco->bBuildOk ? Green : Red);
 					Text(Info, PX + 16, 550, Eco->bBuildOk ? Green : Red, 0.7f);
 				}
 			}
-			else if (PMe->IsCarrying()) { Box(Panel, PX, 586, 6 * 118 + 12, 34, 10.f); Rect(Orange, PX + 10, 594, 4, 18); Text(TEXT("Tanker (a\u017e 5 kg) v n\u00e1ru\u010di: LMB polo\u017e\u00ed na p\u00e1s, X schov\u00e1"), PX + 24, 594, Light, 0.5f); }
+			else if (PMe->IsCarrying()) { HoloPanel(PX, 586, 6 * 118 + 12, 34, TEXT("TANKER"), HAmber); Rect(HAmber, PX + 10, 594, 3, 18); Text(TEXT("Tanker (a\u017e 5 kg) v n\u00e1ru\u010di: LMB polo\u017e\u00ed na p\u00e1s, X schov\u00e1"), PX + 24, 594, Light, 0.5f); }
 		}
 		const AMyProjectCharacter* HMe = Cast<AMyProjectCharacter>(PC->GetPawn());
 		if (HMe && HMe->IsDriving()) // ve vozidle: ovládání místo nástrojů
 		{
-			Box(Panel, PX, 626, 6 * 118 + 12, 56, 12.f);
-			Box(Chip, PX + 7, 633, 42, 42, 9.f);
-			Icon(TEXT("veh_sweeper"), PX + 8, 634, 40);
+			HoloPanel(PX, 626, 6 * 118 + 12, 56, TEXT("VOZIDLO"), HAmber);
+			Icon(TEXT("veh_sweeper"), PX + 8, 634, 40, HBone);
 			Text(Eco->VehDef().Name, PX + 58, 632, Orange, 0.6f);
 			Text(TEXT("W/S jízda   A/D zatáčení   LMB sání   E u kontejneru vysypat, jinde vystoupit"), PX + 58, 656, Light, 0.48f);
 		}
@@ -1236,17 +1332,20 @@ void ALunarHUD::DrawHUD()
 			// lišta: 1 a 2 úklid, 3 páčidlo (vždy), 4 střelná zbraň (vybavená v inventáři)
 			const float HX0 = Canvas->SizeX / S * 0.5f - 412.f;
 			const int32 Hand = HMe ? HMe->GetHand() : 0, Gun = LunarWeapons::Equipped(Eco);
+			auto Slot = [&](float SlX, float SlY, bool bOn, int32 Num, const TCHAR* Ic, const FString& Name, float Sc) // holo dlaždice: aktivní jantarová s výplní a závorkami
+			{
+				HoloPanel(SlX, SlY, 200, 56, FString(), bOn ? HAmber : HCyan, bOn ? 1.f : 0.85f);
+				if (bOn) { Rect(FLinearColor(HAmber.R, HAmber.G, HAmber.B, 0.14f), SlX + 2, SlY + 2, 196, 52); Rect(HAmber, SlX + 10, SlY + 52, 180, 2); }
+				if (Ic) { Icon(Ic, SlX + 8, SlY + 8, 40, bOn ? HAmber : HBone); }
+				HoloKey(SlX + 58, SlY + 5, FString::FromInt(Num), 0.42f, bOn);
+				Text(Name, SlX + 58, SlY + 27, bOn ? HAmber : (Ic ? HBone : HBoneDim), Sc);
+			};
 			for (int32 I = 2; I < 4; ++I)
 			{
 				const bool bOn = Hand == I - 1 && (I == 2 || Gun > 0);
 				const float SlX = HX0 + I * 208, SlY = 626;
 				const int32 Wp = I == 2 ? 0 : Gun;
-				Box(bOn ? Orange : Panel, SlX, SlY, 200, 56, 12.f);
-				if (!bOn) { Frame(Border, SlX, SlY, 200, 56, 12.f); }
-				Box(Chip, SlX + 7, SlY + 7, 42, 42, 9.f);
-				if (I == 2 || Gun > 0) { Icon(LunarWeapons::Defs[Wp].Icon, SlX + 8, SlY + 8, 40); }
-				Text(FString::Printf(TEXT("%d"), I + 1), SlX + 58, SlY + 6, bOn ? Dark : Dim, 0.5f);
-				Text(I == 2 || Gun > 0 ? FString(LunarWeapons::Defs[Wp].Name) : FString(TEXT("(bez zbraně)")), SlX + 58, SlY + 25, bOn ? Dark : (I == 2 || Gun > 0 ? Light : Dim), 0.58f);
+				Slot(SlX, SlY, bOn, I + 1, I == 2 || Gun > 0 ? LunarWeapons::Defs[Wp].Icon : nullptr, I == 2 || Gun > 0 ? FString(LunarWeapons::Defs[Wp].Name) : FString(TEXT("(bez zbraně)")), 0.58f);
 			}
 			for (int32 I = 0; I < 2; ++I) // jen dva nástroje u sebe (slot 1 a 2)
 			{
@@ -1254,12 +1353,7 @@ void ALunarHUD::DrawHUD()
 				const bool bOn = T >= 0 && Eco->ActiveTool == T && HMe && HMe->GetTool() == 0 && Hand == 0;
 				const float SlX = HX0 + I * 208, SlY = 626;
 				static const TCHAR* const SlotIco[LunarTools::Count] = { TEXT("tool_0"), TEXT("tool_1"), TEXT("tool_2"), TEXT("tool_3"), TEXT("tool_4"), TEXT("tool_5"), TEXT("tool_6") };
-				Box(bOn ? Orange : Panel, SlX, SlY, 200, 56, 12.f);
-				if (!bOn) { Frame(Border, SlX, SlY, 200, 56, 12.f); }
-				Box(Chip, SlX + 7, SlY + 7, 42, 42, 9.f);
-				if (T >= 0) { Icon(SlotIco[T], SlX + 8, SlY + 8, 40); }
-				Text(FString::Printf(TEXT("%d"), I + 1), SlX + 58, SlY + 6, bOn ? Dark : Dim, 0.5f);
-				Text(T >= 0 ? FString(LunarTools::Defs[T].Name) : FString(TEXT("(pr\u00e1zdn\u00fd)")), SlX + 58, SlY + 25, bOn ? Dark : (T >= 0 ? Light : Dim), 0.62f);
+				Slot(SlX, SlY, bOn, I + 1, T >= 0 ? SlotIco[T] : nullptr, T >= 0 ? FString(LunarTools::Defs[T].Name) : FString(TEXT("(pr\u00e1zdn\u00fd)")), 0.62f);
 			}
 		}
 	}
@@ -1419,11 +1513,13 @@ void ALunarHUD::DrawHUD()
 	if (!Eco->IsShopOpen())
 	{
 		const float CX = Canvas->SizeX * 0.5f, CY = Canvas->SizeY * 0.5f;
-		const FLinearColor Cross(0.91f, 0.91f, 0.93f, 0.8f);
-		DrawRect(Cross, CX - 12, CY - 1, 8, 2);
-		DrawRect(Cross, CX + 4, CY - 1, 8, 2);
-		DrawRect(Cross, CX - 1, CY - 12, 2, 8);
-		DrawRect(Cross, CX - 1, CY + 4, 2, 8);
+		const float Sc = Canvas->SizeY / 720.f;   // holo zaměřovač: čtyři kostěné rysky s mezerou a tyrkysová tečka
+		const FLinearColor Cross(HBone.R, HBone.G, HBone.B, 0.85f);
+		DrawRect(Cross, CX - 13 * Sc, CY - 1 * Sc, 7 * Sc, 2 * Sc);
+		DrawRect(Cross, CX + 6 * Sc, CY - 1 * Sc, 7 * Sc, 2 * Sc);
+		DrawRect(Cross, CX - 1 * Sc, CY - 13 * Sc, 2 * Sc, 7 * Sc);
+		DrawRect(Cross, CX - 1 * Sc, CY + 6 * Sc, 2 * Sc, 7 * Sc);
+		DrawRect(FLinearColor(HCyan.R, HCyan.G, HCyan.B, 0.9f), CX - 1.5f * Sc, CY - 1.5f * Sc, 3 * Sc, 3 * Sc);
 	}
 
 	// Popisky stanic a základny ve světě (místo TextRender, který neumí české znaky): velikost podle vzdálenosti, schované za zdí

@@ -275,27 +275,27 @@ void ALunarPower::Draw(ALunarHUD* H)
 	const APawn* Me = PC ? PC->GetPawn() : nullptr;
 	const ALunarPlanet* Pl = PwPlanet(GetWorld());
 	if (!C || !Eco || !Me || !Pl || !bLoaded || Eco->StationMenu != 0) { return; }
-	const float S = C->SizeY / 720.f;
-	UFont* F = ALunarHUD::TermFont();
 	const double Cap = LunarPower::EnergyCap(Eco), O2Cap = LunarPower::O2Cap(Eco);
 	const bool bLow = Eco->Energy < Cap * 0.15 || Eco->BaseO2 < 1.5;
 	if (Pl->IsInBase(Me->GetActorLocation()) || bLow) // malý panel nad nádrží: elektřina a kyslík základny
 	{
-		const float X = 40.f * S, Y = 404.f * S;
-		H->DrawRect(FLinearColor(0.02f, 0.015f, 0.01f, 0.78f), X, Y, 250.f * S, 52.f * S);
+		const float X = 40.f, Y = 404.f;   // holo panel nad nádrží (720p)
 		const double Net = Gen - Load;
-		const FLinearColor Amber(1.f, 0.62f, 0.16f), Red(1.f, 0.25f, 0.15f), Blue(0.4f, 0.75f, 1.f);
-		H->DrawText(FString::Printf(TEXT("PROUD %5.1f/%.0f kWh  %+.1f kW"), Eco->Energy, Cap, Net), Eco->bPowerOut || Eco->Energy < Cap * 0.15 ? Red : Amber, X + 8.f * S, Y + 4.f * S, F, 0.45f * S);
-		H->DrawText(FString::Printf(TEXT("KYSLÍK %4.1f/%.0f kg%s"), Eco->BaseO2, O2Cap, bRefining ? TEXT("  rafinérie jede") : TEXT("")), Eco->BaseO2 < 1.5 ? Red : Blue, X + 8.f * S, Y + 27.f * S, F, 0.45f * S);
+		const bool bPwLow = Eco->bPowerOut || Eco->Energy < Cap * 0.15, bO2Low = Eco->BaseO2 < 1.5;
+		H->HoloPanel(X, Y, 250.f, 52.f, TEXT("ZÁKLADNA"), bPwLow || bO2Low ? ALunarHUD::HDanger : ALunarHUD::HCyan);
+		H->HoloText(TEXT("PROUD"), X + 10.f, Y + 5.f, ALunarHUD::HCyanDim, 0.42f);
+		H->HoloBar(X + 62.f, Y + 9.f, 70.f, 6.f, static_cast<float>(Eco->Energy / FMath::Max(Cap, 1.0)), bPwLow ? ALunarHUD::HDanger : ALunarHUD::HAmber, 0.f, 5.f);
+		H->HoloText(FString::Printf(TEXT("%.1f kWh %+.1f kW"), Eco->Energy, Net), X + 140.f, Y + 4.f, bPwLow ? ALunarHUD::HDanger : ALunarHUD::HBone, 0.42f);
+		H->HoloText(TEXT("KYSLÍK"), X + 10.f, Y + 27.f, ALunarHUD::HCyanDim, 0.42f);
+		H->HoloBar(X + 62.f, Y + 31.f, 70.f, 6.f, static_cast<float>(Eco->BaseO2 / FMath::Max(O2Cap, 1.0)), bO2Low ? ALunarHUD::HDanger : ALunarHUD::HCyan, 0.f, 5.f);
+		H->HoloText(FString::Printf(TEXT("%.1f kg%s"), Eco->BaseO2, bRefining ? TEXT("  rafinérie") : TEXT("")), X + 140.f, Y + 26.f, bO2Low ? ALunarHUD::HDanger : ALunarHUD::HBone, 0.42f);
 	}
 	FString Prompt;
 	if (bNear) { Prompt = TEXT("[E] ENERGIE"); }
 	else if (FVector::Dist(Me->GetActorLocation(), RoomTf.TransformPosition(FVector(-60.f, -560.f, 100.f))) < 230.f) { Prompt = TEXT("[E] vysypat prach do rafinérie (kyslík)"); }
 	if (!Prompt.IsEmpty())
 	{
-		float TW = 0.f, TH = 0.f; C->StrLen(F, Prompt, TW, TH); TW *= 0.6f * S;
-		H->DrawRect(FLinearColor(0.02f, 0.015f, 0.01f, 0.8f), C->SizeX * 0.5f - TW * 0.5f - 12.f * S, C->SizeY * 0.62f - 6.f * S, TW + 24.f * S, 34.f * S);
-		H->DrawText(Prompt, FLinearColor(1.f, 0.62f, 0.16f), C->SizeX * 0.5f - TW * 0.5f, C->SizeY * 0.62f, F, 0.6f * S);
+		H->HoloPrompt(Prompt);   // holo výzva (LunarHUD::HoloPrompt)
 	}
 }
 

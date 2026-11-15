@@ -362,10 +362,7 @@ void ALunarVault::Tick(float Dt)
 
 void ALunarVault::DrawPrompt(ALunarHUD* H, const FString& Text) const
 {
-	UCanvas* C = H->GetCv(); const float S = C->SizeY / 720.f; UFont* F = ALunarHUD::TermFont();
-	float TW = 0.f, TH = 0.f; C->StrLen(F, Text, TW, TH); TW *= 0.6f * S;
-	H->DrawRect(FLinearColor(0.02f, 0.015f, 0.01f, 0.8f), C->SizeX * 0.5f - TW * 0.5f - 12.f * S, C->SizeY * 0.62f - 6.f * S, TW + 24.f * S, 34.f * S);
-	H->DrawText(Text, FLinearColor(1.f, 0.62f, 0.16f), C->SizeX * 0.5f - TW * 0.5f, C->SizeY * 0.62f, F, 0.6f * S);
+	H->HoloPrompt(Text);   // holo výzva (LunarHUD::HoloPrompt)
 }
 
 bool ALunarVault::Draw(ALunarHUD* H)

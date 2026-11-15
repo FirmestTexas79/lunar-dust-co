@@ -20,6 +20,20 @@ public:
 	static void Achieve(int32 Id);
 	/** Písmo celé hry: VT323 (terminál, plná čeština) z UI/Fonts za běhu (30 px). Bez souboru záložní Roboto. */
 	static class UFont* TermFont();
+	// ---------- HOLO-KRONIKA (styl HUD od 15. 11.): Queen's Domain + hologram hledí ----------
+	// Kostěné rohové závorky s nýty a kusové dílkové ukazatele (QD), pod nimi tyrkysové sklo projekce s řádkováním,
+	// horní zářící hranou a jemným mihotáním (hledí skafandru). Souřadnice v 720p (kreslí se × výška/720).
+	static const FLinearColor HCyan, HCyanDim, HBone, HBoneDim, HAmber, HDanger, HGlass, HViolet;
+	/** Skleněný panel s rohovými závorkami; Tag = malý štítek nad horní hranou (např. „ŽIVOTNÍ FUNKCE“). */
+	void HoloPanel(float X, float Y, float W, float H, const FString& Tag = FString(), const FLinearColor& Acc = HCyan, float A = 1.f);
+	/** Dílkový ukazatel (QD): plné dílky v barvě C, prázdné tmavé, stopa (Trail) kostěná, ryska na čele. */
+	void HoloBar(float X, float Y, float W, float H, float Fill, const FLinearColor& C, float Trail = 0.f, float Seg = 7.f);
+	/** Klávesa v kostěném rámečku; vrací šířku. */
+	float HoloKey(float X, float Y, const FString& Key, float Scale = 0.5f, bool bLit = false);
+	/** Výzva [E] uprostřed pod zaměřovačem (holo pruh). */
+	void HoloPrompt(const FString& Prompt, const FLinearColor& C = HAmber);
+	void HoloText(const FString& T, float X, float Y, const FLinearColor& C, float Scale);
+	float HoloTextW(const FString& T, float Scale);
 	/** Plátno pro cizí překryvy (konec hry, sklep): AHUD::Canvas je chráněné. */
 	class UCanvas* GetCv() const { return Canvas; }
 

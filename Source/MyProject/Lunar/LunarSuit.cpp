@@ -122,12 +122,8 @@ void ALunarSuit::Draw(ALunarHUD* H)
 {
 	UCanvas* C = H ? H->GetCv() : nullptr;
 	if (!C || !bNear) { return; }
-	const float S = C->SizeY / 720.f;
 	const FString Prompt = TEXT("[E] SKAFANDR");
-	UFont* F = ALunarHUD::TermFont();
-	float TW = 0.f, TH = 0.f; C->StrLen(F, Prompt, TW, TH); TW *= 0.6f * S;
-	H->DrawRect(FLinearColor(0.02f, 0.015f, 0.01f, 0.8f), C->SizeX * 0.5f - TW * 0.5f - 12.f * S, C->SizeY * 0.62f - 6.f * S, TW + 24.f * S, 34.f * S);
-	H->DrawText(Prompt, FLinearColor(1.f, 0.62f, 0.16f), C->SizeX * 0.5f - TW * 0.5f, C->SizeY * 0.62f, F, 0.6f * S);
+	H->HoloPrompt(Prompt);   // holo výzva (LunarHUD::HoloPrompt)
 }
 
 void ALunarSuit::TestLayout()
