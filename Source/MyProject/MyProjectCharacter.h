@@ -233,8 +233,15 @@ public:
 	/** V ruce: 0 úklidový nástroj, 1 páčidlo, 2 střelná zbraň. */
 	int32 GetHand() const { return Hand; }
 	void TestHand(int32 NewHand) { RequestHand(NewHand); }
-	/** Test: páčidlo zamrzne ve fázi švihu P (0..1), P < 0 = zpět normálně. */
-	void TestMelee(float P) { bMeleeHold = P >= 0.f; MeleeT = bMeleeHold ? 0.4f * (1.f - P) : 0.f; }
+	/** Test: páčidlo zamrzne ve fázi švihu P (0..1: nápřah, úder, dojezd, zotavení), P < 0 = zpět normálně. */
+	void TestMelee(float P);
+	/** Výpad páčidlem (PMB + směr): krátká nezranitelnost, pavouk při kousnutí mine. */
+	bool IsDodging() const { return IFrameT > 0.f; }
+	/** Test: výpad 0 vpřed, 1 vpravo, 2 vzad; švih 0 lehký, 1 nabitý. */
+	void TestLunge(int32 Kind) { StartLunge(Kind); }
+	void TestSwing(bool bCharged) { StartSwing(bCharged ? 3 : 0); if (bCharged) { SwT = 0.f; Sw = ESwing::Strike; SwCharge = 1.f; } }
+	FString SwingState() const { static const TCHAR* N[] = { TEXT("-"), TEXT("wind"), TEXT("charge"), TEXT("strike"), TEXT("follow"), TEXT("recover"), TEXT("bounce") }; return FString::Printf(TEXT("%s c%d t%d"), N[static_cast<int32>(Sw)], Combo, SwType); }
+	float GetReload() const { return ReloadT; }
 private:
 	TWeakObjectPtr<AEnemyUnit> Jumpers[3];
 	bool bCine = false;
@@ -244,6 +251,20 @@ private:
 	int32 Hand = 0, HandNext = 0;
 	float HandT = -1.f, GunCool = 0.f, MeleeT = 0.f, Recoil = 0.f, RamCool = 0.f;
 	bool bMeleeHold = false;
+	// páčidlo s váhou: nápřah (pomalý rozjezd), úder (zrychluje), zásah (zastavení obrazu), dojezd s přejetím, zotavení.
+	// SwType: 0 forhend, 1 bekhend, 2 těžký třetí švih komba, 3 nabitý úder nad hlavou, 4 výpad (PMB + směr)
+	enum class ESwing : uint8 { None, Wind, Charge, Strike, Follow, Recover, Bounce };
+	ESwing Sw = ESwing::None;
+	float SwT = 0.f, SwCharge = 0.f, LungeCool = 0.f, IFrameT = 0.f, LungeT = -1.f, ReloadT = -1.f;
+	int32 Combo = 0, SwType = 0, LungeKind = 0, RivetN = 0;
+	bool bSwQueued = false;
+	FVector LungeDir = FVector::ZeroVector;
+	FRotator CamKick = FRotator::ZeroRotator;
+	double HitStopEnd = 0.0;
+	void StartSwing(int32 Type);
+	void StartLunge(int32 Kind);
+	void SwingHit();
+	void PoseCrowbar(FVector& Loc, FRotator& Rot) const;
 	UPROPERTY() UStaticMeshComponent* WeaponMesh = nullptr;
 	void RequestHand(int32 NewHand);
 	void TickCombat(class APlayerController* PC, class ULunarEconomySubsystem* Eco, float Dt, bool bCanAct);

@@ -19,7 +19,7 @@
 namespace LunarShop
 {
 	const FItem Items[Count] = {
-		{ TEXT("Náboje (40 ks)"), TEXT("ammo"), 40, 400.0 },
+		{ TEXT("Náboje (12 ks)"), TEXT("ammo"), 12, 600.0 },
 		{ TEXT("Lékárnička"), TEXT("medkit"), 1, 900.0 },
 		{ TEXT("Prášky na hlavu"), TEXT("pills"), 1, 1500.0 },
 		{ TEXT("Káva"), TEXT("coffee"), 1, 80.0 },
@@ -191,6 +191,12 @@ bool ALunarVending::Use(const FVector& P)
 	if (Eco->GetCredits() < It.Price)
 	{
 		Eco->ShowMessage(FText::FromString(FString::Printf(TEXT("Automat chce %.0f kr. Máš %.0f."), It.Price, Eco->GetCredits())), 2.5f);
+		LunarAudio::Play2D(this, TEXT("SFX_Clunk"), 0.3f, 0.6f);
+		return true;
+	}
+	if (Offer == 0 && LunarShop::Ammo(Eco) + It.Amount > LunarShop::MaxAmmo)
+	{
+		Eco->ShowMessage(FText::FromString(FString::Printf(TEXT("Víc nábojů neuneseš (nejvýš %d, máš %d)."), LunarShop::MaxAmmo, LunarShop::Ammo(Eco))), 2.5f);
 		LunarAudio::Play2D(this, TEXT("SFX_Clunk"), 0.3f, 0.6f);
 		return true;
 	}

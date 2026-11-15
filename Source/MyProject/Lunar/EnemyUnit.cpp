@@ -88,6 +88,9 @@ bool AEnemyUnit::TakeHit(float Damage)
 {
 	if (bDead) { return true; }
 	if (bQueen && QState == EQueen::Rear) { Damage *= 1.5f; } // vzepnutá královna má odkryté břicho
+	if (Atk == EAtk::Recover) { Damage *= 1.5f; }               // po výpadu je odkrytý
+	if (bGuardMode && !bQueen) { Aggro(true); }                  // rána zdálky = vytažení (a sousedé přiběhnou)
+	if (!bGuardMode && Kind == ESpiderKind::Spider && !bHunt) { bHunt = true; HuntLost = 0.f; }
 	Health -= Damage;
 	if (bQueen && MaxHealth > 0.f && Health > 0.f && Health / MaxHealth < QNextStag && QState != EQueen::Charge) // každých 15 %: vzepne se
 	{
@@ -239,6 +242,128 @@ void AEnemyUnit::InitGuard(ALunarNest* N, bool bInQueen)
 }
 
 // stráž: hráč blízko hnízda = pronásledovat a kousat, jinak se toulat kolem líhní
+// ---------- souboj zblízka: žetony útočníků (nejvýš 3), telegrafovaný útok, kroužení ----------
+static TArray<TWeakObjectPtr<AEnemyUnit>> GAttackers;
+
+static void PurgeAttackers(const UWorld* W)
+{
+	GAttackers.RemoveAll([W](const TWeakObjectPtr<AEnemyUnit>& P) { const AEnemyUnit* E = P.Get(); return !E || E->GetWorld() != W || E->IsDead() || E->Health <= 0.f; });
+}
+
+bool AEnemyUnit::Claim()
+{
+	PurgeAttackers(GetWorld());
+	const double Now = GetWorld()->GetTimeSeconds();
+	GAttackers.RemoveAll([Now](const TWeakObjectPtr<AEnemyUnit>& P) { return Now - P->MeleeSeen > 0.5; }); // přestal bojovat (utekl, ztratil stopu)
+	if (bToken && GAttackers.Contains(this)) { return true; }
+	bToken = GAttackers.Num() < MaxAttackers;
+	if (bToken) { GAttackers.Add(this); }
+	return bToken;
+}
+
+void AEnemyUnit::Release() { GAttackers.Remove(this); bToken = false; }
+
+void AEnemyUnit::Attackers(const UWorld* W, TArray<AEnemyUnit*>& Out)
+{
+	PurgeAttackers(W);
+	const double Now = W->GetTimeSeconds();
+	for (const TWeakObjectPtr<AEnemyUnit>& P : GAttackers) { if (Now - P->MeleeSeen < 0.5) { Out.Add(P.Get()); } }
+}
+
+FString AEnemyUnit::CombatName() const
+{
+	switch (Kind)
+	{
+	case ESpiderKind::Jumper: return TEXT("SKÁKAČ");
+	case ESpiderKind::Lantern: return TEXT("SVĚTLUŠKA");
+	case ESpiderKind::Queen: return TEXT("KRÁLOVNA SNOVAČŮ");
+	default: return bGuardMode ? TEXT("STRÁŽNÝ SNOVAČ") : TEXT("SNOVAČ");
+	}
+}
+
+void AEnemyUnit::Stagger(float Secs)
+{
+	if (bQueen || bDead) { return; }
+	StunT = FMath::Max(StunT, Secs); Atk = EAtk::None; AtkT = 0.f; AtkCool = FMath::Max(AtkCool, 0.4f);
+}
+
+void AEnemyUnit::Aggro(bool bCall)
+{
+	const bool bWas = bAggro;
+	bAggro = true; AggroLost = 0.f;
+	if (!bWas) { LunarAudio::PlayAt(this, TEXT("SFX_Chitin"), GetActorLocation(), 1.f, 3500.f, 1.3f); }
+	if (!bCall) { return; }
+	for (AEnemyUnit* O : TActorRange<AEnemyUnit>(GetWorld()))
+	{
+		if (O != this && O->bGuardMode && !O->bAggro && O->GuardNest == GuardNest && FVector::Dist(O->GetActorLocation(), GetActorLocation()) < 700.0) { O->Aggro(false); }
+	}
+}
+
+bool AEnemyUnit::TickMelee(float Dt, const FVector& Pos, const FVector& Up, AMyProjectCharacter* Ch, bool& bHold)
+{
+	MeleeSeen = GetWorld()->GetTimeSeconds();
+	SpeedMul = 1.f;
+	const FVector Me = Ground(Ch->GetActorLocation());
+	FVector To = Me - Pos; To -= Up * FVector::DotProduct(To, Up);
+	const float D = static_cast<float>(To.Size());
+	const float R = FMath::Max(1.f, BaseScale / 0.6f);           // větší pavouk = delší dosah
+	AtkCool -= Dt; LungeCool -= Dt;
+	TPos = Me;
+	if (StunT > 0.f) { StunT -= Dt; Rear = FMath::FInterpTo(Rear, 0.f, Dt, 10.f); bHold = true; return true; }
+	if (Atk == EAtk::None && D > 1100.f * R) { Release(); Rear = FMath::FInterpTo(Rear, 0.f, Dt, 6.f); return false; } // ještě běží k hráči
+	const bool bTok = Claim();
+	const float WindDur = bLungeOnly ? 0.75f : 0.55f, StrikeDur = 0.22f, RecDur = bLungeOnly ? 0.55f : 0.8f;
+	switch (Atk)
+	{
+	case EAtk::Windup: // vztyčí se na předních nohách, v poslední čtvrtině bliká: teď uhni
+		bHold = true; AtkT += Dt; Rear = FMath::Min(1.f, AtkT / (WindDur * 0.6f));
+		if (AtkT > WindDur * 0.7f) { LunarVisual::HitFlash(this, FMath::Frac(AtkT * 12.f) < 0.5f); FlashLeft = 0.08f; }
+		if (AtkT >= WindDur)
+		{
+			Atk = EAtk::Strike; AtkT = 0.f; bAtkHit = false;
+			AtkDir = To.GetSafeNormal();
+			StrikeSpd = FMath::Clamp((D - 90.f * R) / StrikeDur, 500.f, 3400.f);
+			LunarAudio::PlayAt(this, TEXT("SFX_Hatch"), Pos, 0.8f, 2500.f, 0.7f);
+		}
+		return true;
+	case EAtk::Strike: // výpad rovně tam, kde hráč byl na konci nápřahu
+	{
+		AtkT += Dt; Rear = FMath::Max(0.f, 1.f - AtkT / StrikeDur);
+		SpeedMul = StrikeSpd / FMath::Max(Speed, 1.f); TPos = Ground(Pos + AtkDir * 1000.f);
+		const FVector Mouth = SpMouth(this, Kind, BaseScale, Pos, Up);
+		if (!bAtkHit && FVector::Dist(Mouth, Ch->GetActorLocation()) < 190.f * R)
+		{
+			bAtkHit = true;
+			if (!Ch->IsDodging()) { Ch->Bitten(bLungeOnly ? 0.15f : 0.25f, Pos); LunarAudio::PlayAt(this, TEXT("SFX_Bite"), Pos, 1.f, 3000.f); }
+		}
+		if (AtkT >= StrikeDur) { Atk = EAtk::Recover; AtkT = 0.f; }
+		return true;
+	}
+	case EAtk::Recover: // odkrytý, bere 1,5x
+		bHold = true; AtkT += Dt; Rear = 0.f;
+		if (AtkT >= RecDur) { Atk = EAtk::None; AtkT = 0.f; AtkCool = FMath::FRandRange(0.4f, 1.1f); bLungeOnly = false; }
+		return true;
+	default:
+		break;
+	}
+	Rear = FMath::FInterpTo(Rear, 0.f, Dt, 6.f);
+	auto StartWind = [&](bool bLunge) { Atk = EAtk::Windup; AtkT = 0.f; bLungeOnly = bLunge; LunarAudio::PlayAt(this, TEXT("SFX_Chitin"), Pos, 0.9f, 2500.f, bLunge ? 1.4f : 0.9f); };
+	if (bTok) // útočník: dojde k hráči a zaútočí
+	{
+		if (D < 330.f * R && AtkCool <= 0.f) { StartWind(false); bHold = true; }
+		else if (D < 200.f * R) { bHold = true; }
+		return true;
+	}
+	// ostatní krouží 5-6 m od hráče, syčí a občas jednorázově vyrazí
+	FVector Away = Pos - Me; Away -= Up * FVector::DotProduct(Away, Up);
+	const float Rr = 520.f * R + 60.f * FMath::Sin(Seed * 3.f);
+	TPos = Ground(Me + Away.GetSafeNormal().RotateAngleAxis(28.f * PatrolSgn, Up) * Rr);
+	HissT -= Dt;
+	if (HissT <= 0.f) { HissT = FMath::FRandRange(2.5f, 5.f); LunarAudio::PlayAt(this, TEXT("SFX_Chitin"), Pos, 0.5f, 2000.f, 1.7f); }
+	if (LungeCool <= 0.f && D < 760.f * R) { LungeCool = FMath::FRandRange(6.f, 11.f); StartWind(true); bHold = true; }
+	return true;
+}
+
 bool AEnemyUnit::TickGuard(float Dt, const FVector& Pos, const FVector& Up)
 {
 	ALunarNest* N = GuardNest.Get();
@@ -246,7 +371,17 @@ bool AEnemyUnit::TickGuard(float Dt, const FVector& Pos, const FVector& Up)
 	APawn* Me = GetWorld()->GetFirstPlayerController() ? GetWorld()->GetFirstPlayerController()->GetPawn() : nullptr;
 	BiteCool -= Dt;
 	TKind = ETarget::None;
-	if (Me && FVector::Dist(Me->GetActorLocation(), N->Center()) < N->AggroRadius() + 1500.0)
+	AMyProjectCharacter* MeCh = Cast<AMyProjectCharacter>(Me);
+	if (MeCh && !bQueen) // každá stráž si hráče všimne sama (hráč může vytáhnout jednu), zblízka svolá sousedy
+	{
+		const double DMe = FVector::Dist(Pos, Me->GetActorLocation());
+		const double See = (MeCh->bFlash ? 1500.0 : 1000.0) * (MeCh->bSprint ? 1.5 : 1.0) * LunarSuit::HearMul(GetWorld());
+		if (!bAggro && DMe < See && MeCh->DeathT < 0.f) { Aggro(true); }
+		const bool bFar = DMe > 4000.0 || FVector::Dist(Me->GetActorLocation(), N->Center()) > N->AggroRadius() + 3000.0 || MeCh->DeathT >= 0.f;
+		AggroLost = bAggro && bFar ? AggroLost + Dt : 0.f;
+		if (AggroLost > 3.f) { bAggro = false; Release(); Atk = EAtk::None; Rear = 0.f; TPos = FVector::ZeroVector; }
+	}
+	if (Me && (bQueen ? FVector::Dist(Me->GetActorLocation(), N->Center()) < N->AggroRadius() + 1500.0 : bAggro))
 	{
 		TPos = Ground(Me->GetActorLocation());
 		bool bQHold = false;
@@ -259,6 +394,7 @@ bool AEnemyUnit::TickGuard(float Dt, const FVector& Pos, const FVector& Up)
 			WebPos = Mouth; WebVel = (Me->GetActorLocation() + Me->GetVelocity() * Tf - Mouth) / Tf; WebT = 0.f; WebBot = -2; WebCool = QPhase >= 3 ? 2.5f : 4.f;
 			LunarAudio::PlayAt(this, TEXT("SFX_Web"), Pos, 1.f, 4000.f);
 		}
+		if (!bQueen && Kind != ESpiderKind::Jumper && MeCh) { TickMelee(Dt, Pos, Up, MeCh, bQHold); return bQHold; }
 		if (D < (bQueen ? 560.f : 250.f) && Kind != ESpiderKind::Jumper) // skákač nekouše (jen skáče na hledí): kousnutí hráče nadhazuje
 		{
 			if (BiteCool <= 0.f)
@@ -273,15 +409,22 @@ bool AEnemyUnit::TickGuard(float Dt, const FVector& Pos, const FVector& Up)
 		return false;
 	}
 	if (bBossOn) { bBossOn = false; BossMusicOn(false); QState = EQueen::Chase; SpeedMul = 1.f; for (FQBall& B : QBalls) { B.T = -1.f; } for (UStaticMeshComponent* M : QBallMesh) { M->SetVisibility(false); } } // hráč utekl od trůnu
-	WanderT -= Dt;
-	if (WanderT <= 0.f) // toulání kolem hnízda
+	Release();
+	// hlídka: chodí po kružnici kolem hnízda (každá stráž jiný poloměr a směr, takže se občas potkají), na zastávkách postojí
+	if (PatrolR <= 0.f)
 	{
-		WanderT = FMath::FRandRange(3.f, 6.f);
-		const FVector Tx = FVector::CrossProduct(N->Dir, FVector::ForwardVector).GetSafeNormal(), Ty = FVector::CrossProduct(N->Dir, Tx);
-		const float A = FMath::FRandRange(0.f, 2.f * PI), Rr = FMath::FRandRange(300.f, LunarNests::WebRadius[N->Tier] * 0.8f);
-		TPos = Ground(N->Center() + (Tx * FMath::Cos(A) + Ty * FMath::Sin(A)) * Rr);
+		PatrolR = FMath::FRandRange(0.4f, 0.85f) * LunarNests::WebRadius[N->Tier] + 250.f; PatrolA = FMath::FRandRange(0.f, 2.f * PI);
+		PatrolSgn = FMath::RandBool() ? 1.f : -1.f; WanderT = 0.f;
 	}
-	return FVector::Dist(Pos, TPos) < 220.0;
+	const FVector Tx = FVector::CrossProduct(N->Dir, FVector::ForwardVector).GetSafeNormal(), Ty = FVector::CrossProduct(N->Dir, Tx);
+	if (WanderT > 0.f) { WanderT -= Dt; return true; } // stojí na zastávce
+	if (TPos.IsZero() || FVector::Dist(Pos, TPos) < 230.0)
+	{
+		PatrolA += PatrolSgn * 0.55f;
+		if (FMath::FRand() < 0.25f) { WanderT = FMath::FRandRange(1.f, 3.f); }
+		TPos = Ground(N->Center() + (Tx * FMath::Cos(PatrolA) + Ty * FMath::Sin(PatrolA)) * PatrolR);
+	}
+	return false;
 }
 
 bool AEnemyUnit::TickQueen(float Dt, const FVector& Pos, const FVector& Up, APawn* Me, bool& bHold)
@@ -390,6 +533,10 @@ bool AEnemyUnit::TickHunt(float Dt, const FVector& Pos, bool& bHold)
 	if (!bHunt && D < Sight)
 	{
 		bHunt = true; HuntLost = 0.f; Path.Reset();
+		for (AEnemyUnit* O : TActorRange<AEnemyUnit>(GetWorld())) // sousedé do 7 m se přidají (kdo jde sám, dá se vytáhnout sám)
+		{
+			if (O != this && O->Kind == ESpiderKind::Spider && !O->bHunt && !O->bGuardMode && FVector::Dist(O->GetActorLocation(), Pos) < 700.0) { O->bHunt = true; O->HuntLost = 0.f; }
+		}
 		LunarAudio::PlayAt(this, TEXT("SFX_Chitin"), Pos, 1.f, 3500.f);
 		static double LastMsg = -100.0;
 		if (GetWorld()->GetTimeSeconds() - LastMsg > 20.0) { LastMsg = GetWorld()->GetTimeSeconds(); if (ULunarEconomySubsystem* E = GetWorld()->GetSubsystem<ULunarEconomySubsystem>()) { E->ShowMessage(FText::FromString(TEXT("Něco tě ve tmě ucítilo. Zhasni, schovej se, nebo bojuj.")), 4.f); } }
@@ -410,12 +557,7 @@ bool AEnemyUnit::TickHunt(float Dt, const FVector& Pos, bool& bHold)
 		return true;
 	}
 	TPos = Ground(Me);
-	BiteCool -= Dt;
-	if (D < 260.0)
-	{
-		bHold = true;
-		if (BiteCool <= 0.f) { BiteCool = 1.6f; Ch->Bitten(0.25f, Pos); LunarAudio::PlayAt(this, TEXT("SFX_Bite"), Pos, 1.f, 3000.f); }
-	}
+	TickMelee(Dt, Pos, (Pos - Pl->Center()).GetSafeNormal(), Ch, bHold);
 	return true;
 }
 
@@ -761,6 +903,7 @@ void AEnemyUnit::TickSpider(float Dt)
 	WebCool -= Dt;
 	TickWeb(Dt, SpMouth(this, Kind, BaseScale, Pos, Up));
 	if (Speed <= 0.f) { return; } // stojící pavouk z testu
+	if (MaxHealth <= 0.f) { MaxHealth = Health; }
 	if (Kind == ESpiderKind::Jumper && TickJumper(Dt, Pos, Up)) { return; }
 	const bool bJumper = Kind == ESpiderKind::Jumper;
 	bool bHold = false;
@@ -791,12 +934,13 @@ void AEnemyUnit::TickSpider(float Dt)
 	Repath -= Dt;
 	// ponytail: A* (až 7000 kroků) nejvýš jednou za 0,5 s na pavouka. Dřív se při nedosažitelném cíli (zavřená základna) plánovalo KAŽDÝ snímek
 	const bool bStale = Path.Num() == 0 || FVector::Dist(Path.Last(), GoalP) > 500.0;
-	if (!bChasePlayer && !bHunt && !bMarch && (Repath <= 0.f || (bStale && Repath < 2.f))) { PlanPath(GoalP); }
+	const bool bDirect = bChasePlayer || bHunt || bMarch || bAggro;   // za hráčem rovnou (A* jen k budovám a na hlídce)
+	if (!bDirect && (Repath <= 0.f || (bStale && Repath < 2.f))) { PlanPath(GoalP); }
 	while (PathI < Path.Num() - 1 && FVector::Dist(Pos, Path[PathI]) < 230.0) { ++PathI; }
-	const FVector Way = !bChasePlayer && !bHunt && !bMarch && Path.IsValidIndex(PathI) ? Path[PathI] : GoalP;
+	const FVector Way = !bDirect && Path.IsValidIndex(PathI) ? Path[PathI] : GoalP;
 	FVector Dir = Way - Pos; Dir -= Up * FVector::DotProduct(Dir, Up); Dir = Dir.GetSafeNormal();
 	const FVector Side = FVector::CrossProduct(Up, Dir);
-	Dir += Side * (FMath::Sin(GetWorld()->GetTimeSeconds() * (bJumper ? 4.3f : 1.7f) + Seed) * 0.45f); // kroucení: pavouk nejde jako po pravítku
+	if (Atk != EAtk::Strike) { Dir += Side * (FMath::Sin(GetWorld()->GetTimeSeconds() * (bJumper ? 4.3f : 1.7f) + Seed) * 0.45f); } // kroucení: pavouk nejde jako po pravítku (výpad jde rovně)
 	const double Gap = 320.0 * FMath::Max(BaseScale / 0.6f, 0.35f);
 	for (const AEnemyUnit* O : TActorRange<AEnemyUnit>(GetWorld())) // rozestup od ostatních
 	{
@@ -825,7 +969,9 @@ void AEnemyUnit::TickSpider(float Dt)
 	const FVector Up2 = (Next - Pl->Center()).GetSafeNormal();
 	const float Bob = bJumper ? 1.2f * FMath::Sin(GetWorld()->GetTimeSeconds() * 38.f + GetUniqueID()) : 4.f * BaseScale * FMath::Sin(GetWorld()->GetTimeSeconds() * 9.f + GetUniqueID());
 	const FVector Shake = bJumper ? FVector(FMath::FRandRange(-0.7f, 0.7f), FMath::FRandRange(-0.7f, 0.7f), 0.f) : FVector::ZeroVector; // skákač se třese
-	SetActorLocationAndRotation(Next + Up2 * Bob + Shake, FRotationMatrix::MakeFromXZ(Fwd - Up2 * FVector::DotProduct(Fwd, Up2), Up2).ToQuat());
+	FQuat Q = FRotationMatrix::MakeFromXZ(Fwd - Up2 * FVector::DotProduct(Fwd, Up2), Up2).ToQuat();
+	if (Rear > 0.01f) { Q = Q * FRotator(30.f * Rear, 0.f, 0.f).Quaternion(); } // nápřah: vztyčí se na předních nohách
+	SetActorLocationAndRotation(Next + Up2 * (Bob + Rear * 40.f * BaseScale) + Shake, Q);
 
 	// kroky: noha, která zůstala moc daleko za svou klidovou polohou, přeskočí kousek před ni (jen když druhá skupina stojí)
 	const FTransform T = RootComponent->GetComponentTransform();
@@ -1288,4 +1434,66 @@ static FAutoConsoleCommandWithWorld GHuntTest(TEXT("lunar.hunttest"), TEXT("Head
 			if (N == 22) { Log(TEXT("gave up (expect hunt=0)")); }
 			if (N == 23) { if (!GIsEditor) { FPlatformMisc::RequestExit(false); } }
 		}), 1.f, true, 4.f);
+	}));
+
+// lunar.combattest [shot]: hráč s páčidlem na pláni, 6 pavouků kolem. Ověří: nejvýš 3 útočníci (žetony), ostatní krouží,
+// telegrafovaný útok, výpad (posun + nezranitelnost), švih s omráčením, lišty životů (snímky combat_*.png).
+static FAutoConsoleCommandWithWorldAndArgs GCombatTest(TEXT("lunar.combattest"), TEXT("Melee combat test: attack tokens, telegraphs, lunge, swings"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* W)
+	{
+		static FTimerHandle H1, Hs;
+		static int32 N = 0, MaxAtt = 0, Winds = 0;
+		static bool bShot = false;
+		static FVector LungeFrom = FVector::ZeroVector;
+		bShot = Args.Contains(TEXT("shot")); N = 0; MaxAtt = 0; Winds = 0;
+		W->GetTimerManager().SetTimer(H1, FTimerDelegate::CreateLambda([W]()
+		{
+			++N;
+			ALunarPlanet* Pl = TActorIterator<ALunarPlanet>(W) ? *TActorIterator<ALunarPlanet>(W) : nullptr;
+			ADayNightDirector* DN = TActorIterator<ADayNightDirector>(W) ? *TActorIterator<ADayNightDirector>(W) : nullptr;
+			AMyProjectCharacter* Me = W->GetFirstPlayerController() ? Cast<AMyProjectCharacter>(W->GetFirstPlayerController()->GetPawn()) : nullptr;
+			ULunarEconomySubsystem* Eco = W->GetSubsystem<ULunarEconomySubsystem>();
+			if (!Pl || !DN || !Me || !Eco) { if (N > 20) { GEngine->Exec(W, TEXT("quit")); } return; }
+			auto Dir = [Pl](double Meters, double Az) { const double Th = Meters * 100.0 / Pl->Radius; return FVector(FMath::Sin(Th) * FMath::Cos(Az), FMath::Sin(Th) * FMath::Sin(Az), FMath::Cos(Th)); };
+			auto Snap = [&](const TCHAR* Name) { if (bShot) { const FString F = FPaths::ProjectSavedDir() / FString::Printf(TEXT("Screenshots/combat_%02d_%s.png"), N, Name); W->GetTimerManager().SetTimer(Hs, FTimerDelegate::CreateLambda([F]() { FScreenshotRequest::RequestScreenshot(F, true, false); }), 0.05f, false); } };
+			const FVector P0 = Pl->SurfacePoint(Dir(65.0, 1.0)), Up0 = (P0 - Pl->Center()).GetSafeNormal();
+			if (N == 2)
+			{
+				GEngine->Exec(W, TEXT("lunar.night")); Eco->bPlanetTools = true; Eco->AddDust(15.0); Me->HP = 100.f; Me->Stamina = 100.f;
+				Me->SetActorLocation(P0 + Up0 * 150.0, false, nullptr, ETeleportType::TeleportPhysics);
+				Me->TestHand(1);
+				for (int32 K = 0; K < 6; ++K) // kruh 7 m kolem hráče
+				{
+					const FVector T = FVector::CrossProduct(Up0, FVector::ForwardVector).GetSafeNormal().RotateAngleAxis(K * 60.f + 10.f, Up0);
+					if (AEnemyUnit* E = W->SpawnActor<AEnemyUnit>(Pl->SurfacePoint((P0 + T * 700.0 - Pl->Center()).GetSafeNormal()), FRotator::ZeroRotator))
+					{
+						E->Init(DN, Pl->PoleTop(), 300.f, 230.f, 4.0); E->InitSpider(Pl, ESpiderKind::Spider);
+						E->TakeHit(0.01f);   // vyruší ho: loví hráče
+					}
+				}
+			}
+			if (N >= 3 && N <= 14) // stav: útočníci (žetony), nápřahy
+			{
+				TArray<AEnemyUnit*> Att; AEnemyUnit::Attackers(W, Att);
+				MaxAtt = FMath::Max(MaxAtt, Att.Num());
+				FString St; int32 Hunt = 0;
+				for (AEnemyUnit* E : TActorRange<AEnemyUnit>(W)) { if (E->IsAggro()) { ++Hunt; St += E->MeleeState() + TEXT(" "); Winds += E->IsWindingUp() ? 1 : 0; } }
+				UE_LOG(LogTemp, Display, TEXT("Lunar: combattest t=%d attackers=%d hunting=%d hp=%.0f dust=%.1f swing=%s [%s]"), N, Att.Num(), Hunt, Me->HP, Eco->GetInventory(), *Me->SwingState(), *St);
+				// hráč se dívá na nejbližšího útočníka
+				if (Att.Num() > 0)
+				{
+					const FVector Up = (Me->GetActorLocation() - Pl->Center()).GetSafeNormal();
+					FVector L = Att[0]->GetActorLocation() - Me->GetActorLocation(); L -= Up * FVector::DotProduct(L, Up);
+					if (L.Normalize()) { Me->SetActorRotation(FRotationMatrix::MakeFromXZ(L, Up).Rotator()); Me->PlanetLookDown(14.f); }
+				}
+			}
+			if (N == 6) { Snap(TEXT("bars")); }
+			if (N == 7) { LungeFrom = Me->GetActorLocation(); Me->TestLunge(1); UE_LOG(LogTemp, Display, TEXT("Lunar: combattest lunge dodging=%d"), Me->IsDodging() ? 1 : 0); }
+			if (N == 8) { UE_LOG(LogTemp, Display, TEXT("Lunar: combattest lunge moved=%.0f cm"), FVector::Dist(LungeFrom, Me->GetActorLocation())); Me->TestSwing(false); }
+			if (N == 9) { Me->TestSwing(true); }
+			if (N == 10) { Me->TestMelee(0.18f); Snap(TEXT("wind")); }
+			if (N == 11) { Me->TestMelee(0.45f); Snap(TEXT("follow")); }
+			if (N == 12) { Me->TestMelee(-1.f); }
+			if (N == 15) { UE_LOG(LogTemp, Display, TEXT("Lunar: combattest done maxAttackers=%d windupsSeen=%d limitOk=%d"), MaxAtt, Winds, MaxAtt <= AEnemyUnit::MaxAttackers ? 1 : 0); GEngine->Exec(W, TEXT("quit")); }
+		}), 1.f, true);
 	}));

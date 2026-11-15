@@ -76,9 +76,9 @@ namespace LunarAudio
 		return A;
 	}
 
-	inline void PlayAt(const UObject* WorldContext, const TCHAR* Name, const FVector& Where, float Volume = 1.f, float Radius = 3000.f)
+	inline void PlayAt(const UObject* WorldContext, const TCHAR* Name, const FVector& Where, float Volume = 1.f, float Radius = 3000.f, float Pitch = 1.f)
 	{
-		if (USoundBase* S = Load(Name); S && Mult(CatOf(Name)) > 0.001f) { UGameplayStatics::PlaySoundAtLocation(WorldContext, S, Where, Volume * Mult(CatOf(Name)), FMath::FRandRange(0.95f, 1.05f), 0.f, Att(Radius)); }
+		if (USoundBase* S = Load(Name); S && Mult(CatOf(Name)) > 0.001f) { UGameplayStatics::PlaySoundAtLocation(WorldContext, S, Where, Volume * Mult(CatOf(Name)), Pitch * FMath::FRandRange(0.95f, 1.05f), 0.f, Att(Radius)); }
 	}
 
 	/** Smyčka připnutá k Parent (zvuky *_Loop mají bLooping z importu). Radius 0 = bez prostoru (hráč sám). */

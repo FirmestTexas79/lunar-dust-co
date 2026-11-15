@@ -17,7 +17,8 @@ namespace LunarShop
 	struct FItem { const TCHAR* Name; const TCHAR* Level; int32 Amount; double Price; };
 	constexpr int32 Count = 6;                // 0 náboje, 1 lékárnička, 2 prášky, 3 káva (vypije se hned), 4 polaroid (+5 snímků), 5 film
 	extern const FItem Items[Count];
-	constexpr int32 StartAmmo = 30;          // první zásoba (i do starých uložených her)
+	constexpr int32 StartAmmo = 12;          // první zásoba (i do starých uložených her)
+	constexpr int32 MaxAmmo = 36;            // náboje jsou drahé a uneseš jich málo
 	constexpr float MedkitHP = 50.f;
 	/** Náboj na výstřel: false = došly (zpráva). */
 	bool TakeAmmo(ULunarEconomySubsystem* Eco);

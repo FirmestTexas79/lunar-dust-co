@@ -718,6 +718,27 @@ void ALunarHUD::DrawHUD()
 		for (const float M : { 0.66f, 0.33f }) { DrawRect(FLinearColor(0.75f, 0.7f, 0.62f, 0.9f), X + W * M - Sb, Y, 2.f * Sb, Hb); } // hranice fází
 		break;
 	}
+	{ // souboj zblízka (styl QD): lišty útočících pavouků dole uprostřed, nejvýš 3, nad každou jméno druhu; při nápřahu rám bliká
+		TArray<AEnemyUnit*> Att; AEnemyUnit::Attackers(GetWorld(), Att);
+		bool bBoss = false; for (const AEnemyUnit* B : TActorRange<AEnemyUnit>(GetWorld())) { bBoss |= B->IsBossEngaged(); }
+		const float Sb = Canvas->SizeY / 720.f, W = 300.f * Sb, Hb = 6.f * Sb, X = (Canvas->SizeX - W) * 0.5f;
+		UFont* F = ALunarHUD::TermFont();
+		float Y = (bBoss ? 528.f : 590.f) * Sb;
+		for (int32 I = 0; I < FMath::Min(Att.Num(), AEnemyUnit::MaxAttackers); ++I)
+		{
+			const AEnemyUnit* E = Att[I];
+			const bool bWarn = E->IsWindingUp() && FMath::Frac(GetWorld()->GetRealTimeSeconds() * 8.f) < 0.5f;
+			const FString Nm = E->CombatName();
+			float Tw = 0.f, Th = 0.f; GetTextSize(Nm, Tw, Th, F, 0.4f * Sb);
+			DrawText(Nm, FLinearColor(0, 0, 0, 0.8f), X + 1.5f * Sb, Y - Th - 2.f * Sb + 1.5f * Sb, F, 0.4f * Sb);
+			DrawText(Nm, bWarn ? FLinearColor(1.f, 0.55f, 0.15f) : FLinearColor(0.85f, 0.82f, 0.76f), X, Y - Th - 2.f * Sb, F, 0.4f * Sb);
+			DrawRect(bWarn ? FLinearColor(1.f, 0.5f, 0.1f, 0.95f) : FLinearColor(0.6f, 0.57f, 0.5f, 0.85f), X - 1.5f * Sb, Y - 1.5f * Sb, W + 3.f * Sb, Hb + 3.f * Sb);
+			DrawRect(FLinearColor(0.03f, 0.02f, 0.02f, 0.95f), X, Y, W, Hb);
+			DrawRect(FLinearColor(0.5f, 0.04f, 0.03f, 1.f), X, Y, W * E->HealthFrac(), Hb);
+			DrawRect(FLinearColor(0.8f, 0.14f, 0.07f, 1.f), X, Y, W * E->HealthFrac(), Hb * 0.35f);
+			Y -= 28.f * Sb;
+		}
+	}
 	// pauza: ESC (v editoru ESC ukončí hru, tam funguje P)
 	if (PC->WasInputKeyJustPressed(EKeys::Escape) || PC->WasInputKeyJustPressed(EKeys::P) || (bPause && PC->WasInputKeyJustPressed(EKeys::BackSpace)))
 	{

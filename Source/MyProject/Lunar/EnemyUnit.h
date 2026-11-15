@@ -62,6 +62,19 @@ public:
 	/** Pro testy: cíl (0 nic, 1 základna, 2 kontejner, 3 věž, 4 robot), vzdálenost k němu v m, kroky cesty. */
 	FString DebugState() const { return FString::Printf(TEXT("[t%d %.0fm p%d/%d%s%s]"), static_cast<int32>(TKind), FVector::Dist(GetActorLocation(), TPos) / 100.0, PathI, Path.Num(), bRetreat ? TEXT(" R") : TEXT(""), Lit > 0.f ? TEXT(" L") : TEXT("")); }
 	FVector GetMoveVel() const { return MoveVel; }
+	/** Souboj zblízka: nejvýš MaxAttackers pavouků útočí naráz (mají lištu životů dole uprostřed), ostatní krouží, syčí
+	 *  a občas jednorázově vyrazí. Útok je telegrafovaný: vztyčí se na předních nohách (nápřah), výpad, zotavení (bere 1,5x). */
+	static constexpr int32 MaxAttackers = 3;
+	static void Attackers(const UWorld* W, TArray<AEnemyUnit*>& Out);
+	FString CombatName() const;
+	float HealthFrac() const { return MaxHealth > 0.f ? FMath::Clamp(Health / MaxHealth, 0.f, 1.f) : 0.f; }
+	bool IsWindingUp() const { return Atk == EAtk::Windup; }
+	/** Omráčení (nabitý úder, pistole): přeruší nápřah, chvíli stojí. */
+	void Stagger(float Secs);
+	/** Stráž hnízda si všimla hráče (nebo dostala ránu); bCall = svolá sousedy do 7 m (tahání po jednom jako ve WoW). */
+	void Aggro(bool bCall);
+	bool IsAggro() const { return bAggro || bHunt; }
+	FString MeleeState() const { static const TCHAR* N[] = { TEXT("-"), TEXT("windup"), TEXT("strike"), TEXT("recover") }; return FString::Printf(TEXT("%s%s%s"), N[static_cast<int32>(Atk)], bToken ? TEXT("*") : TEXT(""), StunT > 0.f ? TEXT(" stun") : TEXT("")); }
 	/** Snědený prach (při smrti vypadne jako pytel). */
 	double Belly = 0.0;
 
@@ -85,6 +98,17 @@ private:
 	ESpiderKind Kind = ESpiderKind::Spider;
 	// skákač: cupitá v trhaných dávkách, přikrčí se a skočí hráči na hledí; přisátý vysává prach a kredity
 	enum class EJump : uint8 { Ground, Crouch, Air, Attached, Stunned, Dead };
+	enum class EAtk : uint8 { None, Windup, Strike, Recover };
+	EAtk Atk = EAtk::None;
+	float AtkT = 0.f, AtkCool = 0.f, Rear = 0.f, StunT = 0.f, LungeCool = 4.f, HissT = 0.f, StrikeSpd = 0.f, AggroLost = 0.f;
+	float PatrolA = 0.f, PatrolSgn = 1.f, PatrolR = 0.f;
+	bool bAtkHit = false, bLungeOnly = false, bToken = false, bAggro = false;
+	double MeleeSeen = -10.0;
+	FVector AtkDir = FVector::ForwardVector;
+	bool Claim();
+	void Release();
+	/** true = souboj zblízka řídí pohyb (TPos, bHold, SpeedMul). */
+	bool TickMelee(float Dt, const FVector& Pos, const FVector& Up, class AMyProjectCharacter* Ch, bool& bHold);
 	bool bDead = false;  // mrtvý skákač: chvíli leží na zádech se staženýma nohama, pak zmizí
 	EJump JState = EJump::Ground;
 	float JT = 0.f, JDur = 0.f, JumpCool = 2.f, BurstT = 0.f, Twitch = 0.f, DrainT = 0.f, StunFor = 0.f;
