@@ -218,7 +218,7 @@ void ALunarStation::BuildHouse()
 		Part(TEXT("Cylinder"), FVector(Cx, 0, 692), FVector(3.6f, 3.6f, 0.03f), ScWhite, FRotator::ZeroRotator, 0.8f); // světelný kruh na stropě
 		UPointLightComponent* L = NewObject<UPointLightComponent>(this);
 		L->SetupAttachment(RootComponent); L->SetRelativeLocation(FVector(Cx, 0, 560));
-		L->SetIntensityUnits(ELightUnits::Candelas); L->SetIntensity(110.f); L->SetAttenuationRadius(2400.f); L->SetCastShadows(true); L->SetLightColor(FLinearColor(0.75f, 0.92f, 1.f));
+		L->SetIntensityUnits(ELightUnits::Candelas); L->SetIntensity(95.f); L->SetAttenuationRadius(2200.f); L->SetCastShadows(true); L->SetLightColor(FLinearColor(1.f, 0.74f, 0.48f));   // styl QD: teplá louže světla
 		L->RegisterComponent();
 	}
 	// hala: zadní zeď (vstup pásu přijímače prochází ven), přední zeď s dveřmi uprostřed
@@ -465,8 +465,8 @@ void ALunarStation::BuildInterior()
 	{
 		UPointLightComponent* Fill = NewObject<UPointLightComponent>(this);
 		Fill->SetupAttachment(RootComponent); Fill->SetRelativeLocation(At);
-		Fill->SetIntensityUnits(ELightUnits::Candelas); Fill->SetIntensity(14.f); Fill->SetAttenuationRadius(1500.f); Fill->SetCastShadows(false);
-		Fill->SetLightColor(FLinearColor(0.7f, 0.8f, 0.85f)); Fill->RegisterComponent();
+		Fill->SetIntensityUnits(ELightUnits::Candelas); Fill->SetIntensity(11.f); Fill->SetAttenuationRadius(1500.f); Fill->SetCastShadows(false);
+		Fill->SetLightColor(FLinearColor(0.35f, 0.58f, 0.75f));   // studená výplň: stíny do modrozelena Fill->RegisterComponent();
 	}
 	// výstražné pruhy na podlaze u vchodu a u výtahu
 	for (int32 K = 0; K < 10; ++K)
