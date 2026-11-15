@@ -14,6 +14,7 @@
 #include "Lunar/LunarBelts.h"
 #include "Lunar/LunarNest.h"
 #include "MyProjectCharacter.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "Lunar/LunarStation.h"
 #include "Lunar/LunarHideSpot.h"
 #include "Components/StaticMeshComponent.h"
@@ -1029,6 +1030,44 @@ bool AEnemyUnit::TickJumper(float Dt, const FVector& Pos, const FVector& Up)
 	}
 	return false;
 }
+
+// lunar.spiderlook: obyčejný pavouk, královna a skákač stojí před hráčem na plošině (den a noc), snímky spl_*.png, pak konec
+static FAutoConsoleCommandWithWorld GSpiderLook(TEXT("lunar.spiderlook"), TEXT("Spider model shots"),
+	FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* W)
+	{
+		static FTimerHandle H1; static int32 N = 0; N = 0;
+		static TWeakObjectPtr<AEnemyUnit> Cur;
+		W->GetTimerManager().SetTimer(H1, FTimerDelegate::CreateLambda([W]()
+		{
+			++N;
+			ALunarPlanet* Pl = TActorIterator<ALunarPlanet>(W) ? *TActorIterator<ALunarPlanet>(W) : nullptr;
+			ADayNightDirector* DN = TActorIterator<ADayNightDirector>(W) ? *TActorIterator<ADayNightDirector>(W) : nullptr;
+			APlayerController* PC = W->GetFirstPlayerController();
+			AMyProjectCharacter* Me = PC ? Cast<AMyProjectCharacter>(PC->GetPawn()) : nullptr;
+			if (!Pl || !DN || !Me) { return; }
+			static const ESpiderKind Kinds[3] = { ESpiderKind::Spider, ESpiderKind::Queen, ESpiderKind::Jumper };
+			static const float Dist[3] = { 650.f, 1900.f, 160.f };
+			static const TCHAR* Nm[3] = { TEXT("pavouk"), TEXT("kralovna"), TEXT("skakac") };
+			if (N == 2) { Me->SetActorLocationAndRotation(Pl->PoleTop() + FVector(0, 3600, 120), FRotator(0, 90, 0), false, nullptr, ETeleportType::TeleportPhysics); Me->GetCharacterMovement()->StopMovementImmediately(); }
+			const int32 Phase = (N - 3) / 4, Step = (N - 3) % 4;   // 0-2 den, 3-5 noc
+			if (N < 3) { return; }
+			if (Phase >= 6) { GEngine->Exec(W, TEXT("quit")); W->GetTimerManager().ClearTimer(H1); return; }
+			const int32 K = Phase % 3;
+			if (Step == 0)
+			{
+				if (Phase == 3) { GEngine->Exec(W, TEXT("lunar.night")); Me->bFlash = true; }
+				if (Cur.IsValid()) { Cur->Destroy(); }
+				Me->SetActorLocationAndRotation(Pl->PoleTop() + FVector(0, 3600, 120), FRotator(0, 90, 0), false, nullptr, ETeleportType::TeleportPhysics);
+				Me->PlanetLookDown(K == 2 ? 22.f : K == 1 ? -6.f : 6.f);
+				const FVector At = Pl->PoleTop() + FVector(0, 3600 + Dist[K], 0);
+				if (AEnemyUnit* E = W->SpawnActor<AEnemyUnit>(At, FRotator(0, -90, 0)))
+				{
+					E->Init(DN, Pl->PoleTop(), 60.f, 0.f, 5.0); E->InitSpider(Pl, Kinds[K]); E->SetActorRotation(FRotator(0, -60, 0)); Cur = E;
+				}
+			}
+			if (Step == 3) { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Screenshots/spl_%s_%s.png"), Phase < 3 ? TEXT("den") : TEXT("noc"), Nm[K]), true, false); }
+		}), 1.f, true);
+	}));
 
 // lunar.spidertest [shot]: tři pavouci 25 m od základny jdou k ní; log vzdálenosti, jeden se zastřelí. S "shot" jeden pavouk
 // stojí 6 m před hráčem a pořídí se snímek obrazovky (běh s -RenderOffscreen).
