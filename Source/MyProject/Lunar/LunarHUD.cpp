@@ -221,12 +221,15 @@ void ALunarHUD::DrawHUD()
 		{
 			if (!H || !H->GetCv()) { return; }
 			const float Sc = H->GetCv()->SizeY / 720.f;
-			for (const FVector4f& R : Rects)
+			for (const FVector4f& R : Rects) // styl QD: velká okna mají ztmavené okraje uvnitř rámu (vinětace), žádné CRT řádkování
 			{
-				H->DrawRect(FLinearColor(1.f, 0.6f, 0.15f, 0.025f), R.X, R.Y, R.Z, R.W);
-				for (float Y = R.Y + 2.f; Y < R.Y + R.W - 2.f; Y += 3.f * Sc) { H->DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.14f), R.X + 3.f, Y, R.Z - 6.f, Sc); }
-				const float Band = R.Y + FMath::Fmod(static_cast<float>(Tm) * 90.f * Sc, R.W);   // obnovovací pruh
-				H->DrawRect(FLinearColor(1.f, 0.8f, 0.5f, 0.035f), R.X + 3.f, Band, R.Z - 6.f, 26.f * Sc);
+				for (int32 K = 1; K <= 5; ++K)
+				{
+					const float E = (6.f + K * 7.f) * Sc; const FLinearColor V(0.f, 0.f, 0.f, 0.045f);
+					H->DrawRect(V, R.X + 6.f * Sc, R.Y + 6.f * Sc, E, R.W - 12.f * Sc); H->DrawRect(V, R.X + R.Z - 6.f * Sc - E, R.Y + 6.f * Sc, E, R.W - 12.f * Sc);
+					H->DrawRect(V, R.X + 6.f * Sc, R.Y + 6.f * Sc, R.Z - 12.f * Sc, E * 0.6f); H->DrawRect(V, R.X + 6.f * Sc, R.Y + R.W - 6.f * Sc - E * 0.6f, R.Z - 12.f * Sc, E * 0.6f);
+				}
+				(void)Tm;
 			}
 		}
 	} Crt{ this, GetWorld()->GetRealTimeSeconds(), {} };
@@ -286,7 +289,7 @@ void ALunarHUD::DrawHUD()
 	// (barvy jsou lineární, plátno je převádí do sRGB: 0.03 vypadá jako tmavě šedá 47/255)
 	// HUD v2 (Tools/make_ui_crt.py): panely nesou barvu v textuře (Panel = bílý odstín), text v teplém fosforu, akcent jantar
 	const FLinearColor Panel(1.f, 1.f, 1.f, 0.96f), PanelFlat(0.02f, 0.022f, 0.018f, 0.94f), Row(0.04f, 0.033f, 0.02f, 0.62f), Light(0.93f, 0.88f, 0.74f),
-		Dim(0.66f, 0.6f, 0.48f), Orange(1.f, 0.55f, 0.1f), Blue(0.3f, 0.6f, 0.9f), Green(0.45f, 0.95f, 0.5f),
+		Dim(0.62f, 0.57f, 0.47f), Orange(0.92f, 0.68f, 0.3f), Blue(0.3f, 0.6f, 0.9f), Green(0.45f, 0.95f, 0.5f),   // styl QD: akcent stařené zlato
 		Dark(0.012f, 0.012f, 0.01f), Border(0.42f, 0.35f, 0.24f), Red(0.92f, 0.22f, 0.12f),
 		Header(0.07f, 0.045f, 0.015f), Chip(0.008f, 0.008f, 0.006f, 0.9f), Cyan(0.4f, 0.78f, 0.96f);
 
@@ -324,14 +327,44 @@ void ALunarHUD::DrawHUD()
 		}
 		return true;
 	};
-	auto Box = [&](const FLinearColor& C, float X, float Y, float W, float H, float R = 10.f) { if (!Nine(C == Panel ? TEXT("panel") : TEXT("tile"), C, X, Y, W, H, R)) { Rect(C, X, Y, W, H); } if (C == Panel && W >= 300.f && H >= 200.f) { Crt.Rects.Add(FVector4f(X * S, Y * S, W * S, H * S)); } };   // CRT panel jen pro hlavní plochy, barevné čipy a tlačítka hladká dlaždice
+	// ---------- styl QD pro okna (menu, pauza, obchody, stanice, inventář): černý kámen, dvojitý kostěný rám, rohové kování ----------
+	const FLinearColor QBone(0.8f, 0.74f, 0.6f, 0.92f), QBoneDim(0.8f, 0.74f, 0.6f, 0.32f), QStone(0.026f, 0.023f, 0.02f, 0.95f);
+	auto Corners = [&](const FLinearColor& C, float X, float Y, float W, float H, float K)   // kování v rozích: čtvereček s tmavým středem
+	{
+		for (int32 Cn = 0; Cn < 4; ++Cn)
+		{
+			const float Cx = Cn % 2 ? X + W - K + 2.f : X - 2.f, Cy = Cn / 2 ? Y + H - K + 2.f : Y - 2.f;
+			Rect(C, Cx, Cy, K, K); Rect(Dark, Cx + K * 0.3f, Cy + K * 0.3f, K * 0.4f, K * 0.4f);
+		}
+	};
+	auto Box = [&](const FLinearColor& C, float X, float Y, float W, float H, float R = 10.f)
+	{
+		(void)R; (void)Nine;
+		if (C == Panel) // okno: kámen, vnější kostěná linka 2 px, vnitřní tenká, kování v rozích, ozdoba uprostřed horní hrany
+		{
+			Rect(QStone, X, Y, W, H);
+			Rect(QBone, X, Y, W, 2); Rect(QBone, X, Y + H - 2, W, 2); Rect(QBone, X, Y, 2, H); Rect(QBone, X + W - 2, Y, 2, H);
+			if (W > 40.f && H > 30.f) { Rect(QBoneDim, X + 5, Y + 5, W - 10, 1); Rect(QBoneDim, X + 5, Y + H - 6, W - 10, 1); Rect(QBoneDim, X + 5, Y + 5, 1, H - 10); Rect(QBoneDim, X + W - 6, Y + 5, 1, H - 10); }
+			Corners(QBone, X, Y, W, H, H > 60.f ? 9.f : 6.f);
+			if (W >= 300.f && H >= 120.f) // kosočtverec s linkami uprostřed horní hrany
+			{
+				const float Mx = X + W * 0.5f;
+				for (int32 K = 0; K < 5; ++K) { Rect(QBone, Mx - K, Y - 4 + K, 2 * K + 1, 1); Rect(QBone, Mx - K, Y + 4 - K, 2 * K + 1, 1); }
+				Rect(QBone, Mx - 40, Y - 1, 30, 1); Rect(QBone, Mx + 10, Y - 1, 30, 1);
+			}
+			if (W >= 300.f && H >= 200.f) { Crt.Rects.Add(FVector4f(X * S, Y * S, W * S, H * S)); }
+		}
+		else { Rect(C, X, Y, W, H); if (C.A > 0.5f) { Rect(QBoneDim, X, Y, W, 1); Rect(QBoneDim, X, Y + H - 1, W, 1); } }   // dlaždice / čip
+	};
 	auto Frame = [&](const FLinearColor& C, float X, float Y, float W, float H, float R = 10.f)
 	{
-		if (!Nine(TEXT("frame"), C, X, Y, W, H, R)) { Rect(C, X, Y, W, 2); Rect(C, X, Y + H - 2, W, 2); Rect(C, X, Y, 2, H); Rect(C, X + W - 2, Y, 2, H); }
+		(void)R;
+		Rect(C, X, Y, W, 2); Rect(C, X, Y + H - 2, W, 2); Rect(C, X, Y, 2, H); Rect(C, X + W - 2, Y, 2, H);
+		Corners(C, X, Y, W, H, 5.f);
 	};
 	auto Shadow = [&](float X, float Y, float W, float H) { Nine(TEXT("shadow"), FLinearColor(0.f, 0.f, 0.f, 0.7f), X - 16, Y - 10, W + 32, H + 32, 32.f); };
-	const FLinearColor Phos(1.f, 0.78f, 0.48f);   // ikony jako na jantarovém monitoru
-	auto Icon = [&](const TCHAR* Name, float X, float Y, float Sz, const FLinearColor& C = FLinearColor(1.f, 0.78f, 0.48f))
+	const FLinearColor Phos(0.9f, 0.84f, 0.7f);   // ikony kostěné (styl QD)
+	auto Icon = [&](const TCHAR* Name, float X, float Y, float Sz, const FLinearColor& C = FLinearColor(0.9f, 0.84f, 0.7f))
 	{
 		UTexture2D* T = UiTex(*(FString(Name) + TEXT("_m")));   // fosforová (šedá) verze z make_ui_crt.py, jinak barevná
 		if (!T) { T = UiTex(Name); }
@@ -350,7 +383,7 @@ void ALunarHUD::DrawHUD()
 		else if (bOn) { Rect(FLinearColor(Acc.R, Acc.G, Acc.B, 0.12f), X + 3, Y + 3, W - 6, H - 6); }
 		Frame(bOn ? Acc : Border, X, Y, W, H, 6.f);
 		float TW = 0.f, TH = 0.f;
-		const FString L = bOn && bHover ? TEXT("> ") + Label : Label;
+		const FString L = bOn && bHover ? TEXT("» ") + Label + TEXT(" «") : Label;
 		GetTextSize(L, TW, TH, Font, 0.7f * S);
 		DrawText(L, bOn ? (bHover ? Dark : Acc) : Dim, X * S + (W * S - TW) * 0.5f, Y * S + (H * S - TH) * 0.5f, Font, 0.7f * S);
 		return bOn && bClick && bHover;
