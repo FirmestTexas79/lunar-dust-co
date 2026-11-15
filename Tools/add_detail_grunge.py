@@ -59,6 +59,15 @@ TRI = r"""
 float3 w = pow(abs(N), 4); w /= (w.x + w.y + w.z);
 return A * w.z + B * w.x + C * w.y;
 """
+# na plošině základny (šestiúhelník kolem pólu, LunarBase::PadDist, PadR 40 m, poloměr Měsíce 150 m) regolit ne: dlažba zůstane čistá
+TRI_PAD = r"""
+float3 w = pow(abs(N), 4); w /= (w.x + w.y + w.z);
+float3 r = A * w.z + B * w.x + C * w.y;
+float3 L = WP - (O + float3(0, 0, 15000));
+float ax = abs(L.x), ay = abs(L.y);
+float pd = max(ay - 3464.0, 0.866 * ax + 0.5 * ay - 3464.0);
+return lerp(r, 0.5, saturate(-pd / 40.0));
+"""
 for path in ("/Game/Materials/M_MoonDust", "/Game/Materials/M_MoonBedrock"):
     m = unreal.load_asset(path)
     if not m: unreal.log("Lunar detail %s: MISSING" % path); continue
@@ -78,13 +87,17 @@ for path in ("/Game/Materials/M_MoonDust", "/Game/Materials/M_MoonBedrock"):
         t = L.create_material_expression(m, unreal.MaterialExpressionTextureSample, -1400, 850 + 120 * k); t.set_editor_property("texture", tex["T_DetailRegolith"])
         L.connect_material_expressions(mk, "", t, "UVs"); smp.append(t)
     cu = L.create_material_expression(m, unreal.MaterialExpressionCustom, -1150, 950)
-    cu.set_editor_property("code", TRI); cu.set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT3)
+    bed = path.endswith("Bedrock")
+    cu.set_editor_property("code", TRI_PAD if bed else TRI); cu.set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT3)
     ins = []
-    for nm in ("A", "B", "C", "N"):
+    for nm in ("A", "B", "C", "N") + (("WP", "O") if bed else ()):
         ci = unreal.CustomInput(); ci.set_editor_property("input_name", nm); ins.append(ci)
     cu.set_editor_property("inputs", ins)
     for t, nm in zip(smp, ("A", "B", "C")): L.connect_material_expressions(t, "RGB", cu, nm)
     L.connect_material_expressions(nn, "", cu, "N")
+    if bed:
+        op = L.create_material_expression(m, unreal.MaterialExpressionObjectPositionWS, -1900, 1250)
+        L.connect_material_expressions(wp, "", cu, "WP"); L.connect_material_expressions(op, "", cu, "O")
     k2 = L.create_material_expression(m, unreal.MaterialExpressionMultiply, -950, 950); k2.set_editor_property("const_b", 2.0)
     L.connect_material_expressions(cu, "", k2, "A")
     mul = L.create_material_expression(m, unreal.MaterialExpressionMultiply, -700, 700); mul.set_editor_property("desc", "LunarDetail")
