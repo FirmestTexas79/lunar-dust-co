@@ -180,10 +180,10 @@ void ALunarTrailer::StartShot(int32 S)
 	case 7: // logo: silueta astronauta s koštětem na obzoru, nad ním leviatan
 	{
 		Basis(Pl->PoleTop() + FVector(-3000, -6200, 0), FVector(1, 0, 0));   // směrem k Zemi (viz honička)
-		Place(A0 - Rt * 880.f + Fw * 170.f, Fw);
+		Place(A0 + Fw * 880.f + Rt * 170.f, -Rt);
 		A->SetProp(TEXT("/Game/Art/Meshes/SM_Tool_Broom.SM_Tool_Broom"), FVector::ZeroVector, FRotator(-15.f, 0.f, 0.f)); A->Hold = 0.15f;
-		const FVector Far = A0 - Rt * 650000.f;
-		if (ALunarLeviathan* Lv = ALunarLeviathan::Get(W)) { Lv->TrailerPath(Far + Fw * 420000.f + Up * 150000.f, Far + Up * 260000.f, Far - Fw * 420000.f + Up * 190000.f, Up); }
+		const FVector Far = A0 + Fw * 650000.f;
+		if (ALunarLeviathan* Lv = ALunarLeviathan::Get(W)) { Lv->TrailerPath(Far - Rt * 420000.f + Up * 150000.f, Far + Up * 260000.f, Far + Rt * 420000.f + Up * 190000.f, Up); }
 		break;
 	}
 	default: break;
@@ -287,7 +287,7 @@ void ALunarTrailer::TickShot(float Ts)
 	case 7:
 	{
 		A->SetGait(0.f, 0.f);
-		Look(A0 + Up * 18.f + Fw * (40.f * K), A0 - Rt * 900.f + Up * 260.f, 48.f);
+		Look(A0 + Up * 18.f + Rt * (40.f * K), A0 + Fw * 900.f + Up * 260.f, 48.f);
 		if (ALunarLeviathan* Lv = ALunarLeviathan::Get(W)) { Lv->TrailerAt(FMath::Lerp(30.f, 48.f, K)); }
 		break;
 	}
