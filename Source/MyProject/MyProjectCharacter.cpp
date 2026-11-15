@@ -261,7 +261,7 @@ void AMyProjectCharacter::UpdateBrush(bool bShow, int32 ToolIdx, bool bScrub, fl
 		BrushFor = ToolIdx;
 		struct FShape { float Len, Thick, HeadL, HeadW, HeadH, Bristle, Pitch; FLinearColor Handle, Head; };
 		static const FShape Shapes[5] = {
-			{ 38.f, 2.0f,  7.f,  2.6f, 1.8f, 1.8f, -10.f, FLinearColor(0.92f, 0.93f, 0.95f), FLinearColor(0.92f, 0.93f, 0.95f) }, // kartáček (zubní)
+			{ 38.f, 2.0f,  7.f,  2.6f, 1.8f, 1.8f, -4.f, FLinearColor(0.92f, 0.93f, 0.95f), FLinearColor(0.92f, 0.93f, 0.95f) }, // kartáček (zubní)
 			{ 14.f, 3.0f, 20.f,  8.0f, 3.5f, 3.0f, -14.f, FLinearColor(0.92f, 0.93f, 0.95f), FLinearColor(1.f, 0.38f, 0.04f) },   // kartáč
 			{ 26.f, 2.6f,  9.f, 30.0f, 3.0f, 5.0f, -16.f, FLinearColor(0.92f, 0.93f, 0.95f), FLinearColor(0.25f, 0.27f, 0.3f) },  // smetáček
 			{ 95.f, 3.0f,  8.f, 42.0f, 4.0f, 8.0f, -32.f, FLinearColor(0.92f, 0.93f, 0.95f), FLinearColor(1.f, 0.38f, 0.04f) },   // koště
@@ -290,7 +290,8 @@ void AMyProjectCharacter::UpdateBrush(bool bShow, int32 ToolIdx, bool bScrub, fl
 	}
 	// drhnutí: kartáček kmitá do stran, když bere prach
 	BrushT = bScrub ? BrushT + Dt * 16.f : 0.f;
-	BrushRoot->SetRelativeLocation(FVector(30.f, 15.f, -10.f) - FVector(0.f, 0.f, 40.f * ToolDrop()) + (bScrub ? FVector(FMath::Cos(BrushT) * 1.2f, FMath::Sin(BrushT) * 2.5f, 0.f) : FVector::ZeroVector));
+	const FVector BrushAt = BrushFor <= 2 ? FVector(30.f, 14.f, -3.f) : FVector(30.f, 15.f, -10.f);   // malé nástroje (kartáček, kartáč, smetáček) výš v záběru, ať jsou vidět
+	BrushRoot->SetRelativeLocation(BrushAt - FVector(0.f, 0.f, 40.f * ToolDrop()) + (bScrub ? FVector(FMath::Cos(BrushT) * 1.2f, FMath::Sin(BrushT) * 2.5f, 0.f) : FVector::ZeroVector));
 }
 
 void AMyProjectCharacter::Hurt(float Amount)

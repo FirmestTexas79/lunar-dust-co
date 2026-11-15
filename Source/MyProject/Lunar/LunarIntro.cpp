@@ -153,10 +153,9 @@ bool ALunarIntro::Draw(ALunarHUD* H)
 		if (Eco->GetLevel(InState) != 1 || Eco->IsMenuOpen()) { return false; }
 		const int32 K = FMath::Clamp(Eco->GetLevel(InStep), 0, InStepN - 1);
 		const FString Tx = FString::Printf(TEXT("%d/%d   %s"), K + 1, InStepN, InSteps[K]);
-		const float A = FMath::Clamp(StepT * 2.f, 0.f, 1.f), W = TW(Tx, Big, 0.75f) + 40 * S, X = (SX - W) * 0.5f, Y = SY - 170 * S;
-		H->DrawRect(FLinearColor(0.02f, 0.025f, 0.035f, 0.85f * A), X, Y, W, 44 * S);
-		H->DrawRect(FLinearColor(1.f, 0.42f, 0.06f, A), X, Y, 4 * S, 44 * S);
-		H->DrawText(Tx, FLinearColor(0.92f, 0.95f, 1.f, A), X + 20 * S, Y + 9 * S, Big, 0.75f * S);
+		const float A = FMath::Clamp(StepT * 2.f, 0.f, 1.f), W = TW(Tx, Big, 0.7f) / S + 40.f, X = (SX / S - W) * 0.5f, Y = 470.f;   // nad panelem životních funkcí
+		H->HoloPanel(X, Y, W, 40.f, TEXT("ÚKOL"), LunarHolo::HAmber, A);
+		H->HoloText(Tx, X + 20.f, Y + 7.f, FLinearColor(LunarHolo::HBone.R, LunarHolo::HBone.G, LunarHolo::HBone.B, A), 0.7f);
 		if (WakeT < 2.5f) { H->DrawRect(FLinearColor(0, 0, 0, 1.f - InEase(WakeT / 2.5f)), 0, 0, SX, SY); } // probuzení v hale: pomalu se rozsvítí
 		return false;
 	}
