@@ -258,6 +258,7 @@ private:
 	float SwT = 0.f, SwCharge = 0.f, LungeCool = 0.f, IFrameT = 0.f, LungeT = -1.f, ReloadT = -1.f;
 	int32 Combo = 0, SwType = 0, LungeKind = 0;
 	bool bSwQueued = false;
+	float DustCloudCool = 0.f;
 	FVector LungeDir = FVector::ZeroVector;
 	FRotator CamKick = FRotator::ZeroRotator;
 	double HitStopEnd = 0.0;

@@ -284,6 +284,13 @@ FString AEnemyUnit::CombatName() const
 	}
 }
 
+bool AEnemyUnit::IsWeakSpot(const FVector& P) const
+{
+	if (!Planet.IsValid()) { return false; }
+	const FVector Pos = GetActorLocation(), Up = (Pos - Planet->Center()).GetSafeNormal();
+	return FVector::Dist(P, SpMouth(this, Kind, BaseScale, Pos, Up) + Up * 20.f * BaseScale) < 60.f * FMath::Max(BaseScale, 0.6f);
+}
+
 void AEnemyUnit::Stagger(float Secs)
 {
 	if (bQueen || bDead) { return; }

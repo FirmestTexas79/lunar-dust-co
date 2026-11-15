@@ -69,7 +69,9 @@ public:
 	FString CombatName() const;
 	float HealthFrac() const { return MaxHealth > 0.f ? FMath::Clamp(Health / MaxHealth, 0.f, 1.f) : 0.f; }
 	bool IsWindingUp() const { return Atk == EAtk::Windup; }
-	/** Omráčení (nabitý úder, pistole): přeruší nápřah, chvíli stojí. */
+	/** Slabé místo: oči (kousek nad ústy). Pistole sem dává dvojnásobek. */
+	bool IsWeakSpot(const FVector& P) const;
+	/** Omráčení (nabitý úder, pistole, prachová clona): přeruší nápřah, chvíli stojí. */
 	void Stagger(float Secs);
 	/** Stráž hnízda si všimla hráče (nebo dostala ránu); bCall = svolá sousedy do 7 m (tahání po jednom jako ve WoW). */
 	void Aggro(bool bCall);

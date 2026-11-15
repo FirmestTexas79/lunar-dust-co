@@ -313,6 +313,7 @@ bool AMyProjectCharacter::UseStamina(float Amount)
 {
 	if (Stamina < Amount * 0.6f) { return false; }
 	Stamina = FMath::Max(0.f, Stamina - Amount); StamCool = 1.f;
+	O2 = FMath::Max(0.f, O2 - Amount * 0.02f);   // námaha stojí kyslík (švih ~0,2 %, výpad ~0,4 % láhve)
 	return true;
 }
 
@@ -717,8 +718,30 @@ void AMyProjectCharacter::TickCombat(APlayerController* PC, ULunarEconomySubsyst
 			if (!Enemy) { Enemy = RayEnemy(GetWorld(), VL, Dir, bHit ? Hit.Distance : 7000.f, 0.f, &At); }
 			LunarFx::Tracer(GetWorld(), Muzzle, At, G == 1 ? FLinearColor(2.4f, 3.2f, 6.f) : FLinearColor(6.f, 3.5f, 1.f));
 			LunarAudio::Play2D(this, TEXT("SFX_Shoot"), G == 1 ? 0.7f : 0.45f, D.Pitch);
-			if (Enemy) { if (!Enemy->TakeHit(D.Damage) && G == 1) { Enemy->Stagger(0.8f); } }
+			const bool bEyes = Enemy && G == 1 && Enemy->IsWeakSpot(At);   // signálka do očí: dvojnásobek
+			if (bEyes) { LunarFx::Burst(GetWorld(), At, FLinearColor(0.4f, 3.f, 2.6f), 6); LunarAudio::Play2D(this, TEXT("SFX_Hit"), 0.7f, 1.4f); }
+			if (Enemy) { if (!Enemy->TakeHit(D.Damage * (bEyes ? 2.f : 1.f)) && G == 1) { Enemy->Stagger(bEyes ? 1.4f : 0.8f); } }
 			else if (ALunarNest* Nest = bHit ? Cast<ALunarNest>(Hit.GetActor()) : nullptr) { Nest->HitComponent(Hit.GetComponent(), D.Damage); }
+		}
+	}
+	// G s vysavačem v ruce: prachová clona. Vyfoukne 1 kg prachu z nádrže, pavouci v kuželu 6,5 m na 2,5 s oslepnou (stojí, neútočí).
+	DustCloudCool -= Dt;
+	if (Hand == 0 && bReady && DustCloudCool <= 0.f && PC->WasInputKeyJustPressed(EKeys::G))
+	{
+		if (Eco->GetInventory() < 1.0) { Eco->ShowMessage(FText::FromString(TEXT("Na prachovou clonu potřebuješ v nádrži aspoň 1 kg prachu.")), 2.f); DustCloudCool = 0.5f; }
+		else
+		{
+			Eco->TakeDust(1.0); DustCloudCool = 4.f;
+			FVector VL; FRotator VR; PC->GetPlayerViewPoint(VL, VR);
+			for (int32 K = 1; K <= 5; ++K) { LunarFx::Burst(GetWorld(), VL + VR.Vector() * (90.f * K) - GetActorUpVector() * 40.f, FLinearColor(0.7f, 0.66f, 0.58f), 8); }
+			LunarAudio::Play2D(this, TEXT("SFX_Shoot"), 0.5f, 0.35f);
+			int32 Blind = 0;
+			for (AEnemyUnit* E : TActorRange<AEnemyUnit>(GetWorld()))
+			{
+				const FVector To = E->GetActorLocation() - VL;
+				if (E->IsTargetable() && To.Size() < 650.f && FVector::DotProduct(To.GetSafeNormal(), VR.Vector()) > 0.45f) { E->Stagger(2.5f); ++Blind; }
+			}
+			if (Blind > 0) { Eco->ShowMessage(FText::FromString(FString::Printf(TEXT("Prachová clona: oslepeno %d. Teď!"), Blind)), 1.5f); }
 		}
 	}
 	// páčidlo: LMB švih (kombo 3 švihů, podržet = nabitý úder nad hlavou), PMB + směr = výpad. Úder rozjetý se dokončí.
