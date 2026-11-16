@@ -147,13 +147,13 @@ Podrobně v technické dokumentaci.
 
 ### Zabalení hry pro jiné PC
 
-Zavři editor a dvojklikni na `Tools/zabalit.bat`. Vznikne `Build/TheLastSweep.zip` (asi 470 MB): stačí ho poslat, na druhém PC
+Zavři editor a dvojklikni na `Tools/zabalit.bat`. Vznikne `Build/TheLastSweep.zip` (asi 540 MB, přibalí i `UI/Icons`, `UI/Fonts` a `UI/Tym.txt`): stačí ho poslat, na druhém PC
 rozbalit a spustit `TheLastSweep/MyProject.exe`. Unreal ani Visual Studio tam není potřeba.
 
 ### Blueprinty
 
-Grafy `BP_EventDirector` (události na obloze), `BP_Tower` (efekty výstřelu věží) `BP_DayNight` (siréna, majáky, ranní hlášení) a `BP_Nest` (efekty a zvuky hnízd) staví commandlet `LunarBuildBP` z kódu, pak jde upravovat v editoru:
-`UnrealEditor-Cmd.exe MyProject.uproject -run=LunarBuildBP` (jen jedna část: `-only=events`, `-only=night` nebo `-only=nest`; editor zavřený, původní soubor se zálohuje do `Saved/BPBackup`).
+Grafy `BP_EventDirector` (události na obloze), `BP_Tower` (efekty výstřelu věží) `BP_DayNight` (siréna, majáky, ranní hlášení) a `BP_Nest` (efekty a zvuky hnízd) a UMG widget `WBP_AchievementToast` (/Game/UI: okno odemčeného achievementu, rozložení i graf) staví commandlet `LunarBuildBP` z kódu, pak jde upravovat v editoru:
+`UnrealEditor-Cmd.exe MyProject.uproject -run=LunarBuildBP` (jen jedna část: `-only=events`, `-only=night`, `-only=nest` nebo `-only=ui`; editor zavřený, původní soubor se zálohuje do `Saved/BPBackup`).
 
 ## Struktura kódu (`Source/MyProject/Lunar/`)
 
