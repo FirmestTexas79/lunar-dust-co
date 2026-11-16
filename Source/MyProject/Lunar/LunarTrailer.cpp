@@ -148,7 +148,7 @@ void ALunarTrailer::StartShot(int32 S)
 		if (House)
 		{
 			const FTransform Tf = House->GetActorTransform();
-			Basis(Tf.TransformPosition(FVector(2560, 250, 0)), Tf.TransformVector(FVector(1, 0, 0)));
+			Basis(Tf.TransformPosition(FVector(2650, 250, 0)), Tf.TransformVector(FVector(1, 0, 0)));
 			Place(A0, Fw); A->Hold = 0.55f;
 			const FVector Top = Tf.TransformPosition(FVector(LunarBase::HexX, 0, 690)), Bot = Tf.TransformPosition(FVector(LunarBase::HexX + 60.0, 40.0, 0));
 			if (UMaterialInterface* ShaftM = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_LightShaft.M_LightShaft"))) // zesílený kužel z kopule (ve hře je slabý)
@@ -184,7 +184,7 @@ void ALunarTrailer::StartShot(int32 S)
 		if (House)
 		{
 			const FTransform Tf = House->GetActorTransform();
-			Basis(Tf.TransformPosition(FVector(2560, 250, 0)), Tf.TransformVector(FVector(1, 0, 0)));
+			Basis(Tf.TransformPosition(FVector(2650, 250, 0)), Tf.TransformVector(FVector(1, 0, 0)));
 			Place(A0, Fw); A->Hold = 0.95f;
 		}
 		break;
@@ -442,7 +442,7 @@ void ALunarTrailer::TickShot(float Ts)
 			A->SetProp(TEXT("/Engine/BasicShapes/Cube.Cube"), FVector(8.f, 0.f, -6.f), FRotator(-80.f, 0.f, 0.f), FVector(0.3f, 0.025f, 0.02f));
 			LunarVisual::Tint(A->GetProp(), FLinearColor(0.92f, 0.93f, 0.95f));
 		}
-		Look(A0 + Fw * (95.f - 10.f * Ts) + Rt * 135.f + Up * 135.f, A0 + Fw * 55.f + Rt * 25.f + Up * 105.f, 42.f);
+		Look(A0 + Fw * (70.f - 10.f * Ts) + Rt * 125.f + Up * 140.f, A0 + Fw * 105.f + Rt * 15.f + Up * 95.f, 48.f);   // přes rameno na ponk a ruce
 		break;
 	}
 	case 10:
