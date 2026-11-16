@@ -230,10 +230,26 @@ void ALunarSkyFx::TickMeteors(float Dt)
 			if (Shards.Num() >= 40 || FMath::FRand() < 0.4f) { Meteors.RemoveAt(I); continue; }
 		}
 		FShard S;
-		S.C = Part(TEXT("/Engine/BasicShapes/Cone.Cone"), FVector(0.35f, 0.35f, 0.6f), ShardCol, 6.f);
 		const FVector Gu = (M.To - Ctr).GetSafeNormal();
-		S.C->SetWorldLocationAndRotation(M.To + Gu * 40.f, FRotationMatrix::MakeFromZ(Gu).Rotator());
-		S.Spin = FMath::FRandRange(40.f, 90.f);
+		if (UStaticMesh* RockM = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Art/Meshes/SM_MeteorShard.SM_MeteorShard"))) // styl QD: ohořelý kámen (vlastní textura), z něj svítící krystaly
+		{
+			S.C = NewObject<UStaticMeshComponent>(this); S.C->SetStaticMesh(RockM); S.C->SetupAttachment(RootComponent);
+			S.C->SetCollisionEnabled(ECollisionEnabled::NoCollision); S.C->SetCastShadow(true); S.C->RegisterComponent();
+			S.C->SetWorldLocationAndRotation(M.To - Gu * 4.f, (FRotationMatrix::MakeFromZ(Gu).ToQuat() * FQuat(FVector::UpVector, FMath::FRand() * 6.28f)).Rotator());
+			if (UStaticMesh* CryM = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Art/Meshes/SM_MeteorShardCrystal.SM_MeteorShardCrystal")))
+			{
+				UStaticMeshComponent* Cr = NewObject<UStaticMeshComponent>(this); Cr->SetStaticMesh(CryM); Cr->SetupAttachment(S.C);
+				Cr->SetCollisionEnabled(ECollisionEnabled::NoCollision); Cr->SetCastShadow(false); Cr->RegisterComponent();
+				LunarVisual::Tint(Cr, ShardCol, 6.f);
+			}
+			S.Spin = 0.f;   // kámen leží, netočí se
+		}
+		else
+		{
+			S.C = Part(TEXT("/Engine/BasicShapes/Cone.Cone"), FVector(0.35f, 0.35f, 0.6f), ShardCol, 6.f);
+			S.C->SetWorldLocationAndRotation(M.To + Gu * 40.f, FRotationMatrix::MakeFromZ(Gu).Rotator());
+			S.Spin = FMath::FRandRange(40.f, 90.f);
+		}
 		Shards.Add(S);
 		Meteors.RemoveAt(I);
 	}
@@ -252,6 +268,7 @@ void ALunarSkyFx::TickMeteors(float Dt)
 			}
 			LunarAudio::Play2D(this, TEXT("SFX_Buy"), 0.7f);
 			LunarFx::Burst(GetWorld(), S.C->GetComponentLocation(), ShardCol, 8);
+			TArray<USceneComponent*> Kids; S.C->GetChildrenComponents(false, Kids); for (USceneComponent* K : Kids) { K->DestroyComponent(); }
 			S.C->DestroyComponent();
 			Shards.RemoveAt(I);
 		}

@@ -82,7 +82,7 @@ void ALunarTerminal::Build() // stůl s CRT monitorem a klávesnicí vedle nást
 	UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
 	if (!St || !Cube) { return; }
 	bBuilt = true;
-	const FTransform T = FTransform(FRotator(0.f, 90.f, 0.f), FVector(-170.f, LunarBase::HallY - 520.f, 0.f)) * St->GetActorTransform();   // stejný rámec jako nástěnka: lícem k -Y (v hale k +X)
+	const FTransform T = FTransform(FRotator(0.f, 90.f, 0.f), FVector(LunarBase::TermAt)) * St->GetActorTransform();   // stejný rámec jako nástěnka: lícem k -Y (v hale k +X)
 	auto Part = [&](const FVector& L, const FVector& Sz, const FLinearColor& C, float Glow, bool bCol) {
 		UStaticMeshComponent* P = NewObject<UStaticMeshComponent>(this); P->SetStaticMesh(Cube); P->SetupAttachment(RootComponent); P->RegisterComponent();
 		P->SetWorldTransform(FTransform(FRotator::ZeroRotator, L, Sz) * T);
@@ -628,8 +628,8 @@ static FAutoConsoleCommandWithWorldAndArgs GTermTest(TEXT("lunar.termtest"), TEX
 			if (!Tm || !Me) { if (!GIsEditor) { FPlatformMisc::RequestExit(false); } return; }
 			auto Shot = [&](const TCHAR* Nm) { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Screenshots/term_%02d_%s.png"), N, Nm), true, false); };
 			ALunarStation* St = TmHouse(W);
-			if (N == 1 && St) { const FTransform T = FTransform(FRotator(0.f, 90.f, 0.f), FVector(-170.f, LunarBase::HallY - 520.f, 0.f)) * St->GetActorTransform(); const FVector P = T.TransformPosition(FVector(0, -260, 120)); Me->SetActorLocation(P); }
-			if (N == 2 && St) { const FTransform T = FTransform(FRotator(0.f, 90.f, 0.f), FVector(-170.f, LunarBase::HallY - 520.f, 0.f)) * St->GetActorTransform(); const float Yw = (T.TransformPosition(FVector(0, 0, 100)) - Me->GetActorLocation()).Rotation().Yaw; PC->SetControlRotation(FRotator(-12.f, Yw, 0.f)); Me->SetActorRotation(FRotator(0.f, Yw, 0.f)); }
+			if (N == 1 && St) { const FTransform T = FTransform(FRotator(0.f, 90.f, 0.f), FVector(LunarBase::TermAt)) * St->GetActorTransform(); const FVector P = T.TransformPosition(FVector(0, -260, 120)); Me->SetActorLocation(P); }
+			if (N == 2 && St) { const FTransform T = FTransform(FRotator(0.f, 90.f, 0.f), FVector(LunarBase::TermAt)) * St->GetActorTransform(); const float Yw = (T.TransformPosition(FVector(0, 0, 100)) - Me->GetActorLocation()).Rotation().Yaw; PC->SetControlRotation(FRotator(-12.f, Yw, 0.f)); Me->SetActorRotation(FRotator(0.f, Yw, 0.f)); }
 			if (N == 3) { Shot(TEXT("desk")); UE_LOG(LogTemp, Display, TEXT("Lunar: termtest me=%s yaw=%.0f"), *Me->GetActorLocation().ToCompactString(), PC->GetControlRotation().Yaw); }
 			if (N == 4) { Tm->Open(); }
 			if (N == 5) { Shot(TEXT("desktop")); Tm->TestOpen(0, -1); }

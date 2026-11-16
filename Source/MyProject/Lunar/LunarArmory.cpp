@@ -213,7 +213,7 @@ static FAutoConsoleCommandWithWorldAndArgs GWeaponTest(TEXT("lunar.weapontest"),
 				const FVector Pole = Pl->PoleTop();
 				const FVector2D SA(-LunarBase::HexX - LunarBase::HexAp, LunarBase::HexR * 0.5), SB(-LunarBase::HexX, LunarBase::HexR), SD = (SB - SA).GetSafeNormal(), SN(SD.Y, -SD.X);
 				const FVector Shelf = Pole + FVector(SA + SD * 600.0 + SN * 30.0, 196.0);
-				const FVector Lk = Pole + FVector(LunarBase::HexX + LunarBase::HexAp - 45.0, 0.0, 0.0);
+				const FVector Lk = Pole + FVector(LunarBase::HexX + LunarBase::HexAp - 45.0, LunarBase::SecretLockerY, 0.0);
 				if (N == 2) { Me->SetActorLocation(P + FVector(-160.0, -40.0, 60.0)); Look(P + FVector(-110.0, -70.0, 70.0), P); Log(TEXT("pistol on table")); Snap(TEXT("table")); }
 				if (N == 4) { PC->SetViewTargetWithBlend(Me, 0.f); const bool bOk = A->UsePickup(nullptr, P); Log(*FString::Printf(TEXT("pickup=%d"), bOk)); Me->SetActorLocation(Pole + FVector(0.0, 1500.0, 120.0)); }
 				if (N == 5) { Me->TestHand(2); }

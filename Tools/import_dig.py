@@ -20,7 +20,7 @@ for N in ("Tool_Magnet", "Wreck_Module", "Wreck_Ring", "Wreck_Debris", "Wreck_Pl
           "Jumper_Body", "Jumper_SegA", "Jumper_SegB", "Jumper_SegC", "Lantern_Body", "Lantern_SegA", "Lantern_SegB", "Lantern_SegC",
           "TowerAgile_Base", "TowerAgile_Head", "TowerHeavy_Base", "TowerHeavy_Head", "Searchlight_Base", "Searchlight_Head", "AmmoDepot", "Chitin",
           "Vending", "WallDado", "Column", "WinFrame", "CageLamp", "PipeRun", "Deposit", "HoloTable", "Vent", "Airlock", "Sweeper", "Garage", "Wpn_Crowbar", "Wpn_Pistol", "Wpn_Rifle",
-          "HideCrate", "HideRover", "Crew_Petr", "Crew_Mirek", "Crew_Lenka", "Crew_Tomas", "Scribe", "MeteorCracked", "Astronaut", "Astro_Torso", "Astro_ThighL", "Astro_ThighR", "Astro_ShinL", "Astro_ShinR", "Astro_ArmL", "Astro_ArmR", "Tool_Broom", "Canister"):
+          "HideCrate", "HideRover", "Crew_Petr", "Crew_Mirek", "Crew_Lenka", "Crew_Tomas", "Scribe", "MeteorCracked", "Astronaut", "Astro_Torso", "Astro_ThighL", "Astro_ThighR", "Astro_ShinL", "Astro_ShinR", "Astro_ArmL", "Astro_ArmR", "Tool_Broom", "Canister", "MeteorShard", "MeteorShardCrystal"):
     if ONLY and N not in ONLY.split(","): continue
     TN = "Astronaut" if N.startswith("Astro_") else N   # díly astronauta pro chůzi sdílí texturu i materiál celého astronauta
     m = DONE.get(TN) if TN != N else None

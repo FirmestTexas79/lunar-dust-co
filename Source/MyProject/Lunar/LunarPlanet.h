@@ -14,7 +14,9 @@ namespace LunarBase
 	// půdorys je 2x větší než původně (stanice a nábytek mají pořád lidskou velikost); výšky zdí zůstaly
 	constexpr double HexR = 1200.0, HexAp = 1039.2, HexX = 1839.2, HallX = 800.0, HallY = 560.0, PadR = 4000.0;
 	constexpr double LiftX = 540.0;                            // tajný výtah: otvor v zadní zdi haly (střed x, šířka 134 cm)
-	inline const FVector Receiver(150.0, -460.0, 0.0);         // PŘIJÍMAČ PRACHU u zadní zdi haly (vpravo od zadního vchodu)
+	inline const FVector Receiver(150.0, -460.0, 0.0);
+	constexpr double SecretLockerY = -340.0;   // skříňka s tlačítkem u zadní zdi VYLEPŠENÍ (VYLEPŠENÍ y 250, skafandr y -110)
+	inline const FVector TermAt(-2339.0, 170.0, 0.0), BoardAt(-2339.0, 430.0, 0.0);   // terminál a nástěnka ve TECHNICE (levý šestiúhelník), čelem ke vchodu (+X)         // PŘIJÍMAČ PRACHU u zadní zdi haly (vpravo od zadního vchodu)
 	inline const FVector FrontSink(570.0, 1150.0, 0.0);         // přední vstup pásu přijímače (od přijímače, osy světa)
 	inline const FVector Garage(2000.0, 1900.0, 0.0);      // garáž vpravo před základnou (vrata k +Y), 2x větší model z kvádrů
 	inline const FVector GarageExit(2000.0, 2900.0, 0.0);  // kde čeká nové vozidlo (před vraty)

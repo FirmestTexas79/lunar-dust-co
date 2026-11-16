@@ -215,7 +215,7 @@ void ALunarScribe::BuildBoard()
 	UMaterialInterface* PM = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_Poster.M_Poster"));
 	UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")), *Plane = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane"));
 	if (!St || !PM || !Cube || !Plane) { return; }
-	const FTransform T = FTransform(FRotator(0.f, 90.f, 0.f), FVector(-170.f, LunarBase::HallY - 330.f, 0.f)) * St->GetActorTransform();   // volně stojící nástěnka v hale, čelem do haly
+	const FTransform T = FTransform(FRotator(0.f, 90.f, 0.f), FVector(LunarBase::BoardAt)) * St->GetActorTransform();   // volně stojící nástěnka v hale, čelem do haly
 	auto Make = [&](UStaticMesh* M, const FVector& L, const FVector& Sc, const FRotator& R) {
 		UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(this); C->SetStaticMesh(M); C->SetupAttachment(RootComponent); C->RegisterComponent();
 		C->SetCollisionEnabled(ECollisionEnabled::NoCollision); C->SetCastShadow(false);

@@ -288,7 +288,7 @@ void ALunarStation::BuildHouse()
 		}
 		for (const double Cx : { -HexX, HexX }) { Shaft(FVector(Cx, 0, 690), FVector(Cx + 60.0, 40.0, 0), 300.f, 0.12f); }   // světlo kopule šestiúhelníku
 	}
-	Text(FVector(0, HallY + 345, 385), 34.f, ScOrange, TEXT("ZÁKL  DNA"));
+	Text(FVector(0, HallY + 345, 385), 34.f, ScOrange, TEXT("ZÁKLADNA"));
 	Text(FVector(-HallX - 60, 0, 430), 20.f, ScOrange, TEXT("TECHNIKA  -  ENERGIE A KYSLÍK"));          // nad vstupem do levého šestiúhelníku
 	Text(FVector(HallX + 60, 0, 430), 20.f, FLinearColor(0.5f, 0.8f, 1.f), TEXT("VÝBAVA  -  NÁSTROJE / VYLEPŠENÍ / SKAFANDR"));                   // jedno písmeno upadlo (nad komorou)
 	{ // přechodová komora před vchodem: model SM_Airlock, kolize z kvádrů (neviditelné), vnější posuvné dveře, světlo stavu
@@ -359,8 +359,7 @@ void ALunarStation::BuildHouse()
 		}
 		Poly(L6, 688, FLinearColor(0.9f, 0.95f, 1.f), 3.f);                             // šestiúhelníkové světlo nad stolkem
 	}
-	for (const float X : { -310.f, 310.f }) { Mesh(TEXT("SM_Locker"), FVector(X, HallY - 42, 0), -90.f); Mesh(TEXT("SM_Vent"), FVector(X * 2.1f, HallY - 12, 470), -90.f); }
-	Mesh(TEXT("SM_Locker"), FVector(410, -HallY + 42, 0), 90.f);   // místo pro posunutý přijímač
+	for (const float X : { -310.f, 310.f }) { Mesh(TEXT("SM_Vent"), FVector(X * 2.1f, HallY - 12, 470), -90.f); }   // skříňky v hale pryč: vrážely do úkrytu, vysílačky a servisního výtahu
 	Mesh(TEXT("SM_Vent"), FVector(-250, -HallY + 12, 470), 90.f);
 	Mesh(TEXT("SM_Locker"), FVector(-HexX - HexAp + 45, 0, 0), 0.f);
 	BuildLocker();
@@ -405,7 +404,8 @@ void ALunarStation::BuildInterior()
 		const float Len = (R.B - R.A).Size(), Yaw = FMath::RadiansToDegrees(FMath::Atan2(R.In.Y, R.In.X));
 		auto At = [&](float U, float Off) { return R.A + D * U + R.In * (10.f + Off); };
 		for (float U = 50.f; U < Len - 20.f; U += 100.f) { if (FVector2D::Distance(At(U, 0), ShelfC) > 240.0 && !(R.DoorU > 0.f && R.DoorZ < 100.f && FMath::Abs(U - R.DoorU) < 100.f)) { NoCol(Mesh(TEXT("SM_WallDado"), FVector(At(U, 0), 0), Yaw)); } }
-		for (float U = 100.f; U + 100.f <= Len + 5.f; U += 200.f) { if (FVector2D::Distance(At(U, 0), ShelfC) > 320.0) { NoCol(Mesh(TEXT("SM_PipeRun"), FVector(At(U, 0), 290), Yaw)); } }
+		const FVector2D BoardC(-HallX + 240.0, -HallY);   // tabule HOTOVÉ ZÓNY (LunarFinale) u zadní zdi: trubky ji obejdou
+		for (float U = 100.f; U + 100.f <= Len + 5.f; U += 200.f) { if (FVector2D::Distance(At(U, 0), ShelfC) > 320.0 && FVector2D::Distance(At(U, 0), BoardC) > 260.0) { NoCol(Mesh(TEXT("SM_PipeRun"), FVector(At(U, 0), 290), Yaw)); } }
 		{ // styl QD: stěna není rovná plocha - svislá žebra, vedení pod stropem a prověšené kabely mezi žebry
 			auto Thin = [&](UStaticMeshComponent* C) { NoCol(C); C->SetCastShadow(false); return C; };
 			auto Free = [&](float U) { for (const float C : R.Wins) { if (FMath::Abs(U - C) < 175.f) { return false; } } return !(R.DoorU > 0.f && FMath::Abs(U - R.DoorU) < 130.f) && FVector2D::Distance(At(U, 0), ShelfC) > 260.0; };
@@ -514,10 +514,10 @@ void ALunarStation::BuildInterior()
 			NoCol(Part(TEXT("Cube"), CamPos[I] + FVector(0, 0, 32), FVector(0.04f, 0.04f, 0.04f), FLinearColor(1.f, 0.05f, 0.03f), FRotator::ZeroRotator, 8.f));
 			const FVector Mon(-380.f + I * 150.f, HallY - 45, 420);                                         // nad svazkem trubek (290-330 cm)
 			NoCol(Part(TEXT("Cube"), Mon + FVector(0, 4, 0), FVector(1.36f, 0.08f, 0.84f), ScDark)); NoCol(Part(TEXT("Cube"), Mon + FVector(0, 22, 0), FVector(0.1f, 0.36f, 0.1f), ScDark)); // držák do zdi                            // rámeček monitoru
-			UStaticMeshComponent* Sc = NoCol(Part(TEXT("Plane"), Mon, FVector(1.24f, 0.72f, 1.f), FLinearColor::White, FRotator(0.f, 180.f, 90.f), 0.f));
+			UStaticMeshComponent* Sc = NoCol(Part(TEXT("Plane"), Mon - FVector(0, 2.5f, 0), FVector(1.24f, 0.72f, 1.f), FLinearColor::White, FRotator(0.f, 180.f, 90.f), 0.f));
 			Sc->SetCastShadow(false);
 			if (PM) { UMaterialInstanceDynamic* M = UMaterialInstanceDynamic::Create(PM, Sc); M->SetTextureParameterValue(TEXT("Tex"), RT); Sc->SetMaterial(0, M); }
-			UStaticMeshComponent* St = NoCol(Part(TEXT("Cube"), Mon - FVector(0, 1.5f, 0), FVector(1.24f, 0.01f, 0.72f), FLinearColor(0.5f, 0.5f, 0.52f), FRotator::ZeroRotator, 1.4f)); // šum při výpadku
+			UStaticMeshComponent* St = NoCol(Part(TEXT("Cube"), Mon - FVector(0, 4.f, 0), FVector(1.24f, 0.01f, 0.72f), FLinearColor(0.5f, 0.5f, 0.52f), FRotator::ZeroRotator, 1.4f)); // šum při výpadku
 			St->SetVisibility(false); Statics.Add(St);
 			Text(Mon + FVector(0, -30, 52), 8.f, FLinearColor(0.4f, 1.f, 0.5f), CamName[I]);
 		}
@@ -880,7 +880,6 @@ void ALunarStation::SetPrologue(bool bOn)
 	for (USceneComponent* C : OldParts) { if (C) { C->SetVisibility(!bOn, true); if (UPrimitiveComponent* Pc = Cast<UPrimitiveComponent>(C)) { if (bOn) { Pc->SetCollisionEnabled(ECollisionEnabled::NoCollision); } } } }
 	for (UStaticMeshComponent* M : LostMeshes) { if (M) { M->SetVisibility(false); } }
 	if (LostBox) { LostBox->SetVisibility(!bOn); }
-	for (FLabel& L : Labels) { if (L.S == TEXT("ZÁKL  DNA")) { L.S = bOn ? TEXT("ZÁKLADNA") : TEXT("ZÁKL  DNA"); } if (L.S == TEXT("ZÁKLADNA") && !bOn) { L.S = TEXT("ZÁKL  DNA"); } }
 	if (FlickLight) { FlickLight->SetIntensity(70.f); } if (FlickBulb) { FlickBulb->SetVisibility(true); }
 }
 
@@ -898,7 +897,7 @@ void ALunarStation::BuildLocker()
 {
 	using namespace LunarBase;
 	const double Lx = HexX + HexAp - 45.0;                                         // u zadní zdi místnosti s VYLEPŠENÍM, kouká dovnitř (-X)
-	UStaticMeshComponent* Lk = Mesh(TEXT("SM_LockerOpen"), FVector(Lx, 0, 0), 180.f);
+	UStaticMeshComponent* Lk = Mesh(TEXT("SM_LockerOpen"), FVector(Lx, SecretLockerY, 0), 180.f);
 	UStaticMesh* DoorM = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Art/Meshes/SM_LockerDoor.SM_LockerDoor"));
 	if (!Lk->GetStaticMesh() || !DoorM) { Lk->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Art/Meshes/SM_Locker.SM_Locker"))); return; } // modely ještě nejsou naimportované
 	const float Sg = DoorM->GetBounds().Origin.Y < 0.0 ? -1.f : 1.f;               // na kterou stranu od pantu jde deska (FBX zrcadlí osu Y)
@@ -909,7 +908,7 @@ void ALunarStation::BuildLocker()
 	LockDoor->SetCollisionProfileName(TEXT("BlockAll")); LockDoor->SetCastShadow(false); LockDoor->RegisterComponent();
 	LockYaw = -Sg * 100.f;                                                          // otevře se ven do místnosti
 	// duhové tlačítko na poličce (výška 97 cm): tmavý podstavec, šest soustředných prstenců (barvy obíhají v Tick), nahoře nápis
-	const FVector B(Lx - 3.0, 0.0, 97.0);
+	const FVector B(Lx - 3.0, SecretLockerY, 97.0);
 	BtnRoot = NewObject<USceneComponent>(this);
 	BtnRoot->SetupAttachment(RootComponent); BtnRoot->SetRelativeLocation(B); BtnRoot->RegisterComponent();
 	BtnBase = Part(TEXT("Cylinder"), B + FVector(0, 0, 2), FVector(0.17f, 0.17f, 0.04f), ScDark);
@@ -1547,7 +1546,7 @@ void ALunarStation::Tick(float Dt)
 		LockOpen = FMath::FInterpConstantTo(LockOpen, bLockOpen ? 1.f : 0.f, Dt, 1.7f);
 		LockHinge->SetRelativeRotation(FRotator(0.f, LockYaw * FMath::SmoothStep(0.f, 1.f, LockOpen), 0.f));
 		BtnPress = FMath::Max(0.f, BtnPress - Dt * 2.5f);
-		BtnRoot->SetRelativeLocation(FVector(LunarBase::HexX + LunarBase::HexAp - 48.0, 0.0, 97.0 - 1.4 * FMath::Sin(BtnPress * PI)));
+		BtnRoot->SetRelativeLocation(FVector(LunarBase::HexX + LunarBase::HexAp - 48.0, LunarBase::SecretLockerY, 97.0 - 1.4 * FMath::Sin(BtnPress * PI)));
 		const float Tm = GetWorld()->GetTimeSeconds();
 		for (int32 K = 0; K < Rings.Num() && LockOpen > 0.f; ++K)
 		{
