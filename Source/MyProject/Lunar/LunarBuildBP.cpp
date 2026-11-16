@@ -326,7 +326,11 @@ namespace LunarBP
 		if (!WB) { UE_LOG(LogTemp, Error, TEXT("LunarBuildBP: WBP_AchievementToast nejde vytvořit")); ++Errors; return; }
 		UWidgetTree* Tr = WB->WidgetTree;
 		TArray<UWidget*> Old; Tr->GetAllWidgets(Old);
-		for (UWidget* W : Old) { Tr->RemoveWidget(W); }
+		for (UWidget* W : Old) // staré prvky pryč z cesty (jinak nové stejného jména dostanou příponu a BindWidget je nenajde)
+		{
+			Tr->RemoveWidget(W);
+			W->Rename(*FString::Printf(TEXT("Old_%s_%d"), *W->GetName(), FMath::Rand()), GetTransientPackage(), REN_DontCreateRedirectors | REN_NonTransactional);
+		}
 		Tr->RootWidget = nullptr;
 		auto Make = [&](UClass* Cls, const TCHAR* N, bool bVar) { UWidget* W = Tr->ConstructWidget<UWidget>(Cls, FName(N)); W->bIsVariable = bVar; WB->OnVariableAdded(W->GetFName()); return W; };
 		const FLinearColor Bone(0.8f, 0.74f, 0.6f), Stone(0.026f, 0.023f, 0.02f, 0.96f), Gold(0.92f, 0.68f, 0.3f);
