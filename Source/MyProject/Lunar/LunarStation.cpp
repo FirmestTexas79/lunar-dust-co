@@ -15,6 +15,7 @@
 #include "Lunar/LunarBasement.h"
 #include "Lunar/LunarTools.h"
 #include "Lunar/LunarVisual.h"
+#include "Lunar/LunarFx.h"
 #include "Lunar/LunarBelts.h"
 #include "Lunar/LunarVending.h"
 #include "Lunar/LunarAmbience.h"
@@ -186,7 +187,7 @@ void ALunarStation::BuildHouse()
 			Slab(C - 140.f, C + 140.f, Z, H);
 			U = C + 140.f;
 		}
-		if (DoorU > U) // průchod do kapsle v patře (420-640 cm)
+		if (DoorU > 0.f && DoorU > U) // průchod do kapsle v patře (420-640 cm); DoorU 0 = bez průchodu (dřív tu vznikal světlý panel přes výtah)
 		{
 			Slab(U, DoorU - 70.f, 0.f, H); Slab(DoorU - 70.f, DoorU + 70.f, 0.f, DoorZ); Slab(DoorU - 70.f, DoorU + 70.f, DoorZ + 220.f, H);
 			U = DoorU + 70.f;
@@ -1174,7 +1175,12 @@ void ALunarStation::Build(int32 InKind)
 			ShopLight = NewObject<UPointLightComponent>(this); ShopLight->SetupAttachment(RootComponent); ShopLight->SetRelativeLocation(FVector(-45, 0, 310));   // rudá výstražná lampa nahoře
 			ShopLight->SetIntensityUnits(ELightUnits::Candelas); ShopLight->SetIntensity(6.f); ShopLight->SetAttenuationRadius(500.f); ShopLight->SetLightColor(FLinearColor(1.f, 0.08f, 0.03f)); ShopLight->SetCastShadows(false); ShopLight->RegisterComponent();
 		}
-		Pile = Part(TEXT("Cone"), FVector(62, 0, 47), FVector(0.2f, 0.2f, 0.05f), LunarVisual::Dust); // kupka prachu na oranžové podložce před sáním
+		if (UStaticMesh* PM = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Art/Meshes/SM_DustPile.SM_DustPile"))) // kupka prachu v QD (Tools/make_dustpile_blender.py), origin dole
+		{
+			Pile = NewObject<UStaticMeshComponent>(this); Pile->SetStaticMesh(PM); Pile->SetupAttachment(RootComponent);
+			Pile->SetRelativeLocation(FVector(62, 0, 47)); Pile->SetCastShadow(false); Pile->RegisterComponent(); bPileMesh = true;
+		}
+		else { Pile = Part(TEXT("Cone"), FVector(62, 0, 47), FVector(0.2f, 0.2f, 0.05f), LunarVisual::Dust); } // kupka prachu na oranžové podložce před sáním
 		Pile->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		// samostatný pultík s tlačítkem PRODAT vlevo od depozitu (z pohledu hráče), s depozitem ho spojuje kabel po zemi
 		Part(TEXT("Cube"), FVector(60, 240, 55), FVector(0.6f, 0.6f, 1.1f), ScWhite);
@@ -1639,12 +1645,21 @@ void ALunarStation::Tick(float Dt)
 	}
 	if (Kind != 2 || !Eco || !Pile) { return; }
 	const float Target = static_cast<float>(Eco->MachineKg);
+	if (Target - ShownKg > 0.05f && FMath::FRand() < Dt * 10.f) { LunarFx::Burst(GetWorld(), Pile->GetComponentLocation() + FVector(0, 0, 25), FLinearColor(0.62f, 0.52f, 0.42f), 4); } // sype se: obláčky nad kupkou
 	ShownKg = FMath::FInterpTo(ShownKg, Target, Dt, Target < ShownKg ? 6.f : 3.f); // kupka roste pozvolna, při prodeji se rychle vysaje
 	const float Fill = 1.f - FMath::Exp(-ShownKg / 25.f);
 	const float H = 3.f + 90.f * Fill, R = 14.f + 62.f * Fill;
 	Pile->SetVisibility(ShownKg > 0.02f);
-	Pile->SetRelativeScale3D(FVector(R * 0.75f / 100.f, R * 0.75f / 100.f, H * 0.5f / 100.f));
-	Pile->SetRelativeLocation(FVector(62, 0, 47.f + H * 0.25f)); // na podložce (60 x 120 cm), roste s prachem v přijímači
+	if (bPileMesh) // model: průměr 1 m, výška 35 cm, origin dole; pomalu se točí, ať je vidět, že se sype
+	{
+		Pile->SetRelativeScale3D(FVector(R * 0.75f / 100.f, R * 0.75f / 100.f, H * 0.5f / 35.f));
+		Pile->SetRelativeLocationAndRotation(FVector(62, 0, 47.f), FRotator(0.f, ShownKg * 9.f, 0.f));
+	}
+	else
+	{
+		Pile->SetRelativeScale3D(FVector(R * 0.75f / 100.f, R * 0.75f / 100.f, H * 0.5f / 100.f));
+		Pile->SetRelativeLocation(FVector(62, 0, 47.f + H * 0.25f)); // na podložce (60 x 120 cm), roste s prachem v přijímači
+	}
 	if (Labels.IsValidIndex(Screen)) { Labels[Screen].S = FString::Printf(TEXT("%.2f kg = %.0f kr"), Target, Target * LunarTools::KrPerKg); }
 }
 

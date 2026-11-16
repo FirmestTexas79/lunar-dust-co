@@ -4,7 +4,7 @@
 //            (1 kg = 4 kWh, 12 kW, palivo v reaktoru nevyhasíná - kdo ho donese před úsvitem, má zásobu).
 //   SPOTŘEBA: základna 0,5 kW (v noci 0,9 kW), roboti 0,15 kW každý (víc robotů v noci vybije baterie), rafinérie 2 kW
 //     (jen nad rezervou 2 kWh), nabíjení svítilny. Výpadek končí, až se baterie nabijí na 3 kWh.
-//   KYSLÍK: RAFINÉRIE taví prach a elektrolýzou z něj dělá kyslík (regolit 10 %, železný prach 25 % hmotnosti), 0,1-0,35 kg/s.
+//   KYSLÍK: RAFINÉRIE taví prach a elektrolýzou z něj dělá kyslík (regolit 40 %, železný prach 60 % hmotnosti; playtest: 10 % bylo skoro nic), 0,1-0,35 kg/s.
 //     Láhev skafandru se v základně plní ze zásob (1 kg na plnou láhev, větší láhev víc). Otevřený vchod = únik 0,04 kg/s.
 //   PRACH: přijímač posílá nastavený podíl (0-100 %) vysypaného prachu do rafinérie místo prodeje; svítící prach jde do reaktoru.
 //   BEZ PROUDU: baterie na nule = nouzové napájení (rudá světla, stroje stojí, rafinérie nejede, svítilna se nenabíjí).
@@ -24,7 +24,7 @@ class ULunarEconomySubsystem;
 namespace LunarPower
 {
 	constexpr double RTG = 1.2, BaseLoad = 0.5, EmergencyLoad = 0.15, RobotLoad = 0.15, SolarKW = 0.5, RefKWhPerKg = 0.33, ReactorKWhPerKg = 4.0, ReactorBurn = 0.05;
-	constexpr double YieldRegolith = 0.10, YieldIron = 0.25, LeakKgS = 0.04, KgPerBottle = 1.0, KWhPerBatteryPct = 0.004;
+	constexpr double YieldRegolith = 0.40, YieldIron = 0.60, LeakKgS = 0.04, KgPerBottle = 1.0, KWhPerBatteryPct = 0.004;
 	inline const double BatCap[4] = { 20.0, 40.0, 80.0, 160.0 };
 	inline const int32 BatCost[3] = { 800, 2000, 5000 };
 	inline const double TankCap[3] = { 8.0, 16.0, 32.0 };

@@ -28,7 +28,7 @@ if (Mode < 0.5)
 }
 else
 {
-    float ps = Mode > 2.5 ? max(1, R.y / 320) : max(1, floor(R.y / 240));
+    float ps = Mode > 2.5 ? max(1, floor(R.y / 320)) : max(1, floor(R.y / 240));   // celé pixely: necelý blok dělal dvojice/trojice, které blikaly
     q = (floor(UV * R / ps) + 0.5) * ps / R;
 }
 return clamp(q, 0.5 / R, 1 - 0.5 / R);
@@ -57,8 +57,11 @@ else
     col = Cg.rgb;
     if (Mode > 2.5)
     {
-        float ps = max(1, R.y / 320);
+        float ps = max(1, floor(R.y / 320));
         float2 p = floor(UV * R / ps);
+        float2 c = (p + 0.5) * ps / R, o = ps * 0.3 / R;                    // průměr 4 vzorků v bloku: šum obrazu (TSR, Lumen) nepřeklápí stupně palety
+        col = (SceneTextureLookup(ViewportUVToBufferUV(c + float2(-o.x, -o.y)), 14, false).rgb + SceneTextureLookup(ViewportUVToBufferUV(c + float2(o.x, -o.y)), 14, false).rgb
+             + SceneTextureLookup(ViewportUVToBufferUV(c + float2(-o.x, o.y)), 14, false).rgb + SceneTextureLookup(ViewportUVToBufferUV(c + float2(o.x, o.y)), 14, false).rgb) * 0.25;
         const float B[16] = { 0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5 };
         float d = B[int(fmod(p.y, 4)) * 4 + int(fmod(p.x, 4))] / 16 - 0.5;
         col = saturate(col);

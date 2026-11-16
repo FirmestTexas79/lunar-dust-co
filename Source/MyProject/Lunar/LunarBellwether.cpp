@@ -1,4 +1,5 @@
 #include "Lunar/LunarBellwether.h"
+#include "Lunar/LunarHideSpot.h"
 #include "Lunar/LunarPlanet.h"
 #include "Lunar/LunarHUD.h"
 #include "Lunar/LunarAudio.h"
@@ -358,7 +359,9 @@ void ALunarBellwether::Tick(float Dt)
 	const FVector MeLoc = Me ? Me->GetActorLocation() : Eye;
 	bSeen = Blackout <= 0.f && CanSee(Eye, Fw);
 	SeenT = bSeen ? SeenT + Dt : 0.f;
-	const bool bSafe = Eco->bEmergency && Pl->IsInBase(MeLoc);
+	const bool bHid = ALunarHideSpot::Occupied(GetWorld()) != nullptr;   // ve skříni / úkrytu
+	HideT = bHid ? HideT + Dt : 0.f;
+	const bool bSafe = Eco->bEmergency || bHid;   // nouzové napájení nebo úkryt: nesmí se dotknout, stáhne se
 	const bool bClock = !bTestIgnoreClock, bDarkNow = DN && DN->IsDark(), bNightNow = DN && DN->IsNight();
 	// hvězdy se pomalu točí (v obličeji kolem osy pohledu)
 	StarSpin += Dt * (State == EBell::Contact ? 9.f + 4.f * ContactT : 9.f); // při chycení se hvězdy roztáčejí
@@ -373,7 +376,9 @@ void ALunarBellwether::Tick(float Dt)
 	const bool bInBase = Pl->IsInBase(MeLoc) || Pl->IsOnPad(MeLoc);
 	const float Near = bShown ? static_cast<float>(FVector::Dist(MeLoc, Body->GetComponentLocation())) : 1e9f;
 	if (State == EBell::Observe && !bVanish && Near < 1500.f) { Show(false); bVanish = true; HiddenFor = FMath::FRandRange(10.f, 20.f); }
-	if ((State == EBell::Disturb || State == EBell::Hunt) && Near < 320.f && !bInBase) { Enter(EBell::Contact); }
+	if ((State == EBell::Disturb || State == EBell::Hunt) && Near < 180.f && !bInBase && !bSafe) { Enter(EBell::Contact); }   // oko bere jen skutečný dotek
+	if (!Eco->bEmergency) { SafeT = 0.f; }
+	if ((State == EBell::Disturb || State == EBell::Hunt) && ((Eco->bEmergency && (SafeT += Dt) > 4.f) || HideT > 15.f)) { RingDecoy(0.4f); Enter(EBell::Leave); } // nouzový režim (4 s) nebo 15 s ve skříni: stáhne se
 
 	switch (State)
 	{
@@ -431,18 +436,12 @@ void ALunarBellwether::Tick(float Dt)
 		}
 		if (RingT > 0.f && (RingT -= Dt) <= 0.f) { RingTrue(0.9f); } // pravé zvonění přijde až po falešném
 		if (FMath::FRand() < Dt * 0.5f) { Flicker = FMath::FRandRange(0.2f, 0.8f); }
-		if (bSafe)
-		{
-			SafeT += Dt;
-			if (SafeT > 15.f) { RingDecoy(0.4f); Enter(EBell::Leave); } // ve tmě základny tě ztratil
-			break;
-		}
-		SafeT = FMath::Max(0.f, SafeT - Dt);
+		if (bSafe) { break; } // stažení řeší kontrola nad switchem
 		if ((NextBlack -= Dt) <= 0.f && Dist < 1500.f) { Blackout = 0.35f; NextBlack = FMath::FRandRange(4.f, 7.f); LunarAudio::Play2D(this, TEXT("SFX_Radio_Static"), 0.3f, 0.6f); }
 		if (!bSeen && (HopCool -= Dt) <= 0.f)
 		{
 			const float ND = Dist * 0.62f - 100.f;
-			if (ND < 300.f) { if (!bInBase) { Enter(EBell::Contact); } else { HopCool = 2.f; } break; }
+			if (ND < 300.f) { if (!bInBase && Hop(120.f, true)) { HopCool = 0.6f; } else { HopCool = 2.f; } break; } // skočí až těsně k hráči; chytí ho až dotek (Near < 180)
 			if (Hop(ND, true))
 			{
 				HopCool = FMath::FRandRange(1.3f, 2.4f);

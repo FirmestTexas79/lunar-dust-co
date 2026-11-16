@@ -183,7 +183,7 @@ AMyProjectCharacter::AMyProjectCharacter()
 
 	// Moon: 1.62 / 9.81 of Earth gravity; jump tuned so a jump is ~2.8 m (ponytail: tune in BP if it feels off)
 	GetCharacterMovement()->GravityScale = 0.165f;
-	GetCharacterMovement()->JumpZVelocity = 300.f;
+	GetCharacterMovement()->JumpZVelocity = 180.f;   // asi 1 m vysoko (300 = skoro 3 m)
 
 	PrimaryActorTick.bCanEverTick = true;
 }
@@ -1374,22 +1374,7 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 		}
 		FireCooldown -= DeltaSeconds;
 		TickCombat(PC, Eco, DeltaSeconds, bFree && !bBuild && !bAimRobot);
-		if (bFree && !bBuild && !bAimRobot && FireCooldown <= 0.f && LunarWeapons::Equipped(Eco) == 0 && Hand == 0 && Eco->ActiveTool != LunarTools::Magnet && PC->IsInputKeyDown(EKeys::RightMouseButton)) // bez zbraně střílí vysavač (blaster; s magnetem PMB hází šrot)
-		{
-			FireCooldown = 0.35f;
-			FVector ViewLoc; FRotator ViewRot;
-			PC->GetPlayerViewPoint(ViewLoc, ViewRot);
-			const FVector End = ViewLoc + ViewRot.Vector() * 6000.f;
-			FHitResult Hit;
-			FCollisionQueryParams Params(SCENE_QUERY_STAT(Blaster), false, this);
-			const bool bHit = GetWorld()->LineTraceSingleByChannel(Hit, ViewLoc, End, ECC_Visibility, Params);
-			LunarFx::Tracer(GetWorld(), VacuumMesh->GetComponentTransform().TransformPosition(FVector(0.f, -48.f, 0.f)), bHit ? FVector(Hit.ImpactPoint) : End);
-			LunarAudio::Play2D(this, TEXT("SFX_Shoot"), 0.5f);
-			AEnemyUnit* Enemy = bHit ? Cast<AEnemyUnit>(Hit.GetActor()) : nullptr;
-			if (!Enemy) { Enemy = RayEnemy(GetWorld(), ViewLoc, ViewRot.Vector(), bHit ? Hit.Distance : 6000.f, 0.f); }
-			if (Enemy) { Enemy->TakeHit(LunarBalance::Blaster); }
-			else if (ALunarNest* Nest = bHit ? Cast<ALunarNest>(Hit.GetActor()) : nullptr) { Nest->HitComponent(Hit.GetComponent(), LunarBalance::Blaster); } // stavby hnízda
-		}
+		// PMB s nástrojem v ruce už nestřílí (playtest 16. 11.: dřív vysavač fungoval i jako blaster)
 		ShopToggleCooldown -= DeltaSeconds;
 		if (!Eco->bPlanetTools && ShopToggleCooldown <= 0.f && (PC->WasInputKeyJustPressed(EKeys::Tab) || (Eco->IsShopOpen() && PC->WasInputKeyJustPressed(EKeys::BackSpace))))
 		{
@@ -1414,6 +1399,21 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 		DrillCooldown -= DeltaSeconds;
 		const FVector Feet = GetActorLocation() - FVector(0.0, 0.0, GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
 		Headlamp->SetVisibility(Feet.Z < LunarArena::Floor.Z - 40.0); // dark below the slab
+		if (!HeadSpot) // čelovka: jasný kužel před hráčem, rozsvítí se se soumrakem
+		{
+			HeadSpot = NewObject<USpotLightComponent>(this);
+			HeadSpot->SetupAttachment(FirstPersonCameraComponent); HeadSpot->SetRelativeLocation(FVector(0.f, 0.f, 10.f));
+			HeadSpot->SetIntensityUnits(ELightUnits::Candelas); HeadSpot->SetIntensity(0.f); HeadSpot->SetAttenuationRadius(3200.f);
+			HeadSpot->SetInnerConeAngle(13.f); HeadSpot->SetOuterConeAngle(24.f); HeadSpot->SetLightColor(FLinearColor(1.f, 0.93f, 0.8f));
+			HeadSpot->SetCastShadows(true); HeadSpot->SetVolumetricScatteringIntensity(0.f);
+			HeadSpot->RegisterComponent();
+		}
+		{
+			const ADayNightDirector* HDN = TActorIterator<ADayNightDirector>(GetWorld()) ? *TActorIterator<ADayNightDirector>(GetWorld()) : nullptr;
+			const float Want = (HDN && HDN->IsDark() && !bDrive && !HideSpot.IsValid()) ? 1400.f : 0.f;
+			HeadSpot->SetIntensity(FMath::FInterpConstantTo(HeadSpot->Intensity, Want, DeltaSeconds, 1400.f));
+			HeadSpot->SetVisibility(HeadSpot->Intensity > 1.f);
+		}
 		if (!Eco->IsShopOpen() && DrillCooldown <= 0.f && bHasDrill && !bBuild && (PC->IsInputKeyDown(EKeys::Q) || (Tool == 1 && PC->IsInputKeyDown(EKeys::LeftMouseButton))))
 		{
 			DrillCooldown = 0.1f;
@@ -1574,7 +1574,7 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 					LinkSel.Reset();
 					Say(TEXT("P\u00e1s propojen: drony budou nosit prach na n\u011bj."));
 				}
-				else { Say(TEXT("G: nejd\u0159\u00edv zam\u00ed\u0159 na termin\u00e1l, pak na p\u00e1s.")); }
+				else if (LinkSel.IsValid()) { Say(TEXT("G: zam\u00ed\u0159 na p\u00e1s.")); } // jinak je G prachová clona
 			}
 		}
 		if (PC->WasInputKeyJustPressed(EKeys::F))

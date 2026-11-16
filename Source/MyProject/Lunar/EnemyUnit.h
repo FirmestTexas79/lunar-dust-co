@@ -119,6 +119,7 @@ private:
 	bool bAtkHit = false, bLungeOnly = false, bToken = false, bAggro = false;
 	double MeleeSeen = -10.0;
 	FVector AtkDir = FVector::ForwardVector;
+	FVector AtkAt = FVector::ZeroVector;   // kam hráč stál na začátku nápřahu: útok míří sem, ne za hráčem (QD)
 	bool Claim();
 	void Release();
 	/** true = souboj zblízka řídí pohyb (TPos, bHold, SpeedMul). */

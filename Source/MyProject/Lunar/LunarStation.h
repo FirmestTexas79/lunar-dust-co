@@ -137,6 +137,7 @@ private:
 	float FlickT = 0.f;
 
 	UStaticMeshComponent* Pile = nullptr;
+	bool bPileMesh = false;
 	UStaticMeshComponent* Button = nullptr;
 	int32 Screen = -1;
 	float ShownKg = 0.f;

@@ -87,7 +87,7 @@ private:
 	float Dist = 0.f;                         // vzdálenost po povrchu od hráče [cm]
 	bool bShown = false, bSeen = false, bVanish = false;
 	float T = 0.f, StateT = 0.f, HopCool = 0.f, SeenT = 0.f, HiddenFor = 0.f, Dark = 0.f, Interf = 0.f, Flicker = 0.f, Blackout = 0.f,
-		NextBlack = 0.f, BellT = 0.f, RadioT = 0.f, RxShow = 0.f, SafeT = 0.f, ContactT = 0.f, StarSpin = 0.f, LeverAngle = -45.f, HintT = 0.f;
+		NextBlack = 0.f, BellT = 0.f, RadioT = 0.f, RxShow = 0.f, SafeT = 0.f, HideT = 0.f, ContactT = 0.f, StarSpin = 0.f, LeverAngle = -45.f, HintT = 0.f;
 	int32 TriedDay = -1, LastDay = -100, RingsLeft = 0;
 	float RingT = 0.f;
 	bool bHintShown = false;

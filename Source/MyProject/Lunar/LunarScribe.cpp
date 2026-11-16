@@ -354,7 +354,7 @@ void ALunarScribe::Snap(bool bFree)
 	if (!Eco || !PC || !Cam) { return; }
 	if (!bFree)
 	{
-		if (Eco->GetLevel(TEXT("polaroid")) <= 0) { return; }   // bez foťáku C nic nedělá
+		if (Eco->GetLevel(TEXT("polaroid")) <= 0) { Eco->ShowMessage(FText::FromString(TEXT("Nemáš fotoaparát. Polaroid prodává automat v hale.")), 2.5f); SnapCool = 1.f; return; }
 		if (Eco->GetLevel(TEXT("film")) <= 0) { Eco->ShowMessage(FText::FromString(TEXT("Došel film. Automat v hale ho prodává.")), 2.5f); SnapCool = 1.f; return; }
 		Eco->SetLevel(TEXT("film"), Eco->GetLevel(TEXT("film")) - 1);
 	}

@@ -3,6 +3,7 @@
 #include "Containers/Ticker.h"
 #include "Misc/ConfigCacheIni.h"
 #include "GameFramework/GameUserSettings.h"
+#include "GenericPlatform/GenericApplication.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "Camera/CameraComponent.h"
@@ -70,10 +71,22 @@ namespace LunarSettings
 		LunarAudio::SetVolumes(V.Music, V.Sfx, V.bAmbient ? V.Sfx : 0.f);
 		if (GEngine && !GIsEditor) // v editoru (PIE) okno patří editoru: rozlišení se použije až ve spuštěné hře
 		{
-			if (UGameUserSettings* G = GEngine->GetGameUserSettings(); G && (G->GetScreenResolution() != Resolutions()[V.Res] || G->GetFullscreenMode() != (V.bFullscreen ? EWindowMode::WindowedFullscreen : EWindowMode::Windowed)))   // jen při změně (ApplySettings mění okno)
+			// okno musí být menší než plocha: okno velké jako monitor Windows i engine přepínaly zpátky na celou obrazovku a hra problikávala
+			FIntPoint Want = Resolutions()[V.Res];
+			if (!V.bFullscreen)
 			{
-				G->SetScreenResolution(Resolutions()[V.Res]);
-				G->SetFullscreenMode(V.bFullscreen ? EWindowMode::WindowedFullscreen : EWindowMode::Windowed);
+				FDisplayMetrics DM; FDisplayMetrics::RebuildDisplayMetrics(DM);
+				const FIntPoint Work(DM.PrimaryDisplayWorkAreaRect.Right - DM.PrimaryDisplayWorkAreaRect.Left, DM.PrimaryDisplayWorkAreaRect.Bottom - DM.PrimaryDisplayWorkAreaRect.Top);
+				for (int32 I = V.Res; I >= 0 && Work.X > 0 && (Want.X > Work.X - 40 || Want.Y > Work.Y - 60); --I) { Want = Resolutions()[I]; }
+			}
+			const EWindowMode::Type Mode = V.bFullscreen ? EWindowMode::WindowedFullscreen : EWindowMode::Windowed;
+			static FIntPoint LastRes(-1, -1); static int32 LastMode = -1;   // porovnává se s tím, co jsme naposledy nastavili my (engine si rozlišení okna upravuje sám)
+			UGameUserSettings* G = GEngine->GetGameUserSettings();
+			if (G && (LastRes != Want || LastMode != static_cast<int32>(Mode)))
+			{
+				LastRes = Want; LastMode = static_cast<int32>(Mode);
+				G->SetScreenResolution(Want);
+				G->SetFullscreenMode(Mode);
 				G->ApplySettings(false);
 			}
 		}

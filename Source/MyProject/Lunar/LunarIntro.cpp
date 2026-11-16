@@ -162,38 +162,47 @@ bool ALunarIntro::Draw(ALunarHUD* H)
 	if (T < InLetterEnd) // dopis: psací stroj na černé
 	{
 		H->DrawRect(FLinearColor(0.012f, 0.012f, 0.014f), 0, 0, SX, SY);
-		float Y = SY * 0.17f; const float X = SX * 0.17f;
+		const float X = SX * 0.17f;
 		int32 Chars = 0;
+		auto Layout = [&](float Fit, bool bDraw) -> float // vrací výšku dopisu; Fit zmenší písmo, když se dopis nevejde na výšku
+		{
+		float Y = SY * 0.12f;
 		for (const FLetter& L : InLetter)
 		{
 			const FString Full(L.Text);
-			const int32 N = T < L.At ? 0 : FMath::Min(Full.Len(), static_cast<int32>((T - L.At) * 34.f));
-			Chars += N;
+			const float Sc = L.Scale * Fit;
+			const int32 N = !bDraw ? Full.Len() : T < L.At ? 0 : FMath::Min(Full.Len(), static_cast<int32>((T - L.At) * 34.f));
+			if (bDraw) { Chars += N; }
 			const FLinearColor Col = L.Kind == 1 ? FLinearColor(1.f, 0.55f, 0.15f) : FLinearColor(0.86f, 0.84f, 0.78f);
 			UFont* Fn = L.Kind == 1 ? Big : F;
 			TArray<FString> Rows; // zalomení po slovech do šířky dopisu (dlouhé věty lezly mimo obrazovku)
 			{
 				TArray<FString> Words; Full.ParseIntoArray(Words, TEXT(" "));
 				FString Cur;
-				for (const FString& Wd : Words) { const FString Try = Cur.IsEmpty() ? Wd : Cur + TEXT(" ") + Wd; if (!Cur.IsEmpty() && TW(Try, Fn, L.Scale) > SX - 2.f * X) { Rows.Add(Cur); Cur = Wd; } else { Cur = Try; } }
+				for (const FString& Wd : Words) { const FString Try = Cur.IsEmpty() ? Wd : Cur + TEXT(" ") + Wd; if (!Cur.IsEmpty() && TW(Try, Fn, Sc) > SX - 2.f * X) { Rows.Add(Cur); Cur = Wd; } else { Cur = Try; } }
 				Rows.Add(Cur);
 			}
 			int32 Left = N;
 			for (int32 R = 0; R < Rows.Num(); ++R)
 			{
-				if (Left > 0) { H->DrawText(Rows[R].Left(Left), Col, X, Y, Fn, L.Scale * S); }
+				if (bDraw && Left > 0) { H->DrawText(Rows[R].Left(Left), Col, X, Y, Fn, Sc * S); }
 				Left -= Rows[R].Len() + 1;
-				if (R + 1 < Rows.Num()) { Y += (L.Kind == 1 ? 60.f : 42.f) * S * L.Scale; }
+				if (R + 1 < Rows.Num()) { Y += (L.Kind == 1 ? 60.f : 42.f) * S * Sc; }
 			}
-			if (L.Kind == 2 && T > L.At + Full.Len() / 34.f) // začerněné slovo; jednou na dva snímky problikne, co tam bylo
+			if (bDraw && L.Kind == 2 && T > L.At + Full.Len() / 34.f) // začerněné slovo; jednou na dva snímky problikne, co tam bylo
 			{
-				const float Bx = X + TW(Full, F, L.Scale) + 14 * S, Bw = 250 * S;
+				const float Bx = X + TW(Full, F, Sc) + 14 * S, Bw = 250 * S * Fit;
 				const bool bPeek = FMath::Fmod(T, 3.1f) < 0.07f;
-				if (bPeek) { H->DrawText(TEXT("ROZPUŠTĚNA."), FLinearColor(0.75f, 0.1f, 0.06f), Bx, Y, F, L.Scale * S); }
-				else { H->DrawRect(FLinearColor(0.f, 0.f, 0.f), Bx, Y + 2 * S, Bw, 30 * S); H->DrawRect(FLinearColor(0.12f, 0.12f, 0.12f), Bx, Y + 2 * S, Bw, 2 * S); }
+				if (bPeek) { H->DrawText(TEXT("ROZPUŠTĚNA."), FLinearColor(0.75f, 0.1f, 0.06f), Bx, Y, F, Sc * S); }
+				else { H->DrawRect(FLinearColor(0.f, 0.f, 0.f), Bx, Y + 2 * S * Fit, Bw, 30 * S * Fit); H->DrawRect(FLinearColor(0.12f, 0.12f, 0.12f), Bx, Y + 2 * S * Fit, Bw, 2 * S * Fit); }
 			}
-			Y += (L.Kind == 1 ? 70.f : 50.f) * S;
+			Y += (L.Kind == 1 ? 70.f : 50.f) * S * Fit;
 		}
+		return Y;
+		};
+		float Fit = 1.f; // dvakrát zmenšit: menší písmo se zalamuje míň, druhý odhad sedí
+		for (int32 K = 0; K < 2; ++K) { const float Bottom = Layout(Fit, false); if (Bottom > SY * 0.86f) { Fit *= (SY * 0.74f) / (Bottom - SY * 0.12f); } }
+		Layout(Fit, true);
 		if (Chars > LastChars && FMath::FRand() < 0.5f) { LunarAudio::Play2D(this, TEXT("SFX_Clunk"), 0.06f, 3.2f); } // klapání stroje
 		LastChars = Chars;
 		for (int32 I = 0; I < 300; ++I) { const float G = FMath::FRand(); H->DrawRect(FLinearColor(G, G, G, 0.05f), FMath::FRand() * SX, FMath::FRand() * SY, 2 * S, 1 * S); }

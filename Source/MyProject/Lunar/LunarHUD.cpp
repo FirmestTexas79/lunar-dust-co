@@ -474,7 +474,11 @@ void ALunarHUD::DrawHUD()
 			Text(Rs, X0 + 286 + (134 - MTextW(Rs, 0.6f)) * 0.5f, Y + 6, Light, 0.6f);
 			if (Button(X0 + 420, Y, 36, 36, TEXT(">"), true, Dim)) { V.Res = (V.Res + 1) % LunarSettings::Resolutions().Num(); bChanged = true; }
 		}
-		Toggle(Label(1, TEXT("Režim okna")), V.bFullscreen, TEXT("CELÁ OBRAZOVKA"), TEXT("OKNO"));
+		{ // po přepnutí okna 1,5 s nic: přepnutí posílá do hry znovu klik a režim se točil dokola
+			static double WinLock = 0.0; bool B = V.bFullscreen;
+			Toggle(Label(1, TEXT("Režim okna")), B, TEXT("CELÁ OBRAZOVKA"), TEXT("OKNO"));
+			if (B != V.bFullscreen) { if (Now >= WinLock) { V.bFullscreen = B; WinLock = Now + 1.5; } }
+		}
 		Slider(Label(2, TEXT("Zorné pole (FOV)")), V.Fov, 60.f, 120.f, FString::Printf(TEXT("%.0f°"), V.Fov));
 		Slider(Label(3, TEXT("Citlivost myši")), V.Sens, 0.2f, 3.f, FString::Printf(TEXT("%.1f×"), V.Sens));
 		Slider(Label(4, TEXT("Jas")), V.Bright, -1.5f, 1.5f, FString::Printf(TEXT("%+.1f"), V.Bright));
@@ -1246,9 +1250,17 @@ void ALunarHUD::DrawHUD()
 	// Controls (right side)
 	{
 		struct FKeyHint { const TCHAR* Key; const TCHAR* Label; };
-		static const FKeyHint Hints[] = { { TEXT("LMB"), TEXT("Vysav\u00e1n\u00ed") }, { TEXT("E"), TEXT("Stanice") }, { TEXT("Tab"), TEXT("St\u00e1vat") }, { TEXT("X"), TEXT("Tanker") }, { TEXT("M"), TEXT("Mapa") }, { TEXT("V"), TEXT("Otřít hledí") }, { TEXT("C"), TEXT("Fotoaparát") }, { TEXT("G"), TEXT("Prachová clona") } };
+		static const FKeyHint All[] = { { TEXT("LMB"), TEXT("Vysav\u00e1n\u00ed") }, { TEXT("E"), TEXT("Stanice") }, { TEXT("Tab"), TEXT("Stav\u011bt") }, { TEXT("X"), TEXT("Tanker") }, { TEXT("M"), TEXT("Mapa") }, { TEXT("V"), TEXT("Otřít hledí") }, { TEXT("C"), TEXT("Fotoaparát") }, { TEXT("G"), TEXT("Prachová clona") } };
+		const AMyProjectCharacter* HMe = PC ? Cast<AMyProjectCharacter>(PC->GetPawn()) : nullptr;
+		TArray<FKeyHint> Hints; // C jen s polaroidem, G jen s vysavačem v ruce
+		for (const FKeyHint& H : All)
+		{
+			if (H.Key[0] == 'C' && Eco->GetLevel(TEXT("polaroid")) <= 0) { continue; }
+			if (H.Key[0] == 'G' && (!HMe || HMe->GetHand() != 0)) { continue; }
+			Hints.Add(H);
+		}
 		float Y = 192.f;
-		HoloPanel(W - 196, 180, 164, static_cast<float>(UE_ARRAY_COUNT(Hints)) * 30.f + 18.f, TEXT("OVLÁDÁNÍ"));
+		HoloPanel(W - 196, 180, 164, static_cast<float>(Hints.Num()) * 30.f + 18.f, TEXT("OVLÁDÁNÍ"));
 		for (const FKeyHint& H : Hints)
 		{
 			const float KW = FMath::Max(22.f, TextW(H.Key, 0.5f) + 12.f);

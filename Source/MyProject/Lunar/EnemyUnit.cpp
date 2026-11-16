@@ -343,10 +343,13 @@ bool AEnemyUnit::TickMelee(float Dt, const FVector& Pos, const FVector& Up, AMyP
 	const float RecDur = bLungeOnly ? 0.55f : Mv == EMove::Triple ? 0.6f : Mv == EMove::Slam ? 1.1f : 0.8f;
 	const int32 Hits = Mv == EMove::Triple ? 3 : 1;
 	const float RearTo = Mv == EMove::Triple ? -0.6f : Mv == EMove::Slam ? 1.4f : 1.f;   // telegraf: snovač se vztyčí, stráž přikrčí hlavu, drtič se vzepne vysoko
-	auto Aim = [&]()
+	if (Atk != EAtk::None) { TPos = AtkAt; }   // během útoku se dívá a míří na uložené místo, ne na hráče
+	auto Aim = [&]() // na uložené místo; když hráč uskočil, kousne do prázdna
 	{
-		AtkDir = To.GetSafeNormal(); bAtkHit = false;
-		StrikeSpd = Mv == EMove::Slam ? 0.f : Mv == EMove::Triple ? FMath::Clamp((D - 70.f * R) / StrikeDur, 300.f, 1500.f) : FMath::Clamp((D - 90.f * R) / StrikeDur, 500.f, 3400.f);
+		FVector ToA = AtkAt - Pos; ToA -= Up * FVector::DotProduct(ToA, Up);
+		const float DA = static_cast<float>(ToA.Size());
+		AtkDir = DA > 1.f ? ToA / DA : GetActorForwardVector(); bAtkHit = false;
+		StrikeSpd = Mv == EMove::Slam ? 0.f : Mv == EMove::Triple ? FMath::Clamp((DA - 70.f * R) / StrikeDur, 0.f, 1500.f) : FMath::Clamp((DA - 90.f * R) / StrikeDur, 0.f, 3400.f);
 	};
 	switch (Atk)
 	{
@@ -378,7 +381,7 @@ bool AEnemyUnit::TickMelee(float Dt, const FVector& Pos, const FVector& Up, AMyP
 			return true;
 		}
 		Rear = RearTo * (1.f - A);
-		SpeedMul = StrikeSpd / FMath::Max(Speed, 1.f); TPos = Ground(Pos + AtkDir * 1000.f);
+		SpeedMul = StrikeSpd / FMath::Max(Speed, 1.f); TPos = StrikeSpd > 0.f ? Ground(Pos + AtkDir * 1000.f) : Pos;
 		const FVector Mouth = SpMouth(this, Kind, BaseScale, Pos, Up);
 		if (!bAtkHit && FVector::Dist(Mouth, Ch->GetActorLocation()) < 190.f * R)
 		{
@@ -401,7 +404,7 @@ bool AEnemyUnit::TickMelee(float Dt, const FVector& Pos, const FVector& Up, AMyP
 	}
 	Rear = FMath::FInterpTo(Rear, 0.f, Dt, 6.f);
 	const bool bMyTurn = GetWorld()->GetTimeSeconds() - GLastWind > 0.6;
-	auto StartWind = [&](bool bLunge) { GLastWind = GetWorld()->GetTimeSeconds(); Atk = EAtk::Windup; AtkT = 0.f; bLungeOnly = bLunge; LunarAudio::PlayAt(this, TEXT("SFX_Chitin"), Pos, 0.9f, 2500.f, bLunge ? 1.4f : Mv == EMove::Slam ? 0.6f : 0.9f); };
+	auto StartWind = [&](bool bLunge) { GLastWind = GetWorld()->GetTimeSeconds(); AtkAt = Me; TPos = Me; Atk = EAtk::Windup; AtkT = 0.f; bLungeOnly = bLunge; LunarAudio::PlayAt(this, TEXT("SFX_Chitin"), Pos, 0.9f, 2500.f, bLunge ? 1.4f : Mv == EMove::Slam ? 0.6f : 0.9f); };
 	if (bTok) // útočník: dojde k hráči a zaútočí
 	{
 		const float Start = Mv == EMove::Triple ? 260.f : 330.f;

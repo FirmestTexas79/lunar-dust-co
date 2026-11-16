@@ -203,6 +203,7 @@ public:
 	int32 NightGlowTip = -1;   // den, kdy už padla zpráva o svítícím nočním prachu
 	bool bSprint = false, bExhausted = false, bFlash = false;   // bFlash: baterka (L) – vidíš, ale pavouci vidí tebe
 	UPROPERTY() class USpotLightComponent* Flash = nullptr;
+	UPROPERTY() class USpotLightComponent* HeadSpot = nullptr;   // čelovka: v noci jasný kužel před hráčem
 	UPROPERTY() class UStaticMeshComponent* MagnetMesh = nullptr;   // MAGNET v ruce (nástroj 6)
 	float O2 = 100.f, O2Warn = 0.f, O2Lie = 0.f;   // kyslík v láhvi: venku ubývá (plná asi 6 min), v základně se doplní jen se zavřenými vchody
 	float PillT = 0.f, CoffeeT = 0.f;   // CoffeeT: káva z automatu, výdrž se obnovuje 2x rychleji       // po prášcích: 30 s rozmazaný obraz a pomalejší krok
