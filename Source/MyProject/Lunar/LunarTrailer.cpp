@@ -235,7 +235,7 @@ void ALunarTrailer::StartShot(int32 S)
 		Lamp->SetLightColor(FLinearColor(0.7f, 0.82f, 1.f)); Lamp->SetCastShadows(false); Lamp->RegisterComponent();
 		const FVector Far = A0 + Fw * 220000.f;
 		if (ALunarLeviathan* Lv = ALunarLeviathan::Get(W)) { Lv->TrailerPath(Far + Rt * 160000.f + Up * 14000.f, Far + Up * 30000.f, Far - Rt * 160000.f + Up * 22000.f, Up); }
-		UE_LOG(LogTemp, Display, TEXT("Lunar: trailer leviathan %s"), ALunarLeviathan::Get(W) ? TEXT("ok") : TEXT("MISSING"));
+		UE_LOG(LogTemp, Display, TEXT("Lunar: trailer leviathan %s A0r=%.0f surfr=%.0f Up=%s Fw=%s astro=%s"), ALunarLeviathan::Get(W) ? TEXT("ok") : TEXT("MISSING"), (A0 - Pl->Center()).Size(), (Surf(A0 + Fw * 480.f) - Pl->Center()).Size(), *Up.ToString(), *Fw.ToString(), *A->GetActorLocation().ToString());
 		break;
 	}
 	default: break;
