@@ -334,7 +334,7 @@ namespace LunarBP
 		UBorder* Frame = Cast<UBorder>(Make(UBorder::StaticClass(), TEXT("Frame"), false));                 // kostěný rám 2 px
 		Frame->SetBrushColor(Bone); Frame->SetPadding(FMargin(2.f));
 		UCanvasPanelSlot* CS = Root->AddChildToCanvas(Frame);
-		CS->SetAnchors(FAnchors(1.f, 0.f)); CS->SetAlignment(FVector2D(1.f, 0.f)); CS->SetPosition(FVector2D(-36.f, 110.f)); CS->SetAutoSize(true);
+		CS->SetAnchors(FAnchors(0.5f, 0.f)); CS->SetAlignment(FVector2D(0.5f, 0.f)); CS->SetPosition(FVector2D(0.f, 150.f));   // nahoře uprostřed pod kompasem CS->SetAutoSize(true);
 		UBorder* Inner = Cast<UBorder>(Make(UBorder::StaticClass(), TEXT("Stone"), false));                 // černý kámen
 		Inner->SetBrushColor(Stone); Inner->SetPadding(FMargin(14.f, 12.f, 22.f, 12.f));
 		Frame->SetContent(Inner);
