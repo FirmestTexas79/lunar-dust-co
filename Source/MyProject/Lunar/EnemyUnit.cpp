@@ -338,7 +338,7 @@ bool AEnemyUnit::TickMelee(float Dt, const FVector& Pos, const FVector& Up, AMyP
 	if (Atk == EAtk::None && D > 1100.f * R) { Release(); Rear = FMath::FInterpTo(Rear, 0.f, Dt, 6.f); return false; } // ještě běží k hráči
 	const bool bTok = Claim();
 	const EMove Mv = bLungeOnly ? EMove::Lunge : MoveKind();
-	const float WindDur = bLungeOnly ? 0.75f : Mv == EMove::Triple ? 0.32f : Mv == EMove::Slam ? 1.0f : 0.55f;
+	const float WindDur = bLungeOnly ? 1.2f : Mv == EMove::Triple ? 0.6f : Mv == EMove::Slam ? 1.5f : 0.95f;   // delší nápřah: hráč stihne uskočit (playtest 16. 11.)
 	const float StrikeDur = Mv == EMove::Triple ? 0.11f : Mv == EMove::Slam ? 0.15f : 0.22f;
 	const float RecDur = bLungeOnly ? 0.55f : Mv == EMove::Triple ? 0.6f : Mv == EMove::Slam ? 1.1f : 0.8f;
 	const int32 Hits = Mv == EMove::Triple ? 3 : 1;
@@ -390,7 +390,7 @@ bool AEnemyUnit::TickMelee(float Dt, const FVector& Pos, const FVector& Up, AMyP
 	}
 	case EAtk::Gap: // mezi kousnutími stráže: krátká pauza a znovu zamíří
 		bHold = true; AtkT += Dt; Rear = RearTo * 0.7f;
-		if (AtkT >= 0.2f) { Atk = EAtk::Strike; AtkT = 0.f; Aim(); LunarAudio::PlayAt(this, TEXT("SFX_Chitin"), Pos, 0.6f, 2000.f, 1.6f); }
+		if (AtkT >= 0.32f) { Atk = EAtk::Strike; AtkT = 0.f; Aim(); LunarAudio::PlayAt(this, TEXT("SFX_Chitin"), Pos, 0.6f, 2000.f, 1.6f); }
 		return true;
 	case EAtk::Recover: // odkrytý, bere 1,5x (drtič nejdéle)
 		bHold = true; AtkT += Dt; Rear = FMath::FInterpTo(Rear, 0.f, Dt, 5.f);

@@ -33,10 +33,10 @@ public:
 	virtual void BeginPlay() override;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "DayNight")
-	float DayLength = 150.f;
+	float DayLength = 360.f;   // 6 min (hráči 2,5 min nestačily)
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "DayNight")
-	float NightLength = 75.f;
+	float NightLength = 150.f;  // 2,5 min
 
 	/** Soumrak před nocí: siréna a ukazatele doupat. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "DayNight")

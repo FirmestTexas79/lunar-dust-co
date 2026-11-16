@@ -88,6 +88,8 @@ namespace LunarSettings
 					C->PostProcessSettings.WeightedBlendables.Array.Reset();             // retro filtr: jediný blendable na kameře hráče
 					static UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_RetroPP.M_RetroPP"));
 					static UMaterialParameterCollection* Mpc = LoadObject<UMaterialParameterCollection>(nullptr, TEXT("/Game/Materials/MPC_Lunar.MPC_Lunar"));
+					static bool bRooted = false;   // statické ukazatele: bez kořene je GC po vypnutí filtru uklidil a další zapnutí spadlo
+					if (!bRooted) { bRooted = true; if (Base) { Base->AddToRoot(); } if (Mpc) { Mpc->AddToRoot(); } }
 					if (Mpc) { UKismetMaterialLibrary::SetScalarParameterValue(World, Mpc, TEXT("Psx"), 0.f); } // chvění vrcholů vypnuté: trhalo modely na trojúhelníky a mezerami bylo vidět skrz (PSX filtr zůstává jen v obrazu); // PS1 chvění vrcholů (Tools/add_psx_jitter.py)
 					if (V.bRetro && Base)
 					{

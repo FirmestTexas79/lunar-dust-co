@@ -144,7 +144,7 @@ bool ALunarIntro::Draw(ALunarHUD* H)
 	const ULunarEconomySubsystem* Eco = GetWorld()->GetSubsystem<ULunarEconomySubsystem>();
 	if (!C || !GEngine || !Eco) { return false; }
 	const float SX = C->SizeX, SY = C->SizeY, S = SY / 720.f;
-	static UFont* Mono = LoadObject<UFont>(nullptr, TEXT("/Engine/EngineFonts/DroidSansMono.DroidSansMono"));
+	static UFont* Mono = [] { UFont* O = LoadObject<UFont>(nullptr, TEXT("/Engine/EngineFonts/DroidSansMono.DroidSansMono")); if (O) { O->AddToRoot(); } return O; }();   // kořen: jinak ho GC uklidí a statický ukazatel visí
 	UFont* Big = ALunarHUD::TermFont();
 	UFont* F = Mono ? Mono : Big;
 	auto TW = [&](const FString& Tx, UFont* Fn, float Sc) { float W = 0.f, Hh = 0.f; H->GetTextSize(Tx, W, Hh, Fn, Sc * S); return W; };
@@ -170,7 +170,21 @@ bool ALunarIntro::Draw(ALunarHUD* H)
 			const int32 N = T < L.At ? 0 : FMath::Min(Full.Len(), static_cast<int32>((T - L.At) * 34.f));
 			Chars += N;
 			const FLinearColor Col = L.Kind == 1 ? FLinearColor(1.f, 0.55f, 0.15f) : FLinearColor(0.86f, 0.84f, 0.78f);
-			if (N > 0) { H->DrawText(Full.Left(N), Col, X, Y, L.Kind == 1 ? Big : F, L.Scale * S); }
+			UFont* Fn = L.Kind == 1 ? Big : F;
+			TArray<FString> Rows; // zalomení po slovech do šířky dopisu (dlouhé věty lezly mimo obrazovku)
+			{
+				TArray<FString> Words; Full.ParseIntoArray(Words, TEXT(" "));
+				FString Cur;
+				for (const FString& Wd : Words) { const FString Try = Cur.IsEmpty() ? Wd : Cur + TEXT(" ") + Wd; if (!Cur.IsEmpty() && TW(Try, Fn, L.Scale) > SX - 2.f * X) { Rows.Add(Cur); Cur = Wd; } else { Cur = Try; } }
+				Rows.Add(Cur);
+			}
+			int32 Left = N;
+			for (int32 R = 0; R < Rows.Num(); ++R)
+			{
+				if (Left > 0) { H->DrawText(Rows[R].Left(Left), Col, X, Y, Fn, L.Scale * S); }
+				Left -= Rows[R].Len() + 1;
+				if (R + 1 < Rows.Num()) { Y += (L.Kind == 1 ? 60.f : 42.f) * S * L.Scale; }
+			}
 			if (L.Kind == 2 && T > L.At + Full.Len() / 34.f) // začerněné slovo; jednou na dva snímky problikne, co tam bylo
 			{
 				const float Bx = X + TW(Full, F, L.Scale) + 14 * S, Bw = 250 * S;

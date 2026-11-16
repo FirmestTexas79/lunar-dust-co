@@ -664,7 +664,7 @@ bool ALunarBellwether::DrawDossier(ALunarHUD* H, float SX, float SY, float Tm, c
 	const float S = SY / 720.f;
 	// zrnitý, problikávající text jako z rozbité kazety
 	const bool bDrop = FMath::FRand() < 0.025f;                           // občas celý snímek vypadne
-	static UFont* Mono = LoadObject<UFont>(nullptr, TEXT("/Engine/EngineFonts/DroidSansMono.DroidSansMono")); // psací stroj spisu
+	static UFont* Mono = [] { UFont* O = LoadObject<UFont>(nullptr, TEXT("/Engine/EngineFonts/DroidSansMono.DroidSansMono")); if (O) { O->AddToRoot(); } return O; }();   // kořen: jinak ho GC uklidí a statický ukazatel visí // psací stroj spisu
 	if (Mono) { Font = Mono; }
 	// záznam jako ze spisu (P.R.I.S.M.A): rámeček, velký nápis, citát, údaje; vše se vypisuje, problikává a rozpadá
 	auto Line = [&](const FString& Full, float From, float X0, float Y, float Sc, const FLinearColor& Col, int32 Align, float Spacing = 0.f)
@@ -1048,7 +1048,7 @@ void ALunarBellwether::EndDevour()
 void ALunarBellwether::DrawDevour(ALunarHUD* H, float SX, float SY)
 {
 	const float S = SY / 720.f, Tm = DevT;
-	static UFont* Mono = LoadObject<UFont>(nullptr, TEXT("/Engine/EngineFonts/DroidSansMono.DroidSansMono"));
+	static UFont* Mono = [] { UFont* O = LoadObject<UFont>(nullptr, TEXT("/Engine/EngineFonts/DroidSansMono.DroidSansMono")); if (O) { O->AddToRoot(); } return O; }();   // kořen: jinak ho GC uklidí a statický ukazatel visí
 	UFont* Font = Mono ? Mono : ALunarHUD::TermFont();
 	const FVector2D Mid(SX * 0.5f, SY * 0.5f);
 	auto Grain = [&](int32 N, float A) { for (int32 I = 0; I < N; ++I) { const float G = FMath::FRand(); H->DrawRect(FLinearColor(G, G, G, A), FMath::FRand() * SX, FMath::FRand() * SY, (1 + FMath::FRand() * 4) * S, 1.5f * S); } };
