@@ -22,10 +22,10 @@ public:
 	static ALunarTrailer* Get(const UWorld* W);
 	/** true = HUD hry se nekreslí (titulky, logo, štěrbiny skříňky kreslí trailer). */
 	bool Draw(ALunarHUD* H);
-	void Begin(bool bPreview, float From);
+	void Begin(bool bPreview, float From, bool bInStill = false);
 	float T = 0.f;
 private:
-	bool bOn = false, bPreview = false;
+	bool bOn = false, bPreview = false, bStill = false;   // bStill: jeden snímek pozadí hlavního menu (Saved/Trailer/menubg.png)
 	int32 Frame = 0, Shot = -1;
 	float End = 43.5f, ShotT0 = 0.f, ShotLen = 1.f;
 	bool bKneel = false;

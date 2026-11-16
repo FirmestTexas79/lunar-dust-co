@@ -87,9 +87,9 @@ void ALunarTrailer::PlayerAt(const FVector& P)
 	if (Me) { Me->SetActorLocation(P, false, nullptr, ETeleportType::TeleportPhysics); }
 }
 
-void ALunarTrailer::Begin(bool bInPreview, float From)
+void ALunarTrailer::Begin(bool bInPreview, float From, bool bInStill)
 {
-	bOn = true; bPreview = bInPreview; T = From; Frame = 0; Shot = -1;
+	bOn = true; bPreview = bInPreview; bStill = bInStill; T = From; Frame = 0; Shot = -1;
 	LunarSettings::Get().bRetro = true; LunarSettings::Get().Retro = 3; LunarSettings::Apply(GetWorld());
 	Astro = GetWorld()->SpawnActor<ALunarAstroPuppet>(FVector::ZeroVector, FRotator::ZeroRotator);
 	Cam = GetWorld()->SpawnActor<ACameraActor>(FVector::ZeroVector, FRotator::ZeroRotator);
@@ -236,6 +236,30 @@ void ALunarTrailer::StartShot(int32 S)
 				E->Init(DN, Pl->PoleTop(), 500.f, 430.f, 0.0); E->InitSpider(Pl, ESpiderKind::Spider); E->bMarch = true; E->MarchTo = Surf(A0 - Fw * 3000.f); Spiders.Add(E);
 			}
 		}
+		break;
+	}
+	case 14: // pozadí menu: zametač s koštětem na obzoru se dívá na Zemi, u nohou kanystry a teplá lucerna, vysoko leviatan
+	{
+		GEngine->Exec(W, TEXT("lunar.day"));
+		Basis(Pl->PoleTop() + FVector(-3000, -6200, 0), FVector(1, 0, 0));
+		Place(A0, -Rt - Fw * 0.45f);
+		A->SetProp(TEXT("/Game/Art/Meshes/SM_Tool_Broom.SM_Tool_Broom"), FVector::ZeroVector, FRotator(-12.f, 0.f, 0.f)); A->Hold = 0.12f;
+		UStaticMesh* CanM = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Art/Meshes/SM_Canister.SM_Canister"));
+		const FVector Cans[4] = { Fw * 95.f + Rt * 40.f, Fw * 150.f - Rt * 10.f, Fw * 120.f + Rt * 95.f, Fw * 135.f + Rt * 45.f };
+		for (int32 K = 0; K < 4 && CanM; ++K)
+		{
+			const FVector G = Surf(A0 + Cans[K]), U = (G - Pl->Center()).GetSafeNormal();
+			if (AStaticMeshActor* D = W->SpawnActor<AStaticMeshActor>(G + U * (K == 3 ? 105.f : 36.f), FRotationMatrix::MakeFromZ(U).Rotator() + FRotator(0.f, K * 40.f, K == 3 ? 4.f : 0.f)))
+			{
+				D->GetStaticMeshComponent()->SetMobility(EComponentMobility::Movable); D->GetStaticMeshComponent()->SetStaticMesh(CanM); D->GetStaticMeshComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			}
+		}
+		Lamp = NewObject<USpotLightComponent>(this); Lamp->SetupAttachment(RootComponent); Lamp->SetUsingAbsoluteLocation(true); Lamp->SetUsingAbsoluteRotation(true);   // teplá lucerna u nohou
+		Lamp->SetWorldLocationAndRotation(A0 + Fw * 60.f + Rt * 120.f + Up * 30.f, (A0 + Up * 120.f - (A0 + Fw * 60.f + Rt * 120.f + Up * 30.f)).Rotation());
+		Lamp->SetIntensityUnits(ELightUnits::Candelas); Lamp->SetIntensity(260.f); Lamp->SetAttenuationRadius(900.f); Lamp->SetOuterConeAngle(70.f); Lamp->SetInnerConeAngle(30.f);
+		Lamp->SetLightColor(FLinearColor(1.f, 0.62f, 0.3f)); Lamp->SetCastShadows(true); Lamp->RegisterComponent();
+		const FVector Far = A0 - Rt * 150000.f;
+		if (ALunarLeviathan* Lv = ALunarLeviathan::Get(W)) { Lv->TrailerPath(Far - Fw * 160000.f + Up * 60000.f, Far + Up * 90000.f, Far + Fw * 160000.f + Up * 70000.f, Up); Lv->TrailerAt(36.f); ALunarLeviathan::SunShade = 1.f; }
 		break;
 	}
 	case 1: // oddálení na celý Měsíc, leviatan
@@ -497,6 +521,15 @@ void ALunarTrailer::Tick(float Dt)
 {
 	Super::Tick(Dt);
 	if (!bOn) { return; }
+	if (bStill) // pozadí menu: 40 snímků na usazení světla, jeden snímek a konec
+	{
+		if (Shot != 14) { StartShot(14); }
+		Look(A0 + Fw * 120.f + Rt * 760.f + Up * 95.f, A0 - Fw * 260.f + Up * 150.f, 50.f);
+		if (ALunarLeviathan* Lv = ALunarLeviathan::Get(GetWorld())) { Lv->TrailerAt(36.f); ALunarLeviathan::SunShade = 1.f; }
+		if (Frame == 40) { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Trailer/menubg.png"), false, false); }
+		if (++Frame > 48) { bOn = false; GEngine->Exec(GetWorld(), TEXT("quit")); }
+		return;
+	}
 	int32 Pi = 0; while (Pi < TrN - 1 && T >= TrAt[Pi + 1]) { ++Pi; }
 	ShotT0 = TrAt[Pi]; ShotLen = TrAt[Pi + 1] - TrAt[Pi];
 	if (TrOrder[Pi] != Shot) { StartShot(TrOrder[Pi]); }
@@ -681,5 +714,5 @@ static FAutoConsoleCommandWithWorldAndArgs GTrailer(TEXT("lunar.trailer"), TEXT(
 		for (int32 I = 0; I + 1 < Args.Num(); ++I) { if (Args[I] == TEXT("from")) { From = FCString::Atof(*Args[I + 1]); } }
 		ALunarTrailer* Tr = ALunarTrailer::Get(W);
 		if (!Tr) { Tr = W->SpawnActor<ALunarTrailer>(FVector::ZeroVector, FRotator::ZeroRotator); }
-		if (Tr) { Tr->Begin(Args.Contains(TEXT("preview")), From); }
+		if (Tr) { Tr->Begin(Args.Contains(TEXT("preview")), From, Args.Contains(TEXT("menubg"))); }
 	}));
