@@ -191,7 +191,7 @@ void ALunarTrailer::StartShot(int32 S)
 	case 10: // sběrač TS-9 vysává pruh: za ním zůstává tmavá brázda
 	{
 		GEngine->Exec(W, TEXT("lunar.day"));
-		Basis(FlatNear(Pl->PoleTop() + FVector(5200, 5200, 0), FVector(1, -0.6f, 0), 700.0), FVector(1, -0.6f, 0));
+		Basis(FlatNear(Pl->PoleTop() + FVector(-8000, 2500, 0), FVector(0, 1, 0), 700.0), FVector(0, 1, 0));
 		A->SetActorHiddenInGame(true);
 		if (!Veh.IsValid())
 		{
@@ -443,7 +443,7 @@ void ALunarTrailer::TickShot(float Ts)
 	case 10:
 		if (AStaticMeshActor* V = Veh.Get())
 		{
-			const FVector P = Surf(A0 + Fw * (450.f * Ts)), U = (P - Pl->Center()).GetSafeNormal();
+			const FVector P = Surf(A0 + Fw * (450.f * Ts + 500.f)), U = (P - Pl->Center()).GetSafeNormal();
 			FVector F = Fw - U * FVector::DotProduct(Fw, U); F.Normalize();
 			V->SetActorLocationAndRotation(P, FRotationMatrix::MakeFromXZ(F, U).Rotator());
 			if (Drum) { Drum->SetRelativeRotation(FRotator(-Ts * 900.f, 0.f, 0.f)); }
@@ -452,7 +452,7 @@ void ALunarTrailer::TickShot(float Ts)
 			if (bHasFront) { Pl->VacuumStroke(VehFront, Front, FVector::CrossProduct(U, F), 300.0, 35.0, 1e6, Got, VehCarry); }
 			VehFront = Front; bHasFront = true;
 			if (FMath::Fmod(Ts, 0.2f) < 1.f / 30.f) { Dust(Front + U * 40.f + FVector::CrossProduct(U, F) * FMath::FRandRange(-120.f, 120.f), 8, 1.4f); }
-			Look(P + F * (950.f + 80.f * Ts) + FVector::CrossProduct(U, F) * 1150.f + U * 650.f, P - F * 500.f + U * 40.f, 55.f);   // zepředu z boku a shora: vůz a vysátá brázda za ním
+			Look(P - F * (1100.f - 120.f * Ts) + FVector::CrossProduct(U, F) * 650.f + U * 620.f, P + U * 60.f, 55.f);   // zezadu z boku a shora: vysátá brázda vede k vozu
 		}
 		break;
 	case 11:
