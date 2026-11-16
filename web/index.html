@@ -3,335 +3,627 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="THE LAST SWEEP: hororová budovatelská hra o posledním zametači na malém Měsíci. Unreal Engine 5.8.">
+<meta name="theme-color" content="#0a0d10">
+<meta name="description" content="THE LAST SWEEP: hororová budovatelská hra o posledním zametači na malém Měsíci. Ve dne vysáváš prach, v noci přežíváš. Zdarma pro Windows.">
+<meta property="og:type" content="website">
 <meta property="og:title" content="THE LAST SWEEP">
-<meta property="og:image" content="img/capsule.jpg">
+<meta property="og:description" content="Hororová budovatelská hra o posledním zametači na malém Měsíci. Zdarma pro Windows.">
+<meta property="og:image" content="https://the-last-sweep.vercel.app/img/capsule.jpg">
+<meta name="twitter:card" content="summary_large_image">
 <title>The Last Sweep</title>
 <meta name="claude:viewport-fit-sides" content="cover">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=VT323&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <style>
-/* Layout: nákupní terminál stanice. Kostěné rámy QD na tmavém skle, jantar = akce, tyrkys = údaje. Tři pohledy: OBCHOD / WIKI / HODNOCENÍ. */
+/* Layout: firemní brožura Lunar Dust Co., která se scrollem stmívá. DEN (jantar, kost) → SOUMRAK → NOC (studená modř, hvězdy).
+   QD jazyk: kostěné rámy s nýty, tvrdé stupňované stíny bez rozmazání, Bayerův dither přes obrázky, terminálové písmo VT323. */
+@font-face { font-family: "VT323"; src: url("font/VT323-Regular.ttf") format("truetype"); font-display: swap; }
 :root {
-  --void: #0b0e11;        /* pozadí: noc na Měsíci */
+  --void: #0a0d10;        /* noc */
+  --ink: #050608;         /* tvrdé stíny */
   --glass: #12171b;       /* panely */
-  --glass2: #182026;
-  --bone: #d8ccb6;        /* kostěný rám a hlavní text */
-  --dim: #8d969b;
-  --amber: #ff9a2e;       /* akce, nadpisy */
-  --amber-ink: #1a0f02;
-  --holo: #7fe0d4;        /* údaje, štítky */
+  --glass2: #1a2127;
+  --bone: #e3d6bd;        /* kostěné rámy a text */
+  --bone-dim: #a59c8b;
+  --dim: #8a9296;
+  --amber: #ffa63a;       /* Lunar Dust Co. */
+  --amber-deep: #c8782a;
+  --amber-shadow: #6a3a10;
+  --amber-ink: #1d1004;
+  --holo: #7fe0d4;        /* údaje HUD */
   --rust: #e2553a;
-  --line: rgba(216, 204, 182, 0.18);
+  --dusk: #171320;        /* soumrak */
+  --day: #17120c;         /* den uvnitř základny */
+  --line: rgba(227, 214, 189, 0.16);
   --f-term: "VT323", "IBM Plex Mono", ui-monospace, monospace;
   --f-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --f-mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", monospace;
+  --dither: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='4' shape-rendering='crispEdges'%3E%3Crect width='1' height='1' fill='%23000' fill-opacity='.0'/%3E%3Crect x='2' width='1' height='1' fill='%23000' fill-opacity='.5'/%3E%3Crect y='2' width='1' height='1' fill='%23000' fill-opacity='.75'/%3E%3Crect x='2' y='2' width='1' height='1' fill='%23000' fill-opacity='.25'/%3E%3Crect x='1' y='1' width='1' height='1' fill='%23000' fill-opacity='.875'/%3E%3Crect x='3' y='1' width='1' height='1' fill='%23000' fill-opacity='.375'/%3E%3Crect x='1' y='3' width='1' height='1' fill='%23000' fill-opacity='.625'/%3E%3Crect x='3' y='3' width='1' height='1' fill='%23000' fill-opacity='.125'/%3E%3C/svg%3E");
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
-body { background: var(--void); color: var(--bone); font: 16px/1.6 var(--f-body); margin: 0; }
-body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--void); }
+html { scroll-behavior: smooth; }
+body { background: var(--void); color: var(--bone); font: 16px/1.6 var(--f-body); margin: 0; overflow-x: hidden; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 30; background: var(--void); }
+::selection { background: var(--amber); color: var(--amber-ink); }
 a { color: var(--holo); }
-a:focus-visible, button:focus-visible, video:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
-.wrap { max-width: 1180px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+a:focus-visible, button:focus-visible, input:focus-visible, summary:focus-visible { outline: 2px solid var(--amber); outline-offset: 3px; }
+img { image-rendering: auto; }
+.wrap { max-width: 1200px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.term { font-family: var(--f-term); letter-spacing: 0.04em; }
+.label { font: 21px/1 var(--f-term); letter-spacing: 0.08em; color: var(--holo); text-transform: uppercase; }
 
-/* QD rám: dvojitá kostěná linka s rožky */
-.frame { position: relative; border: 1px solid var(--line); background: var(--glass); }
-.frame::before, .frame::after { content: ""; position: absolute; width: 10px; height: 10px; border: 2px solid var(--bone); pointer-events: none; }
-.frame::before { top: -3px; left: -3px; border-right: 0; border-bottom: 0; }
-.frame::after { bottom: -3px; right: -3px; border-left: 0; border-top: 0; }
-.label { font: 20px/1 var(--f-term); letter-spacing: 0.06em; color: var(--holo); text-transform: uppercase; }
+/* QD rám: kost, nýty v rozích, tvrdý stín */
+.frame { position: relative; background: var(--glass); border: 2px solid var(--bone); box-shadow: 6px 6px 0 var(--ink); }
+.frame::before { content: ""; position: absolute; inset: 4px; border: 1px solid var(--line); pointer-events: none; }
+.rivets::after { content: ""; position: absolute; inset: 7px; pointer-events: none;
+  background: radial-gradient(circle, var(--bone) 2px, transparent 2.5px) 0 0 / 100% 100% no-repeat,
+              radial-gradient(circle at 0 0, var(--bone) 0 2px, transparent 2.5px) top left / 6px 6px no-repeat,
+              radial-gradient(circle at 100% 0, var(--bone) 0 2px, transparent 2.5px) top right / 6px 6px no-repeat,
+              radial-gradient(circle at 0 100%, var(--bone) 0 2px, transparent 2.5px) bottom left / 6px 6px no-repeat,
+              radial-gradient(circle at 100% 100%, var(--bone) 0 2px, transparent 2.5px) bottom right / 6px 6px no-repeat; }
+.holo { position: relative; background: rgba(18, 27, 31, 0.78); border: 1px solid rgba(127, 224, 212, 0.35); }
+.holo::before, .holo::after { content: ""; position: absolute; width: 9px; height: 9px; border: 2px solid var(--holo); }
+.holo::before { top: -2px; left: -2px; border-right: 0; border-bottom: 0; }
+.holo::after { bottom: -2px; right: -2px; border-left: 0; border-top: 0; }
+.dither { position: relative; display: block; overflow: hidden; }
+.dither::after { content: ""; position: absolute; inset: 0; background: var(--dither); background-size: 4px 4px; opacity: 0.22; mix-blend-mode: multiply; pointer-events: none; image-rendering: pixelated; }
+.dither img { display: block; width: 100%; height: 100%; object-fit: cover; }
 
-/* horní lišta */
-header.bar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: rgba(11, 14, 17, 0.94); border-bottom: 1px solid var(--line); backdrop-filter: blur(6px); }
-header.bar .wrap { display: flex; align-items: center; gap: 24px; min-height: 56px; flex-wrap: wrap; }
-.brand { font: 24px/1 var(--f-term); letter-spacing: 0.08em; color: var(--bone); text-decoration: none; display: flex; align-items: center; gap: 10px; }
-.brand b { color: var(--amber); font-weight: 400; }
-nav.tabs { display: flex; gap: 4px; margin-left: auto; }
-nav.tabs a { font: 22px/1 var(--f-term); letter-spacing: 0.06em; color: var(--dim); text-decoration: none; padding: 10px 14px; border: 1px solid transparent; }
+/* tlačítka: jantarová deska s tvrdým stínem, při stisku „zapadne“ */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 12px; min-height: 54px; padding: 10px 22px; font: 27px/1 var(--f-term); letter-spacing: 0.07em; text-transform: uppercase; text-decoration: none; cursor: pointer; border: 2px solid var(--ink); transition: transform 0.08s, box-shadow 0.08s, filter 0.15s; }
+.btn.primary { background: var(--amber); color: var(--amber-ink); box-shadow: inset 0 -4px 0 var(--amber-deep), 5px 5px 0 var(--ink); }
+.btn.primary:hover { filter: brightness(1.08); }
+.btn.primary:active { transform: translate(3px, 3px); box-shadow: inset 0 -2px 0 var(--amber-deep), 2px 2px 0 var(--ink); }
+.btn.ghost { background: rgba(10, 13, 16, 0.6); color: var(--bone); border-color: var(--bone); box-shadow: 5px 5px 0 var(--ink); }
+.btn.ghost:hover { background: var(--glass2); }
+.btn.ghost:active { transform: translate(3px, 3px); box-shadow: 2px 2px 0 var(--ink); }
+.btn[aria-disabled="true"] { background: var(--glass2); color: var(--dim); cursor: not-allowed; box-shadow: 5px 5px 0 var(--ink); border: 2px dashed var(--line); filter: none; transform: none; }
+.btn svg { width: 22px; height: 22px; flex: none; }
+
+/* ---------- hlavička ---------- */
+header.bar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20; background: rgba(10, 13, 16, 0.92); backdrop-filter: blur(8px); border-bottom: 2px solid var(--ink); box-shadow: 0 1px 0 var(--line); }
+header.bar .wrap { display: flex; align-items: center; gap: 18px; min-height: 64px; flex-wrap: wrap; }
+.brand { display: flex; align-items: center; gap: 12px; text-decoration: none; color: var(--amber); }
+.brand img { width: 38px; height: 50px; }
+.brand span { font: 26px/0.85 var(--f-term); letter-spacing: 0.06em; }
+.brand small { display: block; font-size: 15px; color: var(--bone-dim); letter-spacing: 0.1em; }
+nav.tabs { display: flex; gap: 6px; margin-left: auto; }
+nav.tabs a { font: 23px/1 var(--f-term); letter-spacing: 0.07em; color: var(--bone-dim); text-decoration: none; padding: 10px 14px; border: 2px solid transparent; }
 nav.tabs a:hover { color: var(--bone); }
-nav.tabs a[aria-current="page"] { color: var(--amber); border-color: var(--line); background: var(--glass); }
+nav.tabs a[aria-current="page"] { color: var(--amber-ink); background: var(--amber); border-color: var(--ink); box-shadow: 3px 3px 0 var(--ink); }
+.hdr-dl { min-height: 42px; font-size: 22px; padding: 6px 14px; }
 
-/* OBCHOD */
-.hero { position: relative; overflow: hidden; border-bottom: 1px solid var(--line); }
-.hero img.bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 70% 55%; opacity: 0.55; image-rendering: pixelated; }
-.hero::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, var(--void) 18%, transparent 75%), linear-gradient(0deg, var(--void), transparent 40%); }
-.hero .wrap { position: relative; z-index: 1; padding-block: 72px 40px; }
-.eyebrow { font: 20px/1 var(--f-term); color: var(--holo); letter-spacing: 0.12em; }
-h1 { font: 112px/0.9 var(--f-term); letter-spacing: 0.02em; margin: 14px 0 12px; color: var(--bone); text-wrap: balance; text-shadow: 0 0 24px rgba(255, 154, 46, 0.25); }
-.tagline { font-size: 19px; max-width: 34em; color: var(--bone); margin: 0; }
-.tags { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
-.tag { font: 18px/1 var(--f-term); letter-spacing: 0.05em; padding: 6px 10px; border: 1px solid var(--line); color: var(--dim); background: rgba(18, 23, 27, 0.7); }
+/* ---------- HERO ---------- */
+.hero { position: relative; overflow: hidden; border-bottom: 2px solid var(--ink); background: #020304; }
+.hero .art { position: absolute; inset: 0; }
+.hero .art img { width: 100%; height: 100%; object-fit: cover; object-position: 66% 60%; }
+.hero .art::after { opacity: 0.35; }
+.hero .shade { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(2, 3, 4, 0.96) 22%, rgba(2, 3, 4, 0.55) 50%, transparent 78%), linear-gradient(0deg, var(--void) 2%, transparent 45%); }
+.hero .scan { position: absolute; inset: 0; background: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.18) 0 1px, transparent 1px 3px); pointer-events: none; }
+.hero .wrap { position: relative; z-index: 1; padding-block: 64px 56px; display: grid; gap: 22px; }
+.presents { display: flex; align-items: center; gap: 14px; }
+.presents img { width: 46px; height: 60px; }
+.presents p { margin: 0; font: 22px/1.05 var(--f-term); letter-spacing: 0.12em; color: var(--amber); }
+.presents p span { display: block; color: var(--bone-dim); font-size: 18px; }
+.typed { font: 22px/1 var(--f-term); letter-spacing: 0.14em; color: var(--holo); min-height: 1em; }
+.typed .cur { display: inline-block; width: 0.55em; background: var(--holo); animation: blink 1s steps(1) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+h1.title { font: clamp(80px, 13vw, 176px)/0.82 var(--f-term); letter-spacing: 0.01em; margin: 0; color: var(--bone); text-shadow: 4px 4px 0 var(--amber-shadow), 8px 8px 0 var(--ink); text-wrap: balance; }
+h1.title em { font-style: normal; color: var(--amber); display: block; }
+.lede { font-size: 20px; line-height: 1.55; max-width: 31em; margin: 0; color: var(--bone); }
+.lede b { color: var(--amber); font-weight: 500; }
+.cta { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
+.platform { display: flex; flex-wrap: wrap; gap: 6px 18px; font: 19px/1 var(--f-term); letter-spacing: 0.08em; color: var(--bone-dim); }
+.platform span::before { content: "◆ "; color: var(--amber-deep); }
 
-.store { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 28px; padding-block: 28px 56px; }
-.media { display: grid; gap: 10px; min-width: 0; }
-.viewer { aspect-ratio: 16 / 9; background: #000; overflow: hidden; max-width: 100%; }
-.viewer video, .viewer img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.strip { display: grid; grid-auto-flow: column; grid-auto-columns: 132px; gap: 8px; overflow-x: auto; padding-bottom: 6px; scrollbar-color: var(--dim) transparent; }
-.strip button { padding: 0; border: 2px solid transparent; background: #000; cursor: pointer; aspect-ratio: 16 / 9; position: relative; }
-.strip button img { width: 100%; height: 100%; object-fit: cover; display: block; opacity: 0.7; transition: opacity 0.15s; }
+/* pás čísel */
+.stats { background: var(--amber); color: var(--amber-ink); border-bottom: 2px solid var(--ink); }
+.stats .wrap { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.stat { padding: 14px 8px 12px; text-align: center; border-right: 2px dashed rgba(29, 16, 4, 0.25); }
+.stat:last-child { border-right: 0; }
+.stat b { display: block; font: 44px/0.9 var(--f-term); font-weight: 400; font-variant-numeric: tabular-nums; }
+.stat span { font: 18px/1.1 var(--f-term); letter-spacing: 0.08em; text-transform: uppercase; }
+
+/* ---------- OBCHOD: média + nákup ---------- */
+.store { display: grid; grid-template-columns: minmax(0, 1fr) 350px; gap: 34px; padding-block: 46px 30px; }
+.media { display: grid; gap: 14px; min-width: 0; align-content: start; }
+.viewer { aspect-ratio: 16 / 9; background: #000; max-width: 100%; }
+.viewer > video, .viewer > img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.viewer .playover { position: absolute; inset: 0; display: grid; place-items: center; background: none; border: 0; cursor: pointer; }
+.viewer .playover span { display: flex; align-items: center; gap: 14px; padding: 14px 24px; background: var(--amber); color: var(--amber-ink); border: 2px solid var(--ink); box-shadow: 6px 6px 0 var(--ink); font: 30px/1 var(--f-term); letter-spacing: 0.08em; }
+.viewer .playover span::before { content: ""; border-left: 20px solid var(--amber-ink); border-top: 12px solid transparent; border-bottom: 12px solid transparent; }
+.viewer .zoom { position: absolute; right: 12px; bottom: 12px; z-index: 2; }
+.caption { font: 20px/1.3 var(--f-term); color: var(--bone-dim); letter-spacing: 0.04em; min-height: 1.3em; display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.caption kbd { font: 15px/1 var(--f-mono); }
+.strip { display: grid; grid-auto-flow: column; grid-auto-columns: 136px; gap: 10px; overflow-x: auto; padding: 2px 4px 10px 2px; scrollbar-color: var(--bone-dim) transparent; }
+.strip button { padding: 0; border: 2px solid var(--ink); background: #000; cursor: pointer; aspect-ratio: 16 / 9; position: relative; box-shadow: 3px 3px 0 var(--ink); }
+.strip button img { width: 100%; height: 100%; object-fit: cover; display: block; opacity: 0.62; transition: opacity 0.15s; }
 .strip button:hover img, .strip button[aria-pressed="true"] img { opacity: 1; }
 .strip button[aria-pressed="true"] { border-color: var(--amber); }
-.strip .play { position: absolute; inset: 0; display: grid; place-items: center; font: 26px/1 var(--f-term); color: var(--amber); text-shadow: 0 0 6px #000; }
-.caption { font: 18px/1.3 var(--f-term); color: var(--dim); letter-spacing: 0.04em; min-height: 1.3em; }
+.strip .pl { position: absolute; inset: 0; display: grid; place-items: center; }
+.strip .pl::before { content: ""; border-left: 14px solid var(--amber); border-top: 9px solid transparent; border-bottom: 9px solid transparent; filter: drop-shadow(2px 2px 0 #000); }
 
-aside.buy { display: grid; gap: 16px; align-content: start; min-width: 0; }
-.capsule { aspect-ratio: 16 / 9; max-width: 100%; overflow: hidden; }
-.capsule img { width: 100%; height: 100%; object-fit: cover; object-position: 72% 60%; display: block; }
-.facts { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; font-size: 14px; padding: 14px 16px; margin: 0; }
-.facts dt { color: var(--dim); }
-.facts dd { margin: 0; color: var(--bone); }
-.dl { padding: 18px 16px; display: grid; gap: 10px; }
+aside.buy { display: grid; gap: 22px; align-content: start; min-width: 0; }
+.capsule { aspect-ratio: 460 / 215; max-width: 100%; }
+.capsule .logo-on { position: absolute; left: 14px; bottom: 10px; z-index: 2; font: 40px/0.85 var(--f-term); color: var(--bone); text-shadow: 3px 3px 0 var(--ink); }
+.capsule .logo-on em { font-style: normal; color: var(--amber); }
+.dl { padding: 20px 18px 18px; display: grid; gap: 12px; }
 .dl .price { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
-.dl .price span:first-child { font: 22px/1 var(--f-term); color: var(--bone); letter-spacing: 0.04em; }
-.dl .price span:last-child { font: 30px/1 var(--f-term); color: var(--holo); }
-.btn { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 52px; padding: 10px 18px; font: 26px/1 var(--f-term); letter-spacing: 0.06em; text-decoration: none; text-transform: uppercase; cursor: pointer; border: 0; }
-.btn.primary { background: var(--amber); color: var(--amber-ink); box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.25); }
-.btn.primary:hover { filter: brightness(1.1); }
-.btn.ghost { background: transparent; color: var(--bone); border: 1px solid var(--line); }
-.btn.ghost:hover { border-color: var(--bone); }
-.btn[aria-disabled="true"] { background: var(--glass2); color: var(--dim); cursor: not-allowed; box-shadow: none; border: 1px dashed var(--line); }
-.note { font-size: 13px; color: var(--dim); margin: 0; }
-.note code { font-family: var(--f-mono); font-size: 12px; color: var(--bone); }
+.dl .price span:first-child { font: 24px/1 var(--f-term); letter-spacing: 0.05em; }
+.dl .price b { font: 34px/1 var(--f-term); font-weight: 400; color: var(--holo); }
+.dl .btn { width: 100%; }
+.note { font-size: 13.5px; color: var(--dim); margin: 0; }
+.note code, code { font-family: var(--f-mono); font-size: 0.86em; color: var(--bone); background: var(--glass2); padding: 1px 5px; }
+.facts { display: grid; grid-template-columns: auto 1fr; gap: 7px 14px; font-size: 14px; padding: 16px 18px; margin: 0; }
+.facts dt { color: var(--dim); }
+.facts dd { margin: 0; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 2px; }
+.chip { font: 18px/1 var(--f-term); letter-spacing: 0.06em; padding: 6px 9px; border: 1px solid var(--line); color: var(--bone-dim); background: var(--glass); }
 
-.about { display: grid; gap: 34px; margin-top: 8px; }
-.about h2, .wiki h2, .review h2 { font: 40px/1 var(--f-term); letter-spacing: 0.03em; color: var(--amber); margin: 0 0 12px; font-weight: 400; text-wrap: balance; }
-.about p { max-width: 62ch; margin: 0 0 12px; }
-.pillars { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
-.pillar { padding: 0; overflow: hidden; display: grid; grid-template-rows: auto 1fr; }
-.pillar img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; display: block; max-width: 100%; }
-.pillar div { padding: 12px 14px 16px; }
-.pillar h3 { font: 26px/1 var(--f-term); letter-spacing: 0.04em; margin: 0 0 6px; font-weight: 400; color: var(--bone); }
-.pillar p { margin: 0; font-size: 14.5px; color: var(--dim); }
-.reqs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
-.reqs .frame { padding: 14px 16px; }
-.reqs ul { margin: 8px 0 0; padding-left: 18px; font-size: 14.5px; }
-.reqs li { margin: 2px 0; }
-.memo { padding: 20px 22px; font-family: var(--f-mono); font-size: 14px; line-height: 1.7; color: var(--bone); max-width: 70ch; }
-.memo .redact { background: #000; color: #000; padding: 0 0.4em; user-select: none; }
-.memo .redact:hover { color: var(--rust); background: #000; }
+/* nadpisy sekcí */
+.sec { padding-block: 70px; position: relative; }
+.kicker { font: 21px/1 var(--f-term); letter-spacing: 0.16em; color: var(--holo); margin: 0 0 10px; }
+h2.big { font: clamp(46px, 6vw, 76px)/0.92 var(--f-term); font-weight: 400; margin: 0 0 18px; color: var(--bone); text-shadow: 3px 3px 0 var(--ink); text-wrap: balance; }
+h2.big em { font-style: normal; color: var(--amber); }
+.prose { max-width: 62ch; }
+.prose p { margin: 0 0 14px; font-size: 17px; }
 
-/* WIKI */
-.wiki { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 28px; padding-block: 32px 64px; }
-.toc { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 72px); align-self: start; padding: 14px 0; }
-.toc .label { padding: 0 16px 8px; display: block; }
-.toc a { display: flex; gap: 10px; align-items: baseline; padding: 7px 16px; text-decoration: none; color: var(--dim); font-size: 15px; border-left: 2px solid transparent; }
-.toc a:hover { color: var(--bone); }
+/* ---------- SMĚNA: den → soumrak → noc ---------- */
+.shift { border-top: 2px solid var(--ink); }
+.phase { padding-block: 64px; border-bottom: 2px solid var(--ink); position: relative; overflow: hidden; }
+.phase.day { background: radial-gradient(120% 90% at 85% 10%, rgba(255, 166, 58, 0.16), transparent 60%), var(--day); }
+.phase.dusk { background: radial-gradient(120% 90% at 15% 0%, rgba(160, 110, 200, 0.14), transparent 60%), var(--dusk); }
+.phase.night { background: radial-gradient(1px 1px at 12% 22%, #fff8, transparent), radial-gradient(1px 1px at 31% 71%, #fff6, transparent), radial-gradient(1.5px 1.5px at 58% 18%, #fff9, transparent), radial-gradient(1px 1px at 77% 48%, #fff7, transparent), radial-gradient(1px 1px at 91% 83%, #fff5, transparent), radial-gradient(1px 1px at 44% 92%, #fff6, transparent), radial-gradient(1.5px 1.5px at 6% 64%, #fff8, transparent), radial-gradient(1px 1px at 68% 6%, #fff7, transparent), radial-gradient(120% 90% at 50% 120%, rgba(60, 110, 200, 0.12), transparent 60%), #06080d; }
+.phase .wrap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 46px; align-items: center; }
+.phase.flip .wrap > :first-child { order: 2; }
+.clock { display: inline-flex; align-items: baseline; gap: 12px; padding: 6px 12px 4px; margin-bottom: 14px; font: 24px/1 var(--f-term); letter-spacing: 0.1em; color: var(--amber-ink); background: var(--amber); border: 2px solid var(--ink); box-shadow: 4px 4px 0 var(--ink); }
+.phase.dusk .clock { background: #b693d8; }
+.phase.night .clock { background: var(--holo); }
+.phase h3 { font: clamp(40px, 5vw, 60px)/0.95 var(--f-term); font-weight: 400; margin: 0 0 14px; text-shadow: 3px 3px 0 var(--ink); }
+.phase p { font-size: 17px; margin: 0 0 14px; max-width: 54ch; }
+.phase .shot { aspect-ratio: 16 / 10; max-width: 100%; width: 100%; padding: 0; cursor: zoom-in; }
+.clock small { font-size: 18px; letter-spacing: 0.08em; opacity: 0.75; }
+.icons { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+.ico { display: grid; grid-template-columns: 40px auto; align-items: center; gap: 8px; padding: 6px 12px 6px 6px; background: rgba(5, 6, 8, 0.45); border: 1px solid var(--line); font: 19px/1 var(--f-term); letter-spacing: 0.05em; }
+.ico img { width: 40px; height: 40px; object-fit: contain; }
+
+/* dopis */
+.letterwrap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 46px; align-items: center; }
+.paper { background: #e9dfca; color: #2a2115; padding: 34px 34px 30px; font: 15px/1.75 var(--f-mono); border: 2px solid var(--ink); box-shadow: 8px 8px 0 var(--ink); position: relative; transform: rotate(-0.6deg); max-width: 100%; }
+.paper::after { content: ""; position: absolute; inset: 0; background: var(--dither); background-size: 4px 4px; opacity: 0.07; pointer-events: none; }
+.paper .head { font-weight: 500; letter-spacing: 0.06em; border-bottom: 1px solid #2a211544; padding-bottom: 8px; margin-bottom: 14px; display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.paper strong { font: 28px/1.1 var(--f-term); color: #a8520c; letter-spacing: 0.04em; font-weight: 400; display: block; margin: 6px 0; }
+.redact { background: #111; color: #111; padding: 0 0.3em; cursor: help; transition: color 0.1s; }
+.redact:hover, .redact:focus { color: #d13c1f; outline: none; }
+.stamp { position: absolute; right: 22px; bottom: 26px; font: 30px/1 var(--f-term); color: #b2361e; border: 3px solid #b2361e; padding: 4px 10px; transform: rotate(-11deg); letter-spacing: 0.1em; opacity: 0.85; }
+
+/* stavby */
+.build { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.card { padding: 16px 16px 14px; display: grid; grid-template-columns: 56px 1fr; gap: 6px 14px; align-items: start; }
+.card img { width: 56px; height: 56px; object-fit: contain; grid-row: span 2; }
+.card h4 { margin: 0; font: 26px/1 var(--f-term); font-weight: 400; color: var(--amber); letter-spacing: 0.04em; }
+.card p { margin: 0; font-size: 14px; color: var(--bone-dim); }
+
+/* galerie dlaždice */
+.mosaic { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: 160px; gap: 14px; }
+.mosaic button { padding: 0; border: 2px solid var(--bone); box-shadow: 5px 5px 0 var(--ink); background: #000; cursor: zoom-in; position: relative; }
+.mosaic button.w2 { grid-column: span 2; }
+.mosaic button.h2 { grid-row: span 2; }
+.mosaic button.full { grid-column: 1 / -1; grid-row: span 2; }
+.mosaic button:hover img { transform: scale(1.03); }
+.mosaic img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 0.4s; }
+
+/* changelog, FAQ, požadavky */
+.three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; align-items: start; }
+.panel { padding: 20px 20px 16px; }
+.panel h3 { margin: 0 0 10px; font: 30px/1 var(--f-term); font-weight: 400; color: var(--amber); }
+.panel ul { margin: 0; padding-left: 18px; font-size: 14.5px; }
+.panel li { margin: 4px 0; }
+details { border-bottom: 1px solid var(--line); padding: 10px 0; }
+details:last-child { border-bottom: 0; }
+summary { cursor: pointer; font-weight: 500; list-style: none; display: flex; gap: 10px; }
+summary::-webkit-details-marker { display: none; }
+summary::before { content: "+"; font: 22px/1 var(--f-term); color: var(--amber); width: 14px; flex: none; }
+details[open] summary::before { content: "−"; }
+details p { margin: 8px 0 0 24px; font-size: 14.5px; color: var(--bone-dim); }
+
+/* tým */
+.credits { text-align: center; padding-block: 80px 70px; background: radial-gradient(60% 80% at 50% 0%, rgba(255, 166, 58, 0.08), transparent 70%); }
+.credits img.mark { width: 110px; height: 145px; filter: drop-shadow(5px 5px 0 var(--ink)); }
+.credits h2 { font: 54px/1 var(--f-term); font-weight: 400; margin: 16px 0 4px; color: var(--amber); text-shadow: 3px 3px 0 var(--ink); }
+.credits .slogan { font: 22px/1 var(--f-term); letter-spacing: 0.14em; color: var(--bone-dim); margin: 0 0 30px; }
+.credits .rolls { display: grid; gap: 4px; font: 26px/1.3 var(--f-term); letter-spacing: 0.04em; }
+.credits .rolls span { color: var(--bone-dim); font-size: 20px; display: block; }
+.credits .uni { margin-top: 26px; font-size: 14px; color: var(--dim); }
+
+/* ---------- WIKI ---------- */
+.wikihead { padding-block: 44px 6px; display: flex; flex-wrap: wrap; gap: 18px; align-items: end; justify-content: space-between; }
+.search { display: flex; align-items: center; gap: 10px; padding: 0 12px; min-height: 50px; min-width: min(360px, 100%); }
+.search input { flex: 1; min-width: 0; background: transparent; border: 0; color: var(--bone); font: 22px/1 var(--f-term); letter-spacing: 0.05em; padding: 12px 0; }
+.search input::placeholder { color: var(--dim); }
+.search input:focus { outline: none; }
+.wiki { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 34px; padding-block: 26px 80px; }
+.toc { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 84px); align-self: start; padding: 16px 0 10px; }
+.toc .label { padding: 0 18px 10px; display: block; }
+.toc a { display: grid; grid-template-columns: 28px 1fr auto; gap: 10px; align-items: center; padding: 8px 18px; text-decoration: none; color: var(--bone-dim); font-size: 15px; border-left: 3px solid transparent; }
+.toc a img { width: 26px; height: 26px; object-fit: contain; }
+.toc a:hover { color: var(--bone); background: var(--glass2); }
 .toc a[aria-current="true"] { color: var(--amber); border-left-color: var(--amber); background: var(--glass2); }
-.toc a small { font: 16px/1 var(--f-term); color: var(--holo); }
-.toc a .spoil { margin-left: auto; font: 15px/1 var(--f-term); color: var(--rust); letter-spacing: 0.05em; }
-article { min-width: 0; max-width: 74ch; }
-article .meta { font: 18px/1 var(--f-term); color: var(--dim); letter-spacing: 0.05em; margin-bottom: 18px; }
-article h3 { font: 26px/1.1 var(--f-term); color: var(--bone); letter-spacing: 0.04em; margin: 28px 0 8px; font-weight: 400; }
-article p, article li { font-size: 15.5px; }
+.toc a .spoil { font: 15px/1 var(--f-term); color: var(--rust); letter-spacing: 0.06em; }
+.toc a.miss { opacity: 0.3; }
+.toc .empty { padding: 8px 18px; font-size: 14px; color: var(--dim); }
+article { min-width: 0; max-width: 76ch; }
+article .ahead { display: flex; gap: 18px; align-items: center; margin-bottom: 8px; }
+article .ahead img { width: 64px; height: 64px; object-fit: contain; filter: drop-shadow(3px 3px 0 var(--ink)); }
+article h2 { font: 58px/0.95 var(--f-term); font-weight: 400; color: var(--amber); margin: 0; text-shadow: 3px 3px 0 var(--ink); }
+article .meta { font: 20px/1 var(--f-term); color: var(--holo); letter-spacing: 0.1em; margin-top: 6px; }
+article h3 { font: 30px/1.1 var(--f-term); color: var(--bone); letter-spacing: 0.04em; margin: 34px 0 8px; font-weight: 400; }
+article p, article li { font-size: 16px; }
 article ul { padding-left: 20px; }
-.tablewrap { overflow-x: auto; margin: 12px 0 18px; }
+.tablewrap { overflow-x: auto; margin: 14px 0 20px; border: 2px solid var(--bone); box-shadow: 5px 5px 0 var(--ink); background: var(--glass); }
 table { border-collapse: collapse; width: 100%; font-size: 14.5px; font-variant-numeric: tabular-nums; }
-th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
-th { font: 18px/1 var(--f-term); letter-spacing: 0.05em; color: var(--holo); font-weight: 400; }
-kbd { font: 15px/1 var(--f-mono); color: var(--bone); background: var(--glass2); border: 1px solid var(--line); border-bottom-width: 2px; padding: 2px 7px; white-space: nowrap; }
-.callout { border-left: 3px solid var(--amber); background: var(--glass); padding: 12px 16px; margin: 16px 0; font-size: 15px; }
-.callout.warn { border-left-color: var(--rust); }
-.callout .label { display: block; margin-bottom: 4px; }
-.figure { margin: 18px 0; }
-.figure img { width: 100%; display: block; max-width: 100%; }
-.figure figcaption { font: 17px/1.3 var(--f-term); color: var(--dim); margin-top: 6px; letter-spacing: 0.03em; }
+th, td { text-align: left; padding: 9px 14px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+tr:last-child td { border-bottom: 0; }
+th { font: 19px/1 var(--f-term); letter-spacing: 0.07em; color: var(--amber-ink); background: var(--bone); font-weight: 400; }
+td.i { width: 52px; } td.i img { width: 36px; height: 36px; object-fit: contain; display: block; }
+td.num { text-align: right; white-space: nowrap; }
+kbd { font: 14px/1 var(--f-mono); color: var(--bone); background: var(--glass2); border: 1px solid var(--bone-dim); border-bottom-width: 3px; padding: 3px 7px; white-space: nowrap; }
+.callout { border: 2px solid var(--amber); background: rgba(255, 166, 58, 0.07); padding: 14px 18px; margin: 18px 0; font-size: 15px; box-shadow: 5px 5px 0 var(--ink); }
+.callout.warn { border-color: var(--rust); background: rgba(226, 85, 58, 0.07); }
+.callout .label { display: block; margin-bottom: 6px; color: var(--amber); }
+.callout.warn .label { color: var(--rust); }
+.figure { margin: 22px 0; }
+.figure .dither { aspect-ratio: 16 / 9; border: 2px solid var(--bone); box-shadow: 5px 5px 0 var(--ink); max-width: 100%; }
+.figure figcaption { font: 19px/1.3 var(--f-term); color: var(--bone-dim); margin-top: 8px; letter-spacing: 0.04em; }
 .spoiler { position: relative; }
-.spoiler .hidebox { filter: blur(7px); user-select: none; pointer-events: none; transition: filter 0.3s; }
+.spoiler .hidebox { filter: blur(8px); user-select: none; pointer-events: none; transition: filter 0.35s; }
 .spoiler.shown .hidebox { filter: none; user-select: auto; pointer-events: auto; }
 .spoiler .reveal { position: absolute; inset: 0; display: grid; place-items: center; z-index: 1; }
 .spoiler.shown .reveal { display: none; }
-.pager { display: flex; justify-content: space-between; gap: 12px; margin-top: 36px; flex-wrap: wrap; }
-.pager a { font: 22px/1 var(--f-term); text-decoration: none; color: var(--holo); letter-spacing: 0.04em; }
+.pager { display: flex; justify-content: space-between; gap: 12px; margin-top: 44px; flex-wrap: wrap; border-top: 2px dashed var(--line); padding-top: 18px; }
+.pager a { font: 24px/1 var(--f-term); text-decoration: none; color: var(--holo); letter-spacing: 0.05em; }
+.pager a:hover { color: var(--amber); }
 
-/* HODNOCENÍ */
-.review { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr); gap: 28px; padding-block: 40px 64px; align-items: start; }
-.review p { max-width: 60ch; }
-.checklist { list-style: none; padding: 0; margin: 16px 0; display: grid; gap: 8px; }
-.checklist li { display: grid; grid-template-columns: 28px 1fr; gap: 10px; align-items: baseline; padding: 10px 14px; background: var(--glass); border: 1px solid var(--line); font-size: 15px; }
-.checklist li b { font: 22px/1 var(--f-term); color: var(--amber); font-weight: 400; }
-.formcard { padding: 22px 20px; display: grid; gap: 14px; }
-.formcard .shot { aspect-ratio: 16 / 9; overflow: hidden; max-width: 100%; }
-.formcard .shot img { width: 100%; height: 100%; object-fit: cover; display: block; }
+/* ---------- HODNOCENÍ ---------- */
+.review { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr); gap: 40px; padding-block: 56px 80px; align-items: start; }
+.checklist { list-style: none; padding: 0; margin: 20px 0; display: grid; gap: 10px; }
+.checklist li { display: grid; grid-template-columns: 34px 1fr; gap: 10px; align-items: baseline; padding: 12px 16px; background: var(--glass); border: 2px solid var(--line); font-size: 15.5px; }
+.checklist li b { font: 26px/1 var(--f-term); color: var(--amber); font-weight: 400; }
+.formcard { padding: 22px 20px 20px; display: grid; gap: 16px; }
+.formcard .dither { aspect-ratio: 16 / 9; max-width: 100%; border: 2px solid var(--ink); }
 
-footer { border-top: 1px solid var(--line); padding-block: 22px 32px; color: var(--dim); font-size: 13.5px; }
-footer .wrap { display: flex; flex-wrap: wrap; gap: 8px 24px; justify-content: space-between; }
-footer span:first-child { font: 18px/1.2 var(--f-term); letter-spacing: 0.05em; }
+/* lightbox */
+dialog.lb { padding: 0; border: 0; background: transparent; max-width: min(96vw, 1400px); width: 100%; color: var(--bone); }
+dialog.lb::backdrop { background: rgba(2, 3, 4, 0.92); }
+dialog.lb .box { padding: 10px; display: grid; gap: 10px; }
+dialog.lb img { width: 100%; max-height: 80vh; object-fit: contain; display: block; background: #000; }
+dialog.lb .row { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+dialog.lb .row p { margin: 0; font: 21px/1.2 var(--f-term); letter-spacing: 0.04em; }
+dialog.lb .ctl { display: flex; gap: 8px; }
+dialog.lb .ctl .btn { min-height: 42px; font-size: 22px; padding: 6px 14px; }
 
-@media (max-width: 900px) {
-  .store, .wiki, .review { grid-template-columns: minmax(0, 1fr); }
+footer { border-top: 2px solid var(--ink); background: #07090b; padding-block: 26px 34px; color: var(--dim); font-size: 13.5px; }
+footer .wrap { display: flex; flex-wrap: wrap; gap: 14px 28px; justify-content: space-between; align-items: center; }
+footer .fb { display: flex; align-items: center; gap: 12px; font: 21px/1.05 var(--f-term); letter-spacing: 0.06em; color: var(--bone-dim); }
+footer .fb img { width: 30px; height: 40px; }
+
+@media (max-width: 1000px) {
+  .store, .wiki, .review, .letterwrap { grid-template-columns: minmax(0, 1fr); }
+  .phase .wrap { grid-template-columns: minmax(0, 1fr); gap: 26px; }
+  .phase.flip .wrap > :first-child { order: 0; }
+  .three { grid-template-columns: minmax(0, 1fr); }
+  .build { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .toc { position: static; }
-  .pillars { grid-template-columns: minmax(0, 1fr); }
-  h1 { font-size: 76px; }
+  .stats .wrap { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .stat:nth-child(3) { border-right: 0; }
+  .stat:nth-child(-n+3) { border-bottom: 2px dashed rgba(29, 16, 4, 0.25); }
+  .mosaic { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 140px; }
 }
-@media (max-width: 560px) {
-  .reqs { grid-template-columns: minmax(0, 1fr); }
-  h1 { font-size: 58px; }
+@media (max-width: 620px) {
+  .hdr-dl { display: none; }
   nav.tabs { margin-left: 0; width: 100%; }
-  nav.tabs a { flex: 1; text-align: center; padding: 10px 6px; font-size: 20px; }
-  .hero .wrap { padding-block: 44px 28px; }
+  nav.tabs a { flex: 1; text-align: center; padding: 10px 4px; font-size: 20px; }
+  .brand span { font-size: 22px; }
+  .hero .wrap { padding-block: 40px 40px; }
+  .hero .shade { background: linear-gradient(0deg, var(--void) 4%, rgba(2, 3, 4, 0.72) 40%, rgba(2, 3, 4, 0.5)); }
+  .hero .art img { object-position: 78% 60%; }
+  .lede { font-size: 17px; }
+  .build { grid-template-columns: minmax(0, 1fr); }
+  .stats .wrap { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stat { border-right: 0 !important; border-bottom: 2px dashed rgba(29, 16, 4, 0.25); }
+  .stat b { font-size: 36px; }
+  .mosaic { grid-template-columns: minmax(0, 1fr); grid-auto-rows: 190px; }
+  .mosaic button.w2, .mosaic button.h2 { grid-column: auto; grid-row: auto; }
+  .paper { padding: 24px 20px 70px; transform: none; }
+  .sec { padding-block: 50px; }
+  .phase { padding-block: 44px; }
+  article h2 { font-size: 44px; }
 }
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } html { scroll-behavior: auto; } }
 </style>
 </head>
 <body>
 
 <header class="bar">
   <div class="wrap">
-    <a class="brand" href="#obchod">LUNAR DUST CO. <b>/</b> THE LAST SWEEP</a>
+    <a class="brand" href="#obchod" aria-label="The Last Sweep, úvod"><img src="logo.svg" alt=""><span>LUNAR DUST CO.<small>THE LAST SWEEP</small></span></a>
     <nav class="tabs" aria-label="Sekce">
       <a href="#obchod" data-view="obchod">OBCHOD</a>
       <a href="#wiki" data-view="wiki">WIKI</a>
       <a href="#hodnoceni" data-view="hodnoceni">HODNOCENÍ</a>
     </nav>
+    <a class="btn primary hdr-dl dl-link" href="#">Stáhnout</a>
   </div>
 </header>
 
 <main>
-<!-- ================= OBCHOD ================= -->
-<section id="v-obchod" data-v="obchod">
+<!-- ======================= OBCHOD ======================= -->
+<section data-v="obchod">
   <div class="hero">
-    <img class="bg" src="img/capsule.jpg" alt="">
+    <div class="art dither"><img src="img/capsule.jpg" alt="Zametač stojí na Měsíci, dívá se na Zemi, nad ním plave obří tvor"></div>
+    <div class="shade"></div><div class="scan"></div>
     <div class="wrap">
-      <div class="eyebrow">STANICE JIŽNÍ PÓL ◆ SMĚNA 212</div>
-      <h1>THE LAST SWEEP</h1>
-      <p class="tagline">Hororová budovatelská hra o posledním zametači na malém Měsíci. Ve dne vysáváš prach a plníš zakázky. V noci se zavřeš v základně a posloucháš, co klepe na dveře.</p>
-      <div class="tags">
-        <span class="tag">HOROR</span><span class="tag">BUDOVÁNÍ</span><span class="tag">PŘEŽITÍ</span><span class="tag">PRVNÍ OSOBA</span><span class="tag">AUTOMATIZACE</span><span class="tag">LIMINAL SPACE</span><span class="tag">ČESKY</span>
+      <div class="presents"><img src="logo.svg" alt=""><p>LUNAR DUST CO.<span>UKLÍZÍME MĚSÍC OD ROKU 2061</span></p></div>
+      <div class="typed" id="typed" aria-label="Stanice Jižní pól, směna 212">STANICE JIŽNÍ PÓL ◆ SMĚNA 212<span class="cur">&nbsp;</span></div>
+      <h1 class="title">THE LAST<em>SWEEP</em></h1>
+      <p class="lede">Hororová budovatelská hra o <b>posledním zametači</b> na malém Měsíci. Ve dne vysáváš prach a plníš zakázky. V noci zavřeš oba vchody a posloucháš, co klepe na dveře.</p>
+      <div class="cta">
+        <a class="btn primary dl-link" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M10 2h4v9h4l-6 7-6-7h4zM3 20h18v3H3z"/></svg>Stáhnout zdarma</a>
+        <a class="btn ghost" href="#trailer" data-scroll="trailer">Pustit trailer</a>
       </div>
+      <div class="platform"><span>WINDOWS 10 / 11</span><span>ČESKY</span><span>ZDARMA</span><span>UNREAL ENGINE 5.8</span></div>
     </div>
   </div>
 
-  <div class="wrap store">
+  <div class="stats" aria-label="Hra v číslech">
+    <div class="wrap">
+      <div class="stat"><b>1 984</b><span>zón prachu</span></div>
+      <div class="stat"><b>6:00</b><span>minut dne</span></div>
+      <div class="stat"><b>2:30</b><span>minut noci</span></div>
+      <div class="stat"><b>7</b><span>nástrojů</span></div>
+      <div class="stat"><b>8</b><span>staveb</span></div>
+      <div class="stat"><b>4</b><span>druhy Snovačů</span></div>
+    </div>
+  </div>
+
+  <div class="wrap store" id="trailer">
     <div class="media">
-      <div class="viewer frame" id="viewer">
-        <video id="trailer" src="trailer.mp4" poster="img/poster.jpg" controls preload="metadata" playsinline></video>
+      <div class="viewer frame rivets" id="viewer">
+        <video id="vid" src="trailer.mp4" poster="img/poster.jpg" preload="metadata" playsinline></video>
+        <button class="playover" id="playover" type="button" aria-label="Přehrát trailer"><span>TRAILER</span></button>
       </div>
-      <div class="caption" id="cap">Trailer, natočený přímo v enginu (43 s)</div>
-      <div class="strip" role="group" aria-label="Galerie">
-        <button type="button" data-video aria-pressed="true" aria-label="Trailer"><img src="img/poster.jpg" alt=""><span class="play">▶</span></button>
-        <button type="button" data-src="img/s_2.jpg" data-cap="Hala základny. Přes den bezpečí, v noci jediný úkryt." aria-pressed="false"><img src="img/s_2.jpg" alt="Hala základny"></button>
-        <button type="button" data-src="img/s_11.jpg" data-cap="1 984 zón prachu. Jeden zametač." aria-pressed="false"><img src="img/s_11.jpg" alt="Celý Měsíc rozdělený na zóny"></button>
-        <button type="button" data-src="img/s_14.jpg" data-cap="Každé kilo se počítá." aria-pressed="false"><img src="img/s_14.jpg" alt="Zametač na svahu Měsíce"></button>
-        <button type="button" data-src="img/s_17.jpg" data-cap="Sběrač zanechává v prachu brázdu." aria-pressed="false"><img src="img/s_17.jpg" alt="Pásový sběrač prachu"></button>
-        <button type="button" data-src="img/s_20.jpg" data-cap="Pásy vozí tankery s prachem do základny." aria-pressed="false"><img src="img/s_20.jpg" alt="Pás s kanystry"></button>
-        <button type="button" data-src="img/s_29.jpg" data-cap="Noční směna je dobrovolná." aria-pressed="false"><img src="img/s_29.jpg" alt="Reflektor a věž v noci"></button>
-        <button type="button" data-src="img/s_32.jpg" data-cap="Snovači vylézají až po setmění." aria-pressed="false"><img src="img/s_32.jpg" alt="Pavouk honí zametače"></button>
-        <button type="button" data-src="img/s_41.jpg" data-cap="Lunar Dust Co. děkuje za vaši spolehlivost." aria-pressed="false"><img src="img/s_41.jpg" alt="Zametač a obří tvor na obloze"></button>
+      <div class="caption"><span id="cap">Trailer natočený přímo v enginu, 43 s</span><span class="note">Šipky <kbd>←</kbd> <kbd>→</kbd> listují galerií</span></div>
+      <div class="strip" role="group" aria-label="Galerie" id="strip">
+        <button type="button" data-video aria-pressed="true" aria-label="Trailer"><img src="img/poster.jpg" alt=""><span class="pl"></span></button>
       </div>
     </div>
 
     <aside class="buy">
-      <div class="capsule frame"><img src="img/capsule.jpg" alt="Zametač se dívá na Zemi, nad ním plave obří tvor"></div>
-      <div class="dl frame">
-        <div class="price"><span>THE LAST SWEEP</span><span>ZDARMA</span></div>
-        <a class="btn primary" id="dlBtn" href="#" target="_blank" rel="noopener">Stáhnout pro Windows</a>
-        <p class="note" id="dlNote">ZIP, 540 MB (rozbalený asi 830 MB). Rozbal a spusť <code>MyProject.exe</code>.</p>
+      <div class="capsule frame dither"><img src="img/capsule.jpg" alt="" style="object-position:72% 62%"><div class="logo-on">THE LAST<br><em>SWEEP</em></div></div>
+      <div class="dl frame rivets">
+        <div class="price"><span>THE LAST SWEEP</span><b>ZDARMA</b></div>
+        <a class="btn primary dl-link" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M10 2h4v9h4l-6 7-6-7h4zM3 20h18v3H3z"/></svg>Stáhnout pro Windows</a>
+        <p class="note dl-note">ZIP 540 MB, rozbalený asi 830 MB. Rozbal a spusť <code>MyProject.exe</code>.</p>
         <a class="btn ghost" href="#hodnoceni">Ohodnotit hru</a>
       </div>
       <dl class="facts frame">
         <dt>Vývojář</dt><dd>Lunar Dust Co. (tým TPH, UHK)</dd>
         <dt>Engine</dt><dd>Unreal Engine 5.8, C++</dd>
-        <dt>Vydáno</dt><dd>listopad 2026, testovací verze</dd>
-        <dt>Jazyk</dt><dd>čeština (text i dabing)</dd>
-        <dt>Délka</dt><dd>na jeden večer, víc konců</dd>
-        <dt>Platforma</dt><dd>Windows 10 / 11, 64 bit</dd>
+        <dt>Verze</dt><dd>testovací, 16. 11. 2026</dd>
+        <dt>Jazyk</dt><dd>čeština, text i dabing</dd>
+        <dt>Žánr</dt><dd>horor, budování, přežití</dd>
+        <dt>Pohled</dt><dd>první osoba</dd>
       </dl>
+      <div class="chips"><span class="chip">LIMINAL SPACE</span><span class="chip">AUTOMATIZACE</span><span class="chip">TOWER DEFENSE</span><span class="chip">VÍC KONCŮ</span><span class="chip">ATMOSFÉRA</span></div>
     </aside>
+  </div>
 
-    <div class="about" style="grid-column: 1 / -1">
-      <div>
-        <h2>O hře</h2>
-        <p>Lunar Dust Co. tě najala jako závěrečného úklidového pracovníka na stanici Jižní pól. Úkol je jednoduchý: vysát Měsíc. Celý. Mzda podle odevzdaných kilogramů.</p>
-        <p>Přes den chodíš po povrchu s vysavačem, plníš zakázky správy stanice a za kredity si kupuješ lepší nástroje, roboty, pásy a vozidla. Hlídáš si kyslík v láhvi a proud v bateriích. Pak přijde soumrak.</p>
-        <p>V noci se z kráterů vynořují Snovači. Můžeš stavět věže a bránit se páčidlem, nebo zavřít oba vchody, zalézt do skříně a čekat na ráno. Někdy přes vysílačku zazní zvon. Neodpovídej mu.</p>
+  <div class="wrap sec letterwrap" style="padding-top:40px">
+    <div>
+      <p class="kicker">O HŘE</p>
+      <h2 class="big">Vysát Měsíc. <em>Celý.</em></h2>
+      <div class="prose">
+        <p>Lunar Dust Co. tě najala jako závěrečného úklidového pracovníka na stanici Jižní pól. Smlouva na devadesát dní, mzda podle odevzdaných kilogramů. Předchozí posádka tu prý pracovala úspěšně. Teď tu nikdo není.</p>
+        <p>The Last Sweep je klidná budovatelská hra, dokud nezapadne slunce. Pak se z ní stane něco jiného.</p>
       </div>
+    </div>
+    <button type="button" class="shot frame dither zoomable" data-src="img/s_14.jpg" style="aspect-ratio:16/10;width:100%;padding:0;cursor:zoom-in"><img src="img/s_14.jpg" alt="Zametač klečí na svahu Měsíce"></button>
+  </div>
 
-      <div class="pillars">
-        <div class="pillar frame"><img src="img/s_17.jpg" alt=""><div><h3>Den: úklid a stavění</h3><p>Vysávej zóny, vysyp prach do přijímače a prodej ho. Postav pásy, roboty a drony, ať se prach sbírá i bez tebe.</p></div></div>
-        <div class="pillar frame"><img src="img/s_29.jpg" alt=""><div><h3>Noc: přežít do rána</h3><p>Čtyři druhy pavouků, hnízda a královna. Věže, reflektory, páčidlo a prachová clona. Nebo jen dobře zavřené dveře.</p></div></div>
-        <div class="pillar frame"><img src="img/s_2.jpg" alt=""><div><h3>Stanice, která něco tají</h3><p>Deník, kazety, zamčený sklep a posádka, která tu byla před tebou. Ta byla úspěšně rozpuštěna.</p></div></div>
-      </div>
-
-      <div>
-        <h2>Z dopisu personálního oddělení</h2>
-        <div class="memo frame">
-          LUNAR DUST CO. | Personální oddělení<br><br>
-          Vážený uchazeči,<br>
-          s radostí Vám oznamujeme, že jste byl vybrán na pozici ZÁVĚREČNÝ ÚKLIDOVÝ PRACOVNÍK.<br>
-          Stanice Jižní pól, Měsíc. Smlouva na 90 dní. Mzda dle odevzdaných kilogramů.<br>
-          Předchozí posádka byla úspěšně <span class="redact" title="ROZPUŠTĚNA">ROZPUŠTĚNA</span>.<br>
-          Na Měsíci nic nežije. Nic se Vám nestane.<br><br>
-          Těšíme se na Váš prach!<br>
-          Tomáš, správce stanice (v zastoupení)
+  <div class="shift" aria-label="Průběh směny">
+    <div class="phase day">
+      <div class="wrap">
+        <div>
+          <span class="clock">DEN<small>6:00 MIN</small></span>
+          <h3>Vysávej, prodávej, stav</h3>
+          <p>Vyjdi přechodovou komorou na povrch a sbírej prach. Vysyp ho do přijímače v hale, prodej ho a kup si lepší koště, vysavač nebo pásový sběrač, který za sebou nechává brázdu.</p>
+          <p>Postav pásy, roboty a drony a nech prach, ať si najde cestu domů sám. Hlídej kyslík v láhvi a proud v bateriích.</p>
+          <div class="icons"><span class="ico"><img src="ico/dust.png" alt="">PRACH</span><span class="ico"><img src="ico/coin.png" alt="">KREDITY</span><span class="ico"><img src="ico/build_belt.png" alt="">PÁSY</span><span class="ico"><img src="ico/build_robot.png" alt="">ROBOTI</span></div>
         </div>
+        <button type="button" class="shot frame dither zoomable" data-src="img/s_17.jpg" data-cap="Sběrač TS-9 „Krtek“ bere celé pruhy Měsíce."><img src="img/s_17.jpg" alt="Pásový sběrač na povrchu Měsíce"></button>
       </div>
-
-      <div>
-        <h2>Systémové požadavky</h2>
-        <div class="reqs">
-          <div class="frame"><span class="label">Minimální</span>
-            <ul><li>Windows 10 64 bit</li><li>grafická karta s DirectX 12</li><li>8 GB RAM</li><li>1 GB místa na disku</li></ul>
-          </div>
-          <div class="frame"><span class="label">Poznámky</span>
-            <ul><li>Hra je nepodepsaná: Windows SmartScreen může varovat, zvol „Další informace“ a „Přesto spustit“.</li><li>Rozlišení, režim okna a retro filtr se mění v Nastavení.</li><li>Ukládá se do tří pozic.</li></ul>
-          </div>
+    </div>
+    <div class="phase dusk flip">
+      <div class="wrap">
+        <div>
+          <span class="clock">SOUMRAK<small>VRAŤ SE</small></span>
+          <h3>Světlo slábne</h3>
+          <p>Zakázka platí jen do soumraku. Pak se rozsvítí čelovka, základna začne brát víc proudu a ty máš poslední chvíli na rozhodnutí: zůstat venku, nebo zavřít obojí dveře komory a čekat.</p>
+          <p>Přes vysílačku občas přijde zkomolené hlášení. Někdy zní jako zvon.</p>
+          <div class="icons"><span class="ico"><img src="ico/hud_o2.png" alt="">KYSLÍK</span><span class="ico"><img src="ico/hud_bat.png" alt="">PROUD</span><span class="ico"><img src="ico/hud_mind.png" alt="">MYSL</span></div>
         </div>
+        <button type="button" class="shot frame dither zoomable" data-src="img/s_2.jpg" data-cap="Hala základny. Ve dne obchod, v noci jediný úkryt."><img src="img/s_2.jpg" alt="Hala základny se světelným kuželem"></button>
+      </div>
+    </div>
+    <div class="phase night">
+      <div class="wrap">
+        <div>
+          <span class="clock">NOC<small>2:30 MIN</small></span>
+          <h3>Noční směna je dobrovolná</h3>
+          <p>Z kráterů vylézají Snovači. Obyčejný se napřáhne a skočí tam, kde jsi stál. Skákač ti sedne na hledí a saje kredity. Světluška svolává další. A někde v hnízdech čeká královna.</p>
+          <p>Postav Prachomet a Reflektor, vezmi páčidlo, nebo zalez do skříně a zadrž dech.</p>
+          <div class="icons"><span class="ico"><img src="ico/build_agile.png" alt="">PRACHOMET</span><span class="ico"><img src="ico/build_light.png" alt="">REFLEKTOR</span><span class="ico"><img src="ico/chitin.png" alt="">CHITIN</span></div>
+        </div>
+        <button type="button" class="shot frame dither zoomable" data-src="img/s_32.jpg" data-cap="Snovači vylézají až po setmění."><img src="img/s_32.jpg" alt="Pavouk honí zametače po povrchu"></button>
+      </div>
+    </div>
+  </div>
+
+  <div class="wrap sec">
+    <div class="letterwrap">
+      <div>
+        <p class="kicker">PERSONÁLNÍ ODDĚLENÍ</p>
+        <h2 class="big">Gratulujeme, <em>máte to místo.</em></h2>
+        <div class="prose"><p>Každá nová hra začíná dopisem. Firma je k tobě milá. Firma je ke všem milá. Najeď myší na začerněné slovo.</p></div>
+      </div>
+      <div class="paper">
+        <div class="head"><span>LUNAR DUST CO. | Personální oddělení</span><span>Č. j. 212/JP</span></div>
+        Vážený uchazeči,<br>
+        s radostí Vám oznamujeme, že jste byl vybrán na pozici
+        <strong>ZÁVĚREČNÝ ÚKLIDOVÝ PRACOVNÍK</strong>
+        Stanice Jižní pól, Měsíc. Smlouva na 90 dní. Mzda dle odevzdaných kilogramů.<br>
+        Předchozí posádka byla úspěšně <span class="redact" tabindex="0" title="ROZPUŠTĚNA">ROZPUŠTĚNA</span>.<br>
+        Na Měsíci nic nežije. Nic se Vám nestane.<br><br>
+        Těšíme se na Váš prach!<br>
+        <i>Tomáš, správce stanice (v zastoupení)</i>
+        <span class="stamp">SCHVÁLENO</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="wrap sec" style="padding-top:20px">
+    <p class="kicker">STAVĚT [TAB]</p>
+    <h2 class="big">Prach se má <em>nosit sám</em></h2>
+    <div class="build">
+      <div class="card frame"><img src="ico/build_belt.png" alt=""><h4>Pás</h4><p>Vozí tankery s prachem do přijímače.</p></div>
+      <div class="card frame"><img src="ico/build_press.png" alt=""><h4>Lis na cihly</h4><p>Z prachu dělá cihly pro věže.</p></div>
+      <div class="card frame"><img src="ico/build_container.png" alt=""><h4>Kontejner</h4><p>Domov robotů, sbírá jejich náklad.</p></div>
+      <div class="card frame"><img src="ico/build_robot.png" alt=""><h4>Robot</h4><p>Objíždí okruh kolem kontejneru a vysává.</p></div>
+      <div class="card frame"><img src="ico/build_agile.png" alt=""><h4>Prachomet</h4><p>Rychlá věž, střílí prach.</p></div>
+      <div class="card frame"><img src="ico/build_heavy.png" alt=""><h4>Těžká věž</h4><p>Pomalá, ale udělá díru do čehokoli.</p></div>
+      <div class="card frame"><img src="ico/build_light.png" alt=""><h4>Reflektor</h4><p>Ukáže, co se hýbe ve tmě.</p></div>
+      <div class="card frame"><img src="ico/build_depot.png" alt=""><h4>Sklad munice</h4><p>Zásobuje věže cihlami.</p></div>
+    </div>
+  </div>
+
+  <div class="wrap sec" style="padding-top:20px">
+    <p class="kicker">GALERIE</p>
+    <h2 class="big">Ze směny <em>212</em></h2>
+    <div class="mosaic" id="mosaic"></div>
+  </div>
+
+  <div class="wrap sec" style="padding-top:20px">
+    <div class="three">
+      <div class="panel frame rivets">
+        <h3>Co je nového</h3>
+        <p class="note" style="margin-bottom:10px">Testovací verze z 16. 11. 2026</p>
+        <ul>
+          <li>Kyslík: rafinérie dává 40 % z prachu, 60 % ze železného.</li>
+          <li>Čelovka svítí v noci jasným kuželem.</li>
+          <li>Snovač útočí na místo, kde jsi stál. Uskoč.</li>
+          <li>Zvoník se stáhne, když se schováš nebo zapneš nouzové napájení.</li>
+          <li>Delší den (6 min) a noc (2,5 min).</li>
+          <li>Opraven pád u retro filtru a přepínání okna.</li>
+        </ul>
+      </div>
+      <div class="panel frame rivets">
+        <h3>Požadavky</h3>
+        <ul>
+          <li>Windows 10 nebo 11, 64 bit</li>
+          <li>grafická karta s DirectX 12</li>
+          <li>8 GB RAM</li>
+          <li>1 GB místa na disku</li>
+          <li>klávesnice a myš</li>
+        </ul>
+        <p class="note" style="margin-top:12px">Rozlišení, režim okna, jas a retro filtr KRONIKA se mění v Nastavení.</p>
+      </div>
+      <div class="panel frame rivets">
+        <h3>Časté otázky</h3>
+        <details><summary>Je hra zdarma?</summary><p>Ano. Je to semestrální projekt z Univerzity Hradec Králové.</p></details>
+        <details><summary>Windows hlásí neznámou aplikaci</summary><p>Hra není podepsaná certifikátem. Klikni na „Další informace“ a „Přesto spustit“.</p></details>
+        <details><summary>Jak se hra ukládá?</summary><p>Do tří pozic. Ukládá se i při ukončení z menu.</p></details>
+        <details><summary>Běží na Macu nebo Linuxu?</summary><p>Zatím jen na Windows.</p></details>
+        <details><summary>Je to hodně strašidelné?</summary><p>Přes den vůbec. V noci jak moc se odvážíš ven.</p></details>
+      </div>
+    </div>
+  </div>
+
+  <div class="credits">
+    <div class="wrap">
+      <img class="mark" src="logo.svg" alt="Logo Lunar Dust Co.: Měsíc s vymetenými pruhy a koštětem">
+      <h2>LUNAR DUST CO.</h2>
+      <p class="slogan">UKLÍZÍME MĚSÍC OD ROKU 2061</p>
+      <div class="rolls">
+        <div>Samuel Matasovský<span>hra, programování, modely</span></div>
+      </div>
+      <p class="uni">Semestrální projekt do předmětu Teorie počítačových her, Univerzita Hradec Králové, 2026.</p>
+      <div class="cta" style="justify-content:center;margin-top:26px">
+        <a class="btn primary dl-link" href="#">Stáhnout zdarma</a>
+        <a class="btn ghost" href="#hodnoceni">Ohodnotit hru</a>
       </div>
     </div>
   </div>
 </section>
 
-<!-- ================= WIKI ================= -->
-<section id="v-wiki" data-v="wiki" hidden>
+<!-- ======================= WIKI ======================= -->
+<section data-v="wiki" hidden>
+  <div class="wrap wikihead">
+    <div>
+      <p class="kicker">INTERNÍ DOKUMENTACE LDC</p>
+      <h2 class="big" style="margin:0">Příručka <em>zametače</em></h2>
+    </div>
+    <label class="search holo" for="q"><span class="label" aria-hidden="true">HLEDAT</span><input id="q" type="search" placeholder="kyslík, věž, R…" autocomplete="off"></label>
+  </div>
   <div class="wrap wiki">
-    <nav class="toc frame" aria-label="Články">
-      <span class="label">Příručka zametače</span>
-      <a href="#wiki" data-art="zaciname"><small>01</small> Začínáme</a>
-      <a href="#wiki-ovladani" data-art="ovladani"><small>02</small> Ovládání</a>
-      <a href="#wiki-den" data-art="den"><small>03</small> Den a noc</a>
-      <a href="#wiki-prach" data-art="prach"><small>04</small> Prach a kredity</a>
-      <a href="#wiki-energie" data-art="energie"><small>05</small> Proud a kyslík</a>
-      <a href="#wiki-pavouci" data-art="pavouci"><small>06</small> Snovači a obrana</a>
-      <a href="#wiki-zvonik" data-art="zvonik"><small>07</small> Zvoník <span class="spoil">SPOILER</span></a>
-      <a href="#wiki-tajemstvi" data-art="tajemstvi"><small>08</small> Tajemství <span class="spoil">SPOILER</span></a>
+    <nav class="toc frame" aria-label="Články" id="toc">
+      <span class="label">Obsah</span>
+      <a href="#wiki" data-art="zaciname"><img src="ico/base.png" alt="">Začínáme</a>
+      <a href="#wiki-ovladani" data-art="ovladani"><img src="ico/build_robot.png" alt="">Ovládání</a>
+      <a href="#wiki-nastroje" data-art="nastroje"><img src="ico/tool_3.png" alt="">Nástroje</a>
+      <a href="#wiki-den" data-art="den"><img src="ico/hud_mind.png" alt="">Den a noc</a>
+      <a href="#wiki-prach" data-art="prach"><img src="ico/coin.png" alt="">Prach a kredity</a>
+      <a href="#wiki-energie" data-art="energie"><img src="ico/pw_reactor.png" alt="">Proud a kyslík</a>
+      <a href="#wiki-pavouci" data-art="pavouci"><img src="ico/chitin.png" alt="">Snovači a obrana</a>
+      <a href="#wiki-zvonik" data-art="zvonik"><img src="ico/hud_mind.png" alt="">Zvoník<span class="spoil">SPOILER</span></a>
+      <a href="#wiki-tajemstvi" data-art="tajemstvi"><img src="ico/hud_hp.png" alt="">Tajemství<span class="spoil">SPOILER</span></a>
+      <div class="empty" id="noHit" hidden>Nic nenalezeno.</div>
     </nav>
 
     <div id="articles">
       <article data-a="zaciname">
-        <h2>Začínáme</h2>
-        <div class="meta">PRVNÍ SMĚNA ◆ ASI 10 MINUT</div>
+        <div class="ahead"><img src="ico/base.png" alt=""><div><h2>Začínáme</h2><div class="meta">PRVNÍ SMĚNA ◆ ASI 10 MINUT</div></div></div>
         <p>Probudíš se v hale základny. Dole na obrazovce běží pět kroků nápovědy, které tě provedou první směnou. Kdo je splní, ví o hře to podstatné.</p>
         <div class="tablewrap"><table>
           <thead><tr><th>Krok</th><th>Co udělat</th></tr></thead>
           <tbody>
-            <tr><td>1</td><td>Projdi přechodovou komorou ven a vysávej prach (<kbd>LMB</kbd>). Nádrž ukazuje panel vlevo dole.</td></tr>
-            <tr><td>2</td><td>Vrať se a vysyp prach do PŘIJÍMAČE vzadu v hale (<kbd>E</kbd>).</td></tr>
-            <tr><td>3</td><td>Tlačítkem PRODAT u přijímače prach proměníš v kredity.</td></tr>
-            <tr><td>4</td><td>Za kredity si u NÁSTROJŮ kup lepší nástroj (<kbd>E</kbd>).</td></tr>
-            <tr><td>5</td><td>Otevři deník (<kbd>J</kbd>). Najdeš v něm úkoly, nápovědy a zápisy.</td></tr>
+            <tr><td>1/5</td><td>Projdi přechodovou komorou ven a vysávej prach (<kbd>LMB</kbd>). Nádrž ukazuje panel vlevo dole.</td></tr>
+            <tr><td>2/5</td><td>Vrať se a vysyp prach do PŘIJÍMAČE vzadu v hale (<kbd>E</kbd>).</td></tr>
+            <tr><td>3/5</td><td>Tlačítkem PRODAT u přijímače prach proměníš v kredity.</td></tr>
+            <tr><td>4/5</td><td>Za kredity si u NÁSTROJŮ kup lepší nástroj (<kbd>E</kbd>).</td></tr>
+            <tr><td>5/5</td><td>Otevři deník (<kbd>J</kbd>). Najdeš v něm úkoly, nápovědy a zápisy.</td></tr>
           </tbody>
         </table></div>
         <div class="callout"><span class="label">Rada správy stanice</span>Zakázka nahoře uprostřed říká, kolik zón je potřeba uklidit do soumraku. Splněná zakázka přináší kredity navíc.</div>
-        <figure class="figure frame"><img src="img/s_11.jpg" alt="Měsíc rozdělený na zóny"><figcaption>Měsíc má 1 984 zón. Vyčištěné procento vidíš vpravo nahoře.</figcaption></figure>
+        <figure class="figure"><div class="dither"><img src="img/s_11.jpg" alt="Měsíc rozdělený na zóny"></div><figcaption>Měsíc má 1 984 zón. Vyčištěné procento vidíš vpravo nahoře.</figcaption></figure>
       </article>
 
       <article data-a="ovladani" hidden>
-        <h2>Ovládání</h2>
-        <div class="meta">KLÁVESNICE A MYŠ</div>
+        <div class="ahead"><img src="ico/build_robot.png" alt=""><div><h2>Ovládání</h2><div class="meta">KLÁVESNICE A MYŠ</div></div></div>
         <div class="tablewrap"><table>
           <thead><tr><th>Klávesa</th><th>Akce</th></tr></thead>
           <tbody>
-            <tr><td><kbd>W A S D</kbd></td><td>chůze</td></tr>
+            <tr><td><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></td><td>chůze</td></tr>
             <tr><td><kbd>Shift</kbd></td><td>sprint (bere výdrž)</td></tr>
             <tr><td><kbd>Mezerník</kbd></td><td>skok; v úkrytu zadržet dech</td></tr>
-            <tr><td><kbd>LMB</kbd></td><td>vysávání, úder páčidlem, výstřel</td></tr>
+            <tr><td><kbd>LMB</kbd></td><td>vysávání, úder páčidlem, výstřel ze zbraně</td></tr>
             <tr><td><kbd>PMB</kbd></td><td>s páčidlem výpad, s magnetem hod šrotu, podržet na robotovi = sebrat ho</td></tr>
-            <tr><td><kbd>1</kbd> – <kbd>4</kbd></td><td>nástroj, prázdná ruka, páčidlo, zbraň</td></tr>
+            <tr><td><kbd>1</kbd> až <kbd>4</kbd></td><td>nástroj, prázdná ruka, páčidlo, zbraň</td></tr>
             <tr><td><kbd>E</kbd></td><td>stanice, dveře, rozhovor, úkryt</td></tr>
             <tr><td><kbd>Tab</kbd></td><td>stavět (pásy, roboti, věže)</td></tr>
-            <tr><td><kbd>X</kbd></td><td>tanker (až 5 kg prachu v náručí)</td></tr>
-            <tr><td><kbd>G</kbd></td><td>prachová clona, jen s vysavačem v ruce (1 kg prachu)</td></tr>
+            <tr><td><kbd>X</kbd></td><td>tanker: až 5 kg prachu v náručí</td></tr>
+            <tr><td><kbd>G</kbd></td><td>prachová clona, jen s vysavačem v ruce (stojí 1 kg prachu)</td></tr>
             <tr><td><kbd>V</kbd></td><td>otřít hledí</td></tr>
             <tr><td><kbd>R</kbd></td><td>setřást skákače z hledí</td></tr>
             <tr><td><kbd>C</kbd></td><td>fotoaparát (když ho máš)</td></tr>
@@ -342,31 +634,48 @@ footer span:first-child { font: 18px/1.2 var(--f-term); letter-spacing: 0.05em; 
         </table></div>
       </article>
 
+      <article data-a="nastroje" hidden>
+        <div class="ahead"><img src="ico/tool_3.png" alt=""><div><h2>Nástroje</h2><div class="meta">OBCHOD NÁSTROJE ◆ HALA</div></div></div>
+        <p>Každý nástroj má jinou šířku záběru a jiný zásobník. Větší zásobník znamená méně cest do přijímače.</p>
+        <div class="tablewrap"><table>
+          <thead><tr><th></th><th>Nástroj</th><th>Zásobník</th><th>Cena</th></tr></thead>
+          <tbody>
+            <tr><td class="i"><img src="ico/tool_0.png" alt=""></td><td>Kartáček<br><span class="note">Úzký a pomalý, ale začíná každý.</span></td><td class="num">5 kg</td><td class="num">zdarma</td></tr>
+            <tr><td class="i"><img src="ico/tool_1.png" alt=""></td><td>Kartáč<br><span class="note">Širší hlava, zvládne i rohy.</span></td><td class="num">12 kg</td><td class="num">100 kr</td></tr>
+            <tr><td class="i"><img src="ico/tool_2.png" alt=""></td><td>Smetáček<br><span class="note">Pevný vodič prachu.</span></td><td class="num">25 kg</td><td class="num">250 kr</td></tr>
+            <tr><td class="i"><img src="ico/tool_3.png" alt=""></td><td>Koště<br><span class="note">Dobrý poměr šířky a kontejneru.</span></td><td class="num">45 kg</td><td class="num">650 kr</td></tr>
+            <tr><td class="i"><img src="ico/tool_4.png" alt=""></td><td>Široké koště<br><span class="note">Skoro metr a půl, dělá široké cesty.</span></td><td class="num">90 kg</td><td class="num">3 000 kr</td></tr>
+            <tr><td class="i"><img src="ico/tool_5.png" alt=""></td><td>Vysavač<br><span class="note">Největší záběr i zásobník. Umí prachovou clonu.</span></td><td class="num">160 kg</td><td class="num">6 000 kr</td></tr>
+            <tr><td class="i"><img src="ico/tool_6.png" alt=""></td><td>Magnet<br><span class="note">Železný prach a detektor kovu. Bere baterii svítilny.</span></td><td class="num">20 kg</td><td class="num">1 500 kr</td></tr>
+          </tbody>
+        </table></div>
+        <h3>Vozidla</h3>
+        <p><b>Zametač Z-1</b> uklízí celé oblasti a domů s ním dojedeš rychle. <b>Sběrač TS-9 „Krtek“</b> má třímetrový válec, svítí do tmy a pavouky i stavby hnízd převálcuje.</p>
+      </article>
+
       <article data-a="den" hidden>
-        <h2>Den a noc</h2>
-        <div class="meta">CYKLUS SMĚNY</div>
+        <div class="ahead"><img src="ico/hud_mind.png" alt=""><div><h2>Den a noc</h2><div class="meta">CYKLUS SMĚNY</div></div></div>
         <div class="tablewrap"><table>
           <thead><tr><th>Fáze</th><th>Délka</th><th>Co se děje</th></tr></thead>
           <tbody>
-            <tr><td>Den</td><td>6 min</td><td>Klid. Vysávání, zakázky, nákupy, stavění. Solární panely vyrábějí proud.</td></tr>
-            <tr><td>Soumrak</td><td>krátce</td><td>Světlo slábne, zapne se čelovka. Čas vrátit se domů.</td></tr>
-            <tr><td>Noc</td><td>2,5 min</td><td>Snovači vylézají z hnízd a jdou po světle a hluku. Základna spotřebuje víc proudu.</td></tr>
+            <tr><td>Den</td><td class="num">6 min</td><td>Klid. Vysávání, zakázky, nákupy, stavění. Solární panely vyrábějí proud.</td></tr>
+            <tr><td>Soumrak</td><td class="num">krátce</td><td>Světlo slábne, rozsvítí se čelovka. Čas vrátit se domů.</td></tr>
+            <tr><td>Noc</td><td class="num">2,5 min</td><td>Snovači vylézají z hnízd. Základna spotřebuje víc proudu.</td></tr>
           </tbody>
         </table></div>
-        <p>Na Měsíci se navíc dějí události: prachová bouře, hvězdný déšť, déšť meteoritů a zatmění. Úlomky meteoritů na zemi se dají sebrat.</p>
+        <p>Na Měsíci se navíc dějí události: prachová bouře, hvězdný déšť, déšť meteoritů a zatmění. Modré úlomky meteoritů, které zůstanou na zemi, se dají sebrat.</p>
         <div class="callout warn"><span class="label">Noční směna je dobrovolná</span>Kdo zůstane přes noc venku, riskuje kyslík i život. Zavřené oba vchody a světlo v hale jsou nejlepší obrana.</div>
       </article>
 
       <article data-a="prach" hidden>
-        <h2>Prach a kredity</h2>
-        <div class="meta">EKONOMIKA</div>
+        <div class="ahead"><img src="ico/coin.png" alt=""><div><h2>Prach a kredity</h2><div class="meta">EKONOMIKA</div></div></div>
         <p>Prach se prodává v přijímači v hale. Kupka na podložce roste s tím, kolik jsi vysypal, a tlačítko PRODAT ji promění v kredity.</p>
         <div class="tablewrap"><table>
-          <thead><tr><th>Druh prachu</th><th>Výkup</th><th>Kde ho najdeš</th></tr></thead>
+          <thead><tr><th></th><th>Druh prachu</th><th>Výkup</th><th>Kde ho najdeš</th></tr></thead>
           <tbody>
-            <tr><td>Regolit</td><td>10 kr / kg</td><td>všude na povrchu</td></tr>
-            <tr><td>Železný prach</td><td>+15 kr / kg</td><td>vybrané zóny, magnet ho přitáhne</td></tr>
-            <tr><td>Svítící prach</td><td>+30 kr / kg</td><td>v noci září; palivo pro reaktor</td></tr>
+            <tr><td class="i"><img src="ico/dust.png" alt=""></td><td>Regolit</td><td class="num">10 kr/kg</td><td>všude na povrchu</td></tr>
+            <tr><td class="i"><img src="ico/tool_6.png" alt=""></td><td>Železný prach</td><td class="num">+15 kr/kg</td><td>rezavé žíly, sebere ho jen magnet</td></tr>
+            <tr><td class="i"><img src="ico/pw_reactor.png" alt=""></td><td>Svítící prach</td><td class="num">+30 kr/kg</td><td>v noci září; palivo pro reaktor</td></tr>
           </tbody>
         </table></div>
         <h3>Automatizace</h3>
@@ -374,22 +683,21 @@ footer span:first-child { font: 18px/1.2 var(--f-term); letter-spacing: 0.05em; 
           <li><b>Tanker</b> (<kbd>X</kbd>): až 5 kg prachu v náručí, položíš ho na pás.</li>
           <li><b>Pásy</b> vozí tankery do dvou vstupů přijímače.</li>
           <li><b>Roboti a drony</b> sbírají prach sami. V noci spotřebují víc proudu.</li>
-          <li><b>Vozidla</b> z garáže vysávají za jízdy a nechávají v prachu brázdu.</li>
+          <li><b>Vozidla</b> z garáže vysávají za jízdy.</li>
         </ul>
       </article>
 
       <article data-a="energie" hidden>
-        <h2>Proud a kyslík</h2>
-        <div class="meta">MÍSTNOST ENERGIE</div>
+        <div class="ahead"><img src="ico/pw_reactor.png" alt=""><div><h2>Proud a kyslík</h2><div class="meta">MÍSTNOST ENERGIE</div></div></div>
         <p>Základna má dvě zásoby: elektřinu v bateriích (kWh) a kyslík v nádržích (kg). Obě vidíš na panelu ZÁKLADNA vlevo.</p>
         <div class="tablewrap"><table>
-          <thead><tr><th>Zařízení</th><th>Hodnota</th></tr></thead>
+          <thead><tr><th></th><th>Zařízení</th><th>Hodnota</th></tr></thead>
           <tbody>
-            <tr><td>RTG</td><td>1,2 kW stále</td></tr>
-            <tr><td>Solární panel</td><td>0,5 kW jen ve dne, od 4. dne, nejvýš 6</td></tr>
-            <tr><td>Reaktor</td><td>spaluje svítící prach, 1 kg = 4 kWh</td></tr>
-            <tr><td>Rafinérie</td><td>z regolitu dělá 40 % kyslíku, ze železného prachu 60 %</td></tr>
-            <tr><td>Láhev skafandru</td><td>venku vydrží asi 6 minut; v základně se plní ze zásob (1 kg na plnou láhev)</td></tr>
+            <tr><td class="i"><img src="ico/pw_bat.png" alt=""></td><td>RTG</td><td>1,2 kW stále</td></tr>
+            <tr><td class="i"><img src="ico/power.png" alt=""></td><td>Solární panel</td><td>0,5 kW jen ve dne, od 4. dne, nejvýš 6</td></tr>
+            <tr><td class="i"><img src="ico/pw_reactor.png" alt=""></td><td>Reaktor</td><td>spaluje svítící prach, 1 kg = 4 kWh</td></tr>
+            <tr><td class="i"><img src="ico/pw_o2.png" alt=""></td><td>Rafinérie</td><td>z regolitu 40 % kyslíku, ze železného prachu 60 %</td></tr>
+            <tr><td class="i"><img src="ico/hud_o2.png" alt=""></td><td>Láhev skafandru</td><td>venku vydrží asi 6 minut; v základně se plní ze zásob (1 kg na plnou láhev)</td></tr>
           </tbody>
         </table></div>
         <div class="callout warn"><span class="label">Únik vzduchu</span>Když jsou otevřené obojí dveře komory nebo servisní vchod, uniká ze základny 0,04 kg kyslíku za sekundu. Za sebou vždycky zavírej.</div>
@@ -397,44 +705,41 @@ footer span:first-child { font: 18px/1.2 var(--f-term); letter-spacing: 0.05em; 
       </article>
 
       <article data-a="pavouci" hidden>
-        <h2>Snovači a obrana</h2>
-        <div class="meta">NOČNÍ BESTIÁŘ</div>
+        <div class="ahead"><img src="ico/chitin.png" alt=""><div><h2>Snovači a obrana</h2><div class="meta">NOČNÍ BESTIÁŘ</div></div></div>
         <div class="tablewrap"><table>
           <thead><tr><th>Druh</th><th>Jak útočí</th><th>Jak na něj</th></tr></thead>
           <tbody>
-            <tr><td>Snovač</td><td>napřáhne se, zabliká a skočí kousnout</td><td>uskoč do strany: útočí na místo, kde jsi stál</td></tr>
+            <tr><td>Snovač</td><td>napřáhne se, zabliká a skočí</td><td>uskoč do strany: útočí na místo, kde jsi stál</td></tr>
             <tr><td>Skákač</td><td>skočí na hledí a saje prach a kredity</td><td>mačkej <kbd>R</kbd>, dokud ho nesetřeseš</td></tr>
             <tr><td>Světluška</td><td>svolává pavouky z okolí; dokud žije, chodí další</td><td>zabij ji jako první</td></tr>
-            <tr><td>Královna</td><td>hází pavučinové koule, velké lepí a zpomalují</td><td>uhýbej a bij do očí</td></tr>
+            <tr><td>Královna</td><td>hází pavučinové koule; velké lepí a zpomalují</td><td>uhýbej a bij do očí</td></tr>
           </tbody>
         </table></div>
         <h3>Věže</h3>
-        <p>Prachomet, Těžká věž, Reflektor a Sklad munice. Věže se zásobují prachem nebo cihlami ze skladu a vylepšují se chitinem z mrtvých pavouků.</p>
+        <p>Prachomet, Těžká věž, Reflektor a Sklad munice. Věže se zásobují prachem nebo cihlami z lisu a vylepšují se chitinem z mrtvých pavouků.</p>
         <h3>Páčidlo</h3>
         <p>Tři údery za sebou dají kombo, podržené tlačítko nabitý úder nad hlavou, <kbd>PMB</kbd> se směrem výpad. Proti přesile nevyhraješ.</p>
-        <figure class="figure frame"><img src="img/s_32.jpg" alt="Pavouk na povrchu"><figcaption>Když se pavouk vzepne a bliká, máš necelou vteřinu.</figcaption></figure>
+        <figure class="figure"><div class="dither"><img src="img/s_29.jpg" alt="Reflektor a věž v noci"></div><figcaption>Reflektor ukáže, co se hýbe. Věž udělá zbytek.</figcaption></figure>
       </article>
 
       <article data-a="zvonik" hidden>
-        <h2>Zvoník</h2>
-        <div class="meta">ENTITA Č. 02 ◆ SPOILER</div>
+        <div class="ahead"><img src="ico/hud_mind.png" alt=""><div><h2>Zvoník</h2><div class="meta">ENTITA Č. 02 ◆ SPOILER</div></div></div>
         <div class="spoiler" id="sp-zvonik">
           <div class="reveal"><button class="btn ghost" type="button" data-reveal="sp-zvonik">Zobrazit spoiler</button></div>
           <div class="hidebox">
-            <p>Vysoká vyhublá postava s hvězdami místo obličeje. Objevuje se kolem soumraku, nejdřív daleko na obzoru. Čím déle se na ni díváš, tím blíž je, když se otočíš.</p>
+            <p>Vysoká vyhublá postava s hvězdami místo obličeje. Objevuje se kolem soumraku, nejdřív daleko na obzoru. Když se na ni díváš, nehýbe se.</p>
             <ul>
               <li>Když zazvoní zvon, je blízko. Falešné zvonění zní odjinud než to pravé.</li>
-              <li>Vzít ti může jen dotekem. Každý dotek ubere jeden kosočtverec mysli. Třetí dotek je konec.</li>
+              <li>Vzít ti může jen dotekem. Každý dotek ubere jeden kosočtverec mysli.</li>
               <li>Stáhne se, když přepneš základnu na nouzové napájení pákou v hale, nebo když vydržíš 15 sekund ukrytý ve skříni.</li>
-              <li>Vysílačka občas zachytí zkomolenou radu. Stojí za to ji poslouchat.</li>
+              <li>Vysílačka občas zachytí zkomolenou radu. Stojí za to poslouchat.</li>
             </ul>
           </div>
         </div>
       </article>
 
       <article data-a="tajemstvi" hidden>
-        <h2>Tajemství</h2>
-        <div class="meta">SPOILER</div>
+        <div class="ahead"><img src="ico/hud_hp.png" alt=""><div><h2>Tajemství</h2><div class="meta">SPOILER</div></div></div>
         <div class="spoiler" id="sp-taj">
           <div class="reveal"><button class="btn ghost" type="button" data-reveal="sp-taj">Zobrazit spoiler</button></div>
           <div class="hidebox">
@@ -442,7 +747,7 @@ footer span:first-child { font: 18px/1.2 var(--f-term); letter-spacing: 0.05em; 
             <ul>
               <li>Automat v hale prodává polaroid. Fotka ukáže i to, co oko nevidí.</li>
               <li>Za zadní zdí haly je servisní výtah. Je mimo provoz. Zatím.</li>
-              <li>V hale, v garáži a venku u modrého světla leží kazety s nahrávkami.</li>
+              <li>V garáži, v hale a venku u modrého světla leží kazety s nahrávkami.</li>
               <li>Někde na Měsíci čeká Kodex. Otevři ho, jestli si troufneš.</li>
             </ul>
           </div>
@@ -454,13 +759,16 @@ footer span:first-child { font: 18px/1.2 var(--f-term); letter-spacing: 0.05em; 
   </div>
 </section>
 
-<!-- ================= HODNOCENÍ ================= -->
-<section id="v-hodnoceni" data-v="hodnoceni" hidden>
+<!-- ======================= HODNOCENÍ ======================= -->
+<section data-v="hodnoceni" hidden>
   <div class="wrap review">
     <div>
-      <h2>Ohodnoť směnu</h2>
-      <p>Hra je semestrální projekt do předmětu Teorie počítačových her na Univerzitě Hradec Králové. Každé hodnocení nám pomůže ji doladit před odevzdáním.</p>
-      <p>Formulář má pár krátkých otázek a zabere asi 3 minuty. Nejvíc nám pomůže, když napíšeš, co tě zaseklo nebo vyděsilo.</p>
+      <p class="kicker">HLÁŠENÍ ZE SMĚNY</p>
+      <h2 class="big">Ohodnoť <em>směnu</em></h2>
+      <div class="prose">
+        <p>Hra je semestrální projekt do předmětu Teorie počítačových her na Univerzitě Hradec Králové. Každé hodnocení nám pomůže ji doladit před odevzdáním.</p>
+        <p>Formulář má pár krátkých otázek a zabere asi 3 minuty. Nejvíc nám pomůže, když napíšeš, co tě zaseklo nebo vyděsilo.</p>
+      </div>
       <ul class="checklist">
         <li><b>1</b>Jak dlouho jsi hrál a kolik nocí jsi přežil?</li>
         <li><b>2</b>Bylo jasné, co máš dělat? Kde ses ztratil?</li>
@@ -469,84 +777,166 @@ footer span:first-child { font: 18px/1.2 var(--f-term); letter-spacing: 0.05em; 
         <li><b>5</b>Jak hra běžela na tvém počítači?</li>
       </ul>
     </div>
-    <div class="formcard frame">
-      <div class="shot"><img src="img/s_26_5.jpg" alt=""></div>
+    <div class="formcard frame rivets">
+      <div class="dither"><img src="img/s_38.jpg" alt=""></div>
       <span class="label">Hodnoticí formulář</span>
       <a class="btn primary" id="formBtn" href="#" target="_blank" rel="noopener">Otevřít formulář</a>
       <p class="note" id="formNote">Otevře se Google Forms v nové kartě.</p>
+      <a class="btn ghost dl-link" href="#">Ještě nemáš hru? Stáhnout</a>
     </div>
   </div>
 </section>
 </main>
 
+<dialog class="lb frame" id="lb" aria-label="Náhled obrázku">
+  <div class="box">
+    <img id="lbImg" alt="">
+    <div class="row"><p id="lbCap"></p><div class="ctl"><button class="btn ghost" type="button" id="lbPrev" aria-label="Předchozí">←</button><button class="btn ghost" type="button" id="lbNext" aria-label="Další">→</button><button class="btn primary" type="button" id="lbClose">Zavřít</button></div></div>
+  </div>
+</dialog>
+
 <footer>
   <div class="wrap">
-    <span>LUNAR DUST CO. ◆ THE LAST SWEEP</span>
+    <span class="fb"><img src="logo.svg" alt="">LUNAR DUST CO.<br>THE LAST SWEEP</span>
     <span>Semestrální projekt, Teorie počítačových her, Univerzita Hradec Králové, 2026. Unreal Engine 5.8.</span>
   </div>
 </footer>
 
 <script>
-// Odkazy: doplnit, až bude ZIP nahraný a formulář hotový
+// Odkazy: stažení se doplní, až bude ZIP na Google Drive
 const DOWNLOAD_URL = "";
 const FORM_URL = "https://docs.google.com/forms/d/e/1FAIpQLSeL-gDbPoCxssGVOxI_W5mh3XeRGQjlnJbwr89AGWLwE4L7KA/viewform";
 
-function wireLink(id, url, noteId, missing) {
-  const a = document.getElementById(id);
-  if (url) { a.href = url; return; }
+const SHOTS = [
+  ["img/s_2.jpg", "Hala základny. Ve dne obchod, v noci jediný úkryt."],
+  ["img/s_11.jpg", "1 984 zón prachu. Jeden zametač."],
+  ["img/s_14.jpg", "Každé kilo se počítá."],
+  ["img/s_17.jpg", "Sběrač TS-9 „Krtek“ bere celé pruhy Měsíce."],
+  ["img/s_20.jpg", "Pásy vozí tankery s prachem do základny."],
+  ["img/s_8.jpg", "Každá směna začíná u základny."],
+  ["img/s_5.jpg", "Ne všechny dveře na stanici vedou ven."],
+  ["img/s_29.jpg", "Reflektor ukáže, co se hýbe ve tmě."],
+  ["img/s_32.jpg", "Snovači vylézají až po setmění."],
+  ["img/s_41.jpg", "Lunar Dust Co. děkuje za vaši spolehlivost."]
+];
+
+// --- odkazy ke stažení a na formulář ---
+document.querySelectorAll(".dl-link").forEach(a => {
+  if (DOWNLOAD_URL) { a.href = DOWNLOAD_URL; a.target = "_blank"; a.rel = "noopener"; return; }
   a.removeAttribute("href"); a.setAttribute("aria-disabled", "true"); a.setAttribute("role", "link");
-  a.textContent = a.textContent + " (brzy)";
-  document.getElementById(noteId).textContent = missing;
+  a.title = "Odkaz ke stažení se připravuje";
+});
+document.querySelectorAll(".dl-note").forEach(n => { if (!DOWNLOAD_URL) n.textContent = "Odkaz ke stažení se připravuje. ZIP 540 MB, rozbalený asi 830 MB."; });
+(() => {
+  const a = document.getElementById("formBtn");
+  if (FORM_URL) { a.href = FORM_URL; return; }
+  a.removeAttribute("href"); a.setAttribute("aria-disabled", "true");
+  document.getElementById("formNote").textContent = "Formulář se připravuje.";
+})();
+
+// --- psací stroj v hero (text je vidět i bez skriptu) ---
+(() => {
+  const el = document.getElementById("typed");
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const full = "STANICE JIŽNÍ PÓL ◆ SMĚNA 212";
+  let i = 0;
+  const tick = () => { el.innerHTML = full.slice(0, i) + '<span class="cur">&nbsp;</span>'; if (i++ < full.length) setTimeout(tick, 45); };
+  tick();
+})();
+
+// --- trailer ---
+const vid = document.getElementById("vid"), over = document.getElementById("playover"), viewer = document.getElementById("viewer"), cap = document.getElementById("cap");
+over.addEventListener("click", () => { vid.controls = true; over.hidden = true; vid.play().catch(() => {}); });
+
+// --- galerie: pás pod přehrávačem + mozaika + lightbox ---
+const strip = document.getElementById("strip"), mosaic = document.getElementById("mosaic");
+SHOTS.forEach(([src, c], k) => {
+  const b = document.createElement("button");
+  b.type = "button"; b.dataset.src = src; b.dataset.cap = c; b.setAttribute("aria-pressed", "false"); b.setAttribute("aria-label", c);
+  b.innerHTML = `<img src="${src}" alt="">`; strip.appendChild(b);
+  const m = document.createElement("button");
+  m.type = "button"; m.className = "dither" + (k === 0 || k === 6 ? " w2 h2" : k === 3 ? " w2" : k === 9 ? " full" : ""); m.dataset.i = k; m.setAttribute("aria-label", "Zvětšit: " + c);
+  m.innerHTML = `<img src="${src}" alt="${c}" loading="lazy">`; mosaic.appendChild(m);
+});
+let cur = -1;
+function showMedia(i) {
+  const btns = [...strip.querySelectorAll("button")];
+  btns.forEach((x, k) => x.setAttribute("aria-pressed", String(k === i + 1)));
+  cur = i;
+  if (i < 0) { viewer.replaceChildren(vid, over); cap.textContent = "Trailer natočený přímo v enginu, 43 s"; return; }
+  vid.pause();
+  const img = new Image(); img.src = SHOTS[i][0]; img.alt = SHOTS[i][1];
+  const z = document.createElement("button"); z.type = "button"; z.className = "btn ghost zoom"; z.textContent = "Zvětšit"; z.style.cssText = "position:absolute;right:12px;bottom:12px;min-height:40px;font-size:20px;padding:4px 12px";
+  z.addEventListener("click", () => openLb(i));
+  viewer.replaceChildren(img, z); cap.textContent = SHOTS[i][1];
 }
-wireLink("dlBtn", DOWNLOAD_URL, "dlNote", "Odkaz ke stažení se připravuje. ZIP 540 MB, rozbalený asi 830 MB.");
-wireLink("formBtn", FORM_URL, "formNote", "Formulář se připravuje.");
+strip.addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; const k = [...strip.children].indexOf(b) - 1; showMedia(k); b.scrollIntoView({ block: "nearest", inline: "nearest" }); });
+document.addEventListener("keydown", e => {
+  if (document.querySelector('section[data-v="obchod"]').hidden || lb.open || e.target.closest("input")) return;
+  if (e.key === "ArrowRight") showMedia(Math.min(cur + 1, SHOTS.length - 1));
+  if (e.key === "ArrowLeft") showMedia(Math.max(cur - 1, -1));
+});
 
-// galerie
-const viewer = document.getElementById("viewer"), cap = document.getElementById("cap");
-const video = document.getElementById("trailer");
-document.querySelectorAll(".strip button").forEach(b => b.addEventListener("click", () => {
-  document.querySelectorAll(".strip button").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
-  if (b.hasAttribute("data-video")) {
-    viewer.replaceChildren(video); cap.textContent = "Trailer, natočený přímo v enginu (43 s)";
-  } else {
-    video.pause();
-    const img = new Image(); img.src = b.dataset.src; img.alt = b.querySelector("img").alt;
-    viewer.replaceChildren(img); cap.textContent = b.dataset.cap;
-  }
-}));
+const lb = document.getElementById("lb"), lbImg = document.getElementById("lbImg"), lbCap = document.getElementById("lbCap");
+let li = 0;
+function lbSet(i) { li = (i + SHOTS.length) % SHOTS.length; lbImg.src = SHOTS[li][0]; lbImg.alt = SHOTS[li][1]; lbCap.textContent = SHOTS[li][1]; }
+function openLb(i) { lbSet(i); try { lb.showModal(); } catch (_) { lb.setAttribute("open", ""); } }
+mosaic.addEventListener("click", e => { const b = e.target.closest("button"); if (b) openLb(+b.dataset.i); });
+document.querySelectorAll(".zoomable").forEach(b => b.addEventListener("click", () => { const i = SHOTS.findIndex(s => s[0] === b.dataset.src); openLb(i < 0 ? 0 : i); }));
+document.getElementById("lbPrev").addEventListener("click", () => lbSet(li - 1));
+document.getElementById("lbNext").addEventListener("click", () => lbSet(li + 1));
+document.getElementById("lbClose").addEventListener("click", () => lb.close ? lb.close() : lb.removeAttribute("open"));
+lb.addEventListener("click", e => { if (e.target === lb) lb.close(); });
+lb.addEventListener("keydown", e => { if (e.key === "ArrowRight") lbSet(li + 1); if (e.key === "ArrowLeft") lbSet(li - 1); });
 
-// spoilery
+// --- spoilery ---
 document.querySelectorAll("[data-reveal]").forEach(b => b.addEventListener("click", () => document.getElementById(b.dataset.reveal).classList.add("shown")));
 
-// pohledy a články přes #hash
+// --- wiki: hledání ---
+const q = document.getElementById("q"), tocLinks = [...document.querySelectorAll(".toc a[data-art]")];
+q.addEventListener("input", () => {
+  const t = q.value.trim().toLowerCase();
+  let first = null, hits = 0;
+  tocLinks.forEach(a => {
+    const art = document.querySelector(`article[data-a="${a.dataset.art}"]`);
+    const ok = !t || art.textContent.toLowerCase().includes(t) || a.textContent.toLowerCase().includes(t);
+    a.classList.toggle("miss", !ok); if (ok) { hits++; if (!first) first = a.dataset.art; }
+  });
+  document.getElementById("noHit").hidden = hits > 0;
+  if (t && first) route("wiki-" + first, true);
+});
+
+// --- pohledy a články přes #hash (odkazy obsluhuje skript, v náhledu se hash někdy nezmění) ---
 const ARTS = [...document.querySelectorAll("article[data-a]")].map(a => a.dataset.a);
-const TITLES = Object.fromEntries([...document.querySelectorAll(".toc a")].map(a => [a.dataset.art, [...a.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join("").trim()]));
-function route(forced) {
+const TITLE = Object.fromEntries(tocLinks.map(a => [a.dataset.art, [...a.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join("").trim()]));
+const linkOf = k => k === "zaciname" ? "#wiki" : "#wiki-" + k;
+function route(forced, keepScroll) {
   const h = forced || (location.hash || "#obchod").slice(1);
-  let view = "obchod", art = null;
+  let view = "obchod", art = null, anchor = null;
   if (h === "wiki") { view = "wiki"; art = "zaciname"; }
   else if (h.startsWith("wiki-") && ARTS.includes(h.slice(5))) { view = "wiki"; art = h.slice(5); }
-  else if (h === "hodnoceni") { view = "hodnoceni"; }
+  else if (h === "hodnoceni") view = "hodnoceni";
+  else if (h !== "obchod") anchor = document.getElementById(h);
   document.querySelectorAll("section[data-v]").forEach(s => s.hidden = s.dataset.v !== view);
   document.querySelectorAll("nav.tabs a").forEach(a => { if (a.dataset.view === view) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
-  if (view !== "obchod") { video.pause(); }
+  if (view !== "obchod") vid.pause();
   if (art) {
     document.querySelectorAll("article[data-a]").forEach(a => a.hidden = a.dataset.a !== art);
-    document.querySelectorAll(".toc a").forEach(a => a.setAttribute("aria-current", String(a.dataset.art === art)));
+    tocLinks.forEach(a => a.setAttribute("aria-current", String(a.dataset.art === art)));
     const i = ARTS.indexOf(art), prev = document.getElementById("prevA"), next = document.getElementById("nextA");
-    const link = k => k === "zaciname" ? "#wiki" : "#wiki-" + k;
-    if (i > 0) { prev.href = link(ARTS[i - 1]); prev.textContent = "← " + TITLES[ARTS[i - 1]]; prev.hidden = false; } else { prev.hidden = true; }
-    if (i < ARTS.length - 1) { next.href = link(ARTS[i + 1]); next.textContent = TITLES[ARTS[i + 1]] + " →"; next.hidden = false; } else { next.hidden = true; }
+    if (i > 0) { prev.href = linkOf(ARTS[i - 1]); prev.textContent = "← " + TITLE[ARTS[i - 1]]; prev.hidden = false; } else prev.hidden = true;
+    if (i < ARTS.length - 1) { next.href = linkOf(ARTS[i + 1]); next.textContent = TITLE[ARTS[i + 1]] + " →"; next.hidden = false; } else next.hidden = true;
   }
-  window.scrollTo(0, 0);
+  if (anchor) anchor.scrollIntoView({ behavior: "smooth", block: "start" });
+  else if (!keepScroll) window.scrollTo(0, 0);
 }
-// odkazy uvnitř stránky obsluhuje skript: v náhledu Claude se #hash někdy nezmění a přepnutí se nestalo
 document.addEventListener("click", e => {
   const a = e.target.closest('a[href^="#"]');
-  if (!a || a.getAttribute("aria-disabled") === "true") return;
-  const h = a.getAttribute("href").slice(1);
-  if (!h) { e.preventDefault(); return; }
+  if (!a) return;
   e.preventDefault();
+  if (a.getAttribute("aria-disabled") === "true") return;
+  const h = a.getAttribute("href").slice(1);
+  if (!h) return;
   route(h);
   try { if (location.hash.slice(1) !== h) history.replaceState(null, "", "#" + h); } catch (_) {}
 });
