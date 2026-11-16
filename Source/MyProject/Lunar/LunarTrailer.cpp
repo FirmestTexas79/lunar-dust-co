@@ -9,6 +9,7 @@
 #include "Lunar/LunarFx.h"
 #include "Lunar/LunarVisual.h"
 #include "Engine/StaticMeshActor.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Lunar/EnemyUnit.h"
 #include "Lunar/DayNightDirector.h"
 #include "MyProjectCharacter.h"
@@ -143,6 +144,34 @@ void ALunarTrailer::StartShot(int32 S)
 			const FTransform Tf = House->GetActorTransform();
 			Basis(Tf.TransformPosition(FVector(2560, 250, 0)), Tf.TransformVector(FVector(1, 0, 0)));
 			Place(A0, Fw); A->Hold = 0.55f;
+			const FVector Top = Tf.TransformPosition(FVector(LunarBase::HexX, 0, 690)), Bot = Tf.TransformPosition(FVector(LunarBase::HexX + 60.0, 40.0, 0));
+			if (UMaterialInterface* ShaftM = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_LightShaft.M_LightShaft"))) // zesílený kužel z kopule (ve hře je slabý)
+			{
+				const FVector Dv = Top - Bot;
+				if (AStaticMeshActor* D = W->SpawnActor<AStaticMeshActor>((Top + Bot) * 0.5f, FRotationMatrix::MakeFromZ(Dv).Rotator()))
+				{
+					UStaticMeshComponent* C = D->GetStaticMeshComponent();
+					C->SetMobility(EComponentMobility::Movable); C->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cone.Cone"))); C->SetCollisionEnabled(ECollisionEnabled::NoCollision); C->SetCastShadow(false);
+					D->SetActorScale3D(FVector(5.4f, 5.4f, Dv.Size() / 100.f));
+					UMaterialInstanceDynamic* M = UMaterialInstanceDynamic::Create(ShaftM, C); C->SetMaterial(0, M);
+					M->SetScalarParameterValue(TEXT("Strength"), 0.5f); M->SetScalarParameterValue(TEXT("Top"), Top.Z); M->SetScalarParameterValue(TEXT("Bottom"), Bot.Z - 40.f);
+				}
+			}
+			UStaticMesh* Sph = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+			for (int32 I = 0; I < 70 && Sph; ++I) // prach poletující v kuželu
+			{
+				const float H = FMath::FRand();
+				const FVector P = FMath::Lerp(Bot, Top, H) + FMath::VRand() * FMath::FRand() * 240.f * (1.f - H * 0.6f);
+				if (AStaticMeshActor* D = W->SpawnActor<AStaticMeshActor>(P, FRotator::ZeroRotator))
+				{
+					UStaticMeshComponent* C = D->GetStaticMeshComponent();
+					C->SetMobility(EComponentMobility::Movable); C->SetStaticMesh(Sph); C->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics); C->SetCollisionResponseToAllChannels(ECR_Ignore); C->SetCastShadow(false);
+					D->SetActorScale3D(FVector(FMath::FRandRange(0.008f, 0.018f)));
+					LunarVisual::Tint(C, FLinearColor(1.f, 0.85f, 0.6f), 3.f);
+					C->SetSimulatePhysics(true); C->SetEnableGravity(false); C->SetLinearDamping(0.f); C->SetPhysicsLinearVelocity(FMath::VRand() * FMath::FRandRange(2.f, 9.f));
+					D->SetLifeSpan(6.f);
+				}
+			}
 		}
 		break;
 	case 1: // oddálení na celý Měsíc, leviatan
@@ -180,11 +209,13 @@ void ALunarTrailer::StartShot(int32 S)
 		break;
 	}
 	case 5: // honička: astronaut s páčidlem za pavoukem, střih ve 3 s: pět pavouků za astronautem
+		GEngine->Exec(W, TEXT("lunar.day"));   // v noci je povrch černý a planeta „zmizí“
 		Basis(Pl->PoleTop() + FVector(-3000, -6200, 0), FVector(1, 0, 0));
 		Place(A0, Fw); A->SetProp(TEXT("/Game/Art/Meshes/SM_Wpn_Crowbar.SM_Wpn_Crowbar"), FVector::ZeroVector, FRotator(80.f, 0.f, 0.f)); A->Hold = 0.4f;
 		SpawnSpider(A0 + Fw * 450.f, 330.f);
 		break;
 	case 6: // skříňka: štěrbinami prochází Bellwether (hala v noci)
+		GEngine->Exec(W, TEXT("lunar.night"));
 		if (House)
 		{
 			const FTransform Tf = House->GetActorTransform();
@@ -194,7 +225,8 @@ void ALunarTrailer::StartShot(int32 S)
 		break;
 	case 7: // logo: silueta astronauta s koštětem na obzoru, nad ním leviatan
 	{
-		Basis(Pl->PoleTop() + FVector(-3000, -6200, 0), FVector(0, -1, 0));   // směrem k Zemi (viz honička)
+		GEngine->Exec(W, TEXT("lunar.day"));
+		Basis(Pl->PoleTop() + FVector(-3000, -6200, 0), FVector(-0.4f, -1, 0));   // směrem k Zemi (viz honička)
 		Place(A0 + Fw * 480.f, Fw);   // zády ke kameře, kouká na Zemi
 		A->SetProp(TEXT("/Game/Art/Meshes/SM_Tool_Broom.SM_Tool_Broom"), FVector::ZeroVector, FRotator(-15.f, 0.f, 0.f)); A->Hold = 0.15f;
 		Lamp = NewObject<USpotLightComponent>(this); Lamp->SetupAttachment(RootComponent); Lamp->SetUsingAbsoluteLocation(true); Lamp->SetUsingAbsoluteRotation(true);   // studené protisvětlo: obrys astronauta
@@ -259,17 +291,17 @@ void ALunarTrailer::TickShot(float Ts)
 		const float Tk = Ts - 2.6f;
 		PuffT -= 1.f / 30.f;
 		if (PuffT <= 0.f) { PuffT = 0.3f; Dust(Surf(KneelAt + Fw * 62.f + Rt * 14.f), 7, 0.4f); }
-		Look(KneelAt + Rt * (190.f - 25.f * Tk) + Fw * 150.f + Up * 55.f, KneelAt + Fw * 50.f + Up * 45.f, 46.f);
+		Look(KneelAt + Rt * (330.f - 30.f * Tk) + Fw * 70.f + Up * 85.f, KneelAt + Fw * 40.f + Up * 55.f, 40.f);
 		break;
 	}
 	case 3:
 	{
-		const float Sp = 270.f;   // pomalý běh přes obzor, pevná kamera z dálky (astronaut na linii obzoru proti hvězdám)
+		const float Sp = 200.f;   // pomalý běh přes obzor, pevná kamera z dálky (astronaut na linii obzoru proti hvězdám)
 		A->SetGait(Sp, 0.85f);
-		const FVector P = A0 + Fw * 1650.f + Rt * (-760.f + Sp * Ts);
+		const FVector P = A0 + Fw * 1650.f + Rt * (-560.f + Sp * Ts);
 		Place(P, Rt);
 		const FVector Mid = Surf(A0 + Fw * 1650.f);
-		Look(A0 + Up * 115.f, Mid + (Mid - Pl->Center()).GetSafeNormal() * 90.f, 34.f);
+		Look(A0 + Up * 115.f, Mid + (Mid - Pl->Center()).GetSafeNormal() * 90.f, 26.f);
 		break;
 	}
 	case 4:
@@ -323,7 +355,7 @@ void ALunarTrailer::TickShot(float Ts)
 	{
 		A->SetGait(0.f, 0.f);
 		const float E = TrEase(K);   // pomalý jízdní nájezd zespodu a náklon vzhůru k obloze (logo nad Zemí)
-		Look(A0 - Fw * (160.f - 260.f * E) + Up * (28.f + 60.f * E) + Rt * (70.f * (1.f - E)), A0 + Fw * 480.f + Up * (120.f + 200.f * E), FMath::Lerp(42.f, 33.f, E));
+		Look(A0 - Fw * (160.f - 260.f * E) + Up * (28.f + 60.f * E) + Rt * (70.f * (1.f - E)), A0 + Fw * 480.f + Up * (125.f + 80.f * E), FMath::Lerp(44.f, 36.f, E));
 		if (ALunarLeviathan* Lv = ALunarLeviathan::Get(W)) { Lv->TrailerAt(FMath::Lerp(25.f, 55.f, K)); }
 		break;
 	}
@@ -332,7 +364,7 @@ void ALunarTrailer::TickShot(float Ts)
 		{
 			const FTransform Tf = House->GetActorTransform();   // kužel z kopule (HexX, 0) mezi kamerou a ponkem, pomalý nájezd
 			A->Hold = 0.55f + 0.08f * FMath::Sin(Ts * 3.f);
-			Look(Tf.TransformPosition(FVector(1080.f + 140.f * K, -420.f + 60.f * K, 135.f)), Tf.TransformPosition(FVector(2600.f, 200.f, 150.f)), 52.f);
+			Look(Tf.TransformPosition(FVector(980.f + 160.f * K, -560.f + 70.f * K, 110.f + 20.f * K)), Tf.TransformPosition(FVector(2250.f, 120.f, 210.f)), 46.f);
 		}
 		break;
 	default: break;
@@ -409,10 +441,10 @@ void ALunarTrailer::Dust(const FVector& At, int32 Count, float Speed)
 		AStaticMeshActor* D = GetWorld()->SpawnActor<AStaticMeshActor>(At + FMath::VRand() * 4.f, FRotator::ZeroRotator);
 		if (!D) { continue; }
 		UStaticMeshComponent* C = D->GetStaticMeshComponent();
-		C->SetMobility(EComponentMobility::Movable); C->SetStaticMesh(Sph); D->SetActorScale3D(FVector(FMath::FRandRange(0.025f, 0.06f)));
+		C->SetMobility(EComponentMobility::Movable); C->SetStaticMesh(Sph); D->SetActorScale3D(FVector(FMath::FRandRange(0.012f, 0.035f)));
 		C->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics); C->SetCollisionResponseToAllChannels(ECR_Ignore); C->SetCollisionResponseToChannel(ECC_WorldStatic, ECR_Block);
 		C->SetSimulatePhysics(true); C->SetEnableGravity(false); C->SetLinearDamping(2.2f); C->SetCastShadow(false);
-		LunarVisual::Tint(C, FLinearColor(0.5f, 0.48f, 0.45f) * FMath::FRandRange(0.7f, 1.1f));
+		LunarVisual::Tint(C, FLinearColor(0.7f, 0.67f, 0.62f) * FMath::FRandRange(0.8f, 1.1f), 0.15f);
 		const FVector V = (Rt * FMath::FRandRange(-1.f, 1.f) + Fw * FMath::FRandRange(-1.f, 1.f) + Up * FMath::FRandRange(0.4f, 1.3f)).GetSafeNormal();
 		C->SetPhysicsLinearVelocity(V * FMath::FRandRange(40.f, 160.f) * Speed);
 		D->SetLifeSpan(2.2f);
