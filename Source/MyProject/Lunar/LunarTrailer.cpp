@@ -233,8 +233,8 @@ void ALunarTrailer::StartShot(int32 S)
 		Lamp->SetWorldLocationAndRotation(A0 + Fw * 760.f + Up * 160.f, (A0 + Fw * 480.f + Up * 110.f - (A0 + Fw * 760.f + Up * 160.f)).Rotation());
 		Lamp->SetIntensityUnits(ELightUnits::Candelas); Lamp->SetIntensity(900.f); Lamp->SetAttenuationRadius(1200.f); Lamp->SetOuterConeAngle(30.f); Lamp->SetInnerConeAngle(12.f);
 		Lamp->SetLightColor(FLinearColor(0.7f, 0.82f, 1.f)); Lamp->SetCastShadows(false); Lamp->RegisterComponent();
-		const FVector Far = A0 + Fw * 140000.f;
-		if (ALunarLeviathan* Lv = ALunarLeviathan::Get(W)) { Lv->TrailerPath(Far - Rt * 90000.f + Up * 30000.f, Far + Up * 62000.f, Far + Rt * 90000.f + Up * 45000.f, Up); }
+		const FVector Far = A0 + Fw * 220000.f;
+		if (ALunarLeviathan* Lv = ALunarLeviathan::Get(W)) { Lv->TrailerPath(Far + Rt * 160000.f + Up * 14000.f, Far + Up * 30000.f, Far - Rt * 160000.f + Up * 22000.f, Up); }
 		UE_LOG(LogTemp, Display, TEXT("Lunar: trailer leviathan %s"), ALunarLeviathan::Get(W) ? TEXT("ok") : TEXT("MISSING"));
 		break;
 	}
@@ -269,7 +269,7 @@ void ALunarTrailer::TickShot(float Ts)
 		const FVector Dir = PullDir();
 		const FVector At = FMath::Lerp(A->GetActorLocation() + Up * 100.f, Pl->Center(), E * E);
 		Look(A->GetActorLocation() + Dir * D, At, 60.f);
-		if (ALunarLeviathan* Lv = ALunarLeviathan::Get(W)) { Lv->TrailerAt(FMath::Lerp(22.f, 50.f, K)); }
+		if (ALunarLeviathan* Lv = ALunarLeviathan::Get(W)) { Lv->TrailerAt(FMath::Lerp(22.f, 50.f, K)); ALunarLeviathan::SunShade = 1.f; }
 		break;
 	}
 	case 2:
@@ -290,7 +290,7 @@ void ALunarTrailer::TickShot(float Ts)
 		}
 		const float Tk = Ts - 2.6f;
 		PuffT -= 1.f / 30.f;
-		if (PuffT <= 0.f) { PuffT = 0.3f; Dust(Surf(KneelAt + Fw * 62.f + Rt * 14.f), 7, 0.4f); }
+		if (PuffT <= 0.f) { PuffT = 0.3f; Dust(Surf(KneelAt + Fw * 62.f + Rt * 14.f), 4, 0.25f); }
 		Look(KneelAt + Rt * (330.f - 30.f * Tk) + Fw * 70.f + Up * 85.f, KneelAt + Fw * 40.f + Up * 55.f, 40.f);
 		break;
 	}
@@ -356,7 +356,7 @@ void ALunarTrailer::TickShot(float Ts)
 		A->SetGait(0.f, 0.f);
 		const float E = TrEase(K);   // pomalý jízdní nájezd zespodu a náklon vzhůru k obloze (logo nad Zemí)
 		Look(A0 - Fw * (160.f - 260.f * E) + Up * (28.f + 60.f * E) + Rt * (70.f * (1.f - E)), A0 + Fw * 480.f + Up * (125.f + 80.f * E), FMath::Lerp(44.f, 36.f, E));
-		if (ALunarLeviathan* Lv = ALunarLeviathan::Get(W)) { Lv->TrailerAt(FMath::Lerp(25.f, 55.f, K)); }
+		if (ALunarLeviathan* Lv = ALunarLeviathan::Get(W)) { Lv->TrailerAt(FMath::Lerp(25.f, 55.f, K)); ALunarLeviathan::SunShade = 1.f; }   // jinak zastíní slunce a povrch zčerná
 		break;
 	}
 	case 8:
