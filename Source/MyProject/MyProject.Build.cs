@@ -25,7 +25,7 @@ public class MyProject : ModuleRules
 			"ProceduralMeshComponent"
 		});
 
-		PrivateDependencyModuleNames.AddRange(new string[] { });
+		PrivateDependencyModuleNames.AddRange(new string[] { "ApplicationCore" });
 
 		// jen editor: Tools pro stavbu Blueprint grafů z kódu (commandlet LunarBuildBP)
 		if (Target.bBuildEditor)
