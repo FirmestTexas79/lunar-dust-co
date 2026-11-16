@@ -202,14 +202,15 @@ void ALunarHUD::Achieve(int32 Id)
 static FAutoConsoleCommandWithWorldAndArgs GToastTest(TEXT("lunar.toasttest"), TEXT("Show the UMG achievement toast and take a screenshot"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld*)
 	{
-		GAchId = A.Num() ? FMath::Clamp(FCString::Atoi(*A[0]), 0, GAchN - 1) : 2; GAchT = FPlatformTime::Seconds();
+		static int32 Id = 2; Id = A.Num() ? FMath::Clamp(FCString::Atoi(*A[0]), 0, GAchN - 1) : 2;
 		UE_LOG(LogTemp, Display, TEXT("Lunar: toasttest umg=%d"), ULunarToastWidget::BlueprintClass() ? 1 : 0);
 		static float Tm = 0.f; Tm = 0.f;
 		FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([](float Dt)
 		{
 			Tm += Dt;
-			if (Tm > 1.5f && Tm - Dt <= 1.5f) { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Screenshots/toast.png"), true, false); }
-			if (Tm > 3.f) { if (!GIsEditor) { FPlatformMisc::RequestExit(false); } return false; }
+			if (Tm > 6.f && Tm - Dt <= 6.f) { GAchId = Id; GAchT = FPlatformTime::Seconds(); }   // až po načtení hry
+			if (Tm > 7.5f && Tm - Dt <= 7.5f) { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Screenshots/toast.png"), true, false); }
+			if (Tm > 9.f) { if (!GIsEditor) { FPlatformMisc::RequestExit(false); } return false; }
 			return true;
 		}));
 	}));
