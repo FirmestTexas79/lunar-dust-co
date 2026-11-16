@@ -43,6 +43,7 @@
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 html { scroll-behavior: smooth; }
 body { background: var(--void); color: var(--bone); font: 16px/1.6 var(--f-body); margin: 0; overflow-x: hidden; }
 body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 30; background: var(--void); }
@@ -847,6 +848,7 @@ document.querySelectorAll(".dl-note").forEach(n => { if (!DOWNLOAD_URL) n.textCo
 // --- trailer ---
 const vid = document.getElementById("vid"), over = document.getElementById("playover"), viewer = document.getElementById("viewer"), cap = document.getElementById("cap");
 over.addEventListener("click", () => { vid.controls = true; over.hidden = true; vid.play().catch(() => {}); });
+vid.addEventListener("play", () => { vid.controls = true; over.hidden = true; });
 
 // --- galerie: pás pod přehrávačem + mozaika + lightbox ---
 const strip = document.getElementById("strip"), mosaic = document.getElementById("mosaic");
