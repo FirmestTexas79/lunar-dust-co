@@ -283,13 +283,11 @@ void ALunarBelts::ContainerLabels(TArray<TPair<FVector, FString>>& Out) const
 UStaticMeshComponent* ALunarBelts::NewTanker()
 {
 	UStaticMeshComponent* M = NewObject<UStaticMeshComponent>(this);
-	M->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder")));
+	M->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Art/Meshes/SM_Canister.SM_Canister")));
 	M->SetupAttachment(RootComponent);
 	M->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	M->SetCastShadow(false);
-	M->SetWorldScale3D(FVector(0.5f, 0.5f, 0.7f)); // tanker 50 x 70 cm
-	M->RegisterComponent();
-	LunarVisual::Tint(M, FLinearColor(1.f, 0.38f, 0.04f));
+	M->RegisterComponent(); // tanker = kanystr 50 x 70 cm (SM_Canister)
 	return M;
 }
 

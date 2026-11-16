@@ -110,11 +110,11 @@ AMyProjectCharacter::AMyProjectCharacter()
 	CanisterMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Canister"));
 	CanisterMesh->SetupAttachment(FirstPersonCameraComponent);
 	CanisterMesh->SetRelativeLocation(FVector(85.f, 0.f, -62.f));
-	CanisterMesh->SetRelativeScale3D(FVector(0.5f, 0.5f, 0.7f)); // kanystr 50 x 70 cm
+	CanisterMesh->SetRelativeScale3D(FVector(1.f)); // kanystr 50 x 70 cm (SM_Canister, Tools/make_canister_blender.py)
 	CanisterMesh->SetCollisionProfileName(FName("NoCollision"));
 	CanisterMesh->SetCastShadow(false);
 	CanisterMesh->SetVisibility(false);
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> CanAsset(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> CanAsset(TEXT("/Game/Art/Meshes/SM_Canister.SM_Canister"));
 	if (CanAsset.Succeeded()) { CanisterMesh->SetStaticMesh(CanAsset.Object); }
 
 	// The player is the astronaut. ponytail: a static model, no animation; scaled so the helmet top is at the capsule top.
@@ -1085,7 +1085,6 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 		if (!(Eco->bPlanetTools && bFree && Tool == 0)) { bCarry = false; }
 		else if (PC->WasInputKeyJustPressed(EKeys::X)) { bCarry = !bCarry; }
 		CanisterMesh->SetVisibility(bCarry && MapView == 0);
-		if (bCarry && !bCanisterTinted) { LunarVisual::Tint(CanisterMesh, FLinearColor(1.f, 0.38f, 0.04f)); bCanisterTinted = true; }
 		if (bCarry && PC->WasInputKeyJustPressed(EKeys::LeftMouseButton))
 		{
 			FVector CL; FRotator CR;
