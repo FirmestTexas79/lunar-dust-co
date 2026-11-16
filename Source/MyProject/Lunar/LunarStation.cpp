@@ -1,4 +1,6 @@
 #include "Lunar/LunarStation.h"
+#include "Misc/App.h"
+#include "TimerManager.h"
 #include "Lunar/LunarSettings.h"
 #include "HAL/IConsoleManager.h"
 #include "UnrealClient.h"
@@ -1793,8 +1795,10 @@ static FAutoConsoleCommandWithWorld GLookTest(TEXT("lunar.looktest"), TEXT("Retr
 
 // lunar.layoutdump: obrysy všeho uvnitř základny do logu (plán interiéru, Tools/plot_layout.py)
 static FAutoConsoleCommandWithWorld GLayoutDump(TEXT("lunar.layoutdump"), TEXT("Dump base interior layout"),
-	FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* W)
+	FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* W0)
 	{
+		static FTimerHandle H; TWeakObjectPtr<UWorld> WW = W0;
+		W0->GetTimerManager().SetTimer(H, FTimerDelegate::CreateLambda([WW]() { UWorld* W = WW.Get(); if (!W) { return; }   // až po vzniku základny (příkaz z -ExecCmds běží hned)
 		const ALunarPlanet* Pl = TActorIterator<ALunarPlanet>(W) ? *TActorIterator<ALunarPlanet>(W) : nullptr;
 		if (!Pl) { return; }
 		for (TActorIterator<AActor> It(W); It; ++It)
@@ -1805,7 +1809,10 @@ static FAutoConsoleCommandWithWorld GLayoutDump(TEXT("lunar.layoutdump"), TEXT("
 				if (!C->IsRegistered() || !C->IsVisible() || C->bHiddenInGame) { continue; }
 				const FVector L = C->Bounds.Origin - Pl->PoleTop();
 				if (!LunarBase::Inside(L.X, L.Y, 200.0) || L.Z > 700.0 || L.Z < -50.0 || C->Bounds.BoxExtent.X > 1500.0) { continue; }
-				UE_LOG(LogTemp, Display, TEXT("LAYOUT|%s|%s|%.0f|%.0f|%.0f|%.0f|%.0f|%.0f"), *It->GetClass()->GetName(), *C->GetName(), L.X, L.Y, L.Z, C->Bounds.BoxExtent.X, C->Bounds.BoxExtent.Y, C->Bounds.BoxExtent.Z);
+				const UStaticMeshComponent* Sm = Cast<UStaticMeshComponent>(C);
+				UE_LOG(LogTemp, Display, TEXT("LAYOUT|%s|%s|%.0f|%.0f|%.0f|%.0f|%.0f|%.0f|%s"), *It->GetClass()->GetName(), *C->GetName(), L.X, L.Y, L.Z, C->Bounds.BoxExtent.X, C->Bounds.BoxExtent.Y, C->Bounds.BoxExtent.Z, Sm && Sm->GetStaticMesh() ? *Sm->GetStaticMesh()->GetName() : TEXT("-"));
 			}
 		}
+		if (FApp::IsUnattended()) { FPlatformMisc::RequestExit(false); }
+		}), 8.f, false);
 	}));
