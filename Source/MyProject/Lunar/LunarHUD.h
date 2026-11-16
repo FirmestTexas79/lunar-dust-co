@@ -52,7 +52,7 @@ public:
 	// hlavní menu (CRT úvod: hudba, problesknutí, titulní obrázek, volby) a pauza (ESC / P)
 	double MenuT0 = -1.0;        // reálný čas startu úvodu; < 0 = úvod neběží
 	float LastMX = 0.f, LastMY = 0.f;   // hlavní menu: výběr myší jen když se pohnula
-	int32 MenuPage = 0;          // hlavní menu: 0 volby, 1 pozice, 2 nastavení, 3 titulky
+	int32 MenuPage = 0;          // hlavní menu: 0 volby, 1 pozice, 2 nastavení, 3 titulky, 4 archiv
 	bool bPause = false;
 	int32 PausePage = 0;         // pauza: 0 volby, 1 načíst, 2 nastavení
 	double SavedMsgT = -10.0;    // kdy se naposledy uložilo z pauzy (krátká hláška)
