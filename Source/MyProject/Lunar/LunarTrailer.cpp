@@ -442,7 +442,7 @@ void ALunarTrailer::TickShot(float Ts)
 			A->SetProp(TEXT("/Engine/BasicShapes/Cube.Cube"), FVector(8.f, 0.f, -6.f), FRotator(-80.f, 0.f, 0.f), FVector(0.3f, 0.025f, 0.02f));
 			LunarVisual::Tint(A->GetProp(), FLinearColor(0.92f, 0.93f, 0.95f));
 		}
-		Look(A0 + Fw * (70.f - 10.f * Ts) + Rt * 125.f + Up * 140.f, A0 + Fw * 105.f + Rt * 15.f + Up * 95.f, 48.f);   // přes rameno na ponk a ruce
+		Look(A0 + Fw * (30.f - 10.f * Ts) + Rt * 200.f + Up * 150.f, A0 + Fw * 70.f + Rt * 10.f + Up * 112.f, 50.f);   // přes rameno na ponk a ruce
 		break;
 	}
 	case 10:
