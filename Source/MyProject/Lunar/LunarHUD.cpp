@@ -2349,13 +2349,13 @@ static FAutoConsoleCommandWithWorld GMenuShot(TEXT("lunar.menushot"), TEXT("Scre
 		FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([](float Dt)
 		{
 			Tm += Dt;
-			if (Tm > 8.f && Tm - Dt <= 8.f) { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Screenshots/menu.png"), true, false); }
-			if (Tm > 9.f && Tm - Dt <= 9.f) // druhý snímek: okno ARCHIV
+			if (Tm > 10.f && Tm - Dt <= 10.f) { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Screenshots/menu.png"), true, false); }
+			if (Tm > 11.f && Tm - Dt <= 11.f) // druhý snímek: okno ARCHIV
 			{
 				for (const FWorldContext& Ctx : GEngine->GetWorldContexts()) { if (UWorld* W2 = Ctx.World(); W2 && W2->IsGameWorld() && W2->GetFirstPlayerController()) { if (ALunarHUD* H = Cast<ALunarHUD>(W2->GetFirstPlayerController()->GetHUD())) { H->MenuPage = 4; } } }
 			}
-			if (Tm > 10.f && Tm - Dt <= 10.f) { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Screenshots/menu_archiv.png"), true, false); }
-			if (Tm > 11.5f) { if (!GIsEditor) { FPlatformMisc::RequestExit(false); } return false; }
+			if (Tm > 12.f && Tm - Dt <= 12.f) { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Screenshots/menu_archiv.png"), true, false); }
+			if (Tm > 13.5f) { if (!GIsEditor) { FPlatformMisc::RequestExit(false); } return false; }
 			return true;
 		}));
 	}));
