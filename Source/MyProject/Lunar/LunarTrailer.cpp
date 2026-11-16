@@ -242,21 +242,21 @@ void ALunarTrailer::StartShot(int32 S)
 	{
 		GEngine->Exec(W, TEXT("lunar.day"));
 		Basis(Pl->PoleTop() + FVector(-3000, -6200, 0), FVector(1, 0, 0));
-		Place(A0, Fw - Rt * 0.45f);   // k Zemi (v honičce byla vlevo před kamerou mířící po +Fw)
+		Place(A0, Fw - Rt * 0.3f);   // k Zemi (v honičce byla vlevo před kamerou mířící po +Fw)
 		A->SetProp(TEXT("/Game/Art/Meshes/SM_Tool_Broom.SM_Tool_Broom"), FVector::ZeroVector, FRotator(-12.f, 0.f, 0.f)); A->Hold = 0.12f;
 		UStaticMesh* CanM = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Art/Meshes/SM_Canister.SM_Canister"));
-		const FVector Cans[4] = { Rt * 110.f - Fw * 20.f, Rt * 165.f + Fw * 25.f, Rt * 150.f - Fw * 60.f, Rt * 140.f - Fw * 15.f };
+		const FVector Cans[4] = { Rt * 105.f + Fw * 30.f, Rt * 160.f + Fw * 70.f, Rt * 150.f - Fw * 15.f, Rt * 210.f + Fw * 20.f };
 		for (int32 K = 0; K < 4 && CanM; ++K)
 		{
 			const FVector G = Surf(A0 + Cans[K]), U = (G - Pl->Center()).GetSafeNormal();
-			if (AStaticMeshActor* D = W->SpawnActor<AStaticMeshActor>(G + U * (K == 3 ? 105.f : 36.f), FRotationMatrix::MakeFromZ(U).Rotator() + FRotator(0.f, K * 40.f, K == 3 ? 4.f : 0.f)))
+			if (AStaticMeshActor* D = W->SpawnActor<AStaticMeshActor>(G + U * 36.f, FRotationMatrix::MakeFromZ(U).Rotator() + FRotator(0.f, K * 40.f, 0.f)))
 			{
 				D->GetStaticMeshComponent()->SetMobility(EComponentMobility::Movable); D->GetStaticMeshComponent()->SetStaticMesh(CanM); D->GetStaticMeshComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 			}
 		}
 		Lamp = NewObject<USpotLightComponent>(this); Lamp->SetupAttachment(RootComponent); Lamp->SetUsingAbsoluteLocation(true); Lamp->SetUsingAbsoluteRotation(true);   // teplá lucerna u nohou
 		Lamp->SetWorldLocationAndRotation(A0 - Fw * 80.f + Rt * 90.f + Up * 30.f, (A0 + Up * 120.f - (A0 - Fw * 80.f + Rt * 90.f + Up * 30.f)).Rotation());
-		Lamp->SetIntensityUnits(ELightUnits::Candelas); Lamp->SetIntensity(260.f); Lamp->SetAttenuationRadius(900.f); Lamp->SetOuterConeAngle(70.f); Lamp->SetInnerConeAngle(30.f);
+		Lamp->SetIntensityUnits(ELightUnits::Candelas); Lamp->SetIntensity(70.f); Lamp->SetAttenuationRadius(700.f); Lamp->SetOuterConeAngle(70.f); Lamp->SetInnerConeAngle(30.f);
 		Lamp->SetLightColor(FLinearColor(1.f, 0.62f, 0.3f)); Lamp->SetCastShadows(true); Lamp->RegisterComponent();
 		const FVector Far = A0 + Fw * 180000.f;
 		if (ALunarLeviathan* Lv = ALunarLeviathan::Get(W)) { Lv->TrailerPath(Far + Rt * 160000.f + Up * 70000.f, Far + Up * 95000.f, Far - Rt * 160000.f + Up * 80000.f, Up); Lv->TrailerAt(36.f); ALunarLeviathan::SunShade = 1.f; }
@@ -524,7 +524,7 @@ void ALunarTrailer::Tick(float Dt)
 	if (bStill) // pozadí menu: 40 snímků na usazení světla, jeden snímek a konec
 	{
 		if (Shot != 14) { StartShot(14); }
-		Look(A0 - Fw * 430.f + Rt * 170.f + Up * 165.f, A0 + Fw * 400.f - Rt * 330.f + Up * 150.f, 55.f);   // za zády, zametač v pravé třetině
+		Look(A0 - Fw * 650.f - Rt * 40.f + Up * 125.f, A0 + Fw * 600.f - Rt * 380.f + Up * 300.f, 62.f);   // za zády, zametač v pravé třetině, Země vlevo nahoře
 		if (ALunarLeviathan* Lv = ALunarLeviathan::Get(GetWorld())) { Lv->TrailerAt(36.f); ALunarLeviathan::SunShade = 1.f; }
 		if (Frame == 40) { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Trailer/menubg.png"), false, false); }
 		if (++Frame > 48) { bOn = false; GEngine->Exec(GetWorld(), TEXT("quit")); }
