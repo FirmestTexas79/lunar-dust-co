@@ -5,6 +5,22 @@
 #include "Lunar/LunarTower.h"
 #include "Lunar/LunarNest.h"
 #include "Lunar/DayNightDirector.h"
+#include "Lunar/LunarToastWidget.h"
+#include "WidgetBlueprint.h"
+#include "Blueprint/WidgetTree.h"
+#include "Blueprint/WidgetBlueprintGeneratedClass.h"
+#include "Components/CanvasPanel.h"
+#include "Components/CanvasPanelSlot.h"
+#include "Components/Border.h"
+#include "Components/HorizontalBox.h"
+#include "Components/HorizontalBoxSlot.h"
+#include "Components/VerticalBox.h"
+#include "Components/VerticalBoxSlot.h"
+#include "Components/SizeBox.h"
+#include "Components/TextBlock.h"
+#include "Components/Image.h"
+#include "Kismet/GameplayStatics.h"
+#include "Sound/SoundBase.h"
 #include "K2Node_IfThenElse.h"
 #include "Engine/Blueprint.h"
 #include "Engine/BlueprintGeneratedClass.h"
@@ -294,6 +310,97 @@ namespace LunarBP
 		Link(Pin(Loc2, TEXT("ReturnValue")), Pin(Fan, TEXT("Location")));
 		Finish(BP);
 	}
+
+	// WBP_AchievementToast (UMG): rozložení v návrháři + graf. C++ (ALunarHUD) widget vytvoří a zavolá ShowToast, zbytek je tady.
+	void Toast()
+	{
+		const TCHAR* Path = TEXT("/Game/UI/WBP_AchievementToast");
+		const FString Name = FPackageName::GetLongPackageAssetName(Path);
+		UWidgetBlueprint* WB = LoadObject<UWidgetBlueprint>(nullptr, *FString::Printf(TEXT("%s.%s"), Path, *Name));
+		if (!WB)
+		{
+			UPackage* Pkg = CreatePackage(Path);
+			WB = Cast<UWidgetBlueprint>(FKismetEditorUtilities::CreateBlueprint(ULunarToastWidget::StaticClass(), Pkg, FName(*Name), BPTYPE_Normal, UWidgetBlueprint::StaticClass(), UWidgetBlueprintGeneratedClass::StaticClass()));
+			FAssetRegistryModule::AssetCreated(WB);
+		}
+		if (!WB) { UE_LOG(LogTemp, Error, TEXT("LunarBuildBP: WBP_AchievementToast nejde vytvořit")); ++Errors; return; }
+		UWidgetTree* Tr = WB->WidgetTree;
+		TArray<UWidget*> Old; Tr->GetAllWidgets(Old);
+		for (UWidget* W : Old) { Tr->RemoveWidget(W); }
+		Tr->RootWidget = nullptr;
+		auto Make = [&](UClass* Cls, const TCHAR* N, bool bVar) { UWidget* W = Tr->ConstructWidget<UWidget>(Cls, FName(N)); W->bIsVariable = bVar; WB->OnVariableAdded(W->GetFName()); return W; };
+		const FLinearColor Bone(0.8f, 0.74f, 0.6f), Stone(0.026f, 0.023f, 0.02f, 0.96f), Gold(0.92f, 0.68f, 0.3f);
+		UCanvasPanel* Root = Cast<UCanvasPanel>(Make(UCanvasPanel::StaticClass(), TEXT("Root"), false)); Tr->RootWidget = Root;
+		UBorder* Frame = Cast<UBorder>(Make(UBorder::StaticClass(), TEXT("Frame"), false));                 // kostěný rám 2 px
+		Frame->SetBrushColor(Bone); Frame->SetPadding(FMargin(2.f));
+		UCanvasPanelSlot* CS = Root->AddChildToCanvas(Frame);
+		CS->SetAnchors(FAnchors(1.f, 0.f)); CS->SetAlignment(FVector2D(1.f, 0.f)); CS->SetPosition(FVector2D(-36.f, 110.f)); CS->SetAutoSize(true);
+		UBorder* Inner = Cast<UBorder>(Make(UBorder::StaticClass(), TEXT("Stone"), false));                 // černý kámen
+		Inner->SetBrushColor(Stone); Inner->SetPadding(FMargin(14.f, 12.f, 22.f, 12.f));
+		Frame->SetContent(Inner);
+		UHorizontalBox* Row = Cast<UHorizontalBox>(Make(UHorizontalBox::StaticClass(), TEXT("Row"), false));
+		Inner->SetContent(Row);
+		USizeBox* IconBox = Cast<USizeBox>(Make(USizeBox::StaticClass(), TEXT("IconBox"), false));
+		IconBox->SetWidthOverride(96.f); IconBox->SetHeightOverride(96.f);
+		UImage* Img = Cast<UImage>(Make(UImage::StaticClass(), TEXT("Icon"), true));
+		IconBox->SetContent(Img);
+		UHorizontalBoxSlot* IS = Row->AddChildToHorizontalBox(IconBox); IS->SetPadding(FMargin(0.f, 0.f, 16.f, 0.f)); IS->SetVerticalAlignment(VAlign_Center);
+		UVerticalBox* Col = Cast<UVerticalBox>(Make(UVerticalBox::StaticClass(), TEXT("Texts"), false));
+		UHorizontalBoxSlot* TS = Row->AddChildToHorizontalBox(Col); TS->SetVerticalAlignment(VAlign_Center);
+		auto Txt = [&](const TCHAR* N, const FLinearColor& C, int32 Size, const TCHAR* Sample)
+		{
+			UTextBlock* T = Cast<UTextBlock>(Make(UTextBlock::StaticClass(), N, true));
+			FSlateFontInfo F = T->GetFont(); F.Size = Size; T->SetFont(F);
+			T->SetColorAndOpacity(FSlateColor(C)); T->SetText(FText::FromString(Sample));
+			UVerticalBoxSlot* VS = Col->AddChildToVerticalBox(T); VS->SetPadding(FMargin(0.f, 1.f));
+			return T;
+		};
+		Txt(TEXT("Title"), Gold, 12, TEXT("ACHIEVEMENT ODEMČEN"));
+		Txt(TEXT("Label"), FLinearColor(0.95f, 0.91f, 0.8f), 20, TEXT("Název"));
+		Txt(TEXT("Desc"), FLinearColor(0.62f, 0.58f, 0.5f), 12, TEXT("Popis"));
+
+		// graf: ShowToast -> texty a ikona -> zvuk -> 4,6 s -> poloprůhledně -> 0,4 s -> zavřít
+		UEdGraph* G = FBlueprintEditorUtils::FindEventGraph(WB);
+		for (UEdGraphNode* N : TArray<UEdGraphNode*>(G->Nodes)) { FBlueprintEditorUtils::RemoveNode(WB, N, true); }
+		UClass* C = ULunarToastWidget::StaticClass();
+		Comment(G, TEXT("C++ (ALunarHUD::Achieve) vytvoří tento widget a zavolá ShowToast. Graf naplní texty a ikonu, zahraje fanfáru a za 5 s okno zavře."), -60, -180, 2600, 560);
+		UK2Node_Event* Ev = Event(G, C, TEXT("ShowToast"), 0, 0);
+		auto SetText = [&](const TCHAR* Var, const TCHAR* From, int32 X)
+		{
+			UK2Node_VariableGet* V = Get(G, FName(Var), X - 40, 200);
+			UK2Node_CallFunction* F = Call(G, UTextBlock::StaticClass(), TEXT("SetText"), X, 0);
+			Link(Pin(V, Var), Pin(F, TEXT("self")));
+			Link(Pin(Ev, From), Pin(F, TEXT("InText")));
+			return F;
+		};
+		UK2Node_CallFunction* T1 = SetText(TEXT("Title"), TEXT("InTitle"), 380);
+		UK2Node_CallFunction* T2 = SetText(TEXT("Label"), TEXT("InName"), 700);
+		UK2Node_CallFunction* T3 = SetText(TEXT("Desc"), TEXT("InDesc"), 1020);
+		UK2Node_VariableGet* VI = Get(G, TEXT("Icon"), 1300, 200);
+		UK2Node_CallFunction* Br = Call(G, UImage::StaticClass(), TEXT("SetBrushFromTexture"), 1340, 0);
+		Link(Pin(VI, TEXT("Icon")), Pin(Br, TEXT("self")));
+		Link(Pin(Ev, TEXT("InIcon")), Pin(Br, TEXT("Texture")));
+		UK2Node_CallFunction* Snd = Call(G, UGameplayStatics::StaticClass(), TEXT("PlaySound2D"), 1660, 0);
+		if (USoundBase* S = LoadObject<USoundBase>(nullptr, TEXT("/Game/Audio/SFX_ZoneDone.SFX_ZoneDone"))) { GetDefault<UEdGraphSchema_K2>()->TrySetDefaultObject(*Pin(Snd, TEXT("Sound")), S); }
+		Default(Pin(Snd, TEXT("VolumeMultiplier")), TEXT("0.6"));
+		UK2Node_CallFunction* D1 = Call(G, UKismetSystemLibrary::StaticClass(), TEXT("Delay"), 1980, 0);
+		Default(Pin(D1, TEXT("Duration")), TEXT("4.6"));
+		UK2Node_CallFunction* Op = Call(G, UWidget::StaticClass(), TEXT("SetRenderOpacity"), 2240, 0);
+		Default(Pin(Op, TEXT("InOpacity")), TEXT("0.45"));
+		UK2Node_CallFunction* D2 = Call(G, UKismetSystemLibrary::StaticClass(), TEXT("Delay"), 2500, 0);
+		Default(Pin(D2, TEXT("Duration")), TEXT("0.4"));
+		UK2Node_CallFunction* Rm = Call(G, UWidget::StaticClass(), TEXT("RemoveFromParent"), 2760, 0);
+		Link(Pin(Ev, TEXT("then")), Pin(T1, TEXT("execute")));
+		Link(Pin(T1, TEXT("then")), Pin(T2, TEXT("execute")));
+		Link(Pin(T2, TEXT("then")), Pin(T3, TEXT("execute")));
+		Link(Pin(T3, TEXT("then")), Pin(Br, TEXT("execute")));
+		Link(Pin(Br, TEXT("then")), Pin(Snd, TEXT("execute")));
+		Link(Pin(Snd, TEXT("then")), Pin(D1, TEXT("execute")));
+		Link(Pin(D1, TEXT("then")), Pin(Op, TEXT("execute")));
+		Link(Pin(Op, TEXT("then")), Pin(D2, TEXT("execute")));
+		Link(Pin(D2, TEXT("then")), Pin(Rm, TEXT("execute")));
+		Finish(WB);
+	}
 }
 #endif
 
@@ -304,6 +411,7 @@ int32 ULunarBuildBPCommandlet::Main(const FString& Params)
 	if (!Params.Contains(TEXT("-only=")) || Params.Contains(TEXT("-only=events"))) { LunarBP::EventDirector(); }
 	if (!Params.Contains(TEXT("-only=")) || Params.Contains(TEXT("-only=night"))) { LunarBP::Tower(); LunarBP::DayNight(); }
 	if (!Params.Contains(TEXT("-only=")) || Params.Contains(TEXT("-only=nest"))) { LunarBP::Nest(); }
+	if (!Params.Contains(TEXT("-only=")) || Params.Contains(TEXT("-only=ui"))) { LunarBP::Toast(); }
 	UE_LOG(LogTemp, Display, TEXT("LunarBuildBP: hotovo, chyb: %d"), LunarBP::Errors);
 	return LunarBP::Errors ? 1 : 0;
 #else

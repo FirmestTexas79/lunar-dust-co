@@ -1,4 +1,6 @@
 #include "Lunar/LunarHUD.h"
+#include "Lunar/LunarToastWidget.h"
+#include "Blueprint/UserWidget.h"
 #include "Lunar/LunarTrailer.h"
 #include "Misc/FileHelper.h"
 #include "Lunar/LunarSupply.h"
@@ -77,7 +79,7 @@ UTexture2D* ALunarHUD::UiTex(const TCHAR* Name)
 }
 
 // ponytail: achievementy = bitová maska v ini + jedno vyskakovací okno; seznam/obrazovka achievementů až bude potřeba
-namespace { double GAchT = -1.0; int32 GAchId = 0; const TCHAR* const GAchIcon[12] = { TEXT("ach_musk"), TEXT("ach_lenka"), TEXT("ach_queen"), TEXT("ach_void"), TEXT("ach_mycel"), TEXT("ach_tapes"), TEXT("ach_tapes"), TEXT("ach_scribe"), TEXT("ach_burial"), TEXT("ach_elder"), TEXT("ach_lev"), TEXT("ach_horde") };
+namespace { double GAchT = -1.0, GAchUmgT = -1.0; int32 GAchId = 0; const TCHAR* const GAchIcon[12] = { TEXT("ach_musk"), TEXT("ach_lenka"), TEXT("ach_queen"), TEXT("ach_void"), TEXT("ach_mycel"), TEXT("ach_tapes"), TEXT("ach_tapes"), TEXT("ach_scribe"), TEXT("ach_burial"), TEXT("ach_elder"), TEXT("ach_lev"), TEXT("ach_horde") };
 	const TCHAR* const GAchName[12] = { TEXT("Odlet s Elonem"), TEXT("Objevila jsi Lenku Blue"), TEXT("Královrah"), TEXT("Pohlcen"), TEXT("Rozpuštěn"), TEXT("Poslední píseň"), TEXT("Správce"), TEXT("Písař"), TEXT("Pohřeb"), TEXT("Čtenář"), TEXT("Spatřen"), TEXT("Konec pochodu") };
 	const TCHAR* const GAchText[12] = { TEXT("Dokonči hru: odleť s Elonem."), TEXT("Najdi tajný sklep pod základnou."), TEXT("Zabij pavoučí královnu na odvrácené straně Měsíce."), TEXT("Skrytý konec: něco tě potřetí dostihlo."), TEXT("Skrytý konec: ochutnal jsi, co rostlo mezi hvězdami."), TEXT("Najdi Lenčiny tři kazety a vyslechni ji do konce."), TEXT("Skrytý konec: převzal jsi směnu na rádiu."), TEXT("Skrytý konec: vyfotil jsi, kdo píše do prachu."), TEXT("Konec: posádka odpočívá v Kráteru ticha."), TEXT("Otevři Kodex nekonečna pod Obrazcem a vyslechni Prastarého."), TEXT("Tajemství: posviť baterkou na to, co pluje oblohou."), TEXT("Zabij celou hordu do posledního pavouka, i světlušky.") };
 	constexpr int32 GAchN = 12; }
@@ -196,6 +198,22 @@ void ALunarHUD::Achieve(int32 Id)
 	GAchId = Id; GAchT = FPlatformTime::Seconds();
 }
 
+// lunar.toasttest [id]: ukáže okno achievementu (UMG) bez odemčení, za 1,5 s snímek Screenshots/toast.png a konec
+static FAutoConsoleCommandWithWorldAndArgs GToastTest(TEXT("lunar.toasttest"), TEXT("Show the UMG achievement toast and take a screenshot"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld*)
+	{
+		GAchId = A.Num() ? FMath::Clamp(FCString::Atoi(*A[0]), 0, GAchN - 1) : 2; GAchT = FPlatformTime::Seconds();
+		UE_LOG(LogTemp, Display, TEXT("Lunar: toasttest umg=%d"), ULunarToastWidget::BlueprintClass() ? 1 : 0);
+		static float Tm = 0.f; Tm = 0.f;
+		FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([](float Dt)
+		{
+			Tm += Dt;
+			if (Tm > 1.5f && Tm - Dt <= 1.5f) { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Screenshots/toast.png"), true, false); }
+			if (Tm > 3.f) { if (!GIsEditor) { FPlatformMisc::RequestExit(false); } return false; }
+			return true;
+		}));
+	}));
+
 static FAutoConsoleCommandWithWorldAndArgs GAchCmd(TEXT("lunar.ach"), TEXT("lunar.ach <0..5> unlock (test) | reset"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld*)
 	{
@@ -271,6 +289,19 @@ void ALunarHUD::DrawHUD()
 			DrawText(GAchText[I], bOwn ? FLinearColor(1, 1, 1) : FLinearColor(0.5f, 0.5f, 0.5f), X + 128.f * S, RY + RowH * 0.5f, F, 0.5f * S);
 		}
 		return; // zbytek HUDu (značky ve světě) nesmí prosvítat
+	}
+	if (GAchT > 0.0 && GAchT != GAchUmgT) // UMG: WBP_AchievementToast (graf v Blueprintu); bez něj se okno kreslí níže plátnem
+	{
+		GAchUmgT = GAchT;
+		if (UClass* Cls = ULunarToastWidget::BlueprintClass())
+		{
+			if (ULunarToastWidget* Tw = CreateWidget<ULunarToastWidget>(PC, Cls))
+			{
+				Tw->AddToViewport(60);
+				Tw->ShowToast(FText::FromString(TEXT("ACHIEVEMENT ODEMČEN")), FText::FromString(GAchName[GAchId]), FText::FromString(GAchText[GAchId]), UiTex(GAchIcon[GAchId]));
+				GAchT = -1.0;
+			}
+		}
 	}
 	if (const double Age = FPlatformTime::Seconds() - GAchT; GAchT > 0.0 && Age < 6.0) // achievement vpravo nahoře, před ostatními překryvy
 	{
