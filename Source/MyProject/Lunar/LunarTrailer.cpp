@@ -11,6 +11,9 @@
 #include "Engine/StaticMeshActor.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Lunar/EnemyUnit.h"
+#include "Lunar/LunarTower.h"
+#include "Lunar/LunarRobots.h"
+#include "Lunar/LunarBelts.h"
 #include "Lunar/DayNightDirector.h"
 #include "MyProjectCharacter.h"
 #include "Camera/CameraActor.h"
@@ -28,14 +31,16 @@
 
 namespace
 {
-	// záběry: začátek (s) a titulek (prázdný = bez titulku)
-	// pořadí záběrů (id) a časy začátků; id 8 = dílna u VYLEPŠENÍ s kuželem světla (úvod)
-	const int32 TrOrder[9] = { 8, 0, 1, 2, 3, 4, 5, 6, 7 };
-	const float TrAt[10] = { 0.f, 4.f, 8.5f, 15.5f, 21.5f, 27.f, 32.f, 37.f, 41.5f, 48.5f };
-	const TCHAR* const TrTitle[9] = {
+	// pořadí záběrů (id) a časy začátků. Klidný úvod -> pracovní montáž (rychlé střihy) -> noc a útok -> ticho -> logo.
+	// id: 8 dílna s kuželem, 9 ruce u ponku (kartáček), 0 komora, 1 oddálení, 2 kotník + kartáček, 10 sběrač s brázdou, 11 roboti,
+	//     12 pás s kanystry do základny, 3 běh po obzoru, 4 noc u hnízda, 13 reflektor + věž střílí, 5 honička, 6 skříňka, 7 logo
+	const int32 TrN = 14;
+	const int32 TrOrder[TrN] = { 8, 9, 0, 1, 2, 10, 11, 12, 3, 4, 13, 5, 6, 7 };
+	const float TrAt[TrN + 1] = { 0.f, 2.6f, 4.6f, 7.4f, 12.f, 15.2f, 18.f, 19.9f, 22.1f, 24.6f, 27.8f, 30.6f, 34.f, 37.f, 43.5f };
+	const TCHAR* const TrTitle[TrN] = {
 		TEXT("LUNAR DUST CO. hledá zametače."), TEXT("1 984 zón prachu. Jeden zametač."), TEXT("Každé kilo se počítá."), TEXT("Flexibilní pracovní doba."),
-		TEXT("Noční směna je dobrovolná."), TEXT("Bezpečnost práce je naší prioritou."), TEXT(""), TEXT(""), TEXT("") };
-	const float TrTitleIn[9] = { 1.6f, 1.2f, 0.8f, 1.0f, 0.8f, 3.3f, 0.f, 0.f, 0.f };
+		TEXT("Noční směna je dobrovolná."), TEXT("Bezpečnost práce je naší prioritou."), TEXT(""), TEXT(""), TEXT(""), TEXT(""), TEXT(""), TEXT(""), TEXT(""), TEXT("") };
+	const float TrTitleIn[TrN] = { 0.5f, 0.8f, 1.5f, 0.4f, 0.5f, 1.85f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f };
 	ALunarPlanet* TrPlanet(const UWorld* W) { return TActorIterator<ALunarPlanet>(W) ? *TActorIterator<ALunarPlanet>(W) : nullptr; }
 	ALunarStation* TrHouse(const UWorld* W) { for (ALunarStation* S : TActorRange<ALunarStation>(W)) { if (S->Kind == 3) { return S; } } return nullptr; }
 	float TrEase(float X) { X = FMath::Clamp(X, 0.f, 1.f); return X * X * (3.f - 2.f * X); }
@@ -101,6 +106,8 @@ void ALunarTrailer::Begin(bool bInPreview, float From)
 	Bell = NewObject<UStaticMeshComponent>(this); Bell->SetupAttachment(RootComponent); Bell->SetUsingAbsoluteLocation(true); Bell->SetUsingAbsoluteRotation(true); Bell->SetUsingAbsoluteScale(true);
 	Bell->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Art/Meshes/SM_Bell_Stand.SM_Bell_Stand"))); Bell->SetCollisionEnabled(ECollisionEnabled::NoCollision); Bell->RegisterComponent(); Bell->SetVisibility(false);
 	HidePlayerFar();
+	RefillMoon();
+	SetupBelt();
 	if (APlayerController* PC = GetWorld()->GetFirstPlayerController()) { PC->SetIgnoreMoveInput(true); PC->SetIgnoreLookInput(true); }
 	UE_LOG(LogTemp, Display, TEXT("Lunar: trailer begin preview=%d from=%.1f"), bPreview ? 1 : 0, From);
 }
@@ -133,8 +140,7 @@ void ALunarTrailer::StartShot(int32 S)
 			House->bDoorShut = true; House->AirP = 0.f; House->bOuterShut = true; House->AirCycle = 0;
 			const FTransform Tf = House->GetActorTransform();
 			Basis(Tf.TransformPosition(FVector(0, LunarBase::HallY + 160, 0)), Tf.TransformVector(FVector(0, 1, 0)));
-			Place(A0, Fw); SeenSteps[0] = A->Steps[0]; SeenSteps[1] = A->Steps[1];
-			DustLayer(A0 + Fw * 640.f, 420.f);   // před komorou leží prach, první kroky v něm nechají stopy
+			Place(A0, Fw);
 		}
 		break;
 	case 8: // úvod: dílna u VYLEPŠENÍ, z větrání ve stropě padá kužel světla, astronaut u ponku
@@ -174,6 +180,59 @@ void ALunarTrailer::StartShot(int32 S)
 			}
 		}
 		break;
+	case 9: // ruce u ponku zblízka: vytáhne zubní kartáček
+		if (House)
+		{
+			const FTransform Tf = House->GetActorTransform();
+			Basis(Tf.TransformPosition(FVector(2560, 250, 0)), Tf.TransformVector(FVector(1, 0, 0)));
+			Place(A0, Fw); A->Hold = 0.95f;
+		}
+		break;
+	case 10: // sběrač TS-9 vysává pruh: za ním zůstává tmavá brázda
+	{
+		GEngine->Exec(W, TEXT("lunar.day"));
+		Basis(FlatNear(Pl->PoleTop() + FVector(5200, 5200, 0), FVector(1, -0.6f, 0), 700.0), FVector(1, -0.6f, 0));
+		A->SetActorHiddenInGame(true);
+		if (!Veh.IsValid())
+		{
+			Veh = W->SpawnActor<AStaticMeshActor>(A0, FRotator::ZeroRotator);
+			if (Veh.IsValid())
+			{
+				UStaticMeshComponent* B = Veh->GetStaticMeshComponent(); B->SetMobility(EComponentMobility::Movable);
+				B->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Art/Meshes/SM_Harvester.SM_Harvester"))); B->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+				Drum = NewObject<UStaticMeshComponent>(Veh.Get()); Drum->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Art/Meshes/SM_Harvester_Drum.SM_Harvester_Drum")));
+				Drum->SetupAttachment(B); Drum->SetRelativeLocation(FVector(275.f, 0.f, 45.f)); Drum->SetCollisionEnabled(ECollisionEnabled::NoCollision); Drum->RegisterComponent();
+			}
+		}
+		bHasFront = false; VehCarry = 0.0;
+		break;
+	}
+	case 11: // roboti vysávají kolem kontejneru
+		A->SetActorHiddenInGame(true);
+		break;
+	case 12: // pás: kanystry jedou do základny
+		A->SetActorHiddenInGame(true);
+		break;
+	case 13: // noc: reflektor přejede kuželem přes věž, ta se otočí a střílí na něco za kamerou
+	{
+		GEngine->Exec(W, TEXT("lunar.night"));
+		A->SetActorHiddenInGame(true);
+		Basis(FlatNear(Pl->PoleTop() + FVector(-600, 5600, 0), FVector(0, 1, 0), 600.0), FVector(0, 1, 0));   // Fw = od věží ke kameře a dál za ni
+		ALunarTower* Dep = ALunarTower::Spawn(W, ETowerKind::Depot, Pl, Surf(A0 - Fw * 380.f - Rt * 300.f), 0.f);
+		ALunarTower* Ag = ALunarTower::Spawn(W, ETowerKind::Agile, Pl, Surf(A0), 0.f);
+		ALunarTower* Li = ALunarTower::Spawn(W, ETowerKind::Light, Pl, Surf(A0 + Rt * 320.f - Fw * 60.f), 0.f);
+		if (Dep) { Dep->AcceptDust(200.0); }
+		if (Ag) { Ag->Ammo = LunarTowers::AgileMag; }
+		ADayNightDirector* DN = TActorIterator<ADayNightDirector>(W) ? *TActorIterator<ADayNightDirector>(W) : nullptr;
+		for (int32 K = 0; K < 3; ++K)
+		{
+			if (AEnemyUnit* E = W->SpawnActor<AEnemyUnit>(Surf(A0 + Fw * (2550.f + 260.f * K) + Rt * (K - 1) * 300.f), FRotator::ZeroRotator))
+			{
+				E->Init(DN, Pl->PoleTop(), 500.f, 430.f, 0.0); E->InitSpider(Pl, ESpiderKind::Spider); E->bMarch = true; E->MarchTo = Surf(A0 - Fw * 3000.f); Spiders.Add(E);
+			}
+		}
+		break;
+	}
 	case 1: // oddálení na celý Měsíc, leviatan
 	{
 		const FVector P = A->GetActorLocation();
@@ -264,12 +323,11 @@ void ALunarTrailer::TickShot(float Ts)
 	{
 	case 0:
 	{
-		if (House && Ts > 0.6f && House->bOuterShut) { House->bOuterShut = false; LunarFx::Burst(W, House->GetActorTransform().TransformPosition(FVector(0, LunarBase::HallY + 330, 120)), FLinearColor(0.8f, 0.8f, 0.8f), 18); }
-		const float Walk = FMath::Max(0.f, Ts - 1.6f);
+		if (House && Ts > 0.25f && House->bOuterShut) { House->bOuterShut = false; LunarFx::Burst(W, House->GetActorTransform().TransformPosition(FVector(0, LunarBase::HallY + 330, 120)), FLinearColor(0.8f, 0.8f, 0.8f), 18); }
+		const float Walk = FMath::Max(0.f, Ts - 0.7f);
 		A->SetGait(Walk > 0.f ? 140.f : 0.f, 0.f);
 		Place(A0 + Fw * (140.f * Walk), Fw);
-		Steps(true, true);
-		Look(A0 + Fw * (980.f - 25.f * Ts) + Rt * 150.f + Up * 150.f, A0 + Fw * (120.f + 140.f * Walk * 0.5f) + Up * 120.f, 55.f);
+		Look(A0 + Fw * (900.f - 60.f * Ts) + Rt * 150.f + Up * 150.f, A0 + Fw * (120.f + 140.f * Walk * 0.5f) + Up * 120.f, 55.f);
 		break;
 	}
 	case 1:
@@ -285,7 +343,7 @@ void ALunarTrailer::TickShot(float Ts)
 	}
 	case 2:
 	{
-		if (Ts < 2.6f) // kotník: krok do prachu, stopy zůstávají
+		if (Ts < 1.4f) // kotník: krok do prachu, stopy zůstávají
 		{
 			Place(A0 + Fw * (95.f * Ts), Fw);
 			Steps(true, true);
@@ -299,7 +357,7 @@ void ALunarTrailer::TickShot(float Ts)
 			A->SetProp(TEXT("/Engine/BasicShapes/Cube.Cube"), FVector(8.f, 0.f, -6.f), FRotator(-80.f, 0.f, 0.f), FVector(0.3f, 0.025f, 0.02f));
 			LunarVisual::Tint(A->GetProp(), FLinearColor(0.92f, 0.93f, 0.95f));
 		}
-		const float Tk = Ts - 2.6f;
+		const float Tk = Ts - 1.4f;
 		PuffT -= 1.f / 30.f;
 		if (PuffT <= 0.f) { PuffT = 0.3f; Dust(Surf(KneelAt + Fw * 62.f + Rt * 14.f), 4, 0.25f); }
 		Look(KneelAt + Rt * (430.f - 40.f * Tk) + Fw * 160.f + Up * 120.f, KneelAt + Fw * 30.f + Up * 50.f, 55.f);
@@ -309,7 +367,7 @@ void ALunarTrailer::TickShot(float Ts)
 	{
 		const float Sp = 200.f;   // pomalý běh přes obzor, pevná kamera z dálky (astronaut na linii obzoru proti hvězdám)
 		A->SetGait(Sp, 0.85f);
-		const FVector P = A0 + Fw * 1650.f + Rt * (-560.f + Sp * Ts);
+		const FVector P = A0 + Fw * 1650.f + Rt * (-330.f + Sp * Ts);
 		Place(P, Rt);
 		const FVector Mid = Surf(A0 + Fw * 1650.f);
 		Look(A0 + Up * 115.f, Mid + (Mid - Pl->Center()).GetSafeNormal() * 90.f, 26.f);
@@ -324,7 +382,7 @@ void ALunarTrailer::TickShot(float Ts)
 	}
 	case 5:
 	{
-		if (Ts < 3.f) // astronaut honí pavouka
+		if (Ts < 1.7f) // astronaut honí pavouka
 		{
 			A->SetGait(400.f, 1.f);
 			Place(A0 + Fw * (400.f * Ts), Fw);
@@ -346,7 +404,7 @@ void ALunarTrailer::TickShot(float Ts)
 					}
 				}
 			}
-			const float Tb = Ts - 3.f;
+			const float Tb = Ts - 1.7f;
 			A->SetGait(470.f, 1.f);
 			Place(A0 + Fw * (470.f * Tb), Fw);
 			Look(A->GetActorLocation() + Fw * 620.f + Rt * 160.f + Up * 130.f, A->GetActorLocation() - Fw * 300.f + Up * 70.f, 62.f);
@@ -370,6 +428,47 @@ void ALunarTrailer::TickShot(float Ts)
 		if (ALunarLeviathan* Lv = ALunarLeviathan::Get(W)) { Lv->TrailerAt(FMath::Lerp(25.f, 55.f, K)); ALunarLeviathan::SunShade = 1.f; }   // jinak zastíní slunce a povrch zčerná
 		break;
 	}
+	case 9:
+	{
+		const float E = TrEase(Ts / 1.3f);   // ruka v ponku, pak se stáhne s kartáčkem
+		A->Hold = FMath::Lerp(0.98f, 0.45f, E);
+		if (Ts > 0.55f && !A->GetProp()->GetStaticMesh())
+		{
+			A->SetProp(TEXT("/Engine/BasicShapes/Cube.Cube"), FVector(8.f, 0.f, -6.f), FRotator(-80.f, 0.f, 0.f), FVector(0.3f, 0.025f, 0.02f));
+			LunarVisual::Tint(A->GetProp(), FLinearColor(0.92f, 0.93f, 0.95f));
+		}
+		Look(A0 + Fw * (95.f - 10.f * Ts) + Rt * 135.f + Up * 135.f, A0 + Fw * 55.f + Rt * 25.f + Up * 105.f, 42.f);
+		break;
+	}
+	case 10:
+		if (AStaticMeshActor* V = Veh.Get())
+		{
+			const FVector P = Surf(A0 + Fw * (450.f * Ts)), U = (P - Pl->Center()).GetSafeNormal();
+			FVector F = Fw - U * FVector::DotProduct(Fw, U); F.Normalize();
+			V->SetActorLocationAndRotation(P, FRotationMatrix::MakeFromXZ(F, U).Rotator());
+			if (Drum) { Drum->SetRelativeRotation(FRotator(-Ts * 900.f, 0.f, 0.f)); }
+			const FVector Front = P + F * 300.f;
+			double Got = 0.0;
+			if (bHasFront) { Pl->VacuumStroke(VehFront, Front, FVector::CrossProduct(U, F), 300.0, 35.0, 1e6, Got, VehCarry); }
+			VehFront = Front; bHasFront = true;
+			if (FMath::Fmod(Ts, 0.2f) < 1.f / 30.f) { Dust(Front + U * 40.f + FVector::CrossProduct(U, F) * FMath::FRandRange(-120.f, 120.f), 8, 1.4f); }
+			Look(P + F * (520.f + 60.f * Ts) + FVector::CrossProduct(U, F) * 560.f + U * 330.f, P - F * 380.f + U * 60.f, 60.f);   // zepředu z boku: vůz a vysátá brázda za ním
+		}
+		break;
+	case 11:
+		if (ALunarRobots* Rb = TActorIterator<ALunarRobots>(W) ? *TActorIterator<ALunarRobots>(W) : nullptr; Rb && Rb->Count() > 0)
+		{
+			const FVector B = Rb->BotPos(0), U = (B - Pl->Center()).GetSafeNormal();
+			const FVector Sd = FVector::CrossProduct(U, (BeltCt - B).GetSafeNormal()).GetSafeNormal();
+			Look(B + Sd * (230.f - 30.f * Ts) + U * 90.f - (BeltCt - B).GetSafeNormal() * 140.f, B + U * 25.f + (BeltCt - B).GetSafeNormal() * 200.f, 58.f);   // nízko u robota, za ním kontejner
+		}
+		break;
+	case 12: // nízko u pásu, kanystry jedou kolem kamery k přijímači
+		Look(BeltCam + BeltDir * (-60.f * Ts), BeltCam + BeltDir * 700.f - BeltUp * 40.f, 55.f);
+		break;
+	case 13:
+		Look(A0 + Fw * 620.f + Rt * 120.f + Up * 135.f + Fw * (40.f * Ts), A0 + Rt * 150.f + Up * 210.f, 56.f);
+		break;
 	case 8:
 		if (House)
 		{
@@ -386,7 +485,7 @@ void ALunarTrailer::Tick(float Dt)
 {
 	Super::Tick(Dt);
 	if (!bOn) { return; }
-	int32 Pi = 0; while (Pi < 8 && T >= TrAt[Pi + 1]) { ++Pi; }
+	int32 Pi = 0; while (Pi < TrN - 1 && T >= TrAt[Pi + 1]) { ++Pi; }
 	ShotT0 = TrAt[Pi]; ShotLen = TrAt[Pi + 1] - TrAt[Pi];
 	if (TrOrder[Pi] != Shot) { StartShot(TrOrder[Pi]); }
 	TickShot(T - ShotT0);
@@ -394,6 +493,50 @@ void ALunarTrailer::Tick(float Dt)
 	if (bSave) { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Trailer/f_%05d.png"), FMath::RoundToInt(T * 30.f)), false, false); }
 	++Frame; T += 1.f / 30.f;
 	if (T >= End) { bOn = false; UE_LOG(LogTemp, Display, TEXT("Lunar: trailer done frames=%d"), Frame); GEngine->Exec(GetWorld(), TEXT("quit")); }
+}
+
+FVector ALunarTrailer::FlatNear(const FVector& P0, const FVector& Dir, double Step) const
+{
+	const ALunarPlanet* Pl = TrPlanet(GetWorld());
+	if (!Pl) { return P0; }
+	FVector Best = P0; double BestE = 1e9;
+	for (int32 Ix = -3; Ix <= 3; ++Ix) for (int32 Iy = -3; Iy <= 3; ++Iy)
+	{
+		const FVector P = P0 + FVector(Ix * Step, Iy * Step, 0.0), G = Surf(P), U = (G - Pl->Center()).GetSafeNormal();
+		if (Pl->IsOnPad(G) || Pl->IsInBase(G)) { continue; }
+		const FVector F = (Dir - U * FVector::DotProduct(Dir, U)).GetSafeNormal(), R = FVector::CrossProduct(U, F);
+		const double R0 = (G - Pl->Center()).Size(); double Er = 0.0;
+		for (const float D : { -400.f, 400.f, 900.f, 1400.f }) { for (const float Sx : { -300.f, 300.f }) { const double D2 = D * D + Sx * Sx; Er = FMath::Max(Er, FMath::Abs((Surf(G + F * D + R * Sx) - Pl->Center()).Size() - (R0 - D2 / 30000.0))); } }
+		if (Er < BestE) { BestE = Er; Best = P; }
+	}
+	return Best;
+}
+
+void ALunarTrailer::RefillMoon()
+{
+	ALunarPlanet* Pl = TrPlanet(GetWorld());
+	if (!Pl) { return; }
+	const double R = (Pl->PoleTop() - Pl->Center()).Size();
+	for (const FVector D : { FVector(1, 0, 0), FVector(-1, 0, 0), FVector(0, 1, 0), FVector(0, -1, 0), FVector(0, 0, 1), FVector(0, 0, -1) }) { Pl->TestRefill(Pl->Center() + D * R, R * 1.15); }
+}
+
+void ALunarTrailer::SetupBelt()
+{
+	UWorld* W = GetWorld();
+	ALunarBelts* B = TActorIterator<ALunarBelts>(W) ? *TActorIterator<ALunarBelts>(W) : nullptr;
+	ALunarStation* St = nullptr;
+	for (ALunarStation* S : TActorRange<ALunarStation>(W)) { if (S->Kind == 2) { St = S; } }
+	if (!B || !St) { UE_LOG(LogTemp, Display, TEXT("Lunar: trailer belt missing")); return; }
+	B->Clear();
+	const FVector Out = -St->GetActorForwardVector(), Mouth = St->GetActorLocation() + Out * 230.0;
+	for (int32 K = 11; K >= 0; --K) { B->AddSeg(Mouth + Out * (50.0 + 100.0 * K), -Out); }
+	const int32 Ct = B->AddSeg(Mouth + Out * 1250.0, -Out, 3);
+	B->ContainerAdd(Ct, 400.0);
+	BeltCt = B->ContainerPos(Ct); BeltUp = B->ContainerUp(Ct); BeltDir = -Out;
+	const FVector Sd = FVector::CrossProduct(BeltUp, BeltDir).GetSafeNormal();
+	BeltCam = Mouth + Out * 1000.0 + Sd * 95.0 + BeltUp * 70.0;
+	if (ALunarRobots* Rb = TActorIterator<ALunarRobots>(W) ? *TActorIterator<ALunarRobots>(W) : nullptr) { for (int32 K = 0; K < 3; ++K) { Rb->Add(BeltCt, 7.f * K); } }
+	UE_LOG(LogTemp, Display, TEXT("Lunar: trailer belt container=%d robots ok"), Ct);
 }
 
 void ALunarTrailer::Steps(bool bPrints, bool bPuff)
@@ -477,7 +620,7 @@ bool ALunarTrailer::Draw(ALunarHUD* H)
 		for (const float Sy : Slits) { R(FLinearColor::Black, 0.f, Y, SW, Sy - Y); Y = Sy + 38.f; }
 		R(FLinearColor::Black, 0.f, Y, SW, 720.f - Y);
 	}
-	const FString Ti = Shot >= 0 && Shot < 9 ? FString(TrTitle[Shot]) : FString();
+	const FString Ti = Shot >= 0 && Shot < TrN ? FString(TrTitle[Shot]) : FString();
 	if (!Ti.IsEmpty()) // titulek QD: kostěné písmo mezi linkami s kosočtverci, pomalu se rozsvítí a zhasne
 	{
 		const float Len = ShotLen;
@@ -511,10 +654,10 @@ bool ALunarTrailer::Draw(ALunarHUD* H)
 		const float A2 = FMath::Clamp((Ts - 2.4f) / 1.f, 0.f, 1.f);
 		const float Sw = H->HoloTextW(Sub, 0.6f);
 		H->HoloText(Sub, (SW - Sw) * 0.5f, Y + Ph - 38.f, FLinearColor(Bone.R * 0.8f, Bone.G * 0.8f, Bone.B * 0.8f, A2), 0.6f);
-		if (Ts > 6.2f) { R(FLinearColor(0.f, 0.f, 0.f, FMath::Clamp((Ts - 6.2f) / 0.8f, 0.f, 1.f)), 0.f, 0.f, SW, 720.f); }
+		if (Ts > 5.7f) { R(FLinearColor(0.f, 0.f, 0.f, FMath::Clamp((Ts - 5.7f) / 0.8f, 0.f, 1.f)), 0.f, 0.f, SW, 720.f); }
 	}
 	// zatmívačky: začátek a krátce mezi záběry
-	const float Fin = Shot == 8 ? 1.f - FMath::Clamp(Ts / 0.9f, 0.f, 1.f) : (Shot == 0 || Shot == 4 || Shot == 6 || Shot == 7) ? 1.f - FMath::Clamp(Ts / 0.35f, 0.f, 1.f) : 0.f;
+	const float Fin = Shot == 8 ? 1.f - FMath::Clamp(Ts / 0.7f, 0.f, 1.f) : (Shot == 6 || Shot == 7) ? 1.f - FMath::Clamp(Ts / 0.35f, 0.f, 1.f) : 0.f;
 	if (Fin > 0.f) { R(FLinearColor(0.f, 0.f, 0.f, Fin), 0.f, 0.f, SW, 720.f); }
 	return true;
 }

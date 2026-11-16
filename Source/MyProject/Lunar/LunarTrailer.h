@@ -27,10 +27,23 @@ public:
 private:
 	bool bOn = false, bPreview = false;
 	int32 Frame = 0, Shot = -1;
-	float End = 48.5f, ShotT0 = 0.f, ShotLen = 1.f;
+	float End = 43.5f, ShotT0 = 0.f, ShotLen = 1.f;
 	bool bKneel = false;
 	float PuffT = 0.f;
 	FVector KneelAt = FVector::ZeroVector;
+	/** Sběrač TS-9 (jen model) pro záběr s brázdou: jede vpřed a VacuumStroke vysaje pruh prachu. */
+	TWeakObjectPtr<class AStaticMeshActor> Veh;
+	UPROPERTY() class UStaticMeshComponent* Drum = nullptr;
+	FVector VehFront = FVector::ZeroVector;
+	double VehCarry = 0.0;
+	bool bHasFront = false;
+	/** Nejrovnější místo poblíž P0 (mřížka ±3 × Step) pro záběr ve směru Dir. */
+	FVector FlatNear(const FVector& P0, const FVector& Dir, double Step = 900.0) const;
+	/** Celý Měsíc znovu zaprášený (pozice ze zkoušek ho mohla mít vysátý). */
+	void RefillMoon();
+	/** Pás od přijímače prachu ven, kontejner na konci, roboti a tankery (připraví se na začátku, ať už jezdí). */
+	void SetupBelt();
+	FVector BeltCam = FVector::ZeroVector, BeltDir = FVector::ForwardVector, BeltUp = FVector::UpVector, BeltCt = FVector::ZeroVector;
 	TWeakObjectPtr<ALunarAstroPuppet> Astro;
 	TWeakObjectPtr<ACameraActor> Cam;
 	TArray<TWeakObjectPtr<AEnemyUnit>> Spiders;
