@@ -242,10 +242,10 @@ void ALunarTrailer::StartShot(int32 S)
 	{
 		GEngine->Exec(W, TEXT("lunar.day"));
 		Basis(Pl->PoleTop() + FVector(-3000, -6200, 0), FVector(1, 0, 0));
-		Place(A0, -Rt - Fw * 0.45f);
+		Place(A0, Fw - Rt * 0.45f);   // k Zemi (v honičce byla vlevo před kamerou mířící po +Fw)
 		A->SetProp(TEXT("/Game/Art/Meshes/SM_Tool_Broom.SM_Tool_Broom"), FVector::ZeroVector, FRotator(-12.f, 0.f, 0.f)); A->Hold = 0.12f;
 		UStaticMesh* CanM = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Art/Meshes/SM_Canister.SM_Canister"));
-		const FVector Cans[4] = { Fw * 95.f + Rt * 40.f, Fw * 150.f - Rt * 10.f, Fw * 120.f + Rt * 95.f, Fw * 135.f + Rt * 45.f };
+		const FVector Cans[4] = { Rt * 110.f - Fw * 20.f, Rt * 165.f + Fw * 25.f, Rt * 150.f - Fw * 60.f, Rt * 140.f - Fw * 15.f };
 		for (int32 K = 0; K < 4 && CanM; ++K)
 		{
 			const FVector G = Surf(A0 + Cans[K]), U = (G - Pl->Center()).GetSafeNormal();
@@ -255,11 +255,11 @@ void ALunarTrailer::StartShot(int32 S)
 			}
 		}
 		Lamp = NewObject<USpotLightComponent>(this); Lamp->SetupAttachment(RootComponent); Lamp->SetUsingAbsoluteLocation(true); Lamp->SetUsingAbsoluteRotation(true);   // teplá lucerna u nohou
-		Lamp->SetWorldLocationAndRotation(A0 + Fw * 60.f + Rt * 120.f + Up * 30.f, (A0 + Up * 120.f - (A0 + Fw * 60.f + Rt * 120.f + Up * 30.f)).Rotation());
+		Lamp->SetWorldLocationAndRotation(A0 - Fw * 80.f + Rt * 90.f + Up * 30.f, (A0 + Up * 120.f - (A0 - Fw * 80.f + Rt * 90.f + Up * 30.f)).Rotation());
 		Lamp->SetIntensityUnits(ELightUnits::Candelas); Lamp->SetIntensity(260.f); Lamp->SetAttenuationRadius(900.f); Lamp->SetOuterConeAngle(70.f); Lamp->SetInnerConeAngle(30.f);
 		Lamp->SetLightColor(FLinearColor(1.f, 0.62f, 0.3f)); Lamp->SetCastShadows(true); Lamp->RegisterComponent();
-		const FVector Far = A0 - Rt * 150000.f;
-		if (ALunarLeviathan* Lv = ALunarLeviathan::Get(W)) { Lv->TrailerPath(Far - Fw * 160000.f + Up * 60000.f, Far + Up * 90000.f, Far + Fw * 160000.f + Up * 70000.f, Up); Lv->TrailerAt(36.f); ALunarLeviathan::SunShade = 1.f; }
+		const FVector Far = A0 + Fw * 180000.f;
+		if (ALunarLeviathan* Lv = ALunarLeviathan::Get(W)) { Lv->TrailerPath(Far + Rt * 160000.f + Up * 70000.f, Far + Up * 95000.f, Far - Rt * 160000.f + Up * 80000.f, Up); Lv->TrailerAt(36.f); ALunarLeviathan::SunShade = 1.f; }
 		break;
 	}
 	case 1: // oddálení na celý Měsíc, leviatan
@@ -524,7 +524,7 @@ void ALunarTrailer::Tick(float Dt)
 	if (bStill) // pozadí menu: 40 snímků na usazení světla, jeden snímek a konec
 	{
 		if (Shot != 14) { StartShot(14); }
-		Look(A0 + Fw * 120.f + Rt * 760.f + Up * 95.f, A0 - Fw * 260.f + Up * 150.f, 50.f);
+		Look(A0 - Fw * 430.f + Rt * 170.f + Up * 165.f, A0 + Fw * 400.f - Rt * 330.f + Up * 150.f, 55.f);   // za zády, zametač v pravé třetině
 		if (ALunarLeviathan* Lv = ALunarLeviathan::Get(GetWorld())) { Lv->TrailerAt(36.f); ALunarLeviathan::SunShade = 1.f; }
 		if (Frame == 40) { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Trailer/menubg.png"), false, false); }
 		if (++Frame > 48) { bOn = false; GEngine->Exec(GetWorld(), TEXT("quit")); }
