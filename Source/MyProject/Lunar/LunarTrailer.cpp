@@ -205,6 +205,11 @@ void ALunarTrailer::StartShot(int32 S)
 			}
 		}
 		bHasFront = false; VehCarry = 0.0;
+		for (float D = -1400.f; D < 800.f; D += 100.f) // brázda už za vozem (jel sem zdálky)
+		{
+			double Got = 0.0; const FVector Q = Surf(A0 + Fw * D);
+			Pl->VacuumStroke(Q, Surf(A0 + Fw * (D + 100.f)), Rt, 300.0, 35.0, 1e6, Got, VehCarry);
+		}
 		break;
 	}
 	case 11: // roboti vysávají kolem kontejneru
