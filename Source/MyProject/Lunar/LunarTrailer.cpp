@@ -245,7 +245,7 @@ void ALunarTrailer::StartShot(int32 S)
 		Place(A0, Fw - Rt * 0.3f);   // k Zemi (v honičce byla vlevo před kamerou mířící po +Fw)
 		A->SetProp(TEXT("/Game/Art/Meshes/SM_Tool_Broom.SM_Tool_Broom"), FVector::ZeroVector, FRotator(-12.f, 0.f, 0.f)); A->Hold = 0.12f;
 		UStaticMesh* CanM = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Art/Meshes/SM_Canister.SM_Canister"));
-		const FVector Cans[4] = { Rt * 105.f + Fw * 30.f, Rt * 160.f + Fw * 70.f, Rt * 150.f - Fw * 15.f, Rt * 210.f + Fw * 20.f };
+		const FVector Cans[4] = { Rt * 105.f + Fw * 110.f, Rt * 160.f + Fw * 150.f, Rt * 150.f + Fw * 65.f, Rt * 215.f + Fw * 100.f };
 		for (int32 K = 0; K < 4 && CanM; ++K)
 		{
 			const FVector G = Surf(A0 + Cans[K]), U = (G - Pl->Center()).GetSafeNormal();
@@ -259,7 +259,7 @@ void ALunarTrailer::StartShot(int32 S)
 		Lamp->SetIntensityUnits(ELightUnits::Candelas); Lamp->SetIntensity(70.f); Lamp->SetAttenuationRadius(700.f); Lamp->SetOuterConeAngle(70.f); Lamp->SetInnerConeAngle(30.f);
 		Lamp->SetLightColor(FLinearColor(1.f, 0.62f, 0.3f)); Lamp->SetCastShadows(true); Lamp->RegisterComponent();
 		const FVector Far = A0 + Fw * 180000.f;
-		if (ALunarLeviathan* Lv = ALunarLeviathan::Get(W)) { Lv->TrailerPath(Far + Rt * 160000.f + Up * 70000.f, Far + Up * 95000.f, Far - Rt * 160000.f + Up * 80000.f, Up); Lv->TrailerAt(36.f); ALunarLeviathan::SunShade = 1.f; }
+		if (ALunarLeviathan* Lv = ALunarLeviathan::Get(W)) { Lv->TrailerPath(Far + Rt * 160000.f + Up * 52000.f, Far + Up * 72000.f, Far - Rt * 160000.f + Up * 60000.f, Up); Lv->TrailerAt(36.f); ALunarLeviathan::SunShade = 1.f; }
 		break;
 	}
 	case 1: // oddálení na celý Měsíc, leviatan
@@ -524,7 +524,7 @@ void ALunarTrailer::Tick(float Dt)
 	if (bStill) // pozadí menu: 40 snímků na usazení světla, jeden snímek a konec
 	{
 		if (Shot != 14) { StartShot(14); }
-		Look(A0 - Fw * 650.f - Rt * 40.f + Up * 125.f, A0 + Fw * 600.f - Rt * 380.f + Up * 300.f, 62.f);   // za zády, zametač v pravé třetině, Země vlevo nahoře
+		Look(A0 - Fw * 650.f - Rt * 40.f + Up * 125.f, A0 + Fw * 600.f - Rt * 380.f + Up * 235.f, 66.f);   // za zády, zametač v pravé třetině, Země vlevo nahoře
 		if (ALunarLeviathan* Lv = ALunarLeviathan::Get(GetWorld())) { Lv->TrailerAt(36.f); ALunarLeviathan::SunShade = 1.f; }
 		if (Frame == 40) { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Trailer/menubg.png"), false, false); }
 		if (++Frame > 48) { bOn = false; GEngine->Exec(GetWorld(), TEXT("quit")); }
