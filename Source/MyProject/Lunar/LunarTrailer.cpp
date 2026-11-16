@@ -226,7 +226,18 @@ void ALunarTrailer::StartShot(int32 S)
 	case 7: // logo: silueta astronauta s koštětem na obzoru, nad ním leviatan
 	{
 		GEngine->Exec(W, TEXT("lunar.day"));
-		Basis(Pl->PoleTop() + FVector(-3000, -6200, 0), FVector(-0.4f, -1, 0));   // směrem k Zemi (viz honička)
+		{   // směrem k Zemi (viz honička); vybere nejrovnější místo poblíž, jinak astronauta schová hřbet kopce
+			FVector Best = Pl->PoleTop() + FVector(-3000, -6200, 0); double BestE = 1e9;
+			for (int32 Ix = -3; Ix <= 3; ++Ix) for (int32 Iy = -3; Iy <= 3; ++Iy)
+			{
+				const FVector P = Pl->PoleTop() + FVector(-3000 + Ix * 900, -6200 + Iy * 900, 0);
+				Basis(P, FVector(-0.4f, -1, 0));
+				const double R0 = (A0 - Pl->Center()).Size(); double Er = 0.0;
+				for (const float D : { -250.f, 250.f, 500.f, 750.f, 1000.f }) { Er = FMath::Max(Er, FMath::Abs((Surf(A0 + Fw * D) - Pl->Center()).Size() - (R0 - D * D / 30000.0))); }
+				if (Er < BestE) { BestE = Er; Best = P; }
+			}
+			Basis(Best, FVector(-0.4f, -1, 0));
+		}
 		Place(A0 + Fw * 480.f, Fw);   // zády ke kameře, kouká na Zemi
 		A->SetProp(TEXT("/Game/Art/Meshes/SM_Tool_Broom.SM_Tool_Broom"), FVector::ZeroVector, FRotator(-15.f, 0.f, 0.f)); A->Hold = 0.15f;
 		Lamp = NewObject<USpotLightComponent>(this); Lamp->SetupAttachment(RootComponent); Lamp->SetUsingAbsoluteLocation(true); Lamp->SetUsingAbsoluteRotation(true);   // studené protisvětlo: obrys astronauta
