@@ -452,7 +452,7 @@ void ALunarTrailer::TickShot(float Ts)
 			if (bHasFront) { Pl->VacuumStroke(VehFront, Front, FVector::CrossProduct(U, F), 300.0, 35.0, 1e6, Got, VehCarry); }
 			VehFront = Front; bHasFront = true;
 			if (FMath::Fmod(Ts, 0.2f) < 1.f / 30.f) { Dust(Front + U * 40.f + FVector::CrossProduct(U, F) * FMath::FRandRange(-120.f, 120.f), 8, 1.4f); }
-			Look(P + F * (520.f + 60.f * Ts) + FVector::CrossProduct(U, F) * 560.f + U * 330.f, P - F * 380.f + U * 60.f, 60.f);   // zepředu z boku: vůz a vysátá brázda za ním
+			Look(P + F * (950.f + 80.f * Ts) + FVector::CrossProduct(U, F) * 1150.f + U * 650.f, P - F * 500.f + U * 40.f, 55.f);   // zepředu z boku a shora: vůz a vysátá brázda za ním
 		}
 		break;
 	case 11:
@@ -460,14 +460,21 @@ void ALunarTrailer::TickShot(float Ts)
 		{
 			const FVector B = Rb->BotPos(0), U = (B - Pl->Center()).GetSafeNormal();
 			const FVector Sd = FVector::CrossProduct(U, (BeltCt - B).GetSafeNormal()).GetSafeNormal();
-			Look(B + Sd * (230.f - 30.f * Ts) + U * 90.f - (BeltCt - B).GetSafeNormal() * 140.f, B + U * 25.f + (BeltCt - B).GetSafeNormal() * 200.f, 58.f);   // nízko u robota, za ním kontejner
+			const FVector Dc = (BeltCt - B).GetSafeNormal();
+			Look(B - Dc * 200.f + Sd * (170.f - 25.f * Ts) + U * 75.f, B + U * 20.f + Dc * 60.f, 50.f);   // nízko u robota, za ním kontejner
 		}
 		break;
 	case 12: // nízko u pásu, kanystry jedou kolem kamery k přijímači
 		Look(BeltCam + BeltDir * (-60.f * Ts), BeltCam + BeltDir * 700.f - BeltUp * 40.f, 55.f);
 		break;
 	case 13:
-		Look(A0 + Fw * 620.f + Rt * 120.f + Up * 135.f + Fw * (40.f * Ts), A0 + Rt * 150.f + Up * 210.f, 56.f);
+		if (!Lamp) // slabé světlo od kamery, ať jsou věže vidět ve tmě
+		{
+			Lamp = NewObject<USpotLightComponent>(this); Lamp->SetupAttachment(RootComponent); Lamp->SetUsingAbsoluteLocation(true); Lamp->SetUsingAbsoluteRotation(true);
+			Lamp->SetWorldLocationAndRotation(A0 + Fw * 700.f + Up * 260.f, (A0 + Rt * 150.f + Up * 100.f - (A0 + Fw * 700.f + Up * 260.f)).Rotation());
+			Lamp->SetIntensityUnits(ELightUnits::Candelas); Lamp->SetIntensity(160.f); Lamp->SetAttenuationRadius(1600.f); Lamp->SetOuterConeAngle(40.f); Lamp->SetLightColor(FLinearColor(0.6f, 0.7f, 1.f)); Lamp->SetCastShadows(false); Lamp->RegisterComponent();
+		}
+		Look(A0 + Fw * (560.f + 40.f * Ts) + Rt * 60.f + Up * 90.f, A0 + Rt * 160.f + Up * 190.f, 58.f);
 		break;
 	case 8:
 		if (House)
