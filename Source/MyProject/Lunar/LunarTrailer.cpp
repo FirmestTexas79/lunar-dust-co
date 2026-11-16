@@ -302,7 +302,7 @@ void ALunarTrailer::TickShot(float Ts)
 		const float Tk = Ts - 2.6f;
 		PuffT -= 1.f / 30.f;
 		if (PuffT <= 0.f) { PuffT = 0.3f; Dust(Surf(KneelAt + Fw * 62.f + Rt * 14.f), 4, 0.25f); }
-		Look(KneelAt + Rt * (330.f - 30.f * Tk) + Fw * 70.f + Up * 85.f, KneelAt + Fw * 40.f + Up * 55.f, 40.f);
+		Look(KneelAt + Rt * (430.f - 40.f * Tk) + Fw * 160.f + Up * 120.f, KneelAt + Fw * 30.f + Up * 50.f, 55.f);
 		break;
 	}
 	case 3:
