@@ -567,18 +567,20 @@ void ALunarHUD::DrawHUD()
 		float BH = 0.f;
 		if (T >= TBanner)
 		{
-			if (UTexture2D* B = UiTex(TEXT("title_banner")))
+			UTexture2D* B = UiTex(TEXT("menu_bg"));   // snímek z enginu (lunar.trailer menubg), záložně starý banner
+			if (!B) { B = UiTex(TEXT("title_banner")); }
+			if (B)
 			{
 				const float Asp = static_cast<float>(B->GetSizeX()) / FMath::Max(1, B->GetSizeY());
 				const float BW = FMath::Max(VW, 720.f * Asp);                                                 // přes celou obrazovku (přebytek se ořízne)
 				BH = BW / Asp;
-				const float BX = 0.f, BY = (720.f - BH) * 0.5f;                                             // ořezává se zprava, nadpis vlevo zůstane celý
+				const float BX = VW - BW, BY = (720.f - BH) * 0.5f;                                         // ořezává se zleva (scéna je vpravo)
 				const float On = FMath::Clamp(static_cast<float>(T - TBanner) / 0.32f, 0.f, 1.f);       // CRT zapnutí: svislé rozevření ze svítící čáry
 				const float Kh = FMath::Max(0.012f, On * On);
 				const float Glitch = (T > TFlick && T < TFlick + 0.35) ? 1.f : 0.f;                          // druhé problesknutí
 				const float Off = Glitch * FMath::FRandRange(-18.f, 18.f);
 				const float Lum = 0.95f + 0.05f * FMath::FRand() - Glitch * FMath::FRandRange(0.f, 0.5f);
-				DrawTexture(B, (BX + Off) * S, (BY + BH * 0.5f * (1.f - Kh)) * S, BW * S, BH * Kh * S, 0.f, 0.f, 1.f, 1.f, FLinearColor(Lum, Lum * 0.88f, Lum * 0.7f));   // jako na jantarovém monitoru
+				DrawTexture(B, (BX + Off) * S, (BY + BH * 0.5f * (1.f - Kh)) * S, BW * S, BH * Kh * S, 0.f, 0.f, 1.f, 1.f, FLinearColor(Lum, Lum, Lum));
 				if (On < 1.f) { Rect(FLinearColor(1.f, 1.f, 1.f, 1.f - On), BX, BY + BH * 0.5f - 2.f - BH * 0.5f * Kh, BW, 4.f + BH * Kh); }
 				if (Glitch > 0.f)
 				{
@@ -589,29 +591,58 @@ void ALunarHUD::DrawHUD()
 		}
 		if (T >= TOptions)
 		{
-			if (MenuPage == 0) // volby vpravo dole, písmo jako nadpis hry (UI/Icons/menu_*.png z Tools/make_menu_labels.py)
+			// karty konců a tajemství (stránka ARCHIV, MenuPage 4): zamčené s otazníkem, po najetí nápověda
+			int32 Mask = 0; GConfig->GetInt(TEXT("Lunar"), TEXT("Ach"), Mask, GGameUserSettingsIni);
+			struct FCard { int32 Ach; const TCHAR* Hint; };
+			static const FCard Ends[6] = { { 0, TEXT("Ukliď celý Měsíc a zavolej si odvoz.") }, { 3, TEXT("Něco zvoní v dálce. Nech ho přijít třikrát.") }, { 4, TEXT("Některé vzorky by se neměly jíst. Hlavně ne v noci.") }, { 6, TEXT("Rádio ti po týdnu řekne pravdu. Pak se tě na něco zeptá.") }, { 7, TEXT("Přečti, co píše do prachu. Pak ho vyfoť tam, kde je ticho.") }, { 8, TEXT("Najdi, co z nich zbylo. Kartáčkem, ne vysavačem.") } };
+			static const FCard Secr[3] = { { 1, TEXT("Tlačítko ve skříňce jede jen dolů.") }, { 2, TEXT("Na odvrácené straně je trůn.") }, { 5, TEXT("Tři kazety. Jedna svítí modře.") } };
+			int32 GotAll = 0; for (const FCard& Cd : Ends) { GotAll += (Mask & (1 << Cd.Ach)) ? 1 : 0; } for (const FCard& Cd : Secr) { GotAll += (Mask & (1 << Cd.Ach)) ? 1 : 0; }
+			const float Fade = FMath::Clamp(static_cast<float>(T - TOptions) / 0.35f, 0.f, 1.f);
+			auto Diamond = [&](float Cx, float Cy, int32 R, const FLinearColor& C) { for (int32 K = 0; K <= R; ++K) { Rect(C, Cx - K, Cy - R + K, 2 * K + 1, 1); Rect(C, Cx - K, Cy + R - K, 2 * K + 1, 1); } };
+			if (MenuPage == 0) // styl QD: logo v kostěném rámu vlevo nahoře, volby pod ním, ARCHIV jako ikona vlevo dole, scéna vpravo
 			{
-				// volby vpravo jako terminál: čísla 1-4, šipky a Enter, myš; vybraná řádka inverzně
+				// ztmavení levé části (čitelnost přes obrázek)
+				for (int32 K = 0; K < 24; ++K) { Rect(FLinearColor(0.f, 0.f, 0.f, 0.6f * (1.f - K / 24.f) * Fade), K * 22.f, 0.f, 22.f, 720.f); }
+				// logo
+				{
+					const FString L = TEXT("THE LAST SWEEP"), Sub = TEXT("LUNAR DUST CO.  •  SMĚNA 212");
+					const float LX = 56.f, LY = 58.f, Tw = HoloTextW(L, 2.3f), Pw = Tw + 96.f, Ph = 132.f;
+					const FLinearColor B(QBone.R, QBone.G, QBone.B, 0.95f * Fade), Bd(QBone.R, QBone.G, QBone.B, 0.35f * Fade);
+					Rect(FLinearColor(0.f, 0.f, 0.f, 0.5f * Fade), LX, LY, Pw, Ph);
+					Rect(B, LX, LY, Pw, 2.f); Rect(B, LX, LY + Ph - 2.f, Pw, 2.f); Rect(B, LX, LY, 2.f, Ph); Rect(B, LX + Pw - 2.f, LY, 2.f, Ph);
+					Rect(Bd, LX + 6.f, LY + 6.f, Pw - 12.f, 1.f); Rect(Bd, LX + 6.f, LY + Ph - 7.f, Pw - 12.f, 1.f); Rect(Bd, LX + 6.f, LY + 6.f, 1.f, Ph - 12.f); Rect(Bd, LX + Pw - 7.f, LY + 6.f, 1.f, Ph - 12.f);
+					QCorners(B, LX, LY, Pw, Ph, 10.f);
+					Diamond(LX + Pw * 0.5f, LY, 5, B);
+					HoloText(L, LX + 48.f, LY + 14.f, FLinearColor(0.93f, 0.88f, 0.74f, Fade), 2.3f);
+					Rect(Bd, LX + 30.f, LY + Ph - 40.f, Pw - 60.f, 1.f);
+					Text(Sub, LX + (Pw - MTextW(Sub, 0.6f)) * 0.5f, LY + Ph - 33.f, FLinearColor(Orange.R, Orange.G, Orange.B, 0.9f * Fade), 0.6f);
+				}
+				// volby
 				static const TCHAR* const Labels[4] = { TEXT("HRÁT"), TEXT("NASTAVENÍ"), TEXT("TITULKY"), TEXT("VYPNOUT") };
 				static int32 MSel = 0;
-				const float Fade = FMath::Clamp(static_cast<float>(T - TOptions) / 0.25f, 0.f, 1.f);
-				const float OX = VW - 380.f, OY = 720.f - 330.f, OW = 330.f, OH = 270.f;
-				Shadow(OX, OY, OW, OH); Box(Panel, OX, OY, OW, OH, 14.f);
-				Text(FString(TEXT("> HLAVNÍ NABÍDKA")) + (FMath::Fmod(Now, 1.0) < 0.5 ? TEXT("_") : TEXT(" ")), OX + 22.f, OY + 16.f, FLinearColor(MAm.R, MAm.G, MAm.B, Fade), 0.8f);
-				Rect(MDim, OX + 22.f, OY + 52.f, OW - 44.f, 2.f);
+				const float OX = 56.f, OY = 238.f, OW = 330.f, OH = 236.f;
+				Box(Panel, OX, OY, OW, OH, 14.f);
+				Text(TEXT("HLAVNÍ NABÍDKA"), OX + 26.f, OY + 16.f, FLinearColor(Orange.R, Orange.G, Orange.B, Fade), 0.7f);
+				Rect(QBoneDim, OX + 22.f, OY + 44.f, OW - 44.f, 1.f);
 				if (PC->WasInputKeyJustPressed(EKeys::Down) || PC->WasInputKeyJustPressed(EKeys::S)) { MSel = (MSel + 1) % 4; }
 				if (PC->WasInputKeyJustPressed(EKeys::Up) || PC->WasInputKeyJustPressed(EKeys::W)) { MSel = (MSel + 3) % 4; }
 				int32 Pick = -1;
 				static const FKey NumK[4] = { EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four };
 				for (int32 I = 0; I < 4; ++I)
 				{
-					const float Y = OY + 66.f + I * 48.f;
-					const bool bHover = MX >= OX * S && MX <= (OX + OW) * S && MY >= Y * S && MY <= (Y + 42.f) * S;
+					const float Y = OY + 56.f + I * 42.f;
+					const bool bHover = MX >= OX * S && MX <= (OX + OW) * S && MY >= Y * S && MY <= (Y + 38.f) * S;
 					if (bHover && (FMath::Abs(MX - LastMX) + FMath::Abs(MY - LastMY)) > 0.5f) { MSel = I; }
 					if (bHover && bClick) { Pick = I; }
 					if (PC->WasInputKeyJustPressed(NumK[I])) { Pick = I; }
-					if (MSel == I) { Rect(FLinearColor(MAm.R, MAm.G, MAm.B, 0.85f * Fade), OX + 16.f, Y, OW - 32.f, 42.f); }
-					Text(FString::Printf(TEXT("%d   %s"), I + 1, Labels[I]), OX + 30.f, Y + 6.f, MSel == I ? FLinearColor(0.02f, 0.015f, 0.01f, Fade) : FLinearColor(MPh.R, MPh.G, MPh.B, Fade), 0.85f);
+					if (MSel == I) // vybraná: zlatý pruh s kosočtvercem a linkou
+					{
+						Rect(FLinearColor(Orange.R, Orange.G, Orange.B, 0.16f * Fade), OX + 16.f, Y, OW - 32.f, 38.f);
+						Rect(FLinearColor(Orange.R, Orange.G, Orange.B, 0.9f * Fade), OX + 16.f, Y, 3.f, 38.f);
+						Diamond(OX + 34.f, Y + 19.f, 5, FLinearColor(Orange.R, Orange.G, Orange.B, Fade));
+					}
+					Text(Labels[I], OX + 52.f, Y + 7.f, MSel == I ? FLinearColor(0.97f, 0.92f, 0.8f, Fade) : FLinearColor(Dim.R, Dim.G, Dim.B, Fade), 0.82f);
+					Text(FString::Printf(TEXT("%d"), I + 1), OX + OW - 44.f, Y + 9.f, FLinearColor(QBone.R, QBone.G, QBone.B, 0.35f * Fade), 0.6f);
 				}
 				LastMX = MX; LastMY = MY;
 				if (PC->WasInputKeyJustPressed(EKeys::Enter) && T > TOptions + 0.3) { Pick = MSel; }
@@ -620,32 +651,7 @@ void ALunarHUD::DrawHUD()
 				else if (Pick == 1) { MenuPage = 2; }
 				else if (Pick == 2) { MenuPage = 3; MenuT0 = Now - TOptions; }
 				else if (Pick == 3) { Quit(); }
-				{ // stavový řádek dole
-					const FDateTime Tm = FDateTime::Now();
-					Text(FString::Printf(TEXT("SPOJENÍ: SLABÉ    TEPLOTA: -173 °C    SMĚNA 212    %02d:%02d"), Tm.GetHour(), Tm.GetMinute()), VW - 620.f, 720.f - 40.f, FLinearColor(MDim.R, MDim.G, MDim.B, Fade), 0.55f);
-				}
-				// konce a tajemství vlevo dole: zamčené karty s otazníkem, po najetí myší nápověda (hráč ví, že je co hledat)
-				int32 Mask = 0; GConfig->GetInt(TEXT("Lunar"), TEXT("Ach"), Mask, GGameUserSettingsIni);
-				struct FCard { int32 Ach; const TCHAR* Hint; };
-				static const FCard Ends[6] = { { 0, TEXT("Ukliď celý Měsíc a zavolej si odvoz.") }, { 3, TEXT("Něco zvoní v dálce. Nech ho přijít třikrát.") }, { 4, TEXT("Některé vzorky by se neměly jíst. Hlavně ne v noci.") }, { 6, TEXT("Rádio ti po týdnu řekne pravdu. Pak se tě na něco zeptá.") }, { 7, TEXT("Přečti, co píše do prachu. Pak ho vyfoť tam, kde je ticho.") }, { 8, TEXT("Najdi, co z nich zbylo. Kartáčkem, ne vysavačem.") } };
-				static const FCard Secr[3] = { { 1, TEXT("Tlačítko ve skříňce jede jen dolů.") }, { 2, TEXT("Na odvrácené straně je trůn.") }, { 5, TEXT("Tři kazety. Jedna svítí modře.") } };
-				const FString* HintOut = nullptr; FString HintStr;
-				auto CardRow = [&](const TCHAR* Title, const FCard* Cs, float Y, int32 Cn)
-				{
-					int32 Got = 0; for (int32 K = 0; K < Cn; ++K) { Got += (Mask & (1 << Cs[K].Ach)) ? 1 : 0; }
-					Rect(FLinearColor(0.f, 0.f, 0.f, 0.55f * Fade), 48.f, Y - 6.f, 24.f + Cn * 74.f, 106.f); // tmavý podklad, ať je to čitelné přes obrázek
-					Text(FString::Printf(TEXT("%s  %d / %d"), Title, Got, Cn), 60.f, Y, FLinearColor(1.f, 0.6f, 0.2f, Fade), 0.95f);
-					for (int32 K = 0; K < Cn; ++K)
-					{
-						const bool bOwn = (Mask & (1 << Cs[K].Ach)) != 0;
-						const float X = 60.f + K * 74.f, Yc = Y + 34.f;
-						Rect(FLinearColor(0.f, 0.f, 0.f, 0.7f * Fade), X - 2.f, Yc - 2.f, 68.f, 68.f);
-						if (bOwn) { if (UTexture2D* Tx = UiTex(GAchIcon[Cs[K].Ach])) { DrawTexture(Tx, X * S, Yc * S, 64.f * S, 64.f * S, 0.f, 0.f, 1.f, 1.f, FLinearColor(1, 1, 1, Fade)); } }
-						else { Rect(FLinearColor(0.06f, 0.06f, 0.08f, Fade), X, Yc, 64.f, 64.f); Text(TEXT("?"), X + 24.f, Yc + 12.f, FLinearColor(0.4f, 0.38f, 0.36f, Fade), 1.1f); }
-						if (MX >= X * S && MX <= (X + 64.f) * S && MY >= Yc * S && MY <= (Yc + 64.f) * S) { HintStr = bOwn ? FString(GAchName[Cs[K].Ach]) : FString(Cs[K].Hint); HintOut = &HintStr; }
-					}
-				};
-				if (ALunarDayOne::Unlocked() && Button(48.f, 720.f - 362.f, 320.f, 44.f, TEXT("DEN 1  /  O 212 DNÍ DŘÍV"), true, FLinearColor(1.f, 0.35f, 0.15f))) // kapitola po kterémkoli konci
+				if (ALunarDayOne::Unlocked() && Button(OX, OY + OH + 16.f, OW, 40.f, TEXT("DEN 1  /  O 212 DNÍ DŘÍV"), true, Red)) // kapitola po kterémkoli konci
 				{
 					ALunarDayOne::bPending = true;
 					Eco->DeleteSlot(7); Eco->PlaySlot(7);
@@ -654,10 +660,55 @@ void ALunarHUD::DrawHUD()
 					CloseMenus();
 					return;
 				}
-				CardRow(TEXT("KONCE"), Ends, 720.f - 300.f, 6);
-				CardRow(TEXT("TAJEMSTVÍ"), Secr, 720.f - 190.f, 3);
-				if (HintOut) { Rect(FLinearColor(0.f, 0.f, 0.f, 0.7f * Fade), 48.f, 720.f - 80.f, 520.f, 34.f); Text(*HintOut, 60.f, 720.f - 76.f, FLinearColor(0.92f, 0.88f, 0.8f, Fade), 0.7f); }
-				Scanlines(0.12f);   // celé menu jako obrazovka terminálu
+				// ARCHIV: ikona vlevo dole (konce a tajemství se otevřou po kliknutí nebo klávesou A)
+				{
+					const float AX = 56.f, AY = 720.f - 112.f, AS = 64.f;
+					const bool bHover = MX >= AX * S && MX <= (AX + AS + 190.f) * S && MY >= AY * S && MY <= (AY + AS) * S;
+					Rect(FLinearColor(QStone.R, QStone.G, QStone.B, 0.95f * Fade), AX, AY, AS, AS);
+					Frame(bHover ? FLinearColor(Orange.R, Orange.G, Orange.B, Fade) : FLinearColor(QBone.R, QBone.G, QBone.B, 0.9f * Fade), AX, AY, AS, AS);
+					int32 Shown = -1; for (const FCard& Cd : Ends) { if (Shown < 0 && (Mask & (1 << Cd.Ach))) { Shown = Cd.Ach; } }
+					if (UTexture2D* Tx = Shown >= 0 ? UiTex(GAchIcon[Shown]) : nullptr) { DrawTexture(Tx, (AX + 8.f) * S, (AY + 8.f) * S, 48.f * S, 48.f * S, 0.f, 0.f, 1.f, 1.f, FLinearColor(1, 1, 1, Fade)); }
+					else { Diamond(AX + AS * 0.5f, AY + AS * 0.5f, 16, FLinearColor(QBone.R, QBone.G, QBone.B, 0.5f * Fade)); Diamond(AX + AS * 0.5f, AY + AS * 0.5f, 9, FLinearColor(QStone.R, QStone.G, QStone.B, Fade)); }
+					Text(TEXT("ARCHIV"), AX + AS + 16.f, AY + 8.f, bHover ? FLinearColor(Orange.R, Orange.G, Orange.B, Fade) : FLinearColor(0.93f, 0.88f, 0.74f, Fade), 0.8f);
+					Text(FString::Printf(TEXT("konce a tajemství  %d / 9"), GotAll), AX + AS + 16.f, AY + 38.f, FLinearColor(Dim.R, Dim.G, Dim.B, Fade), 0.55f);
+					if ((bHover && bClick) || PC->WasInputKeyJustPressed(EKeys::A)) { LunarAudio::Play2D(this, TEXT("SFX_Clunk"), 0.3f, 2.f); MenuPage = 4; }
+				}
+				{ // stavový řádek vpravo dole
+					const FDateTime Tm = FDateTime::Now();
+					const FString St = FString::Printf(TEXT("SPOJENÍ: SLABÉ   •   -173 °C   •   %02d:%02d"), Tm.GetHour(), Tm.GetMinute());
+					Text(St, VW - 48.f - MTextW(St, 0.55f), 720.f - 40.f, FLinearColor(QBone.R, QBone.G, QBone.B, 0.55f * Fade), 0.55f);
+				}
+			}
+			else if (MenuPage == 4) // ARCHIV: konce a tajemství v okně QD
+			{
+				DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.55f), 0, 0, Canvas->SizeX, Canvas->SizeY);
+				const float PW = 640.f, PH = 440.f, PX = (VW - PW) * 0.5f, PY = 120.f;
+				Box(Panel, PX, PY, PW, PH, 14.f);
+				Text(TEXT("ARCHIV ZAMETAČE"), PX + 28.f, PY + 20.f, Orange, 0.85f);
+				Text(FString::Printf(TEXT("%d / 9"), GotAll), PX + PW - 28.f - MTextW(TEXT("0 / 9"), 0.7f), PY + 24.f, Dim, 0.7f);
+				Rect(QBoneDim, PX + 24.f, PY + 56.f, PW - 48.f, 1.f);
+				FString HintStr;
+				auto CardRow = [&](const TCHAR* Title, const FCard* Cs, float Y, int32 Cn)
+				{
+					int32 Got = 0; for (int32 K = 0; K < Cn; ++K) { Got += (Mask & (1 << Cs[K].Ach)) ? 1 : 0; }
+					Text(FString::Printf(TEXT("%s   %d / %d"), Title, Got, Cn), PX + 32.f, Y, Light, 0.75f);
+					for (int32 K = 0; K < Cn; ++K)
+					{
+						const bool bOwn = (Mask & (1 << Cs[K].Ach)) != 0;
+						const float X = PX + 32.f + K * 96.f, Yc = Y + 32.f;
+						const bool bHover = MX >= X * S && MX <= (X + 80.f) * S && MY >= Yc * S && MY <= (Yc + 80.f) * S;
+						Rect(FLinearColor(0.01f, 0.01f, 0.008f, 0.95f), X, Yc, 80.f, 80.f);
+						Frame(bHover ? Orange : (bOwn ? QBone : QBoneDim), X, Yc, 80.f, 80.f);
+						if (bOwn) { if (UTexture2D* Tx = UiTex(GAchIcon[Cs[K].Ach])) { DrawTexture(Tx, (X + 8.f) * S, (Yc + 8.f) * S, 64.f * S, 64.f * S, 0.f, 0.f, 1.f, 1.f, FLinearColor::White); } }
+						else { Text(TEXT("?"), X + 31.f, Yc + 20.f, FLinearColor(0.42f, 0.4f, 0.36f), 1.1f); }
+						if (bHover) { HintStr = bOwn ? FString(GAchName[Cs[K].Ach]) : FString(Cs[K].Hint); }
+					}
+				};
+				CardRow(TEXT("KONCE"), Ends, PY + 76.f, 6);
+				CardRow(TEXT("TAJEMSTVÍ"), Secr, PY + 210.f, 3);
+				Rect(QBoneDim, PX + 24.f, PY + PH - 92.f, PW - 48.f, 1.f);
+				Text(HintStr.IsEmpty() ? FString(TEXT("Najeď myší na kartu: nápověda, kde hledat.")) : HintStr, PX + 32.f, PY + PH - 78.f, HintStr.IsEmpty() ? Dim : Light, 0.65f);
+				if (Button(PX + PW - 168.f, PY + PH - 50.f, 140.f, 36.f, TEXT("ZPĚT"), true, Orange) || PC->WasInputKeyJustPressed(EKeys::Escape) || PC->WasInputKeyJustPressed(EKeys::BackSpace) || PC->WasInputKeyJustPressed(EKeys::A)) { MenuPage = 0; }
 			}
 			else if (MenuPage == 1)
 			{
@@ -706,7 +757,7 @@ void ALunarHUD::DrawHUD()
 				if (Button(VW - 176.f, 660.f, 136, 40, TEXT("ZPĚT"), true, Orange) || PC->WasInputKeyJustPressed(EKeys::Escape) || PC->WasInputKeyJustPressed(EKeys::BackSpace)) { MenuPage = 0; }
 			}
 		}
-		Scanlines(0.22f);
+		Scanlines(0.07f);   // QD: jen jemné řádky
 		return;
 	}
 	if (!bFovApplied && PC->GetPawn()) { bFovApplied = true; LunarSettings::ApplyNextFrame(GetWorld()); }
