@@ -14,3 +14,6 @@
 
 # ikony HUD: malé PNG přímo v gitu (bez LFS), generuje Tools/make_ui_icons.py
 UI/Icons/*.png -filter -diff -merge binary
+
+# web hry (Vercel): obrázky přímo v gitu, bez LFS
+web/** -filter -diff -merge binary
