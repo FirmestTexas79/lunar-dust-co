@@ -121,7 +121,7 @@ void ALunarVault::Build(ALunarPlanet* Pl)
 	}
 	CoreLight = Light(Rings[4], FVector(80.f, 0.f, 0.f), FLinearColor(0.2f, 0.5f, 1.f), 0.f, 900.f);
 	Book = Mk(Chamber, TEXT("Vault_Book"), false); Book->SetRelativeLocationAndRotation(VBook, FRotator(0.f, 0.f, 0.f));
-	Cover = Mk(Book, TEXT("Vault_BookCover"), false); Cover->SetRelativeLocation(FVector(0.f, -16.f, 10.5f));   // pant na hřbetu, deska leží na listech (dřív ležela vedle a pod nimi)
+	Cover = Mk(Book, TEXT("Vault_BookCover"), false); Cover->SetRelativeLocation(FVector(0.f, 17.f, 11.f));   // pant na hřbetu (FBX má Y otočené), deska leží NA listech; dřív byla ve výšce 2,4 cm uvnitř listů
 	RiftRoot = NewObject<USceneComponent>(this); RiftRoot->SetupAttachment(Chamber); RiftRoot->SetRelativeLocation(VRift); RiftRoot->RegisterComponent();
 	Rift = Mk(RiftRoot, TEXT("Vault_Rift"), false); Rift->SetRelativeScale3D(FVector(1.05f));
 	static const FVector EyeAt[11] = { FVector(42.f, 0.f, 30.f), FVector(34.f, 42.f, 118.f), FVector(32.f, -40.f, 92.f), FVector(30.f, -30.f, -88.f), FVector(32.f, 44.f, -40.f), FVector(26.f, 18.f, 188.f), FVector(28.f, -8.f, -160.f),
@@ -336,7 +336,7 @@ void ALunarVault::Tick(float Dt)
 	else if (Phase > 0)
 	{
 		PT += Dt;
-		if (Phase == 1) { Cover->SetRelativeRotation(FQuat(FVector::ForwardVector, PI * Ease(PT / 1.2f)).Rotator()); /* nahoru přes hřbet, ne dolů do stolku */ if (PT > 1.3f) { Phase = 2; PT = 0.f; LunarAudio::Play2D(this, TEXT("SFX_Amb_Whisper"), 0.6f, 0.8f); } }
+		if (Phase == 1) { Cover->SetRelativeRotation(FQuat(FVector::ForwardVector, -PI * Ease(PT / 1.2f)).Rotator()); /* nahoru přes hřbet, ne dolů do stolku */ if (PT > 1.3f) { Phase = 2; PT = 0.f; LunarAudio::Play2D(this, TEXT("SFX_Amb_Whisper"), 0.6f, 0.8f); } }
 		else if (Phase == 2) { if ((PT > 2.f && bE) || PT > (bTest ? 3.f : 14.f)) { Phase = 3; PT = 0.f; RiftRoot->SetVisibility(true, true); Face(L2W(VRift, true), -14.f); LunarAudio::Play2D(this, TEXT("SFX_Cine_Crack"), 1.f, 0.6f); LunarAudio::SetOn(Void, true, 1.f); } }
 		else if (Phase == 3) { if (PT > 3.f) { Phase = 4; PT = 0.f; Line = 0; LineT = 0.f; LunarAudio::Play2D(this, TEXT("SFX_Amb_Whisper"), 0.9f, 0.5f); } }
 		else if (Phase == 4)
