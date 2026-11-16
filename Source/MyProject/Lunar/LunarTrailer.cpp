@@ -245,7 +245,7 @@ void ALunarTrailer::StartShot(int32 S)
 		Lamp->SetIntensityUnits(ELightUnits::Candelas); Lamp->SetIntensity(900.f); Lamp->SetAttenuationRadius(1200.f); Lamp->SetOuterConeAngle(30.f); Lamp->SetInnerConeAngle(12.f);
 		Lamp->SetLightColor(FLinearColor(0.7f, 0.82f, 1.f)); Lamp->SetCastShadows(false); Lamp->RegisterComponent();
 		const FVector Far = A0 + Fw * 220000.f;
-		if (ALunarLeviathan* Lv = ALunarLeviathan::Get(W)) { Lv->TrailerPath(Far + Rt * 160000.f + Up * 14000.f, Far + Up * 30000.f, Far - Rt * 160000.f + Up * 22000.f, Up); }
+		if (ALunarLeviathan* Lv = ALunarLeviathan::Get(W)) { Lv->TrailerPath(Far + Rt * 160000.f + Up * 26000.f, Far + Up * 44000.f, Far - Rt * 160000.f + Up * 34000.f, Up); }
 		UE_LOG(LogTemp, Display, TEXT("Lunar: trailer leviathan %s A0r=%.0f surfr=%.0f Up=%s Fw=%s astro=%s"), ALunarLeviathan::Get(W) ? TEXT("ok") : TEXT("MISSING"), (A0 - Pl->Center()).Size(), (Surf(A0 + Fw * 480.f) - Pl->Center()).Size(), *Up.ToString(), *Fw.ToString(), *A->GetActorLocation().ToString());
 		break;
 	}
@@ -366,7 +366,7 @@ void ALunarTrailer::TickShot(float Ts)
 	{
 		A->SetGait(0.f, 0.f);
 		const float E = TrEase(K);   // pomalý jízdní nájezd zespodu a náklon vzhůru k obloze (logo nad Zemí)
-		Look(A0 - Fw * (160.f - 260.f * E) + Up * (28.f + 60.f * E) + Rt * (70.f * (1.f - E)), A0 + Fw * 480.f + Up * (125.f + 80.f * E), FMath::Lerp(44.f, 36.f, E));
+		Look(A0 - Fw * (180.f - 110.f * E) + Up * (28.f + 40.f * E) + Rt * (70.f * (1.f - E)), A0 + Fw * 480.f + Up * (125.f + 60.f * E), FMath::Lerp(44.f, 40.f, E));
 		if (ALunarLeviathan* Lv = ALunarLeviathan::Get(W)) { Lv->TrailerAt(FMath::Lerp(25.f, 55.f, K)); ALunarLeviathan::SunShade = 1.f; }   // jinak zastíní slunce a povrch zčerná
 		break;
 	}
