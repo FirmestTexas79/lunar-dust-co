@@ -10,9 +10,11 @@
 ![Platforma](https://img.shields.io/badge/platforma-PC%20(Windows)-1f6feb)
 ![Žánr](https://img.shields.io/badge/%C5%BE%C3%A1nr-inkrementální%20%C3%BAklid-ff7a14)
 ![Pohled](https://img.shields.io/badge/pohled-z%20první%20osoby-555)
-![Stav](https://img.shields.io/badge/stav-ve%20v%C3%BDvoji-yellow)
+![Stav](https://img.shields.io/badge/stav-hotovo-2ea043)
 
 *pracovní název v kódu: Lunar Dust Co.*
+
+### [🌐 Web hry, trailer a stažení](https://the-last-sweep.vercel.app/)
 
 </div>
 
@@ -36,6 +38,14 @@ Co začne jako klidné čištění, se časem změní na továrnu. A když je uk
 <td align="center"><sub>Pásy, tankery a prachový kontejner</sub></td>
 </tr>
 </table>
+
+## Jak hrát
+
+1. Na webu [the-last-sweep.vercel.app](https://the-last-sweep.vercel.app/) klikni na **Stáhnout zdarma** (`TheLastSweep.zip`, asi 540 MB).
+2. Rozbal a spusť `TheLastSweep/MyProject.exe`. Unreal ani Visual Studio nejsou potřeba.
+3. Windows SmartScreen může varovat, protože hra není podepsaná: **Další informace → Přesto spustit**.
+
+Požadavky: Windows 10/11 64 bit, grafika s DirectX 12.
 
 ## Hlavní rysy
 
@@ -86,14 +96,15 @@ Co začne jako klidné čištění, se časem změní na továrnu. A když je uk
 
 | | |
 |---|---|
-| **Vývojáři** | tříčlenný tým studentů UHK |
+| **Tým** | Samuel Matasovský (Head Director: návrh, programování, modely, zvuk, trailer, web), Dominik Petráš (testování a zpětná vazba), Tomáš Etrich (ověření buildu a živá ukázka) |
 | **Předmět** | Teorie počítačových her, Univerzita Hradec Králové |
 | **Engine** | Unreal Engine 5.8.3, logika v C++ |
 | **Platforma** | PC, Windows 10 / 11 (64 bit) |
 | **Žánr** | inkrementální úklidová hra z první osoby |
 | **Styl** | stylizovaný low poly, jedna sdílená paleta, modely z Blenderu |
 | **Jazyk** | čeština |
-| **Termín odevzdání** | kolem 7. 12. 2026 |
+| **Obhajoba** | 7. 12. 2026 |
+| **Web** | [the-last-sweep.vercel.app](https://the-last-sweep.vercel.app/) |
 
 ## Hlavní hrdina
 
@@ -196,11 +207,11 @@ přes Curve to Mesh, vše jako jeden model `SM_BaseGreebles`). FBX jdou přes Gi
 
 ## Dokumentace
 
-Návrhový dokument (GDD), teoretická analýza, technická dokumentace a testování jsou publikované jako dokumenty
-v claude.ai (zdroj pro odevzdání), aktuální k 6. 11. 2026. Návod na Niagara efekt je v `Docs/NS_VacuumDust-navod.md`.
+Kompletní dokumentace projektu (návrh, čas, mechaniky, ovládání, výsledky testování, známé chyby) je odevzdaná jako PDF
+v systému Oliva. Web hry je ve větvi `web` a nasazený na [the-last-sweep.vercel.app](https://the-last-sweep.vercel.app/).
+Návod na Niagara efekt je v `Docs/NS_VacuumDust-navod.md`.
 
 ## Pravidla práce
 
 - Git LFS pro assety, `main` musí jít vždy otevřít a sestavit, funkce se vyvíjejí ve větvích `feature/…`.
 - Pojmenování assetů: `SM_`, `T_`, `M_`, `BP_`, `NS_`.
-- Modely jsou náhradní, finální musí být vlastní práce autora.
