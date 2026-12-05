@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="Docs/img/header.png" alt="THE LAST SWEEP" width="100%">
+<img src="Docs/img/header.jpg" alt="THE LAST SWEEP" width="100%">
 
 # THE LAST SWEEP
 
@@ -30,12 +30,12 @@ Co začne jako klidné čištění, se časem změní na továrnu. A když je uk
 
 <table>
 <tr>
-<td width="50%"><img src="Docs/img/shot_base.png" alt="Základna a garáž"></td>
-<td width="50%"><img src="Docs/img/shot_belt.png" alt="Pás, kontejner a lis"></td>
+<td width="50%"><img src="Docs/img/shot_base.jpg" alt="Hala základny"></td>
+<td width="50%"><img src="Docs/img/shot_zones.jpg" alt="Měsíc a zóny prachu"></td>
 </tr>
 <tr>
-<td align="center"><sub>Základna na pólu: hala, obchod s nástroji, garáž</sub></td>
-<td align="center"><sub>Pásy, tankery a prachový kontejner</sub></td>
+<td align="center"><sub>Hala základny: kužel světla z kopule, skříně a stanice</sub></td>
+<td align="center"><sub>Celý Měsíc: 1 984 zón prachu a jeden zametač</sub></td>
 </tr>
 </table>
 
@@ -77,18 +77,26 @@ Požadavky: Windows 10/11 64 bit, grafika s DirectX 12.
 
 <table>
 <tr>
-<td width="50%"><img src="Docs/img/shot_zone.png" alt="Dokončená zóna"></td>
-<td width="50%"><img src="Docs/img/shot_finale.png" alt="Konec hry"></td>
+<td width="50%"><img src="Docs/img/shot_vehicle.jpg" alt="Pásový sběrač Krtek"></td>
+<td width="50%"><img src="Docs/img/shot_night.jpg" alt="Pavouk v noci"></td>
 </tr>
 <tr>
-<td align="center"><sub>Dokončená zóna se rozsvítí a vyplatí odměnu</sub></td>
-<td align="center"><sub>Závěr hry v estetice PS1 a VHS</sub></td>
+<td align="center"><sub>Těžký pásový sběrač TS-9 „Krtek“</sub></td>
+<td align="center"><sub>Noc: pavouci loví</sub></td>
 </tr>
 <tr>
-<td colspan="2"><img src="Docs/img/shot_cellar.png" alt="Sklep"></td>
+<td width="50%"><img src="Docs/img/shot_nest.jpg" alt="Pavoučí hnízdo"></td>
+<td width="50%"><img src="Docs/img/shot_silos.jpg" alt="Prachové kontejnery"></td>
 </tr>
 <tr>
-<td colspan="2" align="center"><sub>Pod základnou: žádná kosmetika, jen pár pixelů a hodně prachu</sub></td>
+<td align="center"><sub>Pavoučí hnízdo Snovačů</sub></td>
+<td align="center"><sub>Řada prachových kontejnerů</sub></td>
+</tr>
+<tr>
+<td colspan="2"><img src="Docs/img/shot_capsule.jpg" alt="Kapsle 7 a Země"></td>
+</tr>
+<tr>
+<td colspan="2" align="center"><sub>Kapsle 7 a Země nad obzorem</sub></td>
 </tr>
 </table>
 
@@ -108,7 +116,7 @@ Požadavky: Windows 10/11 64 bit, grafika s DirectX 12.
 
 ## Hlavní hrdina
 
-<img src="Docs/img/astronaut.png" alt="Astronaut" align="right" width="200">
+<img src="Docs/img/astronaut.jpg" alt="Astronaut" align="right" width="200">
 
 Hranatý bílý skafandr, přilba s oranžovým rámem a tmavým průhledem, šedý panel na hrudi a anténa na zádech.
 Z první osoby ho vidíš jen jako stín a ruce, třetí osobu zapneš klávesou **V**.
