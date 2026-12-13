@@ -43,6 +43,13 @@ public:
 	/** Plátno pro cizí překryvy (konec hry, sklep): AHUD::Canvas je chráněné. */
 	class UCanvas* GetCv() const { return Canvas; }
 
+	// ---------- rozložení hledí (od 13. 12., po testování ve třídě: „nahňahňané, překrývá se“) ----------
+	// levý horní sloupec: úkol (nápověda), zakázka, hlášení, protokol pod sebou; kdo kreslí, vezme si místo přes TakeLeft
+	float LeftY = 24.f;
+	float TakeLeft(float H) { const float Y = LeftY; LeftY += H + 12.f; return Y; }
+	static constexpr float LeftX = 24.f, LeftW = 380.f;
+	double HintsT0 = -1.0;       // kdy začala hra (ovládání vpravo jen první minutu, pak F1)
+	bool bHints = false;         // F1: ovládání ukázat / schovat
 	int32 Tab = 0;	// shop tab: 0-2 skill tree branches, 3 zones
 	FName Selected;	// skill tree node shown in the description panel
 	float ShownIncome = 0.f, ShownLimit = 0.f; // smoothed numbers in the credits panel

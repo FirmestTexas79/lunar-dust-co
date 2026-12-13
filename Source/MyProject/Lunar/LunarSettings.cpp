@@ -98,6 +98,7 @@ namespace LunarSettings
 				{
 					C->SetFieldOfView(V.Fov);
 					C->PostProcessSettings.bOverride_AutoExposureBias = true; C->PostProcessSettings.AutoExposureBias = V.Bright;   // jas
+					C->PostProcessSettings.bOverride_AutoExposureMinBrightness = true; C->PostProcessSettings.AutoExposureMinBrightness = LunarSettings::NightMinEV;   // noc: oko se nepřizpůsobí tmě úplně, jinak baterka přepálí obraz
 					C->PostProcessSettings.WeightedBlendables.Array.Reset();             // retro filtr: jediný blendable na kameře hráče
 					static UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_RetroPP.M_RetroPP"));
 					static UMaterialParameterCollection* Mpc = LoadObject<UMaterialParameterCollection>(nullptr, TEXT("/Game/Materials/MPC_Lunar.MPC_Lunar"));

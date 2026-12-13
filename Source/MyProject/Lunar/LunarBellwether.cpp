@@ -602,7 +602,7 @@ bool ALunarBellwether::Draw(ALunarHUD* H)
 	if (Eco && Eco->bEmergency && FMath::Fmod(T, 1.f) < 0.65f)
 	{
 		const FString Tx = TEXT("NOUZOVÉ NAPÁJENÍ");
-		H->DrawText(Tx, BwRed, (SX - TW(Tx, 0.7f)) * 0.5f, 18 * S, Font, 0.7f * S);
+		H->DrawText(Tx, BwRed, (SX - TW(Tx, 0.6f)) * 0.5f, 112 * S, Font, 0.6f * S);   // pod kompasem a pruhem noci (dřív přes kompas)
 	}
 	// rušení: šum, trhání obrazu, výpadky signálu
 	if (Interf > 0.02f)

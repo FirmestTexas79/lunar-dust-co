@@ -279,7 +279,7 @@ void ALunarPower::Draw(ALunarHUD* H)
 	const bool bLow = Eco->Energy < Cap * 0.15 || Eco->BaseO2 < 1.5;
 	if (Pl->IsInBase(Me->GetActorLocation()) || bLow) // malý panel nad nádrží: elektřina a kyslík základny
 	{
-		const float X = 40.f, Y = 404.f;   // holo panel nad nádrží (720p)
+		const float X = ALunarHUD::LeftX, Y = 720.f - 24.f - 88.f - 30.f - 12.f - 52.f;   // vlevo dole nad panelem skafandru (720p)
 		const double Net = Gen - Load;
 		const bool bPwLow = Eco->bPowerOut || Eco->Energy < Cap * 0.15, bO2Low = Eco->BaseO2 < 1.5;
 		H->HoloPanel(X, Y, 250.f, 52.f, TEXT("ZÁKLADNA"), bPwLow || bO2Low ? LunarHolo::HDanger : LunarHolo::HCyan);
