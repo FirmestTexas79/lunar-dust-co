@@ -318,7 +318,7 @@ bool AMyProjectCharacter::UseStamina(float Amount)
 	return true;
 }
 
-static constexpr float FlashCd = 320.f; // baterka: dřív 900 cd, testeři hlásili přesvícený obraz zblízka
+static constexpr float FlashCd = 520.f; // baterka: dřív 900 cd, testeři hlásili přesvícený obraz zblízka
 
 void AMyProjectCharacter::TickVitals(float Dt)
 {
@@ -1421,7 +1421,7 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 		}
 		{
 			const ADayNightDirector* HDN = TActorIterator<ADayNightDirector>(GetWorld()) ? *TActorIterator<ADayNightDirector>(GetWorld()) : nullptr;
-			const float Want = (HDN && HDN->IsDark() && !bDrive && !HideSpot.IsValid()) ? 1400.f : 0.f;
+			const float Want = (HDN && HDN->IsDark() && !bDrive && !HideSpot.IsValid() && !Planet.IsValid()) ? 1400.f : 0.f;   // jen stará plochá aréna; na Měsíci svítí baterka [L] (testeři: čelovka 1400 cd v noci přepalovala obraz)
 			HeadSpot->SetIntensity(FMath::FInterpConstantTo(HeadSpot->Intensity, Want, DeltaSeconds, 1400.f));
 			HeadSpot->SetVisibility(HeadSpot->Intensity > 1.f);
 		}
