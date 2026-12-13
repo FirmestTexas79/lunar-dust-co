@@ -666,9 +666,15 @@ bool ALunarBellwether::DrawDossier(ALunarHUD* H, float SX, float SY, float Tm, c
 	static UFont* Mono = [] { UFont* O = LoadObject<UFont>(nullptr, TEXT("/Engine/EngineFonts/DroidSansMono.DroidSansMono")); if (O) { O->AddToRoot(); } return O; }();   // kořen: jinak ho GC uklidí a statický ukazatel visí // psací stroj spisu
 	if (Mono) { Font = Mono; }
 	// záznam jako ze spisu (P.R.I.S.M.A): rámeček, velký nápis, citát, údaje; vše se vypisuje, problikává a rozpadá
-	auto Line = [&](const FString& Full, float From, float X0, float Y, float Sc, const FLinearColor& Col, int32 Align, float Spacing = 0.f)
+	const float FX = SX * 0.16f, FW = SX * 0.68f, FY = SY * 0.12f, FH = SY * 0.76f;
+	auto Line = [&](const FString& Full, float From, float X0, float Y, float Sc, const FLinearColor& Col, int32 Align, float Spacing = 0.f, float MaxW = 0.f)
 	{
 		if (Tm < From || bDrop) { return; }
+		{ // celý řádek se musí vejít do rámečku (testeři: text konců přetékal přes okraj)
+			if (MaxW <= 0.f) { MaxW = FW - 48.f * S; }
+			float Fw = 0.f, Fh = 0.f; H->GetTextSize(Full, Fw, Fh, Font, Sc * S); Fw += Spacing * S * FMath::Max(Full.Len() - 1, 0);
+			if (Fw > MaxW) { const float K = MaxW / Fw; Sc *= K; Spacing *= K; }
+		}
 		const int32 Chars = FMath::Min(Full.Len(), static_cast<int32>((Tm - From) * 24.f));
 		const bool bSettled = Tm > From + Full.Len() / 24.f + 1.5f;           // dopsaný řádek se uklidní, ať jde dočíst
 		const FString Tx = BwGarble(Full.Left(Chars), bSettled ? (FMath::FRand() < 0.04f ? 0.15f : 0.f) : 0.03f + (FMath::FRand() < 0.1f ? 0.22f : 0.f));
@@ -687,7 +693,6 @@ bool ALunarBellwether::DrawDossier(ALunarHUD* H, float SX, float SY, float Tm, c
 		Put(FLinearColor(0.f, 1.f, 1.f, 0.4f * A), -3.f * S * Sc, 1.f * S);
 		Put(FLinearColor(Col.R, Col.G, Col.B, A), 0.f, 0.f);
 	};
-	const float FX = SX * 0.16f, FW = SX * 0.68f, FY = SY * 0.12f, FH = SY * 0.76f;
 	if (Tm > 1.5f && !bDrop) // rámeček spisu
 	{
 		const float Ga = FMath::Clamp((Tm - 1.5f) / 1.5f, 0.f, 1.f);
@@ -699,14 +704,14 @@ bool ALunarBellwether::DrawDossier(ALunarHUD* H, float SX, float SY, float Tm, c
 		H->DrawLine(FX + 24 * S, FY + FH * 0.78f, FX + FW - 24 * S, FY + FH * 0.78f, Lc, 1.f * S);
 	}
 	const FLinearColor Paper(0.93f, 0.9f, 0.84f), Ash(0.7f, 0.68f, 0.64f), Blood(0.85f, 0.12f, 0.08f);
-	Line(Dd.Record, 2.f, FX + 24 * S, FY + 18 * S, 0.7f, Ash, 0);
-	Line(Dd.Status, 2.4f, FX + FW - 24 * S, FY + 18 * S, 0.7f, Blood, 2);
+	Line(Dd.Record, 2.f, FX + 24 * S, FY + 18 * S, 0.7f, Ash, 0, 0.f, FW * 0.55f);
+	Line(Dd.Status, 2.4f, FX + FW - 24 * S, FY + 18 * S, 0.7f, Blood, 2, 0.f, FW * 0.35f);
 	Line(Dd.Big, 3.2f, SX * 0.5f, FY + FH * 0.13f, 3.4f, Paper, 1, 18.f);
 	Line(Dd.L1, 5.5f, SX * 0.5f, FY + FH * 0.43f, 1.6f, Paper, 1);
 	Line(Dd.L2, 8.f, SX * 0.5f, FY + FH * 0.55f, 1.25f, Ash, 1);
 	Line(Dd.L3, 9.2f, SX * 0.5f, FY + FH * 0.63f, 1.25f, Ash, 1);
-	Line(Dd.Footer, 12.f, FX + 24 * S, FY + FH * 0.83f, 0.7f, Ash, 0);
-	Line(TEXT("SKRYTÝ KONEC"), 13.f, FX + FW - 24 * S, FY + FH * 0.83f, 0.9f, Blood, 2, 4.f);
+	Line(Dd.Footer, 12.f, FX + 24 * S, FY + FH * 0.83f, 0.7f, Ash, 0, 0.f, FW * 0.6f);
+	Line(TEXT("SKRYTÝ KONEC"), 13.f, FX + FW - 24 * S, FY + FH * 0.83f, 0.9f, Blood, 2, 4.f, FW * 0.3f);
 	if (Tm > 24.f && FMath::Fmod(Tm, 1.2f) < 0.8f) { Line(TEXT("[Enter] zpět do menu"), 24.f, SX * 0.5f, FY + FH + 26 * S, 0.75f, FLinearColor(0.6f, 0.6f, 0.6f), 1); }
 	// zrno, řádky, putující pruh
 	for (int32 I = 0; I < 900; ++I) { const float G = FMath::FRand(); H->DrawRect(FLinearColor(G, G, G, 0.1f), FMath::FRand() * SX, FMath::FRand() * SY, (1 + FMath::FRand() * 3) * S, 1.f * S); }

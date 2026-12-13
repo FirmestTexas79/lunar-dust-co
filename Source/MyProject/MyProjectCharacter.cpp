@@ -318,6 +318,8 @@ bool AMyProjectCharacter::UseStamina(float Amount)
 	return true;
 }
 
+static constexpr float FlashCd = 520.f; // baterka: dřív 900 cd, testeři hlásili přesvícený obraz zblízka
+
 void AMyProjectCharacter::TickVitals(float Dt)
 {
 	PillT = FMath::Max(0.f, PillT - Dt); CoffeeT = FMath::Max(0.f, CoffeeT - Dt);
@@ -382,7 +384,7 @@ void AMyProjectCharacter::TickVitals(float Dt)
 		const int32 BatLvl = Eco ? Eco->GetLevel(TEXT("battery")) : 0;                // lepší baterka: déle vydrží a svítí dál
 		if (bFlash) { Battery = FMath::Max(0.f, Battery - 1.1f * Dt / (1.f + 0.6f * BatLvl)); }
 		if (Flash && BatLvl > 0) { Flash->SetAttenuationRadius(FMath::Max(Flash->AttenuationRadius, 2600.f * (1.f + 0.25f * BatLvl))); }
-		if (Flash) { Flash->SetOuterConeAngle(24.f * LunarSuit::ConeMul(GetWorld())); Flash->SetInnerConeAngle(12.f * LunarSuit::ConeMul(GetWorld())); }   // hledí: širší kužel
+		if (Flash) { Flash->SetOuterConeAngle(24.f * LunarSuit::ConeMul(GetWorld())); Flash->SetInnerConeAngle(6.f * LunarSuit::ConeMul(GetWorld())); }   // hledí: širší kužel
 		if (bBase && Eco && !Eco->bPowerOut && Eco->Energy > 0.0 && Battery < 100.f) // nabíjení svítilny bere proud z baterií základny
 		{
 			const float Add = FMath::Min(100.f - Battery, 7.f * Dt);
@@ -394,7 +396,7 @@ void AMyProjectCharacter::TickVitals(float Dt)
 			LunarAudio::Play2D(this, TEXT("SFX_PowerDown"), 0.4f, 1.6f);
 			if (ULunarEconomySubsystem* E2 = GetWorld()->GetSubsystem<ULunarEconomySubsystem>()) { E2->ShowMessage(FText::FromString(TEXT("Baterka je vybitá. Dobije se jen v základně.")), 4.f); }
 		}
-		if (bFlash && Flash) { Flash->SetIntensity((Battery < 15.f ? (FMath::FRand() < 0.15f ? 60.f : 900.f * (0.4f + Battery / 25.f)) : 900.f) * (1.f + 0.2f * BatLvl) * ALunarFear::FlashMul(GetWorld())); }   // režie hororu: bliká, zhasne
+		if (bFlash && Flash) { Flash->SetIntensity((Battery < 15.f ? (FMath::FRand() < 0.15f ? 60.f : FlashCd * (0.4f + Battery / 25.f)) : FlashCd) * (1.f + 0.2f * BatLvl) * ALunarFear::FlashMul(GetWorld())); }   // režie hororu: bliká, zhasne
 	}
 	if (PC && PC->WasInputKeyJustPressed(EKeys::L) && (bFlash || Battery > 2.f) && !(Eco && Eco->StationMenu == 9)) // 9 = terminál v hale: klávesy píšou // baterka na přilbě
 	{
@@ -403,8 +405,8 @@ void AMyProjectCharacter::TickVitals(float Dt)
 		{
 			Flash = NewObject<USpotLightComponent>(this);
 			Flash->SetupAttachment(FirstPersonCameraComponent); Flash->SetRelativeLocation(FVector(10, 12, -8));
-			Flash->SetIntensityUnits(ELightUnits::Candelas); Flash->SetIntensity(900.f); Flash->SetAttenuationRadius(2600.f);
-			Flash->SetInnerConeAngle(12.f * LunarSuit::ConeMul(GetWorld())); Flash->SetOuterConeAngle(24.f * LunarSuit::ConeMul(GetWorld())); Flash->SetLightColor(FLinearColor(1.f, 0.93f, 0.8f)); Flash->SetCastShadows(true);
+			Flash->SetIntensityUnits(ELightUnits::Candelas); Flash->SetIntensity(FlashCd); Flash->SetAttenuationRadius(2600.f);
+			Flash->SetInnerConeAngle(6.f * LunarSuit::ConeMul(GetWorld())); Flash->SetOuterConeAngle(24.f * LunarSuit::ConeMul(GetWorld())); Flash->SetLightColor(FLinearColor(1.f, 0.93f, 0.8f)); Flash->SetCastShadows(true);
 			Flash->RegisterComponent();
 		}
 		Flash->SetVisibility(bFlash);
@@ -897,6 +899,15 @@ void AMyProjectCharacter::Tick(float DeltaSeconds)
 		const FVector Up = (GetActorLocation() - Pl->Center()).GetSafeNormal();
 		GetCharacterMovement()->SetGravityDirection(-Up);
 		SetActorRotation(FQuat::FindBetweenNormals(GetActorUpVector(), Up) * GetActorQuat()); // keep yaw, tilt the feet to the ground
+		if (bDrive) // teleport během jízdy (režim tvůrce, chycení, výpadek...): vozidlo zůstane, kde stálo, hráč jde pěšky
+		{
+			if (bDriveLast && FVector::DistSquared(GetActorLocation(), DriveLast.GetLocation()) > FMath::Square(2500.0)) // 25 m za snímek: jízda tolik nezvládne ani při záseku
+			{
+				const FTransform Was = DriveLast;
+				ExitVehicle(GetWorld()->GetSubsystem<ULunarEconomySubsystem>(), &Was);
+			}
+			else { DriveLast = GetActorTransform(); bDriveLast = true; }
+		}
 		if (!bDrive) // strop rychlosti vzhůru: odhozy (kousnutí, věže, fyzika) se nesčítají a nevystřelí hráče desítky metrů do vzduchu
 		{
 			FVector& V = GetCharacterMovement()->Velocity;
@@ -1739,15 +1750,16 @@ void AMyProjectCharacter::EnterVehicle(AActor* Vehicle, ULunarEconomySubsystem* 
 	Eco->ShowMessage(FText::FromString(TEXT("Jedeš! W/S plyn, A/D a myš zatáčí, LMB sání. E u kontejneru vysype zásobník, jinde vystoupíš.")), 6.f);
 }
 
-void AMyProjectCharacter::ExitVehicle(ULunarEconomySubsystem* Eco)
+void AMyProjectCharacter::ExitVehicle(ULunarEconomySubsystem* Eco, const FTransform* LeaveAt)
 {
 	ALunarPlanet* Pl = Planet.Get();
-	if (!Pl || !bDrive) { return; }
-	const FVector Up = (GetActorLocation() - Pl->Center()).GetSafeNormal();
+	if (!Pl || !bDrive || !Eco) { return; }
+	const FVector CarAt = LeaveAt ? LeaveAt->GetLocation() : GetActorLocation();
+	const FVector Up = (CarAt - Pl->Center()).GetSafeNormal();
 	const FLunarVehicleDef& VD = Eco->VehDef();
-	const FVector Ground = GetActorLocation() - Up * VD.CapHalf;
-	const FQuat Rot = GetActorQuat();
-	bDrive = false;
+	const FVector Ground = CarAt - Up * VD.CapHalf;
+	const FQuat Rot = LeaveAt ? LeaveAt->GetRotation() : GetActorQuat();
+	bDrive = false; bDriveLast = false;
 	LunarAudio::SetOn(EngineSound, false, 0.4f); LunarAudio::SetOn(ReverseSound, false, 0.05f);
 	LunarAudio::Play2D(this, TEXT("SFX_Veh_Stop"), 0.8f);
 	DriveMesh->SetVisibility(false);
@@ -1757,7 +1769,7 @@ void AMyProjectCharacter::ExitVehicle(ULunarEconomySubsystem* Eco)
 	GetCharacterMovement()->MaxWalkSpeed = SavedWalk; GetCharacterMovement()->MaxAcceleration = SavedAccel;
 	FirstPersonCameraComponent->SetRelativeLocation(FVector(0.f, 0.f, 64.f));
 	PlanetPitch = 0.f;
-	SetActorLocation(GetActorLocation() - GetActorRightVector() * (VD.CapR + 90.0) + Up * 10.0 - Up * (VD.CapHalf - 88.0), false, nullptr, ETeleportType::TeleportPhysics); // vystoupí vlevo
+	if (!LeaveAt) { SetActorLocation(GetActorLocation() - GetActorRightVector() * (VD.CapR + 90.0) + Up * 10.0 - Up * (VD.CapHalf - 88.0), false, nullptr, ETeleportType::TeleportPhysics); } // vystoupí vlevo
 	FActorSpawnParameters P; P.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 	GetWorld()->SpawnActor<ALunarVehicle>(Ground, Rot.Rotator(), P);
 	Eco->ExitVehicle();

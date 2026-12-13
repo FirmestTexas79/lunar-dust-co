@@ -68,7 +68,9 @@ class AMyProjectCharacter : public ACharacter
 	double DriveCarry = 0.0;
 	float SavedWalk = 600.f, SavedAccel = 2048.f;
 	void EnterVehicle(AActor* Vehicle, class ULunarEconomySubsystem* Eco);
-	void ExitVehicle(class ULunarEconomySubsystem* Eco);
+	/** LeaveAt: vozidlo zůstane tam (hráče jinam přesunul teleport), hráč stojí, kde je. */
+	void ExitVehicle(class ULunarEconomySubsystem* Eco, const FTransform* LeaveAt = nullptr);
+	FTransform DriveLast; bool bDriveLast = false;                 // poslední poloha vozidla (hlídání teleportu)
 
 	/** Pool of small dust motes that fly from the piles to the nozzle while vacuuming (few and short-lived on purpose). */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components", meta = (AllowPrivateAccess = "true"))

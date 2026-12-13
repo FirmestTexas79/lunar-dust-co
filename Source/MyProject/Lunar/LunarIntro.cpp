@@ -46,6 +46,7 @@ namespace
 		TEXT("Vysyp prach do PŘIJÍMAČE vzadu v hale (E)."),
 		TEXT("Prodej ho: E na tlačítko přijímače."),
 		TEXT("Za kredity si u NÁSTROJŮ kup lepší nástroj (E)."),
+		TEXT("Jdi ven: v komoře u vchodu stiskni PŘETLAKOVAT (E)."),
 		TEXT("Deník (J) si pamatuje, co dělat. Hodně štěstí.") };
 	constexpr int32 InStepN = UE_ARRAY_COUNT(InSteps);
 	float InEase(float X) { X = FMath::Clamp(X, 0.f, 1.f); return X * X * (3.f - 2.f * X); }
@@ -128,6 +129,7 @@ void ALunarIntro::Tick(float Dt)
 	case 1: bDone = Eco->MachineKg > 0.0 || Eco->GetDeliveredDust() > 0.0; break;
 	case 2: bDone = Eco->GetDeliveredDust() > 0.0; break;
 	case 3: { int32 Own = 0; for (const bool B : Eco->ToolOwned) { Own += B ? 1 : 0; } bDone = Own > 1; break; }
+	case 4: { const APlayerController* Pc = GetWorld()->GetFirstPlayerController(); const APawn* Pw = Pc ? Pc->GetPawn() : nullptr; bDone = Pw && Planet.IsValid() && !Planet->IsInBase(Pw->GetActorLocation()); break; } // testeři nevěděli, jak ven
 	default: bDone = StepT > 9.f; break;
 	}
 	if (bDone && StepT > 1.5f)
