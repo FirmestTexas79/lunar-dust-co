@@ -1666,6 +1666,12 @@ void ALunarHUD::DrawHUD()
 			const float Sc = FMath::Min(Scale, 3.f);
 			float TW = 0.f, TH = 0.f;
 			GetTextSize(Str, TW, TH, Font, Sc);
+			if (Size >= 15.f) // cedule: tmavá deska s barevnou linkou, ať nápis nesplývá se scénou (testeři ho přehlíželi)
+			{
+				const float Pd = 6.f * Sc;
+				DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.6f), P.X - TW * 0.5f - Pd * 2.f, P.Y - TH * 0.5f - Pd * 0.5f, TW + Pd * 4.f, TH + Pd);
+				DrawRect(FLinearColor(C.R, C.G, C.B, 0.8f), P.X - TW * 0.5f - Pd * 2.f, P.Y + TH * 0.5f + Pd * 0.5f - FMath::Max(1.f, Sc), TW + Pd * 4.f, FMath::Max(1.f, Sc));
+			}
 			DrawText(Str, FLinearColor(0.f, 0.f, 0.f, 0.85f), P.X - TW * 0.5f + 2.f, P.Y - TH * 0.5f + 2.f, Font, Sc);
 			DrawText(Str, C, P.X - TW * 0.5f, P.Y - TH * 0.5f, Font, Sc);
 		};
@@ -2445,6 +2451,10 @@ static FAutoConsoleCommandWithWorld GHudShot(TEXT("lunar.hudshot"), TEXT("Screen
 			if (N == 9) { Shot(TEXT("den")); }
 			if (N == 10) { GEngine->Exec(W, TEXT("lunar.night")); Me->bFlash = true; Me->HP = 40.f; Msg(TEXT("Soumrak. Pavouci vylézají z hnízd.")); }
 			if (N == 14) { Shot(TEXT("noc")); }
-			if (N == 15) { if (!GIsEditor) { FPlatformMisc::RequestExit(false); } }
+			if (N == 15) { GEngine->Exec(W, TEXT("lunar.day")); Me->SetActorLocationAndRotation(Pl->PoleTop() + FVector(0, -300, 150), FRotator(0, 90, 0)); Me->PlanetLookDown(0.f); }
+			if (N == 18) { Shot(TEXT("brana")); Me->SetActorLocationAndRotation(Pl->PoleTop() + FVector(-300, 0, 150), FRotator(0, 0, 0)); }
+			if (N == 20) { Shot(TEXT("vybava")); Me->SetActorLocationAndRotation(Pl->PoleTop() + FVector(LunarBase::HexX - 500, 0, 150), FRotator(0, 0, 0)); }
+			if (N == 22) { Shot(TEXT("nastroje")); }
+			if (N == 23) { if (!GIsEditor) { FPlatformMisc::RequestExit(false); } }
 		}), 1.f, true, 6.f);
 	}));

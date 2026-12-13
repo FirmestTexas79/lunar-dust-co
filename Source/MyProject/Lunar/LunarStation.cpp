@@ -290,8 +290,9 @@ void ALunarStation::BuildHouse()
 		for (const double Cx : { -HexX, HexX }) { Shaft(FVector(Cx, 0, 690), FVector(Cx + 60.0, 40.0, 0), 300.f, 0.12f); }   // světlo kopule šestiúhelníku
 	}
 	Text(FVector(0, HallY + 345, 385), 34.f, ScOrange, TEXT("ZÁKLADNA"));
-	Text(FVector(-HallX - 60, 0, 430), 20.f, ScOrange, TEXT("TECHNIKA  -  ENERGIE A KYSLÍK"));          // nad vstupem do levého šestiúhelníku
-	Text(FVector(HallX + 60, 0, 430), 20.f, FLinearColor(0.5f, 0.8f, 1.f), TEXT("VÝBAVA  -  NÁSTROJE / VYLEPŠENÍ / SKAFANDR"));                   // jedno písmeno upadlo (nad komorou)
+	Text(FVector(-HallX - 60, 0, 430), 30.f, ScOrange, TEXT("TECHNIKA  -  ENERGIE A KYSLÍK"));          // nad vstupem do levého šestiúhelníku
+	Text(FVector(HallX + 60, 0, 440), 40.f, FLinearColor(0.5f, 0.8f, 1.f), TEXT("NÁSTROJE  /  VYLEPŠENÍ"));
+	Text(FVector(HallX + 60, 0, 395), 22.f, FLinearColor(0.5f, 0.8f, 1.f), TEXT("VÝBAVA  -  TUDY  >>>"));                   // jedno písmeno upadlo (nad komorou)
 	{ // přechodová komora před vchodem: model SM_Airlock, kolize z kvádrů (neviditelné), vnější posuvné dveře, světlo stavu
 		NoColM(Mesh(TEXT("SM_Airlock"), FVector(0, HallY, 0), 90.f));
 		for (const FVector& Wc : { FVector(-140, HallY + 160, 150), FVector(140, HallY + 160, 150) }) { Part(TEXT("Cube"), Wc, FVector(0.2f, 3.2f, 3.0f), ScWhite)->SetVisibility(false); }
@@ -301,14 +302,14 @@ void ALunarStation::BuildHouse()
 		AirLamp->SetupAttachment(RootComponent); AirLamp->SetRelativeLocation(FVector(0, HallY + 200, 270));
 		AirLamp->SetIntensityUnits(ELightUnits::Candelas); AirLamp->SetIntensity(12.f); AirLamp->SetAttenuationRadius(500.f); AirLamp->SetCastShadows(false); AirLamp->RegisterComponent();
 		for (const float X : { -90.f, 90.f }) { AirBulbs.Add(NoColM(Part(TEXT("Cube"), FVector(X, HallY + 328, 245), FVector(0.12f, 0.04f, 0.12f), FLinearColor(0.2f, 1.f, 0.3f), FRotator::ZeroRotator, 5.f))); }
-		Text(FVector(0, HallY + 340, 300), 13.f, FLinearColor(0.85f, 0.8f, 0.7f), TEXT("PŘECHODOVÁ KOMORA"));
+		Text(FVector(0, HallY + 340, 300), 20.f, FLinearColor(0.85f, 0.8f, 0.7f), TEXT("PŘECHODOVÁ KOMORA"));
 		// velké tlačítko PŘETLAKOVAT na boční stěně komory: jedním stiskem zavře oboje dveře, přetlakuje a otevře ty druhé
 		Part(TEXT("Cube"), FVector(132, HallY + 165, 135), FVector(0.06f, 0.75f, 0.9f), FLinearColor(0.9f, 0.62f, 0.05f));            // žlutá deska
 		for (int32 K = 0; K < 4; ++K) { Part(TEXT("Cube"), FVector(128.5f, HallY + 165 - 28 + K * 19, 135), FVector(0.01f, 0.06f, 0.62f), ScDark, FRotator(0.f, 0.f, 30.f))->SetCollisionEnabled(ECollisionEnabled::NoCollision); } // černé šrafy
 		Part(TEXT("Cube"), FVector(128, HallY + 165, 135), FVector(0.02f, 0.5f, 0.5f), ScDark)->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		AirBtn = Part(TEXT("Cylinder"), FVector(118, HallY + 165, 135), FVector(0.36f, 0.36f, 0.2f), FLinearColor(0.9f, 0.05f, 0.03f), FRotator(0.f, 0.f, 90.f), 1.2f);
 		AirBtn->SetRelativeRotation(FRotator(90.f, 0.f, 0.f));
-		Text(FVector(120, HallY + 165, 200), 12.f, FLinearColor(1.f, 0.75f, 0.2f), TEXT("PŘETLAKOVAT  [E]"));
+		Text(FVector(120, HallY + 165, 205), 20.f, FLinearColor(1.f, 0.75f, 0.2f), TEXT("PŘETLAKOVAT  [E]"));
 	}
 	Part(TEXT("Cube"), FVector(0, 0, 2), FVector(2 * HallX / 100.f, 2 * HallY / 100.f, 0.04f), ScFloor);
 	Part(TEXT("Cube"), FVector(0, 0, 650), FVector(2 * HallX / 100.f + 0.2f, 2 * HallY / 100.f + 0.4f, 0.2f), ScWhite); // střecha haly
@@ -566,7 +567,32 @@ void ALunarStation::BuildInterior()
 	// jantarová světýlka nad vchodem a cedule (kreslí HUD, zeď je zakryje zvenku)
 	for (const float X : { -160.f, 160.f }) { Part(TEXT("Cube"), FVector(X, HallY - 50, 430), FVector(0.12f, 0.06f, 0.08f), Amber, FRotator::ZeroRotator, 5.f); }
 	const FLinearColor Sign(0.85f, 0.8f, 0.7f);
-	Text(FVector(0, HallY - 45, 320), 16.f, ScOrange, TEXT("VÝSTUP NA POVRCH  /  DVEŘE NA NOC ZAVŘÍT"));
+	{ // BRÁNA VEN (testování ve třídě: hráči nevěděli, kudy ze základny): svítící rám kolem vnitřních dveří, světlo a šipky v podlaze
+		const FLinearColor Gate(1.f, 0.55f, 0.08f);
+		for (const float X : { -150.f, 150.f })
+		{
+			Part(TEXT("Cube"), FVector(X, HallY - 30, 160), FVector(0.34f, 0.34f, 3.2f), ScDark);
+			Part(TEXT("Cube"), FVector(X, HallY - 48, 160), FVector(0.1f, 0.04f, 3.0f), Gate, FRotator::ZeroRotator, 6.f)->SetCollisionEnabled(ECollisionEnabled::NoCollision);   // svítící pruh na sloupu
+			for (int32 K = 0; K < 6; ++K) { Part(TEXT("Cube"), FVector(X, HallY - 48, 30 + K * 50), FVector(0.3f, 0.03f, 0.12f), K % 2 ? ScDark : Gate, FRotator(0, 0, 35), 1.5f)->SetCollisionEnabled(ECollisionEnabled::NoCollision); }
+		}
+		Part(TEXT("Cube"), FVector(0, HallY - 30, 335), FVector(3.34f, 0.4f, 0.5f), ScDark);
+		Part(TEXT("Cube"), FVector(0, HallY - 52, 335), FVector(3.0f, 0.04f, 0.32f), Gate, FRotator::ZeroRotator, 8.f)->SetCollisionEnabled(ECollisionEnabled::NoCollision);   // svítící nadpraží
+		UPointLightComponent* GL = NewObject<UPointLightComponent>(this);
+		GL->SetupAttachment(RootComponent); GL->SetRelativeLocation(FVector(0, HallY - 160, 300));
+		GL->SetIntensityUnits(ELightUnits::Candelas); GL->SetIntensity(45.f); GL->SetAttenuationRadius(900.f); GL->SetLightColor(Gate); GL->SetCastShadows(false); GL->RegisterComponent();
+		for (int32 K = 0; K < 4; ++K) // šipky v podlaze od středu haly k bráně
+		{
+			const double Y = 40.0 + K * 120.0;
+			for (const float Sg : { -1.f, 1.f }) { Part(TEXT("Cube"), FVector(Sg * 26.f, Y, 5), FVector(0.75f, 0.14f, 0.01f), Gate, FRotator(0, 90.f - Sg * 45.f, 0), 3.f)->SetCollisionEnabled(ECollisionEnabled::NoCollision); }
+		}
+		for (int32 K = 0; K < 4; ++K) // a od středu k výbavě (modře)
+		{
+			const double X = 160.0 + K * 140.0;
+			for (const float Sg : { -1.f, 1.f }) { Part(TEXT("Cube"), FVector(X, Sg * 26.f, 5), FVector(0.75f, 0.14f, 0.01f), FLinearColor(0.3f, 0.65f, 1.f), FRotator(0, Sg * 45.f, 0), 3.f)->SetCollisionEnabled(ECollisionEnabled::NoCollision); }
+		}
+		Text(FVector(0, HallY - 60, 410), 46.f, Gate, TEXT("VÝCHOD VEN"));
+		Text(FVector(0, HallY - 60, 372), 17.f, ScWhite, TEXT("v komoře stiskni PŘETLAKOVAT [E]  /  na noc zavřít"));
+	}
 	Text(FVector(LiftX, -HallY + 45, 290), 13.f, Sign, TEXT("SERVISNÍ VÝTAH  /  MIMO PROVOZ"));
 	Text(FVector(-HexX, -HexR + 120, 420), 18.f, Sign, TEXT("SEKCE A  /  NÁKUP"));
 	Text(FVector(HexX, -HexR + 120, 420), 18.f, Sign, TEXT("SEKCE B  /  DÍLNA"));
@@ -1133,7 +1159,7 @@ void ALunarStation::BuildGarage()
 	Mug = Part(TEXT("Cylinder"), FVector(-350, 250, 103), FVector(0.09f, 0.09f, 0.11f), FLinearColor(0.85f, 0.83f, 0.78f));   // Tomášův hrnek
 	NoCol(Part(TEXT("Cube"), FVector(-350, 257, 104), FVector(0.02f, 0.04f, 0.06f), FLinearColor(0.85f, 0.83f, 0.78f)));
 	Text(FVector(520, 0, 690), 40.f, ScOrange, TEXT("GARÁŽ"));
-	Text(FVector(550, 410, 300), 12.f, ScOrange, TEXT("[E] Garáž: vozidla a vylepšení"));
+	Text(FVector(550, 410, 300), 18.f, ScOrange, TEXT("[E] Garáž: vozidla a vylepšení"));
 }
 
 void ALunarStation::Build(int32 InKind)
@@ -1149,8 +1175,8 @@ void ALunarStation::Build(int32 InKind)
 		ShopLamp = Mesh(TEXT("SM_Shop_Lamp"), FVector(60, -40, 320), 0.f); ShopLamp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		ShopLight = NewObject<UPointLightComponent>(this); ShopLight->SetupAttachment(ShopLamp); ShopLight->SetRelativeLocation(FVector(0, 0, -95));
 		ShopLight->SetIntensityUnits(ELightUnits::Candelas); ShopLight->SetIntensity(14.f); ShopLight->SetAttenuationRadius(650.f); ShopLight->SetLightColor(FLinearColor(1.f, 0.78f, 0.5f)); ShopLight->SetCastShadows(false); ShopLight->RegisterComponent();
-		Text(FVector(-40, 0, 300), 26.f, ScWhite, TEXT("NÁSTROJE"));
-		Text(FVector(52, 0, 118), 12.f, ScOrange, TEXT("[E] Koupit nástroj"));
+		Text(FVector(-40, 0, 330), 44.f, ScWhite, TEXT("NÁSTROJE"));   // větší (testeři nápisy přehlíželi)
+		Text(FVector(52, 0, 125), 18.f, ScOrange, TEXT("[E] Koupit nástroj"));
 	}
 	else if (Kind == 1) // VYLEPŠENÍ: ponk se svěrákem a rozebranou helmou, robotické rameno (žije), osciloskop, výkresy
 	{
@@ -1162,8 +1188,8 @@ void ALunarStation::Build(int32 InKind)
 		ShopArmB->AttachToComponent(ShopArmA, FAttachmentTransformRules::KeepRelativeTransform); ShopArmB->SetRelativeLocation(FVector(0, 0, 60));
 		ShopLight = NewObject<UPointLightComponent>(this); ShopLight->SetupAttachment(ShopArmB); ShopLight->SetRelativeLocation(FVector(55, 0, -5));
 		ShopLight->SetIntensityUnits(ELightUnits::Candelas); ShopLight->SetIntensity(0.f); ShopLight->SetAttenuationRadius(300.f); ShopLight->SetLightColor(FLinearColor(0.5f, 0.75f, 1.f)); ShopLight->SetCastShadows(false); ShopLight->RegisterComponent();
-		Text(FVector(-36, 0, 290), 26.f, ScWhite, TEXT("VYLEPŠENÍ"));
-		Text(FVector(56, 0, 112), 12.f, FLinearColor(0.5f, 0.8f, 1.f), TEXT("[E] Vylepšit"));
+		Text(FVector(-36, 0, 320), 44.f, ScWhite, TEXT("VYLEPŠENÍ"));
+		Text(FVector(56, 0, 120), 18.f, FLinearColor(0.5f, 0.8f, 1.f), TEXT("[E] Vylepšit"));
 	}
 	else // PŘIJÍMAČ PRACHU: skříň s lůžkem a kupkou, trychtýř, displej, tlačítko; vzadu žlab ven z budovy na vstup pásu
 	{
@@ -1219,8 +1245,8 @@ void ALunarStation::Build(int32 InKind)
 			B->AddSink(GetActorLocation() + LunarBase::FrontSink, this, FVector(0, 1, 0));                          // a sem druhý, vedle hlavních dveří
 			break;
 		}
-		Text(FVector(0, 0, 345), 22.f, ScOrange, TEXT("PŘIJÍMAČ PRACHU"));
-		Text(FVector(0, 0, 322), 10.f, ScWhite, TEXT("E: vysypat prach   |   E na tlačítko: prodat"));
+		Text(FVector(0, 0, 360), 34.f, ScOrange, TEXT("PŘIJÍMAČ PRACHU"));
+		Text(FVector(0, 0, 325), 15.f, ScWhite, TEXT("[E] vysypat prach   |   [E] na tlačítko: prodat"));
 	}
 }
 
