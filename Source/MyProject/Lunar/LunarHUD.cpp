@@ -823,7 +823,7 @@ void ALunarHUD::DrawHUD()
 	if (AMyProjectCharacter* VMe = Cast<AMyProjectCharacter>(PC->GetPawn()); VMe && !Eco->IsMenuOpen()) // HUD v2: panel stavu nad lištou nástrojů (životy, výdrž, kyslík, mysl, baterka, zásoby)
 	{
 		const float T = GetWorld()->GetRealTimeSeconds();
-		const float PX = LeftX, PW = 360.f, PH = 88.f, PY = 720.f - 24.f - PH;   // vlevo dole (od 13. 12.): skafandr = životy, kyslík, prach, výdrž
+		const float PX = LeftX, PW = 300.f, PH = 88.f, PY = 720.f - 24.f - PH;   // vlevo dole (od 13. 12.): skafandr = životy, kyslík, prach, výdrž
 		UTexture2D* TSeg = UiTex(TEXT("bar_seg")); UTexture2D* TGlass = UiTex(TEXT("bar_glass"));
 		auto Bar = [&](float X, float Y, float W, float H, float Fill, const FLinearColor& C, float Trail) // dílkový holo ukazatel (styl QD)
 		{
@@ -875,31 +875,31 @@ void ALunarHUD::DrawHUD()
 		const int32 Top = FMath::Clamp(FMath::CeilToInt(VMe->HP / 25.f) - 1, 0, 3);
 		for (int32 K = 0; K < 4; ++K)
 		{
-			const float X = PX + 34 + K * 50.f, Y = PY + 9.f;
-			Bar(X, Y, 46.f, 13.f, (VMe->HP - VMe->HPPending - K * 25.f) / 25.f, FLinearColor(0.88f, 0.12f, 0.06f), (VMe->HP - K * 25.f) / 25.f);
+			const float X = PX + 34 + K * 41.f, Y = PY + 9.f;
+			Bar(X, Y, 37.f, 13.f, (VMe->HP - VMe->HPPending - K * 25.f) / 25.f, FLinearColor(0.88f, 0.12f, 0.06f), (VMe->HP - K * 25.f) / 25.f);
 			if (Webs > 0 && K <= Top && K > Top - Webs) // pavučina přes zalepené dílky
 			{
-				for (int32 L = 0; L < 4; ++L) { const float Lx = (X + (L + 0.5f) * 46.f / 4.f) * S; DrawLine(Lx - 5.f * S, Y * S, Lx + 5.f * S, (Y + 13.f) * S, FLinearColor(0.95f, 0.95f, 1.f, 0.85f), 1.5f * S); DrawLine(Lx + 5.f * S, Y * S, Lx - 5.f * S, (Y + 13.f) * S, FLinearColor(0.95f, 0.95f, 1.f, 0.6f), 1.f * S); }
+				for (int32 L = 0; L < 4; ++L) { const float Lx = (X + (L + 0.5f) * 37.f / 4.f) * S; DrawLine(Lx - 5.f * S, Y * S, Lx + 5.f * S, (Y + 13.f) * S, FLinearColor(0.95f, 0.95f, 1.f, 0.85f), 1.5f * S); DrawLine(Lx + 5.f * S, Y * S, Lx - 5.f * S, (Y + 13.f) * S, FLinearColor(0.95f, 0.95f, 1.f, 0.6f), 1.f * S); }
 			}
 		}
-		Text(FString::Printf(TEXT("%d"), FMath::CeilToInt(VMe->HP)), PX + 248, PY + 5, bHpLow ? Red : HBone, 0.55f);
+		Text(FString::Printf(TEXT("%d"), FMath::CeilToInt(VMe->HP)), PX + 206, PY + 5, bHpLow ? Red : HBone, 0.55f);
 		// kyslík (HUD lže, když se dusíš: O2Lie)
 		const float O2s = VMe->O2 + VMe->O2Lie;
 		const bool bO2Low = O2s < 25.f && FMath::Fmod(T, 0.8f) < 0.4f;
 		Chalk(TEXT("hud_o2"), PX + 10, PY + 29, 18, bO2Low ? Red : HCyan);
-		Bar(PX + 34, PY + 33, 196.f, 10.f, O2s / 100.f, bO2Low ? Red : HCyan, 0.f);
-		Text(FString::Printf(TEXT("O2 %d%%"), FMath::RoundToInt(O2s)), PX + 248, PY + 29, bO2Low ? Red : HCyan, 0.5f);
+		Bar(PX + 34, PY + 33, 160.f, 10.f, O2s / 100.f, bO2Low ? Red : HCyan, 0.f);
+		Text(FString::Printf(TEXT("O2 %d%%"), FMath::RoundToInt(O2s)), PX + 206, PY + 29, bO2Low ? Red : HCyan, 0.5f);
 		{ // prach v nádrži (dřív velká nádrž vlevo dole); ve vozidle zásobník
 			const double Cap = Eco->GetInventoryCapacity();
 			const float Fill = Cap > 0.0 ? FMath::Clamp(static_cast<float>(Eco->GetInventory() / Cap), 0.f, 1.f) : 0.f;
 			const bool bFull = Fill >= 1.f, bBlinkF = bFull && FMath::Fmod(T, 0.8f) < 0.45f;
 			Chalk(TEXT("dust"), PX + 9, PY + 51, 20, bFull ? HAmber : HBone);
-			Bar(PX + 34, PY + 56, 196.f, 10.f, Fill, bFull ? HAmber : FLinearColor(0.8f, 0.68f, 0.46f), 0.f);
+			Bar(PX + 34, PY + 56, 160.f, 10.f, Fill, bFull ? HAmber : FLinearColor(0.8f, 0.68f, 0.46f), 0.f);
 			const FString Ks = bFull ? FString(TEXT("PLNÁ! vysyp")) : Eco->GetVacFlow() > 0.05 ? FString::Printf(TEXT("+%.2f kg/s"), Eco->GetVacFlow()) : FString::Printf(TEXT("%.1f/%.0f kg"), Eco->GetInventory(), Cap);
-			Text(Ks, PX + 248, PY + 52, bFull ? (bBlinkF ? HAmber : HBone) : HBone, 0.5f);
+			Text(Ks, PX + 206, PY + 52, bFull ? (bBlinkF ? HAmber : HBone) : HBone, 0.5f);
 		}
 		// výdrž: tenká linka dole, jen když ubývá
-		if (VMe->Stamina < 99.f || VMe->bExhausted) { Bar(PX + 34, PY + 74, 196.f, 5.f, VMe->Stamina / 100.f, VMe->bExhausted ? HAmber : HBone, 0.f); Text(TEXT("výdrž"), PX + 248, PY + 69, HBoneDim, 0.42f); }
+		if (VMe->Stamina < 99.f || VMe->bExhausted) { Bar(PX + 34, PY + 74, 160.f, 5.f, VMe->Stamina / 100.f, VMe->bExhausted ? HAmber : HBone, 0.f); Text(TEXT("výdrž"), PX + 206, PY + 69, HBoneDim, 0.42f); }
 		// nad panelem jen to, co je zrovna potřeba: mysl (po dotyku), baterka (svítí nebo není plná), zásoby a náboje
 		float IX = PX + 4.f; const float IY = PY - 30.f;
 		const int32 Mind = FMath::Clamp(3 - Eco->GetLevel(FName(TEXT("bell_contacts"))), 0, 3);
