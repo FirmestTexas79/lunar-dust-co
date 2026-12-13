@@ -1663,7 +1663,7 @@ void ALunarHUD::DrawHUD()
 			FCollisionQueryParams Q(SCENE_QUERY_STAT(LabelSight), false, Skip); // budova svým zdem nápis zakryje
 			Q.AddIgnoredActor(PC->GetPawn());
 			if (GetWorld()->LineTraceSingleByChannel(Hit, Cam, Wp, ECC_Visibility, Q) && Hit.Distance < Dist - 25.f) { return; }
-			const float Sc = FMath::Min(Scale, 3.f);
+			const float Sc = FMath::Min(Scale, 1.8f);   // zblízka nepřerůst obrazovku
 			float TW = 0.f, TH = 0.f;
 			GetTextSize(Str, TW, TH, Font, Sc);
 			if (Size >= 15.f) // cedule: tmavá deska s barevnou linkou, ať nápis nesplývá se scénou (testeři ho přehlíželi)
@@ -2451,10 +2451,12 @@ static FAutoConsoleCommandWithWorld GHudShot(TEXT("lunar.hudshot"), TEXT("Screen
 			if (N == 9) { Shot(TEXT("den")); }
 			if (N == 10) { GEngine->Exec(W, TEXT("lunar.night")); Me->bFlash = true; Me->HP = 40.f; Msg(TEXT("Soumrak. Pavouci vylézají z hnízd.")); }
 			if (N == 14) { Shot(TEXT("noc")); }
-			if (N == 15) { GEngine->Exec(W, TEXT("lunar.day")); Me->SetActorLocationAndRotation(Pl->PoleTop() + FVector(0, -300, 150), FRotator(0, 90, 0)); Me->PlanetLookDown(0.f); }
-			if (N == 18) { Shot(TEXT("brana")); Me->SetActorLocationAndRotation(Pl->PoleTop() + FVector(-300, 0, 150), FRotator(0, 0, 0)); }
-			if (N == 20) { Shot(TEXT("vybava")); Me->SetActorLocationAndRotation(Pl->PoleTop() + FVector(LunarBase::HexX - 500, 0, 150), FRotator(0, 0, 0)); }
-			if (N == 22) { Shot(TEXT("nastroje")); }
-			if (N == 23) { if (!GIsEditor) { FPlatformMisc::RequestExit(false); } }
+			if (N == 15) { GEngine->Exec(W, TEXT("lunar.day")); Me->SetActorLocationAndRotation(Pl->PoleTop() + FVector(0, -250, 150), FRotator(0, 90, 0)); Me->PlanetLookDown(0.f); }
+			if (N == 18) { Shot(TEXT("brana")); }
+			if (N == 19) { Me->SetActorLocationAndRotation(Pl->PoleTop() + FVector(-250, -150, 150), FRotator(0, 0, 0)); }
+			if (N == 21) { Shot(TEXT("vybava")); }
+			if (N == 22) { Me->SetActorLocationAndRotation(Pl->PoleTop() + FVector(LunarBase::HallX + 250, 0, 150), FRotator(0, 0, 0)); }
+			if (N == 24) { Shot(TEXT("nastroje")); }
+			if (N == 25) { if (!GIsEditor) { FPlatformMisc::RequestExit(false); } }
 		}), 1.f, true, 6.f);
 	}));
