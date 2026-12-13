@@ -2430,3 +2430,27 @@ static FAutoConsoleCommandWithWorld GUiShot(TEXT("lunar.uishot"), TEXT("Screensh
 			if (N == 12) { if (!GIsEditor) { FPlatformMisc::RequestExit(false); } }
 		}), 1.2f, true, 4.f);
 	}));
+
+// lunar.hudshot: hledí v typických chvílích (hala s úkolem, venku ve dne s hlášením, noc s pavoukem, vozidlo) pro ladění HUD
+static FAutoConsoleCommandWithWorld GHudShot(TEXT("lunar.hudshot"), TEXT("Screenshots of the in-game HUD in typical situations"),
+	FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* W)
+	{
+		static FTimerHandle H1; static int32 N = 0; N = 0;
+		W->GetTimerManager().SetTimer(H1, FTimerDelegate::CreateLambda([W]()
+		{
+			++N;
+			ULunarEconomySubsystem* E = W->GetSubsystem<ULunarEconomySubsystem>(); APlayerController* PC = W->GetFirstPlayerController();
+			AMyProjectCharacter* Me = PC ? Cast<AMyProjectCharacter>(PC->GetPawn()) : nullptr;
+			ALunarPlanet* Pl = TActorIterator<ALunarPlanet>(W) ? *TActorIterator<ALunarPlanet>(W) : nullptr;
+			if (!E || !Me || !Pl) { if (N > 20 && !GIsEditor) { FPlatformMisc::RequestExit(false); } return; }
+			auto Shot = [&](const TCHAR* Nm) { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Screenshots/hud_%02d_%s.png"), N, Nm), true, false); };
+			auto Msg = [&](const TCHAR* T) { E->ShowMessage(FText::FromString(T), 8.f); };
+			if (N == 2) { E->SetLevel(TEXT("intro"), 1); E->SetLevel(TEXT("intro_step"), 0); E->AddCredits(1200); Me->SetActorLocationAndRotation(Pl->PoleTop() + FVector(0, 200, 150), FRotator(0, -90, 0)); Msg(TEXT("Vítej na směně 212. Přijímač prachu je vzadu v hale.")); }
+			if (N == 5) { Shot(TEXT("hala")); }
+			if (N == 6) { E->SetLevel(TEXT("intro"), 2); Me->SetActorLocationAndRotation(Pl->PoleTop() + FVector(0, 3600, 120), FRotator(0, 90, 0)); Me->PlanetLookDown(10.f); Msg(TEXT("ŘÍDÍCÍ STŘEDISKO: Zóna 14 hlásí zvýšený výskyt prachu.")); }
+			if (N == 9) { Shot(TEXT("den")); }
+			if (N == 10) { GEngine->Exec(W, TEXT("lunar.night")); Me->bFlash = true; Me->HP = 40.f; Msg(TEXT("Soumrak. Pavouci vylézají z hnízd.")); }
+			if (N == 14) { Shot(TEXT("noc")); }
+			if (N == 15) { if (!GIsEditor) { FPlatformMisc::RequestExit(false); } }
+		}), 1.f, true, 6.f);
+	}));
