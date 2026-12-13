@@ -1663,7 +1663,8 @@ void ALunarHUD::DrawHUD()
 			FCollisionQueryParams Q(SCENE_QUERY_STAT(LabelSight), false, Skip); // budova svým zdem nápis zakryje
 			Q.AddIgnoredActor(PC->GetPawn());
 			if (GetWorld()->LineTraceSingleByChannel(Hit, Cam, Wp, ECC_Visibility, Q) && Hit.Distance < Dist - 25.f) { return; }
-			const float Sc = FMath::Min(Scale, 1.8f);   // zblízka nepřerůst obrazovku
+			if ((P.X < (LeftX + LeftW + 16.f) * S && P.Y < (LeftY + 10.f) * S) || P.Y > (720.f - 150.f) * S) { return; }   // nápis ve světě nesmí lézt přes panely hledí
+			const float Sc = Size >= 30.f && Dist < 2600.f ? FMath::Clamp(Scale, 0.85f, 1.8f) : FMath::Min(Scale, 1.8f);   // velké cedule čitelné i zdálky, zblízka nepřerostou obrazovku
 			float TW = 0.f, TH = 0.f;
 			GetTextSize(Str, TW, TH, Font, Sc);
 			if (Size >= 15.f) // cedule: tmavá deska s barevnou linkou, ať nápis nesplývá se scénou (testeři ho přehlíželi)
