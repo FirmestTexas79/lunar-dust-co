@@ -253,9 +253,9 @@ void ALunarContract::Draw(ALunarHUD* H)
 	const float S = C->SizeY / 720.f, X = C->SizeX * 0.5f - 200.f * S, Y = 182.f * S;
 	const FString L = State == 0 ? FString::Printf(TEXT("ZAKÁZKA  %s  -  do soumraku"), *Progress()) : State == 1 ? FString(TEXT("ZAKÁZKA SPLNĚNA")) : FString(TEXT("ZAKÁZKA NESPLNĚNA"));
 	const FLinearColor Col = State == 0 ? CtCyan : State == 1 ? FLinearColor(0.4f, 1.f, 0.5f) : FLinearColor(1.f, 0.3f, 0.2f);
-	const float Tw = FMath::Max(LunarHolo::LeftW, H->HoloTextW(L.RightChop(9), 0.5f) + 28.f), Py = H->TakeLeft(26.f);   // levý sloupec hledí pod úkolem
+	const float Tw = LunarHolo::LeftW, Py = H->TakeLeft(26.f), Tw0 = H->HoloTextW(L.RightChop(9), 0.5f), Sc = Tw0 > Tw - 28.f ? 0.5f * (Tw - 28.f) / Tw0 : 0.5f;   // levý sloupec hledí pod úkolem
 	H->HoloPanel(LunarHolo::LeftX, Py, Tw, 26.f, TEXT("ZAKÁZKA"), Col);
-	H->HoloText(L.RightChop(9), LunarHolo::LeftX + 14.f, Py + 3.f, Col, 0.5f);
+	H->HoloText(L.RightChop(9), LunarHolo::LeftX + 14.f, Py + 3.f + (0.5f - Sc) * 20.f, Col, Sc);
 	(void)X; (void)Y;
 }
 

@@ -823,7 +823,7 @@ void ALunarHUD::DrawHUD()
 	if (AMyProjectCharacter* VMe = Cast<AMyProjectCharacter>(PC->GetPawn()); VMe && !Eco->IsMenuOpen()) // HUD v2: panel stavu nad lištou nástrojů (životy, výdrž, kyslík, mysl, baterka, zásoby)
 	{
 		const float T = GetWorld()->GetRealTimeSeconds();
-		const float PX = LeftX, PW = 330.f, PH = 88.f, PY = 720.f - 24.f - PH;   // vlevo dole (od 13. 12.): skafandr = životy, kyslík, prach, výdrž
+		const float PX = LeftX, PW = 360.f, PH = 88.f, PY = 720.f - 24.f - PH;   // vlevo dole (od 13. 12.): skafandr = životy, kyslík, prach, výdrž
 		UTexture2D* TSeg = UiTex(TEXT("bar_seg")); UTexture2D* TGlass = UiTex(TEXT("bar_glass"));
 		auto Bar = [&](float X, float Y, float W, float H, float Fill, const FLinearColor& C, float Trail) // dílkový holo ukazatel (styl QD)
 		{
@@ -882,13 +882,13 @@ void ALunarHUD::DrawHUD()
 				for (int32 L = 0; L < 4; ++L) { const float Lx = (X + (L + 0.5f) * 46.f / 4.f) * S; DrawLine(Lx - 5.f * S, Y * S, Lx + 5.f * S, (Y + 13.f) * S, FLinearColor(0.95f, 0.95f, 1.f, 0.85f), 1.5f * S); DrawLine(Lx + 5.f * S, Y * S, Lx - 5.f * S, (Y + 13.f) * S, FLinearColor(0.95f, 0.95f, 1.f, 0.6f), 1.f * S); }
 			}
 		}
-		Text(FString::Printf(TEXT("%d"), FMath::CeilToInt(VMe->HP)), PX + 240, PY + 5, bHpLow ? Red : HBone, 0.55f);
+		Text(FString::Printf(TEXT("%d"), FMath::CeilToInt(VMe->HP)), PX + 248, PY + 5, bHpLow ? Red : HBone, 0.55f);
 		// kyslík (HUD lže, když se dusíš: O2Lie)
 		const float O2s = VMe->O2 + VMe->O2Lie;
 		const bool bO2Low = O2s < 25.f && FMath::Fmod(T, 0.8f) < 0.4f;
 		Chalk(TEXT("hud_o2"), PX + 10, PY + 29, 18, bO2Low ? Red : HCyan);
 		Bar(PX + 34, PY + 33, 196.f, 10.f, O2s / 100.f, bO2Low ? Red : HCyan, 0.f);
-		Text(FString::Printf(TEXT("O2 %d%%"), FMath::RoundToInt(O2s)), PX + 240, PY + 29, bO2Low ? Red : HCyan, 0.5f);
+		Text(FString::Printf(TEXT("O2 %d%%"), FMath::RoundToInt(O2s)), PX + 248, PY + 29, bO2Low ? Red : HCyan, 0.5f);
 		{ // prach v nádrži (dřív velká nádrž vlevo dole); ve vozidle zásobník
 			const double Cap = Eco->GetInventoryCapacity();
 			const float Fill = Cap > 0.0 ? FMath::Clamp(static_cast<float>(Eco->GetInventory() / Cap), 0.f, 1.f) : 0.f;
@@ -896,10 +896,10 @@ void ALunarHUD::DrawHUD()
 			Chalk(TEXT("dust"), PX + 9, PY + 51, 20, bFull ? HAmber : HBone);
 			Bar(PX + 34, PY + 56, 196.f, 10.f, Fill, bFull ? HAmber : FLinearColor(0.8f, 0.68f, 0.46f), 0.f);
 			const FString Ks = bFull ? FString(TEXT("PLNÁ! vysyp")) : Eco->GetVacFlow() > 0.05 ? FString::Printf(TEXT("+%.2f kg/s"), Eco->GetVacFlow()) : FString::Printf(TEXT("%.1f/%.0f kg"), Eco->GetInventory(), Cap);
-			Text(Ks, PX + 240, PY + 52, bFull ? (bBlinkF ? HAmber : HBone) : HBone, 0.5f);
+			Text(Ks, PX + 248, PY + 52, bFull ? (bBlinkF ? HAmber : HBone) : HBone, 0.5f);
 		}
 		// výdrž: tenká linka dole, jen když ubývá
-		if (VMe->Stamina < 99.f || VMe->bExhausted) { Bar(PX + 34, PY + 74, 196.f, 5.f, VMe->Stamina / 100.f, VMe->bExhausted ? HAmber : HBone, 0.f); Text(TEXT("výdrž"), PX + 240, PY + 69, HBoneDim, 0.42f); }
+		if (VMe->Stamina < 99.f || VMe->bExhausted) { Bar(PX + 34, PY + 74, 196.f, 5.f, VMe->Stamina / 100.f, VMe->bExhausted ? HAmber : HBone, 0.f); Text(TEXT("výdrž"), PX + 248, PY + 69, HBoneDim, 0.42f); }
 		// nad panelem jen to, co je zrovna potřeba: mysl (po dotyku), baterka (svítí nebo není plná), zásoby a náboje
 		float IX = PX + 4.f; const float IY = PY - 30.f;
 		const int32 Mind = FMath::Clamp(3 - Eco->GetLevel(FName(TEXT("bell_contacts"))), 0, 3);
@@ -1136,7 +1136,7 @@ void ALunarHUD::DrawHUD()
 		const FVector East = FVector::CrossProduct(Up, North);
 		auto Bearing = [&](const FVector& Dir) { return FMath::RadiansToDegrees(FMath::Atan2(FVector::DotProduct(Dir, East), FVector::DotProduct(Dir, North))); };
 		const float Head = Bearing(Me0->GetActorForwardVector());
-		const float CW = 560.f, CX = MidX, CY = 24.f, Half = CW * 0.5f - 84.f;   // konce pruhu patří dni a času (kreslí se níž u dne a noci)
+		const float CW = 440.f, CX = MidX, CY = 24.f, Half = CW * 0.5f - 76.f;   // konce pruhu patří dni a času (kreslí se níž u dne a noci)
 		HoloPanel(CX - CW * 0.5f, CY, CW, 34);
 		Rect(FLinearColor(HCyan.R, HCyan.G, HCyan.B, 0.3f), CX - Half - 8.f, CY + 6, 1, 22); Rect(FLinearColor(HCyan.R, HCyan.G, HCyan.B, 0.3f), CX + Half + 8.f, CY + 6, 1, 22);
 		for (int32 Deg = 0; Deg < 360; Deg += 5)
@@ -1210,7 +1210,7 @@ void ALunarHUD::DrawHUD()
 	// vpravo dole: kredity, vedle chitin, nad nimi příjem (jen když něco přichází)
 	{
 		const FString M = FString::Printf(TEXT("%.0f"), Eco->GetCredits());
-		const float MW = TextW(M, 1.0f), PWd = MW + 66.f, PXm = W - 24 - PWd, PYm = 720 - 24 - 44;
+		const float MW = TextW(M, 1.0f), PWd = MW + 96.f, PXm = W - 24 - PWd, PYm = 720 - 24 - 44;
 		HoloPanel(PXm, PYm, PWd, 44, TEXT("KREDITY"), HAmber);
 		Icon(TEXT("coin"), W - 24 - 40, PYm + 7, 30, HAmber);
 		Text(M, PXm + 12, PYm + 6, HAmber, 1.0f);
@@ -1229,7 +1229,7 @@ void ALunarHUD::DrawHUD()
 	// ovládání vpravo: jen první minutu hry, pak se schová; F1 ho kdykoli ukáže / schová (testeři: „milion informací“)
 	{
 		const double NowH = GetWorld()->GetTimeSeconds();
-		if (HintsT0 < 0.0 || NowH < HintsT0) { HintsT0 = NowH; }
+		if (HintsT0 < -1e11 || NowH < HintsT0 - 1e5) { HintsT0 = NowH; }
 		if (PC->WasInputKeyJustPressed(EKeys::F1)) { bHints = !bHints; }
 		const float Age = static_cast<float>(NowH - HintsT0), Show = bHints ? 1.f : FMath::Clamp((60.f - Age) / 2.f, 0.f, 1.f);
 		if (Show <= 0.f && Age < 75.f) { Text(TEXT("[F1] ovládání"), W - 24 - TextW(TEXT("[F1] ovládání"), 0.45f), 180, FLinearColor(HCyan.R, HCyan.G, HCyan.B, FMath::Clamp((75.f - Age) / 3.f, 0.f, 0.8f)), 0.45f); }
@@ -1271,9 +1271,9 @@ void ALunarHUD::DrawHUD()
 		const FString Tm = FString::Printf(TEXT("%d:%02d"), Sec / 60, Sec % 60);
 		const FString Ex = bNight ? FString::Printf(TEXT("pavouci %d"), DN->GetEnemiesAlive()) : bDusk ? FString(TEXT("brzy vylezou!")) : FString();
 		{ // den a čas na koncích kompasu; za soumraku a v noci pod kompasem základna a pavouci
-			const float CXd = MidX - 280.f;
+			const float CXd = MidX - 220.f;
 			Text(PhS, CXd + 12, 30, PhC, 0.52f);
-			Text(Tm, MidX + 280.f - 12 - TextW(Tm, 0.52f), 30, Light, 0.52f);
+			Text(Tm, MidX + 220.f - 12 - TextW(Tm, 0.52f), 30, Light, 0.52f);
 			if (bNight || bDusk || HP < 0.999f)
 			{
 				const float SW = 330.f, DX = MidX - SW * 0.5f, DY = 82.f;
@@ -2441,7 +2441,7 @@ static FAutoConsoleCommandWithWorld GHudShot(TEXT("lunar.hudshot"), TEXT("Screen
 			auto Msg = [&](const TCHAR* T) { E->ShowMessage(FText::FromString(T), 8.f); };
 			if (N == 2) { E->SetLevel(TEXT("intro"), 1); E->SetLevel(TEXT("intro_step"), 0); E->AddCredits(1200); Me->SetActorLocationAndRotation(Pl->PoleTop() + FVector(0, 200, 150), FRotator(0, -90, 0)); Msg(TEXT("Vítej na směně 212. Přijímač prachu je vzadu v hale.")); }
 			if (N == 5) { Shot(TEXT("hala")); }
-			if (N == 6) { if (ALunarHUD* Hd = Cast<ALunarHUD>(PC->GetHUD())) { Hd->HintsT0 = W->GetTimeSeconds() - 200.0; } E->SetLevel(TEXT("intro"), 2); Me->SetActorLocationAndRotation(Pl->PoleTop() + FVector(0, 3600, 120), FRotator(0, 90, 0)); Me->PlanetLookDown(10.f); Msg(TEXT("ŘÍDÍCÍ STŘEDISKO: Zóna 14 hlásí zvýšený výskyt prachu.")); }
+			if (N == 6) { if (ALunarHUD* Hd = Cast<ALunarHUD>(PC->GetHUD())) { Hd->HintsT0 = -1e6; } E->SetLevel(TEXT("intro"), 2); Me->SetActorLocationAndRotation(Pl->PoleTop() + FVector(0, 3600, 120), FRotator(0, 90, 0)); Me->PlanetLookDown(10.f); Msg(TEXT("ŘÍDÍCÍ STŘEDISKO: Zóna 14 hlásí zvýšený výskyt prachu.")); }
 			if (N == 9) { Shot(TEXT("den")); }
 			if (N == 10) { GEngine->Exec(W, TEXT("lunar.night")); Me->bFlash = true; Me->HP = 40.f; Msg(TEXT("Soumrak. Pavouci vylézají z hnízd.")); }
 			if (N == 14) { Shot(TEXT("noc")); }

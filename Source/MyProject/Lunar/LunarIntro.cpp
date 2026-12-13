@@ -155,9 +155,10 @@ bool ALunarIntro::Draw(ALunarHUD* H)
 		if (Eco->GetLevel(InState) != 1 || Eco->IsMenuOpen()) { return false; }
 		const int32 K = FMath::Clamp(Eco->GetLevel(InStep), 0, InStepN - 1);
 		const FString Tx = FString::Printf(TEXT("%d/%d   %s"), K + 1, InStepN, InSteps[K]);
-		const float A = FMath::Clamp(StepT * 2.f, 0.f, 1.f), W = FMath::Max(LunarHolo::LeftW, TW(Tx, Big, 0.6f) / S + 32.f), X = LunarHolo::LeftX, Y = H->TakeLeft(34.f);   // levý sloupec hledí, nahoře
+		const float A = FMath::Clamp(StepT * 2.f, 0.f, 1.f), W = LunarHolo::LeftW, X = LunarHolo::LeftX, Y = H->TakeLeft(34.f);   // levý sloupec hledí, nahoře
+		const float Tw0 = TW(Tx, Big, 0.6f) / S, Sc = Tw0 > W - 28.f ? 0.6f * (W - 28.f) / Tw0 : 0.6f;   // delší úkol se zmenší, ať nevleze do kompasu
 		H->HoloPanel(X, Y, W, 34.f, TEXT("ÚKOL"), LunarHolo::HAmber, A);
-		H->HoloText(Tx, X + 16.f, Y + 5.f, FLinearColor(LunarHolo::HBone.R, LunarHolo::HBone.G, LunarHolo::HBone.B, A), 0.6f);
+		H->HoloText(Tx, X + 14.f, Y + 5.f + (0.6f - Sc) * 20.f, FLinearColor(LunarHolo::HBone.R, LunarHolo::HBone.G, LunarHolo::HBone.B, A), Sc);
 		if (WakeT < 2.5f) { H->DrawRect(FLinearColor(0, 0, 0, 1.f - InEase(WakeT / 2.5f)), 0, 0, SX, SY); } // probuzení v hale: pomalu se rozsvítí
 		return false;
 	}

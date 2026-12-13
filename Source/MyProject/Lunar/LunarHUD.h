@@ -12,7 +12,7 @@ namespace LunarHolo
 {
 	inline const FLinearColor HCyan(0.36f, 0.92f, 0.86f), HCyanDim(0.17f, 0.46f, 0.45f), HBone(0.9f, 0.84f, 0.7f), HBoneDim(0.52f, 0.48f, 0.4f),
 		HAmber(1.f, 0.64f, 0.2f), HDanger(1.f, 0.24f, 0.15f), HGlass(0.008f, 0.03f, 0.042f, 0.6f), HViolet(0.72f, 0.56f, 1.f);
-	inline constexpr float LeftX = 24.f, LeftW = 380.f;   // levý sloupec hledí (720p)
+	inline constexpr float LeftX = 24.f, LeftW = 360.f;   // levý sloupec hledí (720p)
 }
 
 UCLASS()
@@ -48,7 +48,7 @@ public:
 	// levý horní sloupec: úkol (nápověda), zakázka, hlášení, protokol pod sebou; kdo kreslí, vezme si místo přes TakeLeft
 	float LeftY = 24.f;
 	float TakeLeft(float H) { const float Y = LeftY; LeftY += H + 12.f; return Y; }
-	double HintsT0 = -1.0;       // kdy začala hra (ovládání vpravo jen první minutu, pak F1)
+	double HintsT0 = -1e12;       // kdy začala hra (ovládání vpravo jen první minutu, pak F1)
 	bool bHints = false;         // F1: ovládání ukázat / schovat
 	int32 Tab = 0;	// shop tab: 0-2 skill tree branches, 3 zones
 	FName Selected;	// skill tree node shown in the description panel

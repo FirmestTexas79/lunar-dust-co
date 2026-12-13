@@ -318,7 +318,7 @@ bool AMyProjectCharacter::UseStamina(float Amount)
 	return true;
 }
 
-static constexpr float FlashCd = 520.f; // baterka: dřív 900 cd, testeři hlásili přesvícený obraz zblízka
+static constexpr float FlashCd = 320.f; // baterka: dřív 900 cd, testeři hlásili přesvícený obraz zblízka
 
 void AMyProjectCharacter::TickVitals(float Dt)
 {

@@ -6,7 +6,7 @@
 
 namespace LunarSettings
 {
-	inline constexpr float NightMinEV = -1.5f;   // dolní mez automatické expozice (EV100); testeři: baterka v noci přepalovala obraz
+	inline constexpr float NightMinEV = 0.5f;   // dolní mez automatické expozice (EV100); testeři: baterka v noci přepalovala obraz
 	struct FValues
 	{
 		int32 Res = 2;          // index do Resolutions()
