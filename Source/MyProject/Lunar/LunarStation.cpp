@@ -291,8 +291,14 @@ void ALunarStation::BuildHouse()
 	}
 	Text(FVector(0, HallY + 345, 385), 34.f, ScOrange, TEXT("ZÁKLADNA"));
 	Text(FVector(-HallX - 60, 0, 430), 30.f, ScOrange, TEXT("TECHNIKA  -  ENERGIE A KYSLÍK"));          // nad vstupem do levého šestiúhelníku
-	Text(FVector(HallX + 60, 0, 440), 40.f, FLinearColor(0.5f, 0.8f, 1.f), TEXT("NÁSTROJE  /  VYLEPŠENÍ"));
-	Text(FVector(HallX + 60, 0, 395), 22.f, FLinearColor(0.5f, 0.8f, 1.f), TEXT("VÝBAVA  -  TUDY  >>>"));                   // jedno písmeno upadlo (nad komorou)
+	{ // obří cedule nad průchodem do výbavy: tmavá deska s modře svítícím rámem (nápis na ni kreslí HUD)
+		const FLinearColor Bl(0.3f, 0.65f, 1.f);
+		Part(TEXT("Cube"), FVector(HallX - 30, 0, 430), FVector(0.08f, 5.2f, 1.3f), ScDark)->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		for (const float Z : { 365.f, 495.f }) { Part(TEXT("Cube"), FVector(HallX - 36, 0, Z), FVector(0.03f, 5.2f, 0.05f), Bl, FRotator::ZeroRotator, 6.f)->SetCollisionEnabled(ECollisionEnabled::NoCollision); }
+		for (const float Y : { -260.f, 260.f }) { Part(TEXT("Cube"), FVector(HallX - 36, Y, 430), FVector(0.03f, 0.05f, 1.3f), Bl, FRotator::ZeroRotator, 6.f)->SetCollisionEnabled(ECollisionEnabled::NoCollision); }
+	}
+	Text(FVector(HallX - 60, 0, 448), 52.f, FLinearColor(0.5f, 0.8f, 1.f), TEXT("NÁSTROJE  /  VYLEPŠENÍ"));
+	Text(FVector(HallX - 60, 0, 395), 24.f, FLinearColor(0.5f, 0.8f, 1.f), TEXT("VÝBAVA  -  TUDY  >>>"));                   // jedno písmeno upadlo (nad komorou)
 	{ // přechodová komora před vchodem: model SM_Airlock, kolize z kvádrů (neviditelné), vnější posuvné dveře, světlo stavu
 		NoColM(Mesh(TEXT("SM_Airlock"), FVector(0, HallY, 0), 90.f));
 		for (const FVector& Wc : { FVector(-140, HallY + 160, 150), FVector(140, HallY + 160, 150) }) { Part(TEXT("Cube"), Wc, FVector(0.2f, 3.2f, 3.0f), ScWhite)->SetVisibility(false); }
