@@ -129,7 +129,7 @@ void ALunarGod::Run(int32 Id)
 	ALunarPlanet* Pl = GdPlanet(W);
 	if (!Eco || !Me || !Pl || Id < 0 || Id >= GodN) { return; }
 	LastAction = GodBtns[Id].Label; LastT = 3.f;
-	if (Me->IsDriving() && GodBtns[Id].Col >= 2) { Me->ExitVehicle(Eco); }   // přesun nebo konec: vozidlo zůstane tady, hráč jde pěšky (dřív se teleportoval i s ním a zasekl se v chodbě)
+	if (Me->IsDriving() && GodBtns[Id].Col >= 2) { Me->LeaveVehicle(Eco); }   // přesun nebo konec: vozidlo zůstane tady, hráč jde pěšky (dřív se teleportoval i s ním a zasekl se v chodbě)
 	const FString L = GodBtns[Id].Label;
 	auto Close = [&]() { bMenu = false; LunarStationUi::Close(Eco, PC); };
 	auto Base = [&]() { Me->SetActorLocation(Pl->PoleTop() + FVector(0.0, 200.0, 150.0), false, nullptr, ETeleportType::TeleportPhysics); };
