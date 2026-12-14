@@ -41,8 +41,8 @@ Co začne jako klidné čištění, se časem změní na továrnu. A když je uk
 
 ## Jak hrát
 
-1. Na webu [the-last-sweep.vercel.app](https://the-last-sweep.vercel.app/) klikni na **Stáhnout zdarma** (`TheLastSweep.zip`, asi 540 MB).
-2. Rozbal a spusť `TheLastSweep/MyProject.exe`. Unreal ani Visual Studio nejsou potřeba.
+1. Stáhni `TheLastSweep.zip` (474 MB) z [vydání 1.0](https://github.com/FirmestTexas79/lunar-dust-co/releases/tag/v1.0) nebo z webu [the-last-sweep.vercel.app](https://the-last-sweep.vercel.app/).
+2. Rozbal a spusť `TheLastSweep/TheLastSweep.exe`. Unreal ani Visual Studio nejsou potřeba.
 3. Windows SmartScreen může varovat, protože hra není podepsaná: **Další informace → Přesto spustit**.
 
 Požadavky: Windows 10/11 64 bit, grafika s DirectX 12.
