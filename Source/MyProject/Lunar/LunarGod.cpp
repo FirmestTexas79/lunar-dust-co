@@ -19,6 +19,7 @@
 #include "Lunar/LunarMycelium.h"
 #include "Lunar/LunarRadio.h"
 #include "Lunar/LunarVault.h"
+#include "Lunar/LunarVehicle.h"
 #include "Lunar/LunarTools.h"
 #include "Lunar/LunarEconomySubsystem.h"
 #include "MyProjectCharacter.h"
@@ -40,7 +41,7 @@ namespace
 		{ 0, TEXT("BŮH: zapnout / vypnout") }, { 0, TEXT("Den") }, { 0, TEXT("Noc") }, { 0, TEXT("+10 000 kr") }, { 0, TEXT("Vše vylepšit") }, { 0, TEXT("Doplnit proud a kyslík") }, { 0, TEXT("Magnet do ruky") },
 		{ 1, TEXT("Bytost za obzorem") }, { 1, TEXT("Průlet bytosti") }, { 1, TEXT("Písař") }, { 1, TEXT("Klepání na komoru") }, { 1, TEXT("Kroky za zády") }, { 1, TEXT("Svítilna zhasne") },
 		{ 1, TEXT("Výpadek proudu") }, { 1, TEXT("Zásobovací raketa") }, { 1, TEXT("Cizí raketa") }, { 1, TEXT("Prach v hale") }, { 1, TEXT("Lež na mapě a terminálu") }, { 1, TEXT("Signál jde za tebou") },
-		{ 2, TEXT("Základna") }, { 2, TEXT("Místnost ENERGIE") }, { 2, TEXT("Vrak 211") }, { 2, TEXT("Obrazec pod prachem") }, { 2, TEXT("Prach posádky (Petr)") }, { 2, TEXT("Kráter ticha") }, { 2, TEXT("Nová zakázka") }, { 2, TEXT("Zóna zakázky") },
+		{ 2, TEXT("Základna") }, { 2, TEXT("Místnost ENERGIE") }, { 2, TEXT("Vrak 211") }, { 2, TEXT("Obrazec pod prachem") }, { 2, TEXT("Prach posádky (Petr)") }, { 2, TEXT("Kráter ticha") }, { 2, TEXT("Nová zakázka") }, { 2, TEXT("Zóna zakázky") }, { 2, TEXT("Jeskyně pod zemí") }, { 2, TEXT("K Prastarému") }, { 2, TEXT("BATSIGNAL připravit") },
 		{ 3, TEXT("Konec POHŘEB") }, { 3, TEXT("Konec PÍSAŘ") },
 		{ 3, TEXT("Konec BATSIGNAL (odlet)") }, { 3, TEXT("Konec POHLCEN (Bellwether)") }, { 3, TEXT("Konec MYCELIUM") }, { 3, TEXT("Konec SPRÁVCE (rádio)") }, { 3, TEXT("Měsíc uklizený") },
 		{ 4, TEXT("Trhlina (vstup)") }, { 4, TEXT("Jeskyně dole") }, { 4, TEXT("Dát 3 krystaly") }, { 4, TEXT("Před dveře kostky") }, { 4, TEXT("Otevřít kostku") },
@@ -128,6 +129,7 @@ void ALunarGod::Run(int32 Id)
 	ALunarPlanet* Pl = GdPlanet(W);
 	if (!Eco || !Me || !Pl || Id < 0 || Id >= GodN) { return; }
 	LastAction = GodBtns[Id].Label; LastT = 3.f;
+	if (Me->IsDriving() && GodBtns[Id].Col >= 2) { Me->ExitVehicle(Eco); }   // přesun nebo konec: vozidlo zůstane tady, hráč jde pěšky (dřív se teleportoval i s ním a zasekl se v chodbě)
 	const FString L = GodBtns[Id].Label;
 	auto Close = [&]() { bMenu = false; LunarStationUi::Close(Eco, PC); };
 	auto Base = [&]() { Me->SetActorLocation(Pl->PoleTop() + FVector(0.0, 200.0, 150.0), false, nullptr, ETeleportType::TeleportPhysics); };
@@ -166,6 +168,13 @@ void ALunarGod::Run(int32 Id)
 	else if (L == TEXT("Kráter ticha")) { TeleportTo(ALunarAmbience::CraterCenter(W), 1200.0, 200.0, 5.f); }
 	else if (L == TEXT("Nová zakázka")) { GEngine->Exec(W, TEXT("lunar.contract zones")); }
 	else if (L == TEXT("Zóna zakázky")) { if (const ALunarContract* Ct = ALunarContract::Get(W)) { TArray<FVector> P; Ct->MapPoints(P); if (P.Num()) { TeleportTo(P[0], 3000.0, 200.0, -6.f); } } }
+	else if (L == TEXT("Jeskyně pod zemí")) { if (ALunarVault* Vt = ALunarVault::Get(W)) { Vt->GoDown(); } }
+	else if (L == TEXT("K Prastarému")) { if (ALunarVault* Vt = ALunarVault::Get(W)) { if (Vt->State < 2) { Vt->State = 2; Vt->OT = 20.f; } Vt->GoBook(); } }
+	else if (L == TEXT("BATSIGNAL připravit")) // celý Měsíc uklizený = na základně se odkryje zlatý knoflík (volání Elona)
+	{
+		GEngine->Exec(W, TEXT("lunar.cleanall")); Base();
+		Eco->ShowMessage(FText::FromString(TEXT("Měsíc uklizený. Zlatý knoflík BATSIGNAL na základně je připravený.")), 6.f);
+	}
 	else if (L == TEXT("Konec POHŘEB")) { GEngine->Exec(W, TEXT("lunar.dig urn")); if (ALunarDig* Dg = ALunarDig::Get(W)) { Dg->EndState = 1; Dg->EndT = 0.f; } }
 	else if (L == TEXT("Konec PÍSAŘ")) { GEngine->Exec(W, TEXT("lunar.scribeend")); }
 	else if (ALunarVault* Vt = ALunarVault::Get(W); Vt && GodBtns[Id].Col == 4)
@@ -183,7 +192,7 @@ void ALunarGod::Run(int32 Id)
 		else if (L.Contains(TEXT("POHLCEN"))) { if (ALunarBellwether* B = ALunarBellwether::Get(W)) { B->bTestNoEnd = false; B->PreviewDevour(); } }
 		else if (L.Contains(TEXT("MYCELIUM"))) { if (ALunarMycelium* M = ALunarMycelium::Get(W)) { M->bTestNoEnd = false; M->Begin(); } }
 		else if (L.Contains(TEXT("SPRÁVCE"))) { if (ALunarRadio* R = ALunarRadio::Get(W)) { R->bTestEnd = false; R->StartEnd(); } }
-		else { Eco->bShowEnd = true; LunarAudio::Play2D(this, TEXT("SFX_MoonClean")); }
+		else { GEngine->Exec(W, TEXT("lunar.cleanall")); }   // Měsíc uklizený: opravdu vyčistit, ať se odkryje i BATSIGNAL (dřív jen obrazovka konce)
 	}
 }
 
@@ -268,6 +277,31 @@ static FAutoConsoleCommandWithWorld GGodTest(TEXT("lunar.godtest"), TEXT("Creati
 			if (N == 25) { UE_LOG(LogTemp, Display, TEXT("Lunar: godtest supply state %d"), ALunarSupply::Get(W) ? ALunarSupply::Get(W)->State : -1); }
 			if (N == 26) { if (!GIsEditor) { FPlatformMisc::RequestExit(false); } }
 		}), 1.5f, true, 4.f);
+	}));
+
+// lunar.godtest2: tlačítka po testování ve třídě: přesun ve vozidle (auto zůstane), jeskyně, Prastarý, BATSIGNAL po úklidu Měsíce
+static FAutoConsoleCommandWithWorld GGodTest2(TEXT("lunar.godtest2"), TEXT("Creative mode: vehicle teleport, cave, Ancient, BATSIGNAL"),
+	FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* W)
+	{
+		static FTimerHandle H1; static int32 N = 0; N = 0;
+		W->GetTimerManager().SetTimer(H1, FTimerDelegate::CreateLambda([W]()
+		{
+			++N;
+			ALunarGod* G = ALunarGod::Get(W); ULunarEconomySubsystem* Eco = W->GetSubsystem<ULunarEconomySubsystem>();
+			APlayerController* PC = W->GetFirstPlayerController(); AMyProjectCharacter* Me = PC ? Cast<AMyProjectCharacter>(PC->GetPawn()) : nullptr;
+			if (!G || !Eco || !Me) { if (N > 20 && !GIsEditor) { FPlatformMisc::RequestExit(false); } return; }
+			auto Shot = [&](const TCHAR* Nm) { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Screenshots/god2_%02d_%s.png"), N, Nm), true, false); };
+			auto Find = [&](const TCHAR* L) { for (int32 I = 0; I < GodN; ++I) { if (FCString::Strcmp(GodBtns[I].Label, L) == 0) { return I; } } return -1; };
+			static FVector CarAt;
+			if (N == 2) { GEngine->Exec(W, TEXT("lunar.day")); for (ALunarVehicle* V : TActorRange<ALunarVehicle>(W)) { Me->EnterVehicleFor(V, Eco); break; } }
+			if (N == 4) { CarAt = Me->GetActorLocation(); UE_LOG(LogTemp, Display, TEXT("Lunar: godtest2 driving=%d"), Me->IsDriving()); G->Run(Find(TEXT("Jeskyně pod zemí"))); }
+			if (N == 6) { UE_LOG(LogTemp, Display, TEXT("Lunar: godtest2 after cave driving=%d moved=%.0f"), Me->IsDriving(), FVector::Dist(CarAt, Me->GetActorLocation())); Shot(TEXT("jeskyne")); }
+			if (N == 7) { G->Run(Find(TEXT("K Prastarému"))); }
+			if (N == 9) { Shot(TEXT("prastary")); }
+			if (N == 10) { G->Run(Find(TEXT("BATSIGNAL připravit"))); }
+			if (N == 13) { if (ALunarFinale* F = ALunarFinale::Get(W)) { UE_LOG(LogTemp, Display, TEXT("Lunar: godtest2 batsignal phase=%d (1 = Ready)"), static_cast<int32>(F->Phase)); } Shot(TEXT("batsignal")); }
+			if (N == 14) { if (!GIsEditor) { FPlatformMisc::RequestExit(false); } }
+		}), 1.5f, true, 6.f);
 	}));
 
 // lunar.perftest: noc v základně, každou sekundu FPS a počet pavouků do logu, dvakrát stat dumpframe (žrouti CPU)

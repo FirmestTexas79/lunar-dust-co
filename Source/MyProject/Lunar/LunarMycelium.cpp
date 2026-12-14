@@ -22,6 +22,7 @@
 #include "Camera/CameraActor.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/Character.h"
+#include "MyProjectCharacter.h"
 #include "GameFramework/CharacterMovementComponent.h"
 
 namespace
@@ -173,6 +174,7 @@ void ALunarMycelium::Tick(float Dt)
 		BuildCorridor();
 		if (ACharacter* Me = Cast<ACharacter>(UGameplayStatics::GetPlayerPawn(this, 0)))
 		{
+			if (AMyProjectCharacter* Mc = Cast<AMyProjectCharacter>(Me); Mc && Mc->IsDriving()) { Mc->ExitVehicle(GetWorld()->GetSubsystem<ULunarEconomySubsystem>()); }   // houby ve vozidle: auto zůstane venku, do chodby jen hráč
 			Me->SetActorLocationAndRotation(Base + FVector(MyMid - 600.f, 0, 100), FRotator::ZeroRotator, false, nullptr, ETeleportType::ResetPhysics);
 			Me->GetCharacterMovement()->Velocity = FVector::ZeroVector;
 			if (AController* C = Me->GetController()) { C->SetControlRotation(FRotator::ZeroRotator); }
